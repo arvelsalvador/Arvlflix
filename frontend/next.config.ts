@@ -1,0 +1,38 @@
+import type { NextConfig } from "next";
+
+const nextConfig: NextConfig = {
+  /* config options here */
+  cacheComponents: true,
+  partialPrefetching: true,
+  turbopack: {
+    rules: {
+      "*.css": {
+        loaders: ["@tailwindcss/turbopack"],
+        as: "*.css",
+      },
+    },
+  },
+  async rewrites() {
+    const backendUrl = process.env.BACKEND_URL || "http://localhost:3001";
+    return [
+      {
+        source: "/api/stream",
+        destination: `${backendUrl}/api/stream`,
+      },
+      {
+        source: "/api/video/:path*",
+        destination: `${backendUrl}/api/video/:path*`,
+      },
+      {
+        source: "/api/health",
+        destination: `${backendUrl}/api/health`,
+      },
+      {
+        source: "/api/status/:path*",
+        destination: `${backendUrl}/api/status/:path*`,
+      },
+    ];
+  },
+};
+
+export default nextConfig;

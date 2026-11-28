@@ -1,0 +1,18 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+.next/
+out/
+build/
+
+# TypeScript cache
+*.tsbuildinfo
+
+# Environment files
+.env*
+
+# OS / IDE
+.DS_Store
+Thumbs.db
