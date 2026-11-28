@@ -4,6 +4,9 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  experimental: {
+    proxyTimeout: 60_000,
+  },
   turbopack: {
     rules: {
       "*.css": {
@@ -20,6 +23,10 @@ const nextConfig: NextConfig = {
         destination: `${backendUrl}/api/stream`,
       },
       {
+        source: "/api/prefetch",
+        destination: `${backendUrl}/api/prefetch`,
+      },
+      {
         source: "/api/video/:path*",
         destination: `${backendUrl}/api/video/:path*`,
       },
@@ -30,6 +37,10 @@ const nextConfig: NextConfig = {
       {
         source: "/api/status/:path*",
         destination: `${backendUrl}/api/status/:path*`,
+      },
+      {
+        source: "/api/torrent-subtitles/:path*",
+        destination: `${backendUrl}/api/torrent-subtitles/:path*`,
       },
     ];
   },

@@ -10,28 +10,98 @@ export function formatSpeed(bytesPerSec: number): string {
   return `${bytesPerSec} B/s`;
 }
 
+export function formatRuntime(minutes?: number): string {
+  if (!minutes || minutes <= 0) return "";
+  const hours = Math.floor(minutes / 60);
+  const mins = minutes % 60;
+  if (hours === 0) return `${mins}m`;
+  return `${hours}h ${String(mins).padStart(2, "0")}m`;
+}
+
+function isDirectTorrentUrl(torrent: Torrent): boolean {
+  return Boolean(torrent.url && /^https?:\/\//i.test(torrent.url));
+}
+
+function isFallbackProvider(torrent: Torrent): boolean {
+  const type = (torrent.type || "").toLowerCase();
+  return type === "tpb" || type === "piratebay" || type === "nyaa";
+}
+
+/**
+ * Order torrents from fastest/most reliable to fallback:
+ * 1) Well-seeded direct .torrent releases from primary source (YTS: guaranteed H.264/AAC MP4, <1s metadata)
+ *    with 720p preferred first for fastest startup
+ * 2) Well-seeded fallback sources (TPB browser-codec-ranked, Nyaa)
+ * 3) Any remaining low-seed torrents
+ */
+export function rankTorrentsForStreaming(torrents?: Torrent[]): Torrent[] {
+  if (!torrents?.length) return [];
+
+  // Dedupe by lowercase hash (or url) first, preserving provider priority
+  const seen = new Set<string>();
+  const unique: Torrent[] = [];
+  for (const t of torrents) {
+    const key = (t.hash || t.url || "").toLowerCase();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    unique.push(t);
+  }
+
+  const primaryWellSeeded: Torrent[] = [];
+  const fallbackWellSeeded: Torrent[] = [];
+  const lowSeeded: Torrent[] = [];
+
+  for (const t of unique) {
+    const seeds = t.seeds ?? 0;
+    if (seeds >= 10 && !isFallbackProvider(t) && isDirectTorrentUrl(t)) {
+      primaryWellSeeded.push(t);
+    } else if (seeds > 0 && isFallbackProvider(t)) {
+      fallbackWellSeeded.push(t);
+    } else {
+      lowSeeded.push(t);
+    }
+  }
+
+  // Sort primary (YTS) by highest seeds, preferring 720p first for fast startup
+  primaryWellSeeded.sort((a, b) => (b.seeds ?? 0) - (a.seeds ?? 0));
+  const fastPrimary720p = primaryWellSeeded.find((t) => t.quality === "720p");
+  const orderedPrimary = fastPrimary720p
+    ? [fastPrimary720p, ...primaryWellSeeded.filter((t) => t !== fastPrimary720p)]
+    : primaryWellSeeded;
+
+  // Keep fallback torrents in their provider-scored order (TPB already scores H.264/MP4/VIP above x265/DTS),
+  // only nudging a well-seeded TPB/Nyaa ahead of dead/0-seed ones.
+  lowSeeded.sort((a, b) => (b.seeds ?? 0) - (a.seeds ?? 0));
+
+  return [...orderedPrimary, ...fallbackWellSeeded, ...lowSeeded];
+}
+
 /**
  * Pick the fastest torrent to stream: prefer 720p (smaller, starts faster)
  * with the most seeders, otherwise fall back to the highest-seeded torrent.
  */
 export function pickBestTorrent(torrents?: Torrent[]): Torrent | undefined {
-  if (!torrents?.length) return undefined;
-
-  const sortedBySeeds = [...torrents].sort(
-    (a, b) => (b.seeds ?? 0) - (a.seeds ?? 0)
-  );
-  const wellSeeded720p = sortedBySeeds.find(
-    (t) => t.quality === "720p" && (t.seeds ?? 0) > 0
-  );
-  return wellSeeded720p ?? sortedBySeeds[0];
+  return rankTorrentsForStreaming(torrents)[0];
 }
 
 export function getMagnetLink(movie: Movie, torrent: Torrent): string {
   if (torrent.url?.startsWith("magnet:")) {
     return torrent.url;
   }
+  const title = movie.title_english || movie.title || "movie";
   if (torrent.hash) {
-    return `magnet:?xt=urn:btih:${torrent.hash}&dn=${encodeURIComponent(movie.title_english)}`;
+    return `magnet:?xt=urn:btih:${torrent.hash}&dn=${encodeURIComponent(title)}`;
   }
   return torrent.url;
+}
+
+/**
+ * Return the direct HTTP(S) .torrent download URL when available (YTS / Nyaa),
+ * so the backend can fetch metadata in <1s without waiting for magnet peer handshakes.
+ */
+export function getTorrentDownloadUrl(torrent: Torrent): string | undefined {
+  if (torrent.url && /^https?:\/\//i.test(torrent.url)) {
+    return torrent.url;
+  }
+  return undefined;
 }

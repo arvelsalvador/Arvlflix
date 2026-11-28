@@ -17,6 +17,7 @@ declare module 'webtorrent' {
     infoHash: string;
     ready: boolean;
     done: boolean;
+    destroyed?: boolean;
     files: TorrentFile[];
     pieceLength?: number;
     progress: number;
@@ -25,6 +26,9 @@ declare module 'webtorrent' {
     numPeers: number;
     downloaded: number;
     length: number;
+    pieces?: unknown[];
+    select(start: number, end: number, priority?: number): void;
+    deselect(start: number, end: number, priority?: number): void;
     critical(start: number, end: number): void;
   }
 
@@ -41,9 +45,9 @@ declare module 'webtorrent' {
   export default class WebTorrent extends EventEmitter {
     torrents: Torrent[];
     constructor(opts?: WebTorrentOptions);
-    add(torrentId: string, opts?: AddTorrentOptions): Torrent;
+    add(torrentId: string | Buffer, opts?: AddTorrentOptions): Torrent;
     get(torrentId: string): Promise<Torrent | null>;
-    remove(torrentId: string | Torrent, opts?: { destroyStore?: boolean }, cb?: (err?: Error) => void): void;
+    remove(torrentId: string | Torrent, opts?: { destroyStore?: boolean }, cb?: (err?: Error) => void): Promise<void> | void;
     destroy(cb?: (err?: Error) => void): void;
   }
 }

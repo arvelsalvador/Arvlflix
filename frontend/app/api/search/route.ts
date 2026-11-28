@@ -1,57 +1,85 @@
 import { NextResponse } from "next/server";
+import { fetchYtsMovies } from "@/lib/yts";
+import { searchFallbackMovieMetadata } from "@/lib/cinemeta";
+import { fetchPirateBayMovieTorrents } from "@/lib/piratebay";
+import type { Movie } from "@/types/movie";
 
-const DEFAULT_API_URLS = [
-  "https://yts.lt/api/v2/list_movies.json",
-  "https://yts.bz/api/v2/list_movies.json",
-  "https://yts.am/api/v2/list_movies.json",
-  "https://yts.ag/api/v2/list_movies.json",
-  "https://yts.mx/api/v2/list_movies.json",
-];
+const FALLBACK_ENRICH_LIMIT = 6;
+const FALLBACK_TIMEOUT_MS = 4500;
 
-const REQUEST_TIMEOUT_MS = 8000;
-
-interface YtsApiResponse {
-  status?: string;
-  status_message?: string;
-  data?: {
-    movie_count?: number;
-    movies?: unknown[];
-  };
+function normalizeTitleKey(title: string, year?: number): string {
+  const clean = title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+  return year && year > 1900 ? `${clean}:${year}` : clean;
 }
 
-async function fetchYtsMovies(query: string): Promise<YtsApiResponse> {
-  const envUrl = process.env.YTS_API_URL?.trim();
-  const urls = envUrl ? [envUrl] : DEFAULT_API_URLS;
+async function resolveFallbackMovies(
+  query: string,
+  existingMovies: Movie[]
+): Promise<Movie[]> {
+  const candidates = await searchFallbackMovieMetadata(query, 10).catch(
+    () => []
+  );
+  if (candidates.length === 0) return [];
 
-  let lastError = "Failed to connect to YTS API.";
+  const existingImdb = new Set(
+    existingMovies
+      .map((m) => (m.imdb_code || "").toLowerCase())
+      .filter(Boolean)
+  );
+  const existingTitles = new Set(
+    existingMovies.map((m) =>
+      normalizeTitleKey(m.title_english || m.title || "", m.year)
+    )
+  );
 
-  for (const baseUrl of urls) {
-    try {
-      const url = `${baseUrl}?query_term=${encodeURIComponent(query)}`;
-      const response = await fetch(url, {
-        headers: { "User-Agent": "ArvlFlix/1.0" },
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-        cache: "no-store",
-      });
+  const uniqueCandidates = candidates
+    .filter((m) => {
+      const imdb = (m.imdb_code || "").toLowerCase();
+      if (imdb && existingImdb.has(imdb)) return false;
+      const titleKey = normalizeTitleKey(
+        m.title_english || m.title || "",
+        m.year
+      );
+      if (titleKey && existingTitles.has(titleKey)) return false;
+      return true;
+    })
+    .slice(0, FALLBACK_ENRICH_LIMIT);
 
-      if (!response.ok) {
-        lastError = `${baseUrl} returned HTTP ${response.status}.`;
-        continue;
-      }
+  if (uniqueCandidates.length === 0) return [];
 
-      const payload = (await response.json()) as YtsApiResponse;
-      if (payload?.status !== "ok") {
-        lastError = payload?.status_message || `Invalid API status from ${baseUrl}.`;
-        continue;
-      }
+  // Resolve Pirate Bay torrents for fallback movies in parallel with a tight cap
+  const enriched = await Promise.all(
+    uniqueCandidates.map(async (movie) => {
+      const torrents = await Promise.race([
+        fetchPirateBayMovieTorrents({
+          imdbCode: movie.imdb_code,
+          title: movie.title_english || movie.title,
+          year: movie.year,
+          limit: 3,
+        }).catch(() => []),
+        new Promise<typeof movie.torrents>((resolve) =>
+          setTimeout(() => resolve([]), FALLBACK_TIMEOUT_MS)
+        ),
+      ]);
 
-      return payload;
-    } catch (error) {
-      lastError = error instanceof Error ? error.message : String(error);
-    }
+      return {
+        ...movie,
+        torrents: torrents ?? [],
+      };
+    })
+  );
+
+  const playable = enriched.filter((m) => (m.torrents?.length ?? 0) > 0);
+  if (playable.length > 0) {
+    return playable;
   }
 
-  throw new Error(lastError);
+  // If YTS returned nothing and TPB timed out / had 0 results, still return top metadata matches
+  // so users can open the watch page (which also retries TPB + Nyaa + YTS by IMDb ID)
+  return existingMovies.length === 0 ? enriched.slice(0, 4) : [];
 }
 
 export async function GET(request: Request) {
@@ -62,17 +90,35 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Missing query" }, { status: 400 });
   }
 
+  let ytsMovies: Movie[] = [];
+  let ytsError: string | null = null;
+
   try {
-    const payload = await fetchYtsMovies(query);
-    const movies = payload.data?.movies;
-
-    if (!Array.isArray(movies) || movies.length === 0) {
-      return NextResponse.json({ error: "No movies found" }, { status: 404 });
-    }
-
-    return NextResponse.json(movies);
+    ytsMovies = await fetchYtsMovies({
+      query_term: query,
+      sort_by: "seeds",
+      order_by: "desc",
+      limit: 24,
+    });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Failed to fetch";
-    return NextResponse.json({ error: message }, { status: 500 });
+    ytsError = error instanceof Error ? error.message : "Failed to fetch";
   }
+
+  // Option 1 fallback: when YTS has no results, very few matches, or is unreachable,
+  // supplement with Cinemeta movie metadata + Pirate Bay torrents
+  let fallbackMovies: Movie[] = [];
+  if (ytsMovies.length < 4) {
+    fallbackMovies = await resolveFallbackMovies(query, ytsMovies);
+  }
+
+  const combined = [...ytsMovies, ...fallbackMovies];
+
+  if (combined.length === 0) {
+    if (ytsError) {
+      return NextResponse.json({ error: ytsError }, { status: 500 });
+    }
+    return NextResponse.json({ error: "No movies found" }, { status: 404 });
+  }
+
+  return NextResponse.json(combined);
 }

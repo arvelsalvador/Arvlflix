@@ -5,8 +5,152 @@
   --font-mono: var(--font-geist-mono);
 }
 
+html {
+  scroll-behavior: smooth;
+  background-color: #080a12;
+  color-scheme: dark;
+}
+
 body {
-  background-color: #111827;
+  background-color: #080a12;
   color: #ffffff;
   font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+  overflow-x: hidden;
+}
+
+/* Subtle custom dark scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #080a12;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+/* Hide native scrollbars on horizontal carousels */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Custom ArvlFlix stream loader animations */
+@keyframes arvl-orbit {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes arvl-orbit-reverse {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes arvl-pulse-glow {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes arvl-bar-wave {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+    opacity: 0.5;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+.animate-arvl-orbit {
+  animation: arvl-orbit 1.4s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+.animate-arvl-orbit-reverse {
+  animation: arvl-orbit-reverse 2.4s linear infinite;
+}
+
+.animate-arvl-glow {
+  animation: arvl-pulse-glow 2.2s ease-in-out infinite;
+}
+
+.animate-arvl-bar {
+  transform-origin: bottom;
+  animation: arvl-bar-wave 1.05s ease-in-out infinite;
+}
+
+/* Crisp cinema-style HTML5 video subtitles with responsive size presets */
+video::cue {
+  color: #ffffff;
+  background-color: rgba(8, 10, 18, 0.75);
+  font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+  font-weight: 500;
+  font-size: clamp(1.25rem, 1.85vw, 1.75rem);
+  line-height: 1.4;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.92);
+}
+
+video.sub-size-sm::cue {
+  font-size: clamp(1rem, 1.35vw, 1.35rem);
+}
+
+video.sub-size-md::cue {
+  font-size: clamp(1.25rem, 1.85vw, 1.75rem);
+}
+
+video.sub-size-lg::cue {
+  font-size: clamp(1.5rem, 2.35vw, 2.25rem);
+}
+
+video.sub-size-xl::cue {
+  font-size: clamp(1.85rem, 2.9vw, 2.85rem);
+}
+
+/* Scale subtitles up cleanly in fullscreen mode */
+video.sub-size-sm:fullscreen::cue,
+video.sub-size-sm:-webkit-full-screen::cue {
+  font-size: clamp(1.25rem, 1.8vw, 2rem);
+}
+
+video.sub-size-md:fullscreen::cue,
+video.sub-size-md:-webkit-full-screen::cue {
+  font-size: clamp(1.6rem, 2.5vw, 2.75rem);
+}
+
+video.sub-size-lg:fullscreen::cue,
+video.sub-size-lg:-webkit-full-screen::cue {
+  font-size: clamp(2rem, 3.2vw, 3.5rem);
+}
+
+video.sub-size-xl:fullscreen::cue,
+video.sub-size-xl:-webkit-full-screen::cue {
+  font-size: clamp(2.4rem, 4vw, 4.4rem);
 }

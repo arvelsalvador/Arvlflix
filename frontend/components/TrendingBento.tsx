@@ -1,0 +1,253 @@
+"use client";
+
+import type { Movie } from "@/types/movie";
+import { formatRuntime, pickBestTorrent } from "@/lib/torrent";
+
+interface TrendingBentoProps {
+  movies: Movie[];
+  loading: boolean;
+  playingMovieId: number | null;
+  streamLoading: boolean;
+  isInMyList: (movieId: number) => boolean;
+  onPlay: (movie: Movie) => void;
+  onToggleMyList: (movie: Movie) => void;
+}
+
+export default function TrendingBento({
+  movies,
+  loading,
+  playingMovieId,
+  streamLoading,
+  isInMyList,
+  onPlay,
+  onToggleMyList,
+}: TrendingBentoProps) {
+  if (loading) {
+    return (
+      <section className="w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-10">
+        <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white mb-5">
+          Trending this week
+        </h2>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className="lg:col-span-6 min-h-[340px] lg:min-h-[420px] rounded-2xl bg-[#13182B] animate-pulse border border-white/[0.06]" />
+          <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div
+                key={i}
+                className="min-h-[195px] lg:min-h-[202px] rounded-2xl bg-[#13182B] animate-pulse border border-white/[0.06]"
+              />
+            ))}
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  if (movies.length === 0) return null;
+
+  const [featured, ...supporting] = movies;
+  const featuredTorrent = pickBestTorrent(featured.torrents);
+  const featuredRuntime = formatRuntime(featured.runtime);
+  const featuredMeta = [
+    featured.genres?.[0] || "Featured",
+    featured.year,
+    featuredRuntime,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const featuredSaved = isInMyList(featured.id);
+  const featuredLoading = streamLoading && playingMovieId === featured.id;
+
+  return (
+    <section className="w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-10">
+      <div className="flex items-center justify-between mb-5">
+        <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
+          Trending this week
+        </h2>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        {/* Featured #1 Trending Card */}
+        <article
+          onClick={() => featuredTorrent && !streamLoading && onPlay(featured)}
+          className="lg:col-span-6 relative min-h-[340px] sm:min-h-[380px] lg:min-h-[424px] rounded-2xl overflow-hidden border border-white/[0.09] bg-[#101424] group cursor-pointer shadow-[0_18px_50px_rgba(0,0,0,0.45)]"
+        >
+          {/* Sharp movie poster artwork */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={featured.large_cover_image || featured.medium_cover_image}
+            alt={featured.title_english}
+            className="absolute inset-0 h-full w-full object-cover object-[center_20%] transition-transform duration-500 group-hover:scale-105"
+          />
+
+          {/* Neutral dark bottom scrim for text readability */}
+          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
+
+          {/* Top row: #1 Trending badge + My List toggle */}
+          <div className="relative z-10 flex items-center justify-between p-5 sm:p-6">
+            <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#2F6BFF] text-white text-[11px] font-semibold tracking-wide shadow-[0_4px_16px_rgba(47,107,255,0.5)]">
+              #1 Trending
+            </span>
+
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleMyList(featured);
+              }}
+              aria-label={
+                featuredSaved ? "Remove from My List" : "Add to My List"
+              }
+              className={`h-9 w-9 rounded-full backdrop-blur-md border flex items-center justify-center transition cursor-pointer ${
+                featuredSaved
+                  ? "bg-[#2F6BFF] border-[#5B8EFF] text-white"
+                  : "bg-black/35 border-white/15 text-white/80 hover:bg-black/60 hover:text-white"
+              }`}
+            >
+              {featuredSaved ? (
+                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M5 4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v18l-7-4-7 4V4z" />
+                </svg>
+              ) : (
+                <svg
+                  className="h-4 w-4"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
+                  <path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+                </svg>
+              )}
+            </button>
+          </div>
+
+          {/* Bottom info + Play CTA */}
+          <div className="absolute inset-x-0 bottom-0 z-10 p-5 sm:p-6 flex items-end justify-between gap-4">
+            <div className="min-w-0">
+              <h3 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white drop-shadow line-clamp-2">
+                {featured.title_english}
+              </h3>
+              <p className="mt-1.5 text-xs sm:text-sm text-slate-300/90 font-medium">
+                {featuredMeta}
+                {featured.rating > 0 ? ` · ★ ${featured.rating.toFixed(1)}` : ""}
+              </p>
+            </div>
+
+            {featuredTorrent && (
+              <button
+                type="button"
+                disabled={streamLoading}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onPlay(featured);
+                }}
+                className="shrink-0 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#2F6BFF] hover:bg-[#2558DB] text-white text-xs sm:text-sm font-semibold shadow-[0_6px_20px_rgba(47,107,255,0.45)] transition disabled:opacity-60 cursor-pointer"
+              >
+                <svg className="h-3.5 w-3.5 fill-current" viewBox="0 0 24 24">
+                  <path d="M8 5v14l11-7z" />
+                </svg>
+                <span>{featuredLoading ? "Loading..." : "Watch"}</span>
+              </button>
+            )}
+          </div>
+        </article>
+
+        {/* Right 2x2 Bento Grid */}
+        <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {supporting.slice(0, 4).map((movie) => {
+            const torrent = pickBestTorrent(movie.torrents);
+            const saved = isInMyList(movie.id);
+            const isLoadingThis = streamLoading && playingMovieId === movie.id;
+
+            return (
+              <article
+                key={movie.id}
+                onClick={() => torrent && !streamLoading && onPlay(movie)}
+                className="relative min-h-[196px] lg:min-h-[204px] rounded-2xl overflow-hidden border border-white/[0.09] bg-[#101424] group cursor-pointer shadow-[0_14px_35px_rgba(0,0,0,0.4)]"
+              >
+                {/* Sharp movie poster artwork */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={movie.large_cover_image || movie.medium_cover_image}
+                  alt={movie.title_english}
+                  className="absolute inset-0 h-full w-full object-cover object-[center_20%] transition-transform duration-500 group-hover:scale-105"
+                />
+
+                {/* Neutral dark bottom scrim for text readability */}
+                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
+
+                {/* Top-right controls */}
+                <div className="relative z-10 flex items-center justify-between p-3.5">
+                  {movie.rating > 0 ? (
+                    <span className="px-2 py-0.5 rounded-full bg-black/40 backdrop-blur-md border border-white/10 text-[11px] font-semibold text-white/90">
+                      ★ {movie.rating.toFixed(1)}
+                    </span>
+                  ) : (
+                    <span />
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleMyList(movie);
+                    }}
+                    aria-label={
+                      saved ? "Remove from My List" : "Add to My List"
+                    }
+                    className={`h-8 w-8 rounded-full backdrop-blur-md border flex items-center justify-center transition cursor-pointer ${
+                      saved
+                        ? "bg-[#2F6BFF] border-[#5B8EFF] text-white"
+                        : "bg-black/35 border-white/15 text-white/80 hover:bg-black/60 hover:text-white"
+                    }`}
+                  >
+                    {saved ? (
+                      <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M5 4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v18l-7-4-7 4V4z" />
+                      </svg>
+                    ) : (
+                      <svg
+                        className="h-3.5 w-3.5"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                      >
+                        <path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+                      </svg>
+                    )}
+                  </button>
+                </div>
+
+                {/* Bottom title + genre */}
+                <div className="absolute inset-x-0 bottom-0 z-10 p-4 flex items-end justify-between gap-2">
+                  <div className="min-w-0">
+                    <h3 className="text-base sm:text-lg font-bold text-white leading-snug line-clamp-1 drop-shadow">
+                      {movie.title_english}
+                    </h3>
+                    <p className="text-xs text-white/75 mt-0.5 line-clamp-1">
+                      {movie.genres?.[0] || "Movie"} · {movie.year}
+                    </p>
+                  </div>
+
+                  {torrent && (
+                    <span className="shrink-0 h-8 w-8 rounded-full bg-white/15 backdrop-blur-md border border-white/20 flex items-center justify-center text-white opacity-90 group-hover:bg-[#2F6BFF] group-hover:border-[#5B8EFF] transition">
+                      {isLoadingThis ? (
+                        <span className="h-3 w-3 rounded-full border-2 border-white border-t-transparent animate-spin" />
+                      ) : (
+                        <svg className="h-3.5 w-3.5 fill-current ml-0.5" viewBox="0 0 24 24">
+                          <path d="M8 5v14l11-7z" />
+                        </svg>
+                      )}
+                    </span>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}

@@ -1,0 +1,415 @@
+import type {
+  AnimeDetailResponse,
+  AnimeEpisode,
+  AnimeShow,
+  AnimeTorrent,
+} from "@/types/anime";
+import { searchNyaaRss } from "@/lib/nyaa";
+
+const ANILIST_API = "https://graphql.anilist.co";
+const REQUEST_TIMEOUT_MS = 10000;
+
+interface AniListMedia {
+  id: number;
+  siteUrl?: string | null;
+  title?: {
+    romaji?: string | null;
+    english?: string | null;
+    native?: string | null;
+  };
+  format?: string | null;
+  episodes?: number | null;
+  status?: string | null;
+  seasonYear?: number | null;
+  startDate?: { year?: number | null };
+  averageScore?: number | null;
+  popularity?: number | null;
+  duration?: number | null;
+  genres?: string[];
+  studios?: { nodes?: { name: string }[] };
+  description?: string | null;
+  coverImage?: {
+    extraLarge?: string | null;
+    large?: string | null;
+  };
+  bannerImage?: string | null;
+  trailer?: {
+    id?: string | null;
+    site?: string | null;
+  } | null;
+  streamingEpisodes?: {
+    title?: string | null;
+  }[];
+}
+
+function stripHtml(html?: string | null): string {
+  if (!html) return "";
+  return html
+    .replace(/<br\s*\/?>/gi, " ")
+    .replace(/<[^>]+>/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function formatFormatLabel(format?: string | null): string {
+  switch (format) {
+    case "TV":
+    case "TV_SHORT":
+      return "TV";
+    case "MOVIE":
+      return "Movie";
+    case "OVA":
+      return "OVA";
+    case "ONA":
+      return "ONA";
+    case "SPECIAL":
+      return "Special";
+    default:
+      return "Anime";
+  }
+}
+
+function formatStatusLabel(status?: string | null): string | undefined {
+  switch (status) {
+    case "RELEASING":
+      return "Currently Airing";
+    case "FINISHED":
+      return "Finished Airing";
+    case "NOT_YET_RELEASED":
+      return "Upcoming";
+    case "HIATUS":
+      return "On Hiatus";
+    default:
+      return status || undefined;
+  }
+}
+
+function normalizeAniList(raw: AniListMedia): AnimeShow {
+  const title =
+    raw.title?.english || raw.title?.romaji || raw.title?.native || "Untitled Anime";
+  const poster = raw.coverImage?.extraLarge || raw.coverImage?.large || "";
+  const backdrop = raw.bannerImage || poster;
+  const year = raw.seasonYear || raw.startDate?.year || 0;
+  // AniList averageScore is 0–100; convert to 0–10 scale
+  const rating =
+    typeof raw.averageScore === "number" && raw.averageScore > 0
+      ? Number((raw.averageScore / 10).toFixed(1))
+      : 0;
+
+  return {
+    id: raw.id,
+    title,
+    title_english: raw.title?.english || undefined,
+    title_japanese: raw.title?.native || undefined,
+    type: formatFormatLabel(raw.format),
+    episodes_count: raw.episodes ?? null,
+    status: formatStatusLabel(raw.status),
+    year,
+    rating,
+    scored_by: raw.popularity ?? undefined,
+    duration: raw.duration ? `${raw.duration} min per ep` : undefined,
+    genres: (raw.genres ?? []).slice(0, 5),
+    studios: (raw.studios?.nodes ?? []).map((s) => s.name).slice(0, 3),
+    synopsis:
+      stripHtml(raw.description) || "No synopsis available for this anime yet.",
+    poster,
+    backdrop,
+    trailer_youtube_id:
+      raw.trailer?.site?.toLowerCase() === "youtube" && raw.trailer.id
+        ? raw.trailer.id
+        : null,
+    url: raw.siteUrl || undefined,
+  };
+}
+
+const MEDIA_CARD_FIELDS = `
+  id
+  siteUrl
+  title { romaji english native }
+  format
+  episodes
+  status
+  seasonYear
+  startDate { year }
+  averageScore
+  popularity
+  duration
+  genres
+  studios(isMain: true) { nodes { name } }
+  description(asHtml: false)
+  coverImage { extraLarge large }
+  bannerImage
+  trailer { id site }
+`;
+
+async function queryAniList<T>(
+  query: string,
+  variables: Record<string, unknown>
+): Promise<T> {
+  const res = await fetch(ANILIST_API, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+      "User-Agent": "ArvlFlix/1.0",
+    },
+    body: JSON.stringify({ query, variables }),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    cache: "no-store",
+  });
+
+  if (!res.ok) {
+    throw new Error(`AniList API returned HTTP ${res.status}`);
+  }
+
+  const payload = (await res.json()) as {
+    data?: T;
+    errors?: { message?: string }[];
+  };
+
+  if (payload.errors?.length && !payload.data) {
+    throw new Error(payload.errors[0]?.message || "AniList GraphQL error");
+  }
+
+  return payload.data as T;
+}
+
+export async function fetchPopularAnime(
+  limit = 25,
+  filter: "bypopularity" | "airing" | "favorite" = "bypopularity"
+): Promise<AnimeShow[]> {
+  const perPage = Math.min(Math.max(limit, 1), 25);
+
+  const sort =
+    filter === "airing"
+      ? ["TRENDING_DESC", "POPULARITY_DESC"]
+      : filter === "favorite"
+        ? ["SCORE_DESC", "POPULARITY_DESC"]
+        : ["POPULARITY_DESC"];
+
+  const statusFilter = filter === "airing" ? "RELEASING" : undefined;
+
+  const query = `
+    query ($perPage: Int, $sort: [MediaSort], $status: MediaStatus) {
+      Page(page: 1, perPage: $perPage) {
+        media(type: ANIME, isAdult: false, sort: $sort, status: $status) {
+          ${MEDIA_CARD_FIELDS}
+        }
+      }
+    }
+  `;
+
+  const data = await queryAniList<{ Page?: { media?: AniListMedia[] } }>(
+    query,
+    {
+      perPage,
+      sort,
+      status: statusFilter,
+    }
+  );
+
+  const list = data?.Page?.media ?? [];
+  return list.map(normalizeAniList);
+}
+
+export async function searchAnime(
+  queryText: string,
+  limit = 25
+): Promise<AnimeShow[]> {
+  const trimmed = queryText.trim();
+  if (!trimmed) return fetchPopularAnime(limit);
+
+  const perPage = Math.min(Math.max(limit, 1), 25);
+  const query = `
+    query ($search: String, $perPage: Int) {
+      Page(page: 1, perPage: $perPage) {
+        media(type: ANIME, isAdult: false, search: $search, sort: [SEARCH_MATCH, POPULARITY_DESC]) {
+          ${MEDIA_CARD_FIELDS}
+        }
+      }
+    }
+  `;
+
+  const data = await queryAniList<{ Page?: { media?: AniListMedia[] } }>(
+    query,
+    {
+      search: trimmed,
+      perPage,
+    }
+  );
+
+  const list = data?.Page?.media ?? [];
+  return list.map(normalizeAniList);
+}
+
+function buildAnimeSearchQueries(
+  english?: string | null,
+  romaji?: string | null
+): string[] {
+  const candidates: string[] = [];
+  const add = (raw?: string | null) => {
+    if (!raw) return;
+    const cleaned = raw.replace(/[:–—!?]+/g, " ").replace(/\s+/g, " ").trim();
+    if (cleaned.length >= 2) candidates.push(cleaned);
+  };
+
+  // Prefer romaji first on Nyaa (most anime sub groups use romaji titles), then short English title
+  add(romaji);
+  if (english) {
+    // Split combined titles like "Demon Slayer: Kimetsu no Yaiba" into each part
+    const parts = english.split(/\s*[:–—]\s*/).map((p) => p.trim()).filter(Boolean);
+    if (parts.length > 1) {
+      for (const p of parts) add(p);
+    } else {
+      add(english);
+    }
+  }
+
+  // Dedupe case-insensitively and keep at most 2 concise queries
+  const seen = new Set<string>();
+  return candidates
+    .filter((q) => {
+      const key = q.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, 2);
+}
+
+export async function searchAnimeEpisodeTorrents(
+  title: string,
+  episodeNumber: number
+): Promise<AnimeTorrent[]> {
+  const baseTitle = title.split(/\s*[:–—]\s*/)[0]?.trim() || title.trim();
+  const padded = String(episodeNumber).padStart(2, "0");
+  const items = await searchNyaaRss({
+    query: `${baseTitle} ${padded}`,
+    category: "1_2",
+    limit: 20,
+  });
+
+  // Prefer exact episode matches, then high-seed batches
+  const exact = items.filter((t) => t.episode === episodeNumber && t.seeds > 0);
+  const batches = items.filter((t) => t.isBatch && t.seeds > 0);
+  const combined = [...exact, ...batches];
+  return (combined.length > 0 ? combined : items).slice(0, 6);
+}
+
+export async function fetchAnimeDetails(
+  animeId: number
+): Promise<AnimeDetailResponse | null> {
+  const query = `
+    query ($id: Int) {
+      Media(id: $id, type: ANIME) {
+        ${MEDIA_CARD_FIELDS}
+        streamingEpisodes { title }
+      }
+    }
+  `;
+
+  const data = await queryAniList<{ Media?: AniListMedia | null }>(query, {
+    id: animeId,
+  });
+
+  const raw = data?.Media;
+  if (!raw?.id) return null;
+
+  const anime = normalizeAniList(raw);
+  const searchQueries = buildAnimeSearchQueries(
+    raw.title?.english,
+    raw.title?.romaji
+  );
+
+  const searchResults = await Promise.all(
+    searchQueries.map((q) =>
+      searchNyaaRss({ query: q, category: "1_2", limit: 45 })
+    )
+  );
+
+  const seenHashes = new Set<string>();
+  const allTorrents: AnimeTorrent[] = [];
+  for (const list of searchResults) {
+    for (const t of list) {
+      if (seenHashes.has(t.infoHash)) continue;
+      seenHashes.add(t.infoHash);
+      allTorrents.push(t);
+    }
+  }
+  // Keep well-seeded season batches near the front of allTorrents so unmatched episodes can stream from fast batches
+  allTorrents.sort((a, b) => {
+    if (a.isBatch !== b.isBatch && a.seeds >= 10 && b.seeds >= 10) {
+      return a.isBatch ? -1 : 1;
+    }
+    return b.seeds - a.seeds;
+  });
+
+  // Group single-episode torrents by episode number
+  const torrentsByEp = new Map<number, AnimeTorrent[]>();
+  for (const t of allTorrents) {
+    if (t.episode !== null) {
+      const list = torrentsByEp.get(t.episode) ?? [];
+      list.push(t);
+      torrentsByEp.set(t.episode, list);
+    }
+  }
+
+  // Extract clean episode titles from AniList streamingEpisodes when available
+  const episodeTitles = new Map<number, string>();
+  for (const item of raw.streamingEpisodes ?? []) {
+    if (!item.title) continue;
+    const match = /^Episode\s+(\d+)\s*[-–:]\s*(.+)$/i.exec(item.title.trim());
+    if (match) {
+      const num = Number.parseInt(match[1], 10);
+      if (Number.isFinite(num)) {
+        episodeTitles.set(num, match[2].trim());
+      }
+    }
+  }
+
+  let episodes: AnimeEpisode[] = [];
+
+  if (anime.type.toLowerCase() === "movie") {
+    const movieStreams = allTorrents.filter((t) => !t.isBatch).slice(0, 8);
+    episodes = [
+      {
+        number: 1,
+        title: anime.title,
+        torrents:
+          movieStreams.length > 0 ? movieStreams : allTorrents.slice(0, 8),
+      },
+    ];
+  } else {
+    const highestTorrentEp =
+      torrentsByEp.size > 0 ? Math.max(...torrentsByEp.keys()) : 0;
+    const totalEpisodes = Math.min(
+      Math.max(anime.episodes_count ?? 0, highestTorrentEp, episodeTitles.size),
+      200
+    );
+
+    if (totalEpisodes > 0) {
+      episodes = Array.from({ length: totalEpisodes }, (_, idx) => {
+        const num = idx + 1;
+        return {
+          number: num,
+          title: episodeTitles.get(num) || `Episode ${num}`,
+          torrents: (torrentsByEp.get(num) ?? []).slice(0, 5),
+        };
+      });
+    } else if (allTorrents.length > 0) {
+      episodes = [
+        {
+          number: 1,
+          title: "Available Releases",
+          torrents: allTorrents.slice(0, 8),
+        },
+      ];
+    }
+  }
+
+  return {
+    anime,
+    episodes,
+    allTorrents: allTorrents.slice(0, 20),
+  };
+}

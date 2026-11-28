@@ -1,6 +1,13 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Geist, Geist_Mono, Poppins } from "next/font/google";
 import "./globals.css";
+
+// Brand wordmark font (matches the ArvlFlix logo)
+const poppins = Poppins({
+  variable: "--font-poppins",
+  subsets: ["latin"],
+  weight: ["700", "800"],
+});
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -14,16 +21,24 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "ArvlFlix",
-  description: "ArvlFlix — search and stream movies with TypeScript, Next.js, and WebTorrent.",
+  description:
+    "ArvlFlix by Marc Arvel L. Salvador — search, discover, and stream movies with Next.js and WebTorrent.",
+  applicationName: "ArvlFlix",
+};
+
+export const viewport: Viewport = {
+  themeColor: "#080a12",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${poppins.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col bg-[#080a12] text-white selection:bg-[#2f6bff]/40 selection:text-white">
+        {children}
+      </body>
     </html>
   );
 }
