@@ -190,31 +190,37 @@ export default function HeroSection({
   };
 
   return (
-    <section className="relative w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-8 sm:pt-6 lg:pt-4 lg:pb-10 overflow-x-clip">
-      <div className="relative flex flex-col lg:flex-row lg:items-center min-h-[300px] lg:min-h-[360px]">
+    <section className="relative w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20 pt-4 pb-2 sm:pt-5 lg:pt-3 lg:pb-4 overflow-x-clip">
+      <div className="relative flex flex-col lg:flex-row lg:items-center min-h-[300px] lg:min-h-[340px]">
         {/* Left copy + search + genre pills (stacked & centered on mobile, left-aligned on desktop) */}
-        <div className="relative z-30 w-full lg:w-[54%] max-w-xl mx-auto lg:mx-0 flex flex-col items-center text-center lg:items-start lg:text-left py-4 sm:py-6 lg:pt-6 lg:pb-8">
-          <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#93B4FF] mb-2">
-            WELCOME TO
-          </p>
+        <div className="relative z-30 w-full lg:w-[54%] max-w-2xl mx-auto lg:mx-0 flex flex-col items-center text-center lg:items-start lg:text-left py-3 sm:py-4 lg:pt-6 lg:pb-4">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.05] border border-white/[0.09] backdrop-blur-md mb-3">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#4F8BFF] shadow-[0_0_8px_#4F8BFF]" />
+            <span className="text-xs font-semibold uppercase tracking-[0.2em] text-[#A8C5FF]">
+              Welcome to
+            </span>
+          </div>
 
-          <h1 className="font-[family-name:var(--font-poppins)] text-5xl sm:text-6xl md:text-7xl lg:text-[86px] font-bold tracking-[-0.02em] leading-[1.05] select-none">
+          <h1 className="font-[family-name:var(--font-poppins)] text-[52px] sm:text-[64px] md:text-[76px] lg:text-[92px] xl:text-[96px] font-bold tracking-[-0.03em] leading-[1.02] select-none">
             <span className="text-white">Arvl</span>
-            <span className="text-[#4F8BFF]">Flix</span>
+            <span className="bg-gradient-to-r from-[#4F8BFF] via-[#6B9EFF] to-[#93B8FF] bg-clip-text text-transparent">
+              Flix
+            </span>
           </h1>
 
-          <p className="mt-3 text-sm sm:text-base font-medium text-slate-200">
-            by Marc Arvel L. Salvador
+          <p className="mt-3 text-xs xl:text-[13px] font-normal uppercase tracking-[0.28em] leading-[2] text-[#9BB8E8]/80">
+            <span className="normal-case text-[#4F8BFF]">By:</span>{" "}
+            Marc Arvel L. Salvador
           </p>
 
-          {/* Integrated Pill Search Bar + Live Suggestions Dropdown */}
-          <div ref={searchBoxRef} className="relative mt-7 w-full max-w-[490px]">
+          {/* Integrated Glass Pill Search Bar + Live Suggestions Dropdown */}
+          <div ref={searchBoxRef} className="relative mt-7 w-full max-w-[600px]">
             <form
               onSubmit={(e) => {
                 setDropdownOpen(false);
                 onSearchSubmit(e);
               }}
-              className="flex items-center w-full rounded-full bg-[#131726]/90 backdrop-blur-md border border-white/[0.11] p-1.5 pl-4 shadow-[0_14px_40px_rgba(0,0,0,0.45)] focus-within:border-[#3B82F6]/70 focus-within:ring-2 focus-within:ring-[#3B82F6]/25 transition"
+              className="flex items-center w-full rounded-full bg-[#0A0F20]/80 backdrop-blur-2xl border border-white/[0.12] p-1.5 pl-4.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_18px_45px_rgba(0,0,0,0.5)] focus-within:border-[#4F8BFF]/70 focus-within:ring-2 focus-within:ring-[#2F6BFF]/25 transition-all duration-200"
             >
               <svg
                 className="h-4 w-4 text-slate-400 shrink-0 mr-2.5"
@@ -241,17 +247,17 @@ export default function HeroSection({
                   setDropdownOpen(true);
                 }}
                 onKeyDown={handleInputKeyDown}
-                placeholder="Search for a movie..."
+                placeholder="Search movies, genres, or years..."
                 aria-label="Search for a movie"
                 aria-expanded={showDropdown}
                 aria-autocomplete="list"
-                className="flex-1 min-w-0 bg-transparent text-sm text-white placeholder:text-slate-300/85 outline-none focus:outline-none pr-2"
+                className="flex-1 min-w-0 bg-transparent text-[15px] text-white placeholder:text-slate-400 outline-none focus:outline-none pr-2"
               />
 
               <button
                 type="submit"
                 disabled={loading}
-                className="px-4 sm:px-6 py-2 sm:py-2.5 rounded-full bg-[#2F6BFF] hover:bg-[#2558DB] active:scale-[0.98] text-white text-xs sm:text-sm font-semibold shadow-[0_4px_18px_rgba(47,107,255,0.45)] transition disabled:opacity-60 cursor-pointer shrink-0"
+                className="px-5 sm:px-6 py-2 sm:py-2.5 rounded-full bg-[#2F6BFF] hover:bg-[#3B76FF] active:scale-[0.97] text-white text-xs sm:text-sm font-semibold shadow-[0_6px_22px_rgba(47,107,255,0.45)] transition-all duration-200 disabled:opacity-60 cursor-pointer shrink-0"
               >
                 {loading ? "Searching..." : "Search"}
               </button>
@@ -326,8 +332,8 @@ export default function HeroSection({
             )}
           </div>
 
-          {/* Horizontally Scrollable Multi-Select Genre Filter Bar (aligned with 490px search bar) */}
-          <div className="mt-4 w-full max-w-[490px]">
+          {/* Horizontally Scrollable Multi-Select Genre Filter Bar (aligned with search bar) */}
+          <div className="mt-4 w-full max-w-[600px]">
             <div
               role="group"
               aria-label="Filter movies by genre"
@@ -337,17 +343,17 @@ export default function HeroSection({
                 WebkitMaskImage:
                   "linear-gradient(to right, black 0%, black calc(100% - 64px), transparent 100%)",
               }}
-              className="flex items-center gap-2.5 overflow-x-auto no-scrollbar py-1 pr-10 scroll-smooth"
+              className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1 pr-10 scroll-smooth"
             >
               {/* "All" reset chip */}
               <button
                 type="button"
                 aria-pressed={activeGenres.length === 0}
                 onClick={onClearGenres}
-                className={`shrink-0 px-4.5 py-2 rounded-full text-[13px] font-medium inline-flex items-center transition cursor-pointer ${
+                className={`shrink-0 px-[18px] py-2 rounded-full text-[13px] font-medium inline-flex items-center transition-all duration-200 cursor-pointer ${
                   activeGenres.length === 0
-                    ? "bg-[#2F6BFF] border border-[#5B8EFF] text-white shadow-[0_0_20px_rgba(47,107,255,0.45)] font-semibold"
-                    : "bg-white/[0.06] border border-white/[0.12] text-slate-200 hover:bg-white/[0.14] hover:text-white"
+                    ? "bg-[#2F6BFF] border border-[#5B8EFF]/70 text-white shadow-[0_4px_18px_rgba(47,107,255,0.45)] font-semibold"
+                    : "bg-white/[0.04] backdrop-blur-md border border-white/[0.09] text-slate-300 hover:bg-white/[0.1] hover:text-white"
                 }`}
               >
                 All
@@ -361,10 +367,10 @@ export default function HeroSection({
                     type="button"
                     aria-pressed={isSelected}
                     onClick={() => onToggleGenre(genre)}
-                    className={`shrink-0 px-4.5 py-2 rounded-full text-[13px] font-medium inline-flex items-center transition cursor-pointer ${
+                    className={`shrink-0 px-[18px] py-2 rounded-full text-[13px] font-medium inline-flex items-center transition-all duration-200 cursor-pointer ${
                       isSelected
-                        ? "bg-[#2F6BFF] border border-[#5B8EFF] text-white shadow-[0_0_20px_rgba(47,107,255,0.45)] font-semibold"
-                        : "bg-white/[0.06] border border-white/[0.12] text-slate-200 hover:bg-white/[0.14] hover:text-white"
+                        ? "bg-[#2F6BFF] border border-[#5B8EFF]/70 text-white shadow-[0_4px_18px_rgba(47,107,255,0.45)] font-semibold"
+                        : "bg-white/[0.04] backdrop-blur-md border border-white/[0.09] text-slate-300 hover:bg-white/[0.1] hover:text-white"
                     }`}
                   >
                     {genre}
@@ -409,7 +415,7 @@ export default function HeroSection({
             className="absolute right-[38%] top-[12%] w-[260px] h-[260px] sm:w-[330px] sm:h-[330px] rounded-full bg-[#2563EB]/60 blur-[100px]"
           />
 
-          <div className="relative z-10 w-[240px] sm:w-[320px] md:w-[380px] lg:w-[504px] xl:w-[540px] pointer-events-none">
+          <div className="relative z-10 w-[240px] sm:w-[320px] md:w-[380px] lg:w-[520px] xl:w-[560px] pointer-events-none">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={HERO_IMAGE_SRC}
@@ -430,7 +436,7 @@ export default function HeroSection({
             aria-hidden="true"
             className="hidden lg:flex flex-col items-start absolute right-16 xl:right-24 top-[26%] z-20 pointer-events-none select-none"
           >
-            <p className="text-[11px] xl:text-xs font-normal uppercase tracking-[0.28em] leading-[2] text-[#9BB8E8]/80">
+            <p className="text-xs xl:text-[13px] font-normal uppercase tracking-[0.28em] leading-[2] text-[#9BB8E8]/80">
               GREAT
               <br />
               STORIES

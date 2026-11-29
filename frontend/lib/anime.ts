@@ -176,7 +176,8 @@ async function queryAniList<T>(
 
 export async function fetchPopularAnime(
   limit = 25,
-  filter: "bypopularity" | "airing" | "favorite" = "bypopularity"
+  filter: "bypopularity" | "airing" | "favorite" = "bypopularity",
+  genre?: string
 ): Promise<AnimeShow[]> {
   const perPage = Math.min(Math.max(limit, 1), 25);
 
@@ -188,11 +189,12 @@ export async function fetchPopularAnime(
         : ["POPULARITY_DESC"];
 
   const statusFilter = filter === "airing" ? "RELEASING" : undefined;
+  const genreFilter = genre?.trim() || undefined;
 
   const query = `
-    query ($perPage: Int, $sort: [MediaSort], $status: MediaStatus) {
+    query ($perPage: Int, $sort: [MediaSort], $status: MediaStatus, $genre: String) {
       Page(page: 1, perPage: $perPage) {
-        media(type: ANIME, isAdult: false, sort: $sort, status: $status) {
+        media(type: ANIME, isAdult: false, sort: $sort, status: $status, genre: $genre) {
           ${MEDIA_CARD_FIELDS}
         }
       }
@@ -205,6 +207,7 @@ export async function fetchPopularAnime(
       perPage,
       sort,
       status: statusFilter,
+      genre: genreFilter,
     }
   );
 

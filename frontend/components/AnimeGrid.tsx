@@ -11,6 +11,7 @@ interface AnimeGridProps {
   loading: boolean;
   error: string | null;
   searchQuery: string;
+  activeGenre?: string;
   activeFilter: AnimeFilter;
   onSelectFilter: (filter: AnimeFilter) => void;
   onSearchAnime: (query: string) => void;
@@ -29,6 +30,7 @@ export default function AnimeGrid({
   loading,
   error,
   searchQuery,
+  activeGenre,
   activeFilter,
   onSelectFilter,
   onSearchAnime,
@@ -43,14 +45,16 @@ export default function AnimeGrid({
   };
 
   return (
-    <section className="w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-16">
+    <section className="w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20 pt-2 pb-16">
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4 mb-5">
         <div>
           <h2 className="text-2xl sm:text-[28px] font-bold tracking-tight text-white leading-tight">
             {searchQuery
               ? `Anime matching "${searchQuery}"`
-              : "Popular Anime"}
+              : activeGenre
+                ? `${activeGenre} Anime`
+                : "Popular Anime"}
           </h2>
           <p className="text-xs sm:text-sm text-slate-400 mt-1.5">
             {loading
@@ -154,7 +158,7 @@ export default function AnimeGrid({
       )}
 
       {loading ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-x-4 sm:gap-x-5 gap-y-8">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-x-4 sm:gap-x-5 gap-y-8">
           {Array.from({ length: 10 }).map((_, i) => (
             <div key={i}>
               <div className="relative aspect-[2/3] w-full rounded-md overflow-hidden arvl-shimmer border border-white/[0.08]">
@@ -176,7 +180,7 @@ export default function AnimeGrid({
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-x-4 sm:gap-x-5 gap-y-8">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-x-4 sm:gap-x-5 gap-y-8">
           {shows.map((show) => (
             <article
               key={show.id}

@@ -78,33 +78,33 @@ export default function TopTenRow({
     activeCategory === "movies" ? movies.length > 0 : series.length > 0;
 
   return (
-    <section className="w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-10 sm:pb-12">
+    <section className="w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20 pt-6 sm:pt-8 pb-12 sm:pb-14">
       <div className="flex flex-wrap items-end justify-between gap-4 mb-4">
         <div>
-          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
+          <h2 className="text-[22px] sm:text-[26px] font-bold tracking-tight text-white">
             Top 10 today
           </h2>
-          <p className="text-xs sm:text-[13px] text-slate-200 mt-1">
+          <p className="text-[13px] sm:text-sm text-slate-400 mt-1">
             The most watched on ArvlFlix right now.
           </p>
         </div>
 
         {/* Movies / Series segmented pill + Carousel arrow buttons */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
           <div
             role="tablist"
             aria-label="Top 10 category"
-            className="inline-flex items-center rounded-full bg-white/[0.05] border border-white/[0.1] p-1"
+            className="inline-flex items-center rounded-full bg-white/[0.04] backdrop-blur-md border border-white/[0.09] p-1"
           >
             <button
               type="button"
               role="tab"
               aria-selected={activeCategory === "movies"}
               onClick={() => handleSwitchCategory("movies")}
-              className={`px-4 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer ${
+              className={`px-4 py-2 rounded-full text-[13px] font-semibold transition-all duration-200 cursor-pointer ${
                 activeCategory === "movies"
-                  ? "bg-[#2F6BFF] text-white shadow-[0_0_16px_rgba(47,107,255,0.45)]"
-                  : "text-slate-300 hover:text-white"
+                  ? "bg-[#2F6BFF] text-white shadow-[0_4px_16px_rgba(47,107,255,0.45)]"
+                  : "text-slate-400 hover:text-white"
               }`}
             >
               Movies
@@ -114,25 +114,25 @@ export default function TopTenRow({
               role="tab"
               aria-selected={activeCategory === "series"}
               onClick={() => handleSwitchCategory("series")}
-              className={`px-4 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer ${
+              className={`px-4 py-2 rounded-full text-[13px] font-semibold transition-all duration-200 cursor-pointer ${
                 activeCategory === "series"
-                  ? "bg-[#2F6BFF] text-white shadow-[0_0_16px_rgba(47,107,255,0.45)]"
-                  : "text-slate-300 hover:text-white"
+                  ? "bg-[#2F6BFF] text-white shadow-[0_4px_16px_rgba(47,107,255,0.45)]"
+                  : "text-slate-400 hover:text-white"
               }`}
             >
               Series
             </button>
           </div>
 
-          <div className="hidden sm:flex items-center gap-2">
+          <div className="hidden sm:flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => scrollByAmount("left")}
               aria-label="Scroll Top 10 left"
-              className="h-9 w-9 rounded-full bg-white/[0.06] border border-white/[0.1] flex items-center justify-center text-slate-300 hover:bg-white/[0.14] hover:text-white transition cursor-pointer"
+              className="h-10 w-10 rounded-full bg-white/[0.04] backdrop-blur-md border border-white/[0.09] flex items-center justify-center text-slate-300 hover:bg-white/[0.12] hover:text-white active:scale-95 transition-all duration-200 cursor-pointer"
             >
               <svg
-                className="h-4 w-4"
+                className="h-[18px] w-[18px]"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -147,10 +147,10 @@ export default function TopTenRow({
               type="button"
               onClick={() => scrollByAmount("right")}
               aria-label="Scroll Top 10 right"
-              className="h-9 w-9 rounded-full bg-white/[0.06] border border-white/[0.1] flex items-center justify-center text-slate-300 hover:bg-white/[0.14] hover:text-white transition cursor-pointer"
+              className="h-10 w-10 rounded-full bg-white/[0.04] backdrop-blur-md border border-white/[0.09] flex items-center justify-center text-slate-300 hover:bg-white/[0.12] hover:text-white active:scale-95 transition-all duration-200 cursor-pointer"
             >
               <svg
-                className="h-4 w-4"
+                className="h-[18px] w-[18px]"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -166,20 +166,20 @@ export default function TopTenRow({
       </div>
 
       {isLoading ? (
-        <div className="flex items-end gap-2 sm:gap-2.5 overflow-hidden pl-1 py-1">
+        <div className="flex items-end gap-2 sm:gap-2.5 overflow-hidden pl-1 py-2">
           {Array.from({ length: 6 }).map((_, i) => (
             <div key={i} className="shrink-0 flex items-end">
               <span
                 aria-hidden="true"
-                className="relative z-0 shrink-0 -mr-2.5 sm:-mr-3 -mb-[2px] font-black leading-[0.8] text-[104px] sm:text-[120px] opacity-30"
+                className="relative z-0 shrink-0 -mr-3 sm:-mr-4 -mb-[2px] font-black leading-[0.8] text-[110px] sm:text-[130px] lg:text-[142px] opacity-30"
                 style={{
                   color: "transparent",
-                  WebkitTextStroke: "2.2px #2F6BFF",
+                  WebkitTextStroke: "2.4px #2F6BFF",
                 }}
               >
                 {i + 1}
               </span>
-              <div className="relative z-10 w-[148px] sm:w-[166px] aspect-[2/3] rounded-md overflow-hidden arvl-shimmer border border-white/[0.08]">
+              <div className="relative z-10 w-[164px] sm:w-[186px] md:w-[196px] lg:w-[204px] xl:w-[212px] aspect-[2/3] rounded-md overflow-hidden arvl-shimmer border border-white/[0.08]">
                 <div className="absolute top-2.5 left-2.5 h-4 w-12 rounded-full bg-white/[0.08]" />
                 <div className="absolute inset-x-2.5 bottom-3 space-y-1.5">
                   <div className="h-3.5 w-4/5 rounded bg-white/[0.1]" />
@@ -225,7 +225,9 @@ export default function TopTenRow({
           {activeCategory === "movies"
             ? movies.slice(0, 10).map((movie, idx) => {
                 const rank = idx + 1;
-                const torrent = pickBestTorrent(movie.torrents);
+                const canPlay = Boolean(
+                  movie.imdb_code || pickBestTorrent(movie.torrents)
+                );
                 const saved = isInMyList(movie.id);
                 const isLoadingThis =
                   streamLoading && playingMovieId === movie.id;
@@ -233,27 +235,27 @@ export default function TopTenRow({
                 return (
                   <div
                     key={movie.id}
-                    onClick={() => torrent && !streamLoading && onPlayMovie(movie)}
+                    onClick={() => canPlay && !streamLoading && onPlayMovie(movie)}
                     className="group relative shrink-0 snap-start flex items-end cursor-pointer select-none"
                   >
                     {/* Outlined royal-blue rank number positioned to the left with slight poster overlap */}
                     <span
                       aria-hidden="true"
-                      className={`pointer-events-none relative z-0 shrink-0 -mr-2.5 sm:-mr-3 -mb-[2px] font-black leading-[0.8] origin-bottom transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-1.5 group-hover:scale-105 ${
+                      className={`pointer-events-none relative z-0 shrink-0 -mr-3 sm:-mr-4 -mb-[2px] font-black leading-[0.8] origin-bottom transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-1.5 group-hover:scale-105 ${
                         rank === 10
-                          ? "text-[84px] sm:text-[98px] tracking-[-0.08em]"
-                          : "text-[104px] sm:text-[120px] tracking-[-0.04em]"
+                          ? "text-[92px] sm:text-[108px] lg:text-[118px] tracking-[-0.08em]"
+                          : "text-[110px] sm:text-[130px] lg:text-[142px] tracking-[-0.04em]"
                       }`}
                       style={{
                         color: "transparent",
-                        WebkitTextStroke: "2.2px #2F6BFF",
+                        WebkitTextStroke: "2.4px #2F6BFF",
                       }}
                     >
                       {rank}
                     </span>
 
                     {/* Compact Poster Card */}
-                    <article className="relative z-10 w-[136px] sm:w-[156px] md:w-[166px] aspect-[2/3] rounded-md overflow-hidden bg-[#101424] border border-white/[0.08] will-change-transform transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-2 group-hover:scale-[1.04] group-hover:z-20 shadow-[0_14px_34px_rgba(0,0,0,0.5)] group-hover:shadow-[0_24px_50px_rgba(0,0,0,0.85)]">
+                    <article className="relative z-10 w-[164px] sm:w-[186px] md:w-[196px] lg:w-[204px] xl:w-[212px] aspect-[2/3] rounded-md overflow-hidden bg-[#101424] border border-white/[0.08] will-change-transform transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-2 group-hover:scale-[1.04] group-hover:z-20 shadow-[0_14px_34px_rgba(0,0,0,0.5)] group-hover:shadow-[0_24px_50px_rgba(0,0,0,0.85)]">
                       <PosterImage
                         src={movie.large_cover_image || movie.medium_cover_image || ""}
                         alt={movie.title_english}
@@ -315,10 +317,10 @@ export default function TopTenRow({
 
                       {/* Default bottom title (2-line max with ellipsis) */}
                       <div className="absolute inset-x-0 bottom-0 p-2.5 transition-all duration-200 ease-out group-hover:opacity-0 group-hover:-translate-y-1">
-                        <h3 className="text-[13px] font-bold text-white leading-snug line-clamp-2 drop-shadow">
+                        <h3 className="text-sm font-bold text-white leading-snug line-clamp-2 drop-shadow">
                           {movie.title_english}
                         </h3>
-                        <p className="text-[11px] text-slate-200 mt-0.5 line-clamp-1">
+                        <p className="text-xs text-slate-200 mt-0.5 line-clamp-1">
                           {movie.genres?.[0] || "Movie"} · {movie.year}
                         </p>
                       </div>
@@ -326,17 +328,17 @@ export default function TopTenRow({
                       {/* Modern hover overlay with staggered slide-up title, year, and Play button */}
                       <div className="absolute inset-0 z-10 flex flex-col justify-end p-3 bg-gradient-to-t from-[#050814] via-[#050814]/70 to-transparent opacity-0 transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:opacity-100">
                         <div className="flex items-baseline justify-between gap-2 translate-y-3 opacity-0 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-y-0 group-hover:opacity-100">
-                          <h3 className="text-[13px] font-bold text-white leading-snug drop-shadow min-w-0">
+                          <h3 className="text-sm font-bold text-white leading-snug drop-shadow min-w-0">
                             {movie.title_english}
                           </h3>
                           {movie.year > 0 && (
-                            <span className="shrink-0 text-[11px] font-medium text-slate-300 tabular-nums">
+                            <span className="shrink-0 text-xs font-medium text-slate-300 tabular-nums">
                               {movie.year}
                             </span>
                           )}
                         </div>
 
-                        {torrent && (
+                        {canPlay && (
                           <button
                             type="button"
                             onClick={(e) => {
@@ -378,21 +380,21 @@ export default function TopTenRow({
                     {/* Outlined royal-blue rank number positioned to the left with slight poster overlap */}
                     <span
                       aria-hidden="true"
-                      className={`pointer-events-none relative z-0 shrink-0 -mr-2.5 sm:-mr-3 -mb-[2px] font-black leading-[0.8] origin-bottom transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-1.5 group-hover:scale-105 ${
+                      className={`pointer-events-none relative z-0 shrink-0 -mr-3 sm:-mr-4 -mb-[2px] font-black leading-[0.8] origin-bottom transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-1.5 group-hover:scale-105 ${
                         rank === 10
-                          ? "text-[84px] sm:text-[98px] tracking-[-0.08em]"
-                          : "text-[104px] sm:text-[120px] tracking-[-0.04em]"
+                          ? "text-[92px] sm:text-[108px] lg:text-[118px] tracking-[-0.08em]"
+                          : "text-[110px] sm:text-[130px] lg:text-[142px] tracking-[-0.04em]"
                       }`}
                       style={{
                         color: "transparent",
-                        WebkitTextStroke: "2.2px #2F6BFF",
+                        WebkitTextStroke: "2.4px #2F6BFF",
                       }}
                     >
                       {rank}
                     </span>
 
                     {/* Compact Poster Card */}
-                    <article className="relative z-10 w-[136px] sm:w-[156px] md:w-[166px] aspect-[2/3] rounded-md overflow-hidden bg-[#101424] border border-white/[0.08] will-change-transform transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-2 group-hover:scale-[1.04] group-hover:z-20 shadow-[0_14px_34px_rgba(0,0,0,0.5)] group-hover:shadow-[0_24px_50px_rgba(0,0,0,0.85)]">
+                    <article className="relative z-10 w-[164px] sm:w-[186px] md:w-[196px] lg:w-[204px] xl:w-[212px] aspect-[2/3] rounded-md overflow-hidden bg-[#101424] border border-white/[0.08] will-change-transform transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-2 group-hover:scale-[1.04] group-hover:z-20 shadow-[0_14px_34px_rgba(0,0,0,0.5)] group-hover:shadow-[0_24px_50px_rgba(0,0,0,0.85)]">
                       {show.poster ? (
                         <PosterImage
                           src={show.poster}
@@ -428,10 +430,10 @@ export default function TopTenRow({
 
                       {/* Default bottom title (2-line max with ellipsis) */}
                       <div className="absolute inset-x-0 bottom-0 p-2.5 transition-all duration-200 ease-out group-hover:opacity-0 group-hover:-translate-y-1">
-                        <h3 className="text-[13px] font-bold text-white leading-snug line-clamp-2 drop-shadow">
+                        <h3 className="text-sm font-bold text-white leading-snug line-clamp-2 drop-shadow">
                           {show.name}
                         </h3>
-                        <p className="text-[11px] text-slate-200 mt-0.5 line-clamp-1">
+                        <p className="text-xs text-slate-200 mt-0.5 line-clamp-1">
                           {show.genres?.[0] || "Series"}
                           {show.year ? ` · ${show.year}` : ""}
                         </p>
@@ -440,11 +442,11 @@ export default function TopTenRow({
                       {/* Modern hover overlay with staggered slide-up title, year, and Play button */}
                       <div className="absolute inset-0 z-10 flex flex-col justify-end p-3 bg-gradient-to-t from-[#050814] via-[#050814]/70 to-transparent opacity-0 transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:opacity-100">
                         <div className="flex items-baseline justify-between gap-2 translate-y-3 opacity-0 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-y-0 group-hover:opacity-100">
-                          <h3 className="text-[13px] font-bold text-white leading-snug drop-shadow min-w-0">
+                          <h3 className="text-sm font-bold text-white leading-snug drop-shadow min-w-0">
                             {show.name}
                           </h3>
                           {show.year > 0 && (
-                            <span className="shrink-0 text-[11px] font-medium text-slate-300 tabular-nums">
+                            <span className="shrink-0 text-xs font-medium text-slate-300 tabular-nums">
                               {show.year}
                             </span>
                           )}

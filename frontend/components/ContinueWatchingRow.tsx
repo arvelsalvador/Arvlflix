@@ -30,19 +30,19 @@ export default function ContinueWatchingRow({
   if (items.length === 0) return null;
 
   return (
-    <section className="w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-10 sm:pb-12">
-      <div className="flex items-end justify-between gap-4 mb-4">
+    <section className="w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20 pt-2 pb-12 sm:pb-14">
+      <div className="flex items-end justify-between gap-4 mb-5">
         <div>
           <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
             Continue Watching
           </h2>
-          <p className="text-xs sm:text-[13px] text-slate-200 mt-1">
+          <p className="text-xs sm:text-[13px] text-slate-400 mt-1">
             Pick up right where you left off.
           </p>
         </div>
       </div>
 
-      <div className="flex items-stretch gap-4 overflow-x-auto snap-x snap-mandatory pb-2 scroll-smooth no-scrollbar">
+      <div className="flex items-stretch gap-4 overflow-x-auto snap-x snap-mandatory pt-2 pb-4 scroll-smooth no-scrollbar">
         {items.map((item) => {
           const thumb = item.backdrop || item.poster;
           const timeLeft = formatTimeLeft(item.currentTime, item.duration);

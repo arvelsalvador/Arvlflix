@@ -256,20 +256,14 @@ export default function Home() {
     const timer = window.setTimeout(() => {
       if (genreParam) {
         void loadGenresMovies([genreParam]);
-      } else if (
-        tabParam === "movies" ||
-        tabParam === "series" ||
-        tabParam === "anime" ||
-        tabParam === "mylist"
-      ) {
-        setActiveTab(tabParam);
-        if (tabParam === "movies") {
-          void loadPopularMovies();
-        } else if (tabParam === "series") {
-          void loadSeriesCatalog();
-        } else if (tabParam === "anime") {
-          void loadAnimeCatalog();
-        }
+      } else if (tabParam === "movies") {
+        router.replace("/movies");
+      } else if (tabParam === "series") {
+        router.replace("/series");
+      } else if (tabParam === "anime") {
+        router.replace("/anime");
+      } else if (tabParam === "mylist") {
+        setActiveTab("mylist");
       }
 
       if (focusSearch === "1") {
@@ -278,21 +272,26 @@ export default function Home() {
     }, 0);
 
     return () => window.clearTimeout(timer);
-  }, [loadGenresMovies, loadPopularMovies, loadSeriesCatalog, loadAnimeCatalog]);
+  }, [loadGenresMovies, router]);
 
   const handleSelectTab = async (tab: NavTab) => {
+    if (tab === "movies") {
+      router.push("/movies");
+      return;
+    }
+    if (tab === "series") {
+      router.push("/series");
+      return;
+    }
+    if (tab === "anime") {
+      router.push("/anime");
+      return;
+    }
+
     setActiveTab(tab);
     setSubmittedQuery(null);
     setActiveGenres([]);
     setBrowseError(null);
-
-    if (tab === "movies") {
-      await loadPopularMovies();
-    } else if (tab === "series") {
-      await loadSeriesCatalog(seriesSearchQuery);
-    } else if (tab === "anime") {
-      await loadAnimeCatalog(animeSearchQuery, animeFilter);
-    }
   };
 
   const handleSearch = async (e: FormEvent) => {
@@ -515,7 +514,7 @@ export default function Home() {
           /* Default Home Discovery View: Top 10 + Trending Bento + New Releases */
           <>
             {homeError && (
-              <div className="w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pb-6">
+              <div className="w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20 pb-6">
                 <div className="rounded-2xl bg-red-500/10 border border-red-500/25 px-5 py-4 text-sm text-red-300">
                   {homeError}
                 </div>
@@ -562,6 +561,62 @@ export default function Home() {
           </>
         )}
       </main>
+
+      {/* Minimal Modern Footer */}
+      <footer className="relative z-20 border-t border-white/[0.06] mt-4">
+        <div className="w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20 py-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <span className="font-[family-name:var(--font-poppins)] text-base font-bold tracking-tight">
+              <span className="text-white">Arvl</span>
+              <span className="bg-gradient-to-r from-[#4F8BFF] to-[#7BA6FF] bg-clip-text text-transparent">
+                Flix
+              </span>
+            </span>
+            <span className="text-white/15">·</span>
+            <span className="text-xs text-slate-400">
+              by Marc Arvel L. Salvador
+            </span>
+          </div>
+
+          <div className="flex items-center gap-5 text-xs text-slate-400">
+            <button
+              type="button"
+              onClick={() => handleSelectTab("home")}
+              className="hover:text-white transition-colors cursor-pointer"
+            >
+              Home
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSelectTab("movies")}
+              className="hover:text-white transition-colors cursor-pointer"
+            >
+              Movies
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSelectTab("series")}
+              className="hover:text-white transition-colors cursor-pointer"
+            >
+              Series
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSelectTab("anime")}
+              className="hover:text-white transition-colors cursor-pointer"
+            >
+              Anime
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSelectTab("mylist")}
+              className="hover:text-white transition-colors cursor-pointer"
+            >
+              My List
+            </button>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }

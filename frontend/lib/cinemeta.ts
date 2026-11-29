@@ -80,7 +80,7 @@ function upgradePosterUrl(url?: string, imdbId?: string): {
   large: string;
   medium: string;
 } {
-  if (url && url.includes("images.metahub.space/poster/small/")) {
+  if (url && url.includes("/poster/small/")) {
     return {
       large: url.replace("/poster/small/", "/poster/medium/"),
       medium: url,
@@ -272,4 +272,71 @@ export async function fetchCinemetaMovieDetails(
   } catch {
     return null;
   }
+}
+
+async function fetchCinemetaCatalogPath(
+  catalogPath: string,
+  limit: number
+): Promise<Movie[]> {
+  try {
+    const res = await fetch(`${CINEMETA_BASE}${catalogPath}`, {
+      headers: { "User-Agent": "ArvlFlix/1.0" },
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      next: { revalidate: 300 },
+    });
+
+    if (!res.ok) return [];
+    const data = (await res.json()) as { metas?: CinemetaRawMeta[] };
+    const metas = Array.isArray(data?.metas) ? data.metas : [];
+
+    return metas
+      .filter((m) => !m.type || m.type === "movie")
+      .map(normalizeCinemetaMeta)
+      .filter((m): m is Movie => Boolean(m))
+      .slice(0, limit);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Fetch current popular / trending movies from Cinemeta (IMDb-backed).
+ */
+export async function fetchCinemetaTopMovies(limit = 50): Promise<Movie[]> {
+  return fetchCinemetaCatalogPath("/catalog/movie/top.json", limit);
+}
+
+/**
+ * Fetch top-rated movies from Cinemeta (IMDb-backed).
+ */
+export async function fetchCinemetaTopRatedMovies(limit = 30): Promise<Movie[]> {
+  return fetchCinemetaCatalogPath("/catalog/movie/imdbRating.json", limit);
+}
+
+/**
+ * Fetch movies released in a specific year from Cinemeta.
+ */
+export async function fetchCinemetaMoviesByYear(
+  year: number,
+  limit = 50
+): Promise<Movie[]> {
+  return fetchCinemetaCatalogPath(
+    `/catalog/movie/year/genre=${encodeURIComponent(String(year))}.json`,
+    limit
+  );
+}
+
+/**
+ * Fetch popular movies for a specific genre from Cinemeta.
+ */
+export async function fetchCinemetaMoviesByGenre(
+  genre: string,
+  limit = 30
+): Promise<Movie[]> {
+  const trimmed = genre.trim();
+  if (!trimmed) return [];
+  return fetchCinemetaCatalogPath(
+    `/catalog/movie/top/genre=${encodeURIComponent(trimmed)}.json`,
+    limit
+  );
 }

@@ -9,6 +9,7 @@ interface SeriesGridProps {
   loading: boolean;
   error: string | null;
   searchQuery: string;
+  activeGenre?: string;
   onSearchSeries: (query: string) => void;
   onOpenSeries: (show: SeriesShow) => void;
   onBackHome: () => void;
@@ -19,6 +20,7 @@ export default function SeriesGrid({
   loading,
   error,
   searchQuery,
+  activeGenre,
   onSearchSeries,
   onOpenSeries,
   onBackHome,
@@ -31,13 +33,15 @@ export default function SeriesGrid({
   };
 
   return (
-    <section className="w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-16">
+    <section className="w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20 pt-2 pb-16">
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div>
           <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
             {searchQuery
               ? `TV Series matching "${searchQuery}"`
-              : "Popular TV Series"}
+              : activeGenre
+                ? `${activeGenre} Series`
+                : "Popular TV Series"}
           </h2>
           <p className="text-xs sm:text-sm text-slate-400 mt-1">
             {loading
@@ -92,7 +96,7 @@ export default function SeriesGrid({
       )}
 
       {loading ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-5">
           {Array.from({ length: 10 }).map((_, i) => (
             <div
               key={i}
@@ -117,7 +121,7 @@ export default function SeriesGrid({
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-5">
           {shows.map((show) => (
             <article
               key={show.id}

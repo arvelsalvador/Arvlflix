@@ -249,6 +249,8 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
 
   const handleSelectNavTab = (tab: NavTab) => {
     if (tab === "home") router.push("/");
+    else if (tab === "movies" || tab === "series" || tab === "anime")
+      router.push(`/${tab}`);
     else router.push(`/?tab=${tab}`);
   };
 

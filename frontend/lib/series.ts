@@ -116,22 +116,43 @@ function normalizeShow(raw: TvMazeRawShow): SeriesShow {
   };
 }
 
-export async function fetchPopularSeries(limit = 24): Promise<SeriesShow[]> {
-  const res = await fetch(`${TVMAZE_BASE}/shows?page=0`, {
-    headers: { "User-Agent": "ArvlFlix/1.0" },
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    next: { revalidate: 3600 },
-  });
+function matchesSeriesGenre(showGenres: string[] | undefined, target: string): boolean {
+  if (!Array.isArray(showGenres) || showGenres.length === 0) return false;
+  const normalizedTarget = target.trim().toLowerCase();
+  const aliases =
+    normalizedTarget === "sci-fi" || normalizedTarget === "science-fiction"
+      ? ["sci-fi", "science-fiction"]
+      : [normalizedTarget];
+  return showGenres.some((g) => aliases.includes(g.toLowerCase()));
+}
 
-  if (!res.ok) {
-    throw new Error(`TVMaze returned HTTP ${res.status}.`);
+export async function fetchPopularSeries(
+  limit = 24,
+  genre?: string
+): Promise<SeriesShow[]> {
+  const pages = genre ? [0, 1, 2] : [0];
+  const responses = await Promise.all(
+    pages.map(async (page) => {
+      const res = await fetch(`${TVMAZE_BASE}/shows?page=${page}`, {
+        headers: { "User-Agent": "ArvlFlix/1.0" },
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        next: { revalidate: 3600 },
+      });
+      if (!res.ok) return [] as TvMazeRawShow[];
+      const data = (await res.json()) as TvMazeRawShow[];
+      return Array.isArray(data) ? data : [];
+    })
+  );
+
+  const rawShows = responses.flat();
+  if (rawShows.length === 0) {
+    throw new Error("TVMaze returned no series.");
   }
 
-  const rawShows = (await res.json()) as TvMazeRawShow[];
-  if (!Array.isArray(rawShows)) return [];
-
+  const trimmedGenre = genre?.trim();
   return rawShows
     .filter((s) => s.image?.original || s.image?.medium)
+    .filter((s) => !trimmedGenre || matchesSeriesGenre(s.genres, trimmedGenre))
     .sort((a, b) => (b.rating?.average ?? 0) - (a.rating?.average ?? 0))
     .slice(0, limit)
     .map(normalizeShow);

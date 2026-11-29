@@ -15,6 +15,7 @@ interface MovieGridProps {
   playingMovieId: number | null;
   streamLoading: boolean;
   showBackHome?: boolean;
+  catalogLayout?: boolean;
   isInMyList: (movieId: number) => boolean;
   onPlay: (movie: Movie) => void;
   onToggleMyList: (movie: Movie) => void;
@@ -62,6 +63,7 @@ export default function MovieGrid({
   playingMovieId,
   streamLoading,
   showBackHome = false,
+  catalogLayout = false,
   isInMyList,
   onPlay,
   onToggleMyList,
@@ -92,9 +94,9 @@ export default function MovieGrid({
   }, [movies, filter]);
 
   return (
-    <section className="w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-16">
+    <section className={`w-full max-w-[1540px] mx-auto px-5 sm:px-8 ${catalogLayout ? "lg:px-12 xl:px-12 pt-0" : "lg:px-14 xl:px-20 pt-2"} pb-16`}>
       {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-4 mb-5">
+      {!catalogLayout && <div className="flex flex-wrap items-start justify-between gap-4 mb-5">
         <div>
           <h2 className="text-2xl sm:text-[28px] font-bold tracking-tight text-white leading-tight">
             {title}
@@ -127,16 +129,19 @@ export default function MovieGrid({
             Back to Home
           </button>
         )}
-      </div>
+      </div>}
 
       {/* Filter chips */}
       {!loading && movies.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-7">
+        <div className={`flex flex-wrap items-center justify-between gap-3 ${catalogLayout ? "h-[64px] mb-2 border-t border-b border-white/[0.07]" : "mb-7"}`}>
           <div
             role="tablist"
             aria-label="Filter movies"
             className="flex flex-wrap items-center gap-2"
           >
+            {catalogLayout && (
+              <span className="mr-1 text-sm text-slate-500">Sort by:</span>
+            )}
             {FILTERS.map((f) => {
               const active = filter === f.id;
               return (
@@ -146,7 +151,7 @@ export default function MovieGrid({
                   role="tab"
                   aria-selected={active}
                   onClick={() => setFilter(f.id)}
-                  className={`px-3.5 py-1.5 rounded-full text-xs transition cursor-pointer ${
+                  className={`${catalogLayout ? "px-4 py-2 text-sm" : "px-3.5 py-1.5 text-xs"} rounded-full transition cursor-pointer ${
                     active
                       ? "bg-white text-[#0B0E17] font-semibold shadow-[0_4px_14px_rgba(255,255,255,0.16)]"
                       : "bg-[#151A2C] border border-white/[0.06] text-slate-400 font-medium hover:text-white hover:bg-[#1C2238] hover:border-white/15"
@@ -158,7 +163,7 @@ export default function MovieGrid({
             })}
           </div>
 
-          <span className="text-xs text-slate-500 tabular-nums">
+          <span className={`${catalogLayout ? "text-sm" : "text-xs"} text-slate-500 tabular-nums`}>
             {filter === "all"
               ? `${movies.length} title${movies.length === 1 ? "" : "s"}`
               : `${visibleMovies.length} of ${movies.length} titles`}
@@ -173,7 +178,7 @@ export default function MovieGrid({
       )}
 
       {loading ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-x-4 sm:gap-x-5 gap-y-8">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-x-4 sm:gap-x-5 gap-y-8">
           {Array.from({ length: 10 }).map((_, i) => (
             <div key={i}>
               <div className="relative aspect-[2/3] w-full rounded-md overflow-hidden arvl-shimmer border border-white/[0.08]">
@@ -215,13 +220,14 @@ export default function MovieGrid({
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-x-4 sm:gap-x-5 gap-y-8">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-x-4 sm:gap-x-5 gap-y-8">
           {visibleMovies.map((movie) => (
             <MovieCard
               key={movie.id}
               movie={movie}
               saved={isInMyList(movie.id)}
               isLoading={streamLoading && playingMovieId === movie.id}
+              catalogLayout={catalogLayout}
               onPlay={onPlay}
               onToggleMyList={onToggleMyList}
             />
@@ -236,6 +242,7 @@ interface MovieCardProps {
   movie: Movie;
   saved: boolean;
   isLoading: boolean;
+  catalogLayout: boolean;
   onPlay: (movie: Movie) => void;
   onToggleMyList: (movie: Movie) => void;
 }
@@ -244,6 +251,7 @@ function MovieCard({
   movie,
   saved,
   isLoading,
+  catalogLayout,
   onPlay,
   onToggleMyList,
 }: MovieCardProps) {
@@ -260,6 +268,7 @@ function MovieCard({
   const showImage = Boolean(activeCover);
 
   const torrent = pickBestTorrent(movie.torrents);
+  const canPlay = Boolean(movie.imdb_code || torrent);
   const gradient = FALLBACK_GRADIENTS[movie.id % FALLBACK_GRADIENTS.length];
   const genre = movie.genres?.[0];
   const seeds = torrent?.seeds;
@@ -348,7 +357,7 @@ function MovieCard({
 
         {/* Watch Now CTA (slides in on hover / keyboard focus) */}
         <div className="absolute inset-x-2.5 bottom-3 z-10 opacity-0 translate-y-2 transition-all duration-200 group-hover:opacity-100 group-hover:translate-y-0 group-focus-within:opacity-100 group-focus-within:translate-y-0">
-          {torrent ? (
+          {canPlay ? (
             <button
               type="button"
               onClick={(e) => {
@@ -381,16 +390,16 @@ function MovieCard({
 
       {/* Metadata below poster */}
       <div className="mt-3 px-0.5 flex flex-col flex-1">
-        <h4 className="text-sm font-bold text-white leading-snug line-clamp-2 group-hover:text-[#7AA4FF] transition-colors">
+        <h4 className={`${catalogLayout ? "text-base" : "text-sm"} font-bold text-white leading-snug line-clamp-2 group-hover:text-[#7AA4FF] transition-colors`}>
           {movie.title_english}
         </h4>
 
         <div className="mt-auto pt-2">
-          <div className="flex items-center justify-between gap-2 text-xs">
+          <div className={`flex items-center justify-between gap-2 ${catalogLayout ? "text-sm" : "text-xs"}`}>
             <div className="flex items-center gap-2 min-w-0">
               <span className="text-slate-400 tabular-nums">{movie.year}</span>
               {genre && (
-                <span className="px-2 py-0.5 rounded-md bg-[#171D30] border border-white/[0.05] text-[11px] font-medium text-slate-300/90 truncate">
+                <span className={`px-2 py-0.5 rounded-md bg-[#171D30] border border-white/[0.05] ${catalogLayout ? "text-xs" : "text-[11px]"} font-medium text-slate-300/90 truncate`}>
                   {genre}
                 </span>
               )}
@@ -404,7 +413,7 @@ function MovieCard({
           </div>
 
           {torrent?.quality && (
-            <p className="mt-1.5 text-[11px] text-slate-500 tabular-nums line-clamp-1">
+            <p className={`mt-1.5 ${catalogLayout ? "text-xs" : "text-[11px]"} text-slate-500 tabular-nums line-clamp-1`}>
               {torrent.quality}
               {torrent.size ? ` – ${torrent.size}` : ""}
             </p>

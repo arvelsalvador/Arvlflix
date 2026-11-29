@@ -2,7 +2,6 @@
 
 import type { Movie } from "@/types/movie";
 import { pickBestTorrent } from "@/lib/torrent";
-import RatingBadge from "@/components/RatingBadge";
 import PosterImage from "@/components/PosterImage";
 
 interface NewReleasesRowProps {
@@ -15,39 +14,33 @@ interface NewReleasesRowProps {
   onToggleMyList: (movie: Movie) => void;
 }
 
-const ACCENT_TOPS = [
-  "from-[#2F6BFF] to-[#60A5FA]",
-  "from-[#A3E635] to-[#4ADE80]",
-  "from-[#06B6D4] to-[#38BDF8]",
-  "from-[#F97316] to-[#FBBF24]",
-  "from-[#A855F7] to-[#EC4899]",
-];
-
 export default function NewReleasesRow({
   movies,
   loading,
-  playingMovieId,
   streamLoading,
-  isInMyList,
   onPlay,
-  onToggleMyList,
 }: NewReleasesRowProps) {
   if (loading) {
     return (
-      <section className="w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-16">
-        <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white mb-5">
-          New releases
-        </h2>
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <div
-              key={i}
-              className="relative aspect-[2/3] rounded-md overflow-hidden arvl-shimmer border border-white/[0.08]"
-            >
-              <div className="absolute top-2.5 left-2.5 h-4 w-12 rounded-full bg-white/[0.08]" />
-              <div className="absolute inset-x-3 bottom-3 space-y-1.5">
-                <div className="h-3.5 w-4/5 rounded bg-white/[0.1]" />
-                <div className="h-2.5 w-1/2 rounded bg-white/[0.07]" />
+      <section className="w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20 pt-2 pb-16">
+        <div className="mb-5">
+          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
+            New releases
+          </h2>
+          <p className="text-xs sm:text-[13px] text-slate-400 mt-1">
+            Freshly added titles ready to stream in HD.
+          </p>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-x-5 gap-y-8">
+          {Array.from({ length: 18 }).map((_, i) => (
+            <div key={i} className="flex flex-col">
+              <div className="relative aspect-[2/3] w-full rounded-md overflow-hidden arvl-shimmer border border-white/[0.06]" />
+              <div className="mt-3 space-y-2">
+                <div className="h-3.5 w-4/5 rounded arvl-shimmer" />
+                <div className="flex items-center justify-between">
+                  <div className="h-3 w-10 rounded arvl-shimmer" />
+                  <div className="h-3 w-16 rounded arvl-shimmer" />
+                </div>
               </div>
             </div>
           ))}
@@ -59,34 +52,36 @@ export default function NewReleasesRow({
   if (movies.length === 0) return null;
 
   return (
-    <section className="w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-14 sm:pb-16">
-      <div className="flex items-center justify-between mb-4">
-        <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
-          New releases
-        </h2>
+    <section className="w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20 pt-2 pb-14 sm:pb-16">
+      <div className="flex items-end justify-between gap-4 mb-5">
+        <div>
+          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
+            New releases
+          </h2>
+          <p className="text-xs sm:text-[13px] text-slate-400 mt-1">
+            Freshly added titles ready to stream in HD.
+          </p>
+        </div>
       </div>
 
-      <div className="flex gap-3.5 overflow-x-auto snap-x snap-mandatory pb-2 no-scrollbar sm:grid sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 sm:gap-4 sm:overflow-visible sm:pb-0">
-        {movies.map((movie, idx) => {
-          const torrent = pickBestTorrent(movie.torrents);
-          const saved = isInMyList(movie.id);
-          const isLoadingThis = streamLoading && playingMovieId === movie.id;
-          const accent = ACCENT_TOPS[idx % ACCENT_TOPS.length];
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-x-5 gap-y-8">
+        {movies.map((movie) => {
+          const canPlay = Boolean(
+            movie.imdb_code || pickBestTorrent(movie.torrents)
+          );
 
           return (
             <article
               key={movie.id}
-              onClick={() => torrent && !streamLoading && onPlay(movie)}
-              className="group relative shrink-0 snap-start w-[150px] sm:w-auto rounded-md overflow-hidden bg-[#101424] border border-white/[0.08] will-change-transform transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-2 hover:scale-[1.03] cursor-pointer flex flex-col shadow-[0_12px_30px_rgba(0,0,0,0.38)] hover:shadow-[0_24px_48px_rgba(0,0,0,0.8)]"
+              onClick={() => canPlay && !streamLoading && onPlay(movie)}
+              className="group flex flex-col cursor-pointer select-none"
             >
-              {/* Colorful top highlight bar echoing the mockup */}
-              <div className={`h-1.5 w-full bg-gradient-to-r ${accent}`} />
-
-              <div className="relative aspect-[2/3] w-full overflow-hidden bg-[#161B30]">
+              {/* Clean unobstructed poster */}
+              <div className="relative aspect-[2/3] w-full rounded-md overflow-hidden bg-[#0B0F1E] will-change-transform transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-1.5 shadow-[0_10px_28px_rgba(0,0,0,0.45)] group-hover:shadow-[0_22px_44px_rgba(0,0,0,0.8)]">
                 <PosterImage
                   src={movie.large_cover_image || movie.medium_cover_image || ""}
                   alt={movie.title_english}
-                  className="h-full w-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110"
+                  className="h-full w-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-106"
                 />
 
                 {/* Subtle specular sheen sweep on hover */}
@@ -94,73 +89,31 @@ export default function NewReleasesRow({
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/[0.12] to-transparent skew-x-[-20deg] transition-transform duration-700 ease-out group-hover:translate-x-full"
                 />
+              </div>
 
-                <div className="absolute inset-0 bg-gradient-to-t from-[#0B0E1A] via-transparent to-black/30 opacity-90" />
+              {/* Clean metadata below poster */}
+              <div className="mt-3">
+                <h3 className="text-[13px] sm:text-sm font-medium text-white/95 group-hover:text-white leading-snug truncate transition-colors">
+                  {movie.title_english}
+                </h3>
 
-                {/* Top badges */}
-                <div className="absolute top-2.5 inset-x-2.5 flex items-center justify-between">
-                  {movie.rating > 0 ? (
-                    <RatingBadge rating={movie.rating} />
-                  ) : (
-                    <span />
-                  )}
+                <div className="mt-1.5 flex items-center justify-between gap-2 text-xs">
+                  <span className="text-slate-400 tabular-nums">
+                    {movie.year > 0 ? movie.year : "—"}
+                  </span>
 
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onToggleMyList(movie);
-                    }}
-                    aria-label={
-                      saved ? "Remove from My List" : "Add to My List"
-                    }
-                    className={`h-7 w-7 rounded-full backdrop-blur-md border flex items-center justify-center transition cursor-pointer ${
-                      saved
-                        ? "bg-[#2F6BFF] border-[#5B8EFF] text-white"
-                        : "bg-black/45 border-white/15 text-white/80 hover:bg-black/75 hover:text-white"
-                    }`}
-                  >
-                    {saved ? (
-                      <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor">
-                        <path d="M5 4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v18l-7-4-7 4V4z" />
-                      </svg>
-                    ) : (
+                  {/* Gold star rating */}
+                  {movie.rating > 0 && (
+                    <span className="inline-flex items-center gap-1 text-[#F5B942] font-semibold tabular-nums shrink-0">
                       <svg
-                        className="h-3.5 w-3.5"
+                        className="h-3 w-3 fill-current"
                         viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
                       >
-                        <path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+                        <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
                       </svg>
-                    )}
-                  </button>
-                </div>
-
-                {/* Hover play button */}
-                {torrent && (
-                  <div className="absolute inset-0 flex items-center justify-center opacity-0 scale-90 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:opacity-100 group-hover:scale-100">
-                    <span className="h-12 w-12 rounded-full bg-[#2F6BFF]/95 text-white flex items-center justify-center shadow-[0_0_28px_rgba(47,107,255,0.65)]">
-                      {isLoadingThis ? (
-                        <span className="h-5 w-5 rounded-full border-2 border-white border-t-transparent animate-spin" />
-                      ) : (
-                        <svg className="h-5 w-5 fill-current ml-0.5" viewBox="0 0 24 24">
-                          <path d="M8 5v14l11-7z" />
-                        </svg>
-                      )}
+                      <span>{movie.rating.toFixed(1)}</span>
                     </span>
-                  </div>
-                )}
-
-                {/* Bottom info overlay */}
-                <div className="absolute inset-x-0 bottom-0 p-3">
-                  <h3 className="text-sm font-bold text-white line-clamp-1">
-                    {movie.title_english}
-                  </h3>
-                  <p className="text-[11px] text-slate-300/80 mt-0.5 line-clamp-1">
-                    {movie.genres?.[0] || "Movie"} · {movie.year}
-                  </p>
+                  )}
                 </div>
               </div>
             </article>

@@ -26,7 +26,7 @@ export default function TrendingBento({
 }: TrendingBentoProps) {
   if (loading) {
     return (
-      <section className="w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-10">
+      <section className="w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20 pt-2 pb-10">
         <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white mb-5">
           Trending this week
         </h2>
@@ -60,7 +60,9 @@ export default function TrendingBento({
   if (movies.length === 0) return null;
 
   const [featured, ...supporting] = movies;
-  const featuredTorrent = pickBestTorrent(featured.torrents);
+  const featuredCanPlay = Boolean(
+    featured.imdb_code || pickBestTorrent(featured.torrents)
+  );
   const featuredRuntime = formatRuntime(featured.runtime);
   const featuredMeta = [
     featured.genres?.[0] || "Featured",
@@ -73,33 +75,45 @@ export default function TrendingBento({
   const featuredLoading = streamLoading && playingMovieId === featured.id;
 
   return (
-    <section className="w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-10 sm:pb-12">
-      <div className="flex items-center justify-between mb-4">
-        <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
-          Trending this week
-        </h2>
+    <section className="w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20 pt-2 pb-12 sm:pb-14">
+      <div className="flex items-end justify-between gap-4 mb-5">
+        <div>
+          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
+            Trending this week
+          </h2>
+          <p className="text-xs sm:text-[13px] text-slate-400 mt-1">
+            Spotlight picks gaining momentum across ArvlFlix.
+          </p>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Featured #1 Trending Card */}
         <article
-          onClick={() => featuredTorrent && !streamLoading && onPlay(featured)}
-          className="lg:col-span-6 relative min-h-[340px] sm:min-h-[380px] lg:min-h-[424px] rounded-md overflow-hidden border border-white/[0.09] bg-[#101424] group cursor-pointer shadow-[0_18px_50px_rgba(0,0,0,0.45)]"
+          onClick={() => featuredCanPlay && !streamLoading && onPlay(featured)}
+          className="lg:col-span-6 relative min-h-[340px] sm:min-h-[380px] lg:min-h-[424px] rounded-md overflow-hidden border border-white/[0.08] bg-[#0B0F1E] group cursor-pointer will-change-transform transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1.5 shadow-[0_18px_50px_rgba(0,0,0,0.5)] hover:shadow-[0_28px_64px_rgba(0,0,0,0.85)]"
         >
           {/* Sharp movie poster artwork */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={featured.large_cover_image || featured.medium_cover_image}
             alt={featured.title_english}
-            className="absolute inset-0 h-full w-full object-cover object-[center_20%] transition-transform duration-500 group-hover:scale-105"
+            className="absolute inset-0 h-full w-full object-cover object-[center_20%] transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-108"
           />
 
-          {/* Neutral dark bottom scrim for text readability */}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
+          {/* Subtle specular sheen sweep on hover */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/[0.1] to-transparent skew-x-[-20deg] transition-transform duration-700 ease-out group-hover:translate-x-full"
+          />
+
+          {/* Cinematic bottom scrim for text readability */}
+          <div className="absolute inset-0 bg-gradient-to-t from-[#050814] via-[#050814]/40 to-transparent" />
 
           {/* Top row: #1 Trending badge + My List toggle */}
           <div className="relative z-10 flex items-center justify-between p-5 sm:p-6">
-            <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#2F6BFF] text-white text-[11px] font-semibold tracking-wide shadow-[0_4px_16px_rgba(47,107,255,0.5)]">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#2F6BFF]/90 backdrop-blur-md border border-white/15 text-white text-[11px] font-semibold tracking-wide shadow-[0_4px_18px_rgba(47,107,255,0.45)]">
+              <span className="h-1.5 w-1.5 rounded-full bg-white" />
               #1 Trending
             </span>
 
@@ -112,10 +126,10 @@ export default function TrendingBento({
               aria-label={
                 featuredSaved ? "Remove from My List" : "Add to My List"
               }
-              className={`h-9 w-9 rounded-full backdrop-blur-md border flex items-center justify-center transition cursor-pointer ${
+              className={`h-9 w-9 rounded-full backdrop-blur-md border flex items-center justify-center transition-all duration-200 cursor-pointer ${
                 featuredSaved
                   ? "bg-[#2F6BFF] border-[#5B8EFF] text-white"
-                  : "bg-black/35 border-white/15 text-white/80 hover:bg-black/60 hover:text-white"
+                  : "bg-black/40 border-white/15 text-white/85 hover:bg-black/70 hover:text-white"
               }`}
             >
               {featuredSaved ? (
@@ -142,13 +156,15 @@ export default function TrendingBento({
               <h3 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white drop-shadow line-clamp-2">
                 {featured.title_english}
               </h3>
-              <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs sm:text-sm text-slate-300/90 font-medium">
+              <div className="mt-2 flex flex-wrap items-center gap-2.5 text-xs sm:text-sm text-slate-300/90 font-medium">
                 <span>{featuredMeta}</span>
-                <RatingBadge rating={featured.rating} size="sm" />
+                {featured.rating > 0 && (
+                  <RatingBadge rating={featured.rating} size="sm" />
+                )}
               </div>
             </div>
 
-            {featuredTorrent && (
+            {featuredCanPlay && (
               <button
                 type="button"
                 disabled={streamLoading}
@@ -156,7 +172,7 @@ export default function TrendingBento({
                   e.stopPropagation();
                   onPlay(featured);
                 }}
-                className="shrink-0 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#2F6BFF] hover:bg-[#2558DB] text-white text-xs sm:text-sm font-semibold shadow-[0_6px_20px_rgba(47,107,255,0.45)] transition disabled:opacity-60 cursor-pointer"
+                className="shrink-0 inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#2F6BFF] hover:bg-[#3B76FF] active:scale-[0.97] text-white text-xs sm:text-sm font-semibold shadow-[0_8px_24px_rgba(47,107,255,0.45)] transition-all duration-200 disabled:opacity-60 cursor-pointer"
               >
                 <svg className="h-3.5 w-3.5 fill-current" viewBox="0 0 24 24">
                   <path d="M8 5v14l11-7z" />
@@ -170,25 +186,33 @@ export default function TrendingBento({
         {/* Right 2x2 Bento Grid (swipeable row on mobile) */}
         <div className="lg:col-span-6 flex gap-3.5 overflow-x-auto snap-x snap-mandatory pb-2 no-scrollbar sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:pb-0">
           {supporting.slice(0, 4).map((movie) => {
-            const torrent = pickBestTorrent(movie.torrents);
+            const canPlay = Boolean(
+              movie.imdb_code || pickBestTorrent(movie.torrents)
+            );
             const saved = isInMyList(movie.id);
             const isLoadingThis = streamLoading && playingMovieId === movie.id;
 
             return (
               <article
                 key={movie.id}
-                onClick={() => torrent && !streamLoading && onPlay(movie)}
-                className="relative shrink-0 snap-start w-[248px] sm:w-auto min-h-[188px] sm:min-h-[196px] lg:min-h-[204px] rounded-md overflow-hidden border border-white/[0.09] bg-[#101424] group cursor-pointer shadow-[0_14px_35px_rgba(0,0,0,0.4)]"
+                onClick={() => canPlay && !streamLoading && onPlay(movie)}
+                className="relative shrink-0 snap-start w-[248px] sm:w-auto min-h-[188px] sm:min-h-[196px] lg:min-h-[204px] rounded-md overflow-hidden border border-white/[0.08] bg-[#0B0F1E] group cursor-pointer will-change-transform transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1.5 shadow-[0_14px_35px_rgba(0,0,0,0.45)] hover:shadow-[0_24px_50px_rgba(0,0,0,0.85)]"
               >
                 {/* Sharp movie poster artwork */}
                 <PosterImage
                   src={movie.large_cover_image || movie.medium_cover_image || ""}
                   alt={movie.title_english}
-                  className="absolute inset-0 h-full w-full object-cover object-[center_20%] transition-transform duration-500 group-hover:scale-105"
+                  className="absolute inset-0 h-full w-full object-cover object-[center_20%] transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110"
+                />
+
+                {/* Subtle specular sheen sweep on hover */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/[0.12] to-transparent skew-x-[-20deg] transition-transform duration-700 ease-out group-hover:translate-x-full"
                 />
 
                 {/* Neutral dark bottom scrim for text readability */}
-                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#050814] via-[#050814]/45 to-transparent" />
 
                 {/* Top-right controls */}
                 <div className="relative z-10 flex items-center justify-between p-3.5">
@@ -207,10 +231,10 @@ export default function TrendingBento({
                     aria-label={
                       saved ? "Remove from My List" : "Add to My List"
                     }
-                    className={`h-8 w-8 rounded-full backdrop-blur-md border flex items-center justify-center transition cursor-pointer ${
+                    className={`h-8 w-8 rounded-full backdrop-blur-md border flex items-center justify-center transition-all duration-200 cursor-pointer ${
                       saved
                         ? "bg-[#2F6BFF] border-[#5B8EFF] text-white"
-                        : "bg-black/35 border-white/15 text-white/80 hover:bg-black/60 hover:text-white"
+                        : "bg-black/40 border-white/15 text-white/85 hover:bg-black/70 hover:text-white"
                     }`}
                   >
                     {saved ? (
@@ -231,19 +255,23 @@ export default function TrendingBento({
                   </button>
                 </div>
 
-                {/* Bottom title + genre */}
-                <div className="absolute inset-x-0 bottom-0 z-10 p-4 flex items-end justify-between gap-2">
-                  <div className="min-w-0">
-                    <h3 className="text-base sm:text-lg font-bold text-white leading-snug line-clamp-1 drop-shadow">
-                      {movie.title_english}
-                    </h3>
-                    <p className="text-xs text-white/75 mt-0.5 line-clamp-1">
-                      {movie.genres?.[0] || "Movie"} · {movie.year}
-                    </p>
+                {/* Bottom title + year + play */}
+                <div className="absolute inset-x-0 bottom-0 z-10 p-3.5 flex items-end justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-baseline gap-2">
+                      <h3 className="text-sm sm:text-[15px] font-bold text-white leading-snug line-clamp-1 drop-shadow">
+                        {movie.title_english}
+                      </h3>
+                      {movie.year > 0 && (
+                        <span className="shrink-0 text-[11px] font-medium text-slate-300 tabular-nums">
+                          {movie.year}
+                        </span>
+                      )}
+                    </div>
                   </div>
 
-                  {torrent && (
-                    <span className="shrink-0 h-8 w-8 rounded-full bg-white/15 backdrop-blur-md border border-white/20 flex items-center justify-center text-white opacity-90 group-hover:bg-[#2F6BFF] group-hover:border-[#5B8EFF] transition">
+                  {canPlay && (
+                    <span className="shrink-0 h-8 w-8 rounded-full bg-white/15 backdrop-blur-md border border-white/20 flex items-center justify-center text-white opacity-90 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 group-hover:bg-[#2F6BFF] group-hover:border-[#5B8EFF] group-hover:shadow-[0_0_20px_rgba(47,107,255,0.55)]">
                       {isLoadingThis ? (
                         <span className="h-3 w-3 rounded-full border-2 border-white border-t-transparent animate-spin" />
                       ) : (

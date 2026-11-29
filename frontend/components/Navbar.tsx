@@ -28,6 +28,7 @@ export default function Navbar({
   onSelectTab,
 }: NavbarProps) {
   const [searchOpen, setSearchOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -36,106 +37,145 @@ export default function Navbar({
         setSearchOpen((prev) => !prev);
       }
     };
+    const handleScroll = () => {
+      setScrolled(window.scrollY > 12);
+    };
+    handleScroll();
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("scroll", handleScroll);
+    };
   }, []);
 
   return (
     <>
-    <header className="fixed top-0 inset-x-0 z-40 pointer-events-none">
-      <div className="w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-3 sm:pt-4 pointer-events-auto">
+    <header
+      className={`fixed top-0 inset-x-0 z-40 border-b transition-all duration-300 ${
+        scrolled
+          ? "bg-[#050814]/45 backdrop-blur-lg border-white/[0.1] shadow-[0_6px_24px_rgba(0,0,0,0.3)]"
+          : "bg-[#050814]/12 backdrop-blur-sm border-white/[0.08]"
+      }`}
+    >
+      <div className="w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20">
       <nav
         aria-label="Primary"
-        className="flex items-center justify-between rounded-full bg-[#0E1324]/85 backdrop-blur-xl border border-white/[0.1] px-4 sm:px-6 py-2.5 shadow-[0_10px_35px_rgba(0,0,0,0.55)]"
+        className="flex items-center justify-between h-16 sm:h-[68px]"
       >
-        {/* Brand lockup */}
+        {/* Left: Brand lockup */}
         <button
           type="button"
           onClick={() => onSelectTab("home")}
-          className="flex items-center gap-2.5 cursor-pointer group focus:outline-none"
+          className="flex items-center gap-3 cursor-pointer group focus:outline-none"
         >
           <Image
             src={logoMark}
             alt="ArvlFlix logo"
-            width={26}
-            height={26}
+            width={36}
+            height={36}
             priority
-            className="h-6 w-6 sm:h-7 sm:w-7 object-contain transition-transform duration-200 group-hover:scale-105"
+            className="h-8 w-8 sm:h-9 sm:w-9 object-contain transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
           />
-          <span className="font-[family-name:var(--font-poppins)] text-base sm:text-lg font-bold tracking-tight">
+          <span className="font-[family-name:var(--font-poppins)] text-xl sm:text-2xl font-bold tracking-tight">
             <span className="text-white">Arvl</span>
-            <span className="text-[#4F8BFF]">Flix</span>
+            <span className="bg-gradient-to-r from-[#4F8BFF] to-[#7BA6FF] bg-clip-text text-transparent">Flix</span>
           </span>
         </button>
 
-        {/* Right navigation + controls */}
-        <div className="flex items-center gap-3 sm:gap-5 lg:gap-7">
-          <div className="hidden md:flex items-center md:gap-4 lg:gap-7">
-            {NAV_ITEMS.map((item) => {
-              const isActive = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => onSelectTab(item.id)}
-                  className={`relative text-sm transition-colors cursor-pointer flex items-center gap-1.5 rounded-full px-2 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2F6BFF]/70 ${
-                    isActive
-                      ? "text-white font-semibold"
-                      : "text-slate-400 hover:text-white font-medium"
-                  }`}
-                >
-                  <span>{item.label}</span>
-                  {item.id === "mylist" && myListCount > 0 && (
-                    <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-[#2F6BFF]/25 border border-[#2F6BFF]/45 text-[10px] font-bold text-[#9AB5FF]">
-                      {myListCount}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => setSearchOpen(true)}
-              aria-label="Open quick search (Ctrl+K)"
-              title="Quick search (Ctrl+K)"
-              className="h-9 px-2.5 sm:px-3 rounded-full bg-white/[0.07] border border-white/[0.09] flex items-center justify-center gap-2 text-slate-300 hover:bg-white/[0.14] hover:text-white transition cursor-pointer"
-            >
-              <svg
-                className="h-4 w-4"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
+        {/* Center: Minimal text navigation with bottom active bar */}
+        <div className="hidden md:flex items-center h-full gap-7 lg:gap-10">
+          {NAV_ITEMS.map((item) => {
+            const isActive = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onSelectTab(item.id)}
+                className={`relative h-full inline-flex items-center gap-1.5 px-1 text-sm transition-colors duration-200 cursor-pointer focus:outline-none focus-visible:text-white ${
+                  isActive
+                    ? "text-white font-semibold"
+                    : "text-slate-200/85 hover:text-white font-medium"
+                }`}
               >
-                <circle cx="11" cy="11" r="8" />
-                <path d="m21 21-4.3-4.3" />
-              </svg>
-              <kbd className="hidden sm:inline-flex items-center rounded bg-white/[0.08] px-1.5 py-0.5 font-sans text-[10px] font-semibold text-slate-400">
-                Ctrl K
-              </kbd>
-            </button>
+                <span>{item.label}</span>
+                {item.id === "mylist" && myListCount > 0 && (
+                  <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-[#2F6BFF]/25 text-[10px] font-bold text-[#9AB8FF]">
+                    {myListCount}
+                  </span>
+                )}
+                {isActive && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-0 -bottom-[1px] h-[2.5px] rounded-full bg-[#2F6BFF] shadow-[0_0_12px_rgba(47,107,255,0.8)]"
+                  />
+                )}
+              </button>
+            );
+          })}
+        </div>
 
-            <button
-              type="button"
-              onClick={() => onSelectTab("mylist")}
-              aria-label="My List Profile"
-              title="Arvel — My List"
-              className="h-9 w-9 rounded-full bg-gradient-to-br from-[#6366F1] to-[#8B5CF6] flex items-center justify-center text-sm font-bold text-white shadow-[0_0_20px_rgba(99,102,241,0.45)] ring-1 ring-white/20 hover:brightness-110 transition cursor-pointer"
+        {/* Right: Minimal icons + profile avatar */}
+        <div className="flex items-center gap-4 sm:gap-5">
+          <button
+            type="button"
+            onClick={() => setSearchOpen(true)}
+            aria-label="Open quick search (Ctrl+K)"
+            title="Quick search (Ctrl+K)"
+            className="p-1.5 text-slate-200 hover:text-white transition-colors duration-200 cursor-pointer"
+          >
+            <svg
+              className="h-5 w-5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
             >
-              A
-            </button>
-          </div>
+              <circle cx="11" cy="11" r="8" />
+              <path d="m21 21-4.3-4.3" />
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onSelectTab("mylist")}
+            aria-label="My List"
+            title="My List"
+            className="relative p-1.5 text-slate-200 hover:text-white transition-colors duration-200 cursor-pointer"
+          >
+            <svg
+              className="h-5 w-5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+            </svg>
+            {myListCount > 0 && (
+              <span className="absolute top-1 right-1 h-1.5 w-1.5 rounded-full bg-[#2F6BFF]" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onSelectTab("mylist")}
+            aria-label="My List Profile"
+            title="Arvel — My List"
+            className="h-9 w-9 rounded-full bg-gradient-to-br from-[#2F6BFF] to-[#6366F1] flex items-center justify-center text-sm font-bold text-white ring-1 ring-white/20 hover:brightness-110 active:scale-95 transition-all duration-200 cursor-pointer"
+          >
+            A
+          </button>
         </div>
       </nav>
       </div>
     </header>
     {/* Spacer reserving height for the fixed header */}
-    <div className="h-[72px] sm:h-[78px]" aria-hidden="true" />
+    <div className="h-16 sm:h-[68px]" aria-hidden="true" />
 
     {/* Mobile fixed bottom tab bar */}
     <nav
