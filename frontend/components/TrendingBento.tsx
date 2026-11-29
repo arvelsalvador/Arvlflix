@@ -2,6 +2,8 @@
 
 import type { Movie } from "@/types/movie";
 import { formatRuntime, pickBestTorrent } from "@/lib/torrent";
+import RatingBadge from "@/components/RatingBadge";
+import PosterImage from "@/components/PosterImage";
 
 interface TrendingBentoProps {
   movies: Movie[];
@@ -29,13 +31,25 @@ export default function TrendingBento({
           Trending this week
         </h2>
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <div className="lg:col-span-6 min-h-[340px] lg:min-h-[420px] rounded-2xl bg-[#13182B] animate-pulse border border-white/[0.06]" />
+          <div className="relative lg:col-span-6 min-h-[300px] sm:min-h-[340px] lg:min-h-[420px] rounded-md overflow-hidden arvl-shimmer border border-white/[0.08]">
+            <div className="absolute top-4 left-4 h-6 w-24 rounded-full bg-white/[0.1]" />
+            <div className="absolute inset-x-5 bottom-5 space-y-2">
+              <div className="h-7 w-2/3 rounded bg-white/[0.12]" />
+              <div className="h-4 w-1/3 rounded bg-white/[0.08]" />
+            </div>
+          </div>
           <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
             {Array.from({ length: 4 }).map((_, i) => (
               <div
                 key={i}
-                className="min-h-[195px] lg:min-h-[202px] rounded-2xl bg-[#13182B] animate-pulse border border-white/[0.06]"
-              />
+                className="relative min-h-[195px] lg:min-h-[202px] rounded-md overflow-hidden arvl-shimmer border border-white/[0.08]"
+              >
+                <div className="absolute top-3 left-3 h-4 w-12 rounded-full bg-white/[0.08]" />
+                <div className="absolute inset-x-3.5 bottom-3.5 space-y-1.5">
+                  <div className="h-4 w-3/4 rounded bg-white/[0.1]" />
+                  <div className="h-3 w-1/2 rounded bg-white/[0.07]" />
+                </div>
+              </div>
             ))}
           </div>
         </div>
@@ -59,8 +73,8 @@ export default function TrendingBento({
   const featuredLoading = streamLoading && playingMovieId === featured.id;
 
   return (
-    <section className="w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-10">
-      <div className="flex items-center justify-between mb-5">
+    <section className="w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-10 sm:pb-12">
+      <div className="flex items-center justify-between mb-4">
         <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
           Trending this week
         </h2>
@@ -70,7 +84,7 @@ export default function TrendingBento({
         {/* Featured #1 Trending Card */}
         <article
           onClick={() => featuredTorrent && !streamLoading && onPlay(featured)}
-          className="lg:col-span-6 relative min-h-[340px] sm:min-h-[380px] lg:min-h-[424px] rounded-2xl overflow-hidden border border-white/[0.09] bg-[#101424] group cursor-pointer shadow-[0_18px_50px_rgba(0,0,0,0.45)]"
+          className="lg:col-span-6 relative min-h-[340px] sm:min-h-[380px] lg:min-h-[424px] rounded-md overflow-hidden border border-white/[0.09] bg-[#101424] group cursor-pointer shadow-[0_18px_50px_rgba(0,0,0,0.45)]"
         >
           {/* Sharp movie poster artwork */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -128,10 +142,10 @@ export default function TrendingBento({
               <h3 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white drop-shadow line-clamp-2">
                 {featured.title_english}
               </h3>
-              <p className="mt-1.5 text-xs sm:text-sm text-slate-300/90 font-medium">
-                {featuredMeta}
-                {featured.rating > 0 ? ` · ★ ${featured.rating.toFixed(1)}` : ""}
-              </p>
+              <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs sm:text-sm text-slate-300/90 font-medium">
+                <span>{featuredMeta}</span>
+                <RatingBadge rating={featured.rating} size="sm" />
+              </div>
             </div>
 
             {featuredTorrent && (
@@ -153,8 +167,8 @@ export default function TrendingBento({
           </div>
         </article>
 
-        {/* Right 2x2 Bento Grid */}
-        <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {/* Right 2x2 Bento Grid (swipeable row on mobile) */}
+        <div className="lg:col-span-6 flex gap-3.5 overflow-x-auto snap-x snap-mandatory pb-2 no-scrollbar sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:pb-0">
           {supporting.slice(0, 4).map((movie) => {
             const torrent = pickBestTorrent(movie.torrents);
             const saved = isInMyList(movie.id);
@@ -164,12 +178,11 @@ export default function TrendingBento({
               <article
                 key={movie.id}
                 onClick={() => torrent && !streamLoading && onPlay(movie)}
-                className="relative min-h-[196px] lg:min-h-[204px] rounded-2xl overflow-hidden border border-white/[0.09] bg-[#101424] group cursor-pointer shadow-[0_14px_35px_rgba(0,0,0,0.4)]"
+                className="relative shrink-0 snap-start w-[248px] sm:w-auto min-h-[188px] sm:min-h-[196px] lg:min-h-[204px] rounded-md overflow-hidden border border-white/[0.09] bg-[#101424] group cursor-pointer shadow-[0_14px_35px_rgba(0,0,0,0.4)]"
               >
                 {/* Sharp movie poster artwork */}
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={movie.large_cover_image || movie.medium_cover_image}
+                <PosterImage
+                  src={movie.large_cover_image || movie.medium_cover_image || ""}
                   alt={movie.title_english}
                   className="absolute inset-0 h-full w-full object-cover object-[center_20%] transition-transform duration-500 group-hover:scale-105"
                 />
@@ -180,9 +193,7 @@ export default function TrendingBento({
                 {/* Top-right controls */}
                 <div className="relative z-10 flex items-center justify-between p-3.5">
                   {movie.rating > 0 ? (
-                    <span className="px-2 py-0.5 rounded-full bg-black/40 backdrop-blur-md border border-white/10 text-[11px] font-semibold text-white/90">
-                      ★ {movie.rating.toFixed(1)}
-                    </span>
+                    <RatingBadge rating={movie.rating} />
                   ) : (
                     <span />
                   )}

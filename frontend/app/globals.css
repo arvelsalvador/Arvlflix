@@ -7,18 +7,57 @@
 
 html {
   scroll-behavior: smooth;
-  background-color: #080a12;
+  background-color: #050b1f;
   color-scheme: dark;
 }
 
 body {
-  background-color: #080a12;
+  background-color: transparent;
   color: #ffffff;
   font-family: var(--font-sans), Arial, Helvetica, sans-serif;
   overflow-x: hidden;
+  padding-bottom: 5rem;
+}
+
+@media (min-width: 768px) {
+  body {
+    padding-bottom: 0;
+  }
+}
+
+/* High-visibility keyboard focus rings across all interactive controls */
+a:focus-visible,
+button:focus-visible,
+input:not([data-no-outline]):focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:not([tabindex="-1"]):focus-visible {
+  outline: 2px solid #60a5fa;
+  outline-offset: 2px;
 }
 
 /* Subtle custom dark scrollbar */
+@keyframes arvl-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.arvl-shimmer {
+  background-color: #12182d;
+  background-image: linear-gradient(
+    110deg,
+    rgba(255, 255, 255, 0) 25%,
+    rgba(125, 155, 255, 0.12) 48%,
+    rgba(255, 255, 255, 0) 72%
+  );
+  background-size: 220% 100%;
+  animation: arvl-shimmer 1.6s ease-in-out infinite;
+}
+
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -105,6 +144,133 @@ body {
 .animate-arvl-bar {
   transform-origin: bottom;
   animation: arvl-bar-wave 1.05s ease-in-out infinite;
+}
+
+/* Animated blue smoke background keyframes (transform-only for GPU compositing) */
+@keyframes arvl-smoke-drift-1 {
+  0% {
+    transform: translate3d(-22%, -10%, 0) scale(0.9, 1.18) rotate(-16deg);
+  }
+  33% {
+    transform: translate3d(18%, 12%, 0) scale(1.24, 0.86) rotate(12deg);
+  }
+  66% {
+    transform: translate3d(34%, -14%, 0) scale(1.05, 1.22) rotate(22deg);
+  }
+  100% {
+    transform: translate3d(-8%, 16%, 0) scale(1.18, 0.92) rotate(-8deg);
+  }
+}
+
+@keyframes arvl-smoke-drift-2 {
+  0% {
+    transform: translate3d(24%, 14%, 0) scale(1.16, 0.84) rotate(14deg);
+  }
+  35% {
+    transform: translate3d(-18%, -12%, 0) scale(0.86, 1.24) rotate(-18deg);
+  }
+  70% {
+    transform: translate3d(-32%, 10%, 0) scale(1.22, 0.94) rotate(-6deg);
+  }
+  100% {
+    transform: translate3d(14%, -16%, 0) scale(0.96, 1.16) rotate(20deg);
+  }
+}
+
+@keyframes arvl-smoke-drift-3 {
+  0% {
+    transform: translate3d(20%, -16%, 0) scale(0.88, 1.2) rotate(-14deg);
+  }
+  40% {
+    transform: translate3d(-26%, 14%, 0) scale(1.26, 0.88) rotate(16deg);
+  }
+  75% {
+    transform: translate3d(-10%, -18%, 0) scale(1.08, 1.22) rotate(-10deg);
+  }
+  100% {
+    transform: translate3d(28%, 8%, 0) scale(0.94, 1.12) rotate(18deg);
+  }
+}
+
+@keyframes arvl-smoke-drift-4 {
+  0% {
+    transform: translate3d(-26%, 16%, 0) scale(1.2, 0.86) rotate(12deg);
+  }
+  35% {
+    transform: translate3d(22%, -10%, 0) scale(0.88, 1.24) rotate(-16deg);
+  }
+  70% {
+    transform: translate3d(30%, 14%, 0) scale(1.18, 0.9) rotate(18deg);
+  }
+  100% {
+    transform: translate3d(-14%, -18%, 0) scale(0.98, 1.18) rotate(-12deg);
+  }
+}
+
+@keyframes arvl-smoke-drift-5 {
+  0% {
+    transform: translate3d(-18%, -14%, 0) scale(0.84, 1.22) rotate(-20deg);
+  }
+  38% {
+    transform: translate3d(28%, 10%, 0) scale(1.25, 0.82) rotate(14deg);
+  }
+  72% {
+    transform: translate3d(10%, -20%, 0) scale(0.96, 1.26) rotate(-12deg);
+  }
+  100% {
+    transform: translate3d(-24%, 14%, 0) scale(1.18, 0.9) rotate(16deg);
+  }
+}
+
+@keyframes arvl-smoke-drift-6 {
+  0% {
+    transform: translate3d(26%, 8%, 0) scale(1.22, 0.86) rotate(18deg);
+  }
+  36% {
+    transform: translate3d(-20%, -16%, 0) scale(0.88, 1.22) rotate(-14deg);
+  }
+  68% {
+    transform: translate3d(-28%, 14%, 0) scale(1.2, 0.92) rotate(10deg);
+  }
+  100% {
+    transform: translate3d(16%, -12%, 0) scale(0.92, 1.18) rotate(-20deg);
+  }
+}
+
+.arvl-smoke-blob {
+  will-change: transform;
+  mix-blend-mode: screen;
+}
+
+.arvl-smoke-blob-1 {
+  animation: arvl-smoke-drift-1 42s ease-in-out -8s infinite alternate;
+}
+
+.arvl-smoke-blob-2 {
+  animation: arvl-smoke-drift-2 46s ease-in-out -19s infinite alternate;
+}
+
+.arvl-smoke-blob-3 {
+  animation: arvl-smoke-drift-3 40s ease-in-out -5s infinite alternate;
+}
+
+.arvl-smoke-blob-4 {
+  animation: arvl-smoke-drift-4 52s ease-in-out -27s infinite alternate;
+}
+
+.arvl-smoke-blob-5 {
+  animation: arvl-smoke-drift-5 44s ease-in-out -14s infinite alternate;
+}
+
+.arvl-smoke-blob-6 {
+  animation: arvl-smoke-drift-6 48s ease-in-out -31s infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arvl-smoke-blob {
+    animation: none !important;
+    will-change: auto;
+  }
 }
 
 /* Crisp cinema-style HTML5 video subtitles with responsive size presets */

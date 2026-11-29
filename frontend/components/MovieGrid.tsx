@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import type { Movie } from "@/types/movie";
 import { pickBestTorrent } from "@/lib/torrent";
+import RatingBadge from "@/components/RatingBadge";
 
 interface MovieGridProps {
   title: string;
@@ -174,15 +175,17 @@ export default function MovieGrid({
       {loading ? (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-x-4 sm:gap-x-5 gap-y-8">
           {Array.from({ length: 10 }).map((_, i) => (
-            <div key={i} className="animate-pulse">
-              <div className="aspect-[2/3] w-full rounded-2xl bg-[#13182B] border border-white/[0.06]" />
+            <div key={i}>
+              <div className="relative aspect-[2/3] w-full rounded-md overflow-hidden arvl-shimmer border border-white/[0.08]">
+                <div className="absolute top-2.5 left-2.5 h-4 w-12 rounded-full bg-white/[0.08]" />
+              </div>
               <div className="mt-3 space-y-2 px-0.5">
-                <div className="h-4 w-4/5 rounded bg-white/[0.08]" />
+                <div className="h-4 w-4/5 rounded arvl-shimmer" />
                 <div className="flex items-center justify-between gap-2 pt-0.5">
-                  <div className="h-3.5 w-1/2 rounded bg-white/[0.06]" />
-                  <div className="h-3.5 w-1/4 rounded bg-white/[0.05]" />
+                  <div className="h-3.5 w-1/2 rounded arvl-shimmer" />
+                  <div className="h-3.5 w-1/4 rounded arvl-shimmer" />
                 </div>
-                <div className="h-3 w-2/5 rounded bg-white/[0.04]" />
+                <div className="h-3 w-2/5 rounded arvl-shimmer" />
               </div>
             </div>
           ))}
@@ -277,7 +280,7 @@ function MovieCard({
     >
       {/* Poster */}
       <div
-        className={`relative aspect-[2/3] w-full overflow-hidden rounded-2xl border border-white/[0.08] ${
+        className={`relative aspect-[2/3] w-full overflow-hidden rounded-md border border-white/[0.08] ${
           showImage ? "bg-[#101424]" : `bg-gradient-to-b ${gradient}`
         } shadow-[0_12px_30px_rgba(0,0,0,0.42)] transition-all duration-300 group-hover:-translate-y-1.5 group-hover:border-white/25 group-hover:shadow-[0_22px_44px_rgba(0,0,0,0.6)] group-focus-visible:ring-2 group-focus-visible:ring-[#2F6BFF]`}
       >
@@ -305,10 +308,7 @@ function MovieCard({
         {/* Top row: Rating badge + Bookmark */}
         <div className="absolute top-2.5 inset-x-2.5 z-10 flex items-center justify-between">
           {movie.rating > 0 ? (
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-black/60 backdrop-blur-md border border-white/10 text-[11px] font-bold text-amber-300 tabular-nums shadow-sm">
-              <span aria-hidden="true">★</span>
-              {formatRating(movie.rating)}
-            </span>
+            <RatingBadge rating={movie.rating} />
           ) : (
             <span />
           )}

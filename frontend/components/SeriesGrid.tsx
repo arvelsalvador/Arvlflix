@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import type { SeriesShow } from "@/types/series";
+import RatingBadge from "@/components/RatingBadge";
 
 interface SeriesGridProps {
   shows: SeriesShow[];
@@ -95,12 +96,14 @@ export default function SeriesGrid({
           {Array.from({ length: 10 }).map((_, i) => (
             <div
               key={i}
-              className="rounded-2xl bg-[#13182B] border border-white/[0.06] overflow-hidden animate-pulse"
+              className="rounded-md bg-[#101424] border border-white/[0.08] overflow-hidden"
             >
-              <div className="aspect-[2/3] w-full bg-white/[0.04]" />
+              <div className="relative aspect-[2/3] w-full arvl-shimmer">
+                <div className="absolute top-2.5 left-2.5 h-4 w-12 rounded-full bg-white/[0.08]" />
+              </div>
               <div className="p-3.5 space-y-2">
-                <div className="h-4 w-3/4 rounded bg-white/[0.08]" />
-                <div className="h-3 w-1/2 rounded bg-white/[0.06]" />
+                <div className="h-4 w-3/4 rounded arvl-shimmer" />
+                <div className="h-3 w-1/2 rounded arvl-shimmer" />
               </div>
             </div>
           ))}
@@ -119,7 +122,7 @@ export default function SeriesGrid({
             <article
               key={show.id}
               onClick={() => onOpenSeries(show)}
-              className="group rounded-2xl bg-[#101424] border border-white/[0.08] hover:border-white/20 overflow-hidden shadow-[0_12px_30px_rgba(0,0,0,0.38)] flex flex-col transition-all duration-300 cursor-pointer"
+              className="group rounded-md bg-[#101424] border border-white/[0.08] hover:border-white/20 overflow-hidden shadow-[0_12px_30px_rgba(0,0,0,0.38)] flex flex-col transition-all duration-300 cursor-pointer"
             >
               <div className="relative aspect-[2/3] w-full overflow-hidden bg-[#161B30]">
                 {show.poster ? (
@@ -138,9 +141,7 @@ export default function SeriesGrid({
 
                 <div className="absolute top-2.5 inset-x-2.5 flex items-center justify-between">
                   {show.rating > 0 ? (
-                    <span className="px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-md border border-white/10 text-[11px] font-semibold text-amber-300">
-                      ★ {show.rating.toFixed(1)}
-                    </span>
+                    <RatingBadge rating={show.rating} />
                   ) : (
                     <span />
                   )}

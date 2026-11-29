@@ -2,6 +2,8 @@
 
 import type { Movie } from "@/types/movie";
 import { pickBestTorrent } from "@/lib/torrent";
+import RatingBadge from "@/components/RatingBadge";
+import PosterImage from "@/components/PosterImage";
 
 interface NewReleasesRowProps {
   movies: Movie[];
@@ -40,8 +42,14 @@ export default function NewReleasesRow({
           {Array.from({ length: 5 }).map((_, i) => (
             <div
               key={i}
-              className="aspect-[2/3] rounded-2xl bg-[#13182B] animate-pulse border border-white/[0.06]"
-            />
+              className="relative aspect-[2/3] rounded-md overflow-hidden arvl-shimmer border border-white/[0.08]"
+            >
+              <div className="absolute top-2.5 left-2.5 h-4 w-12 rounded-full bg-white/[0.08]" />
+              <div className="absolute inset-x-3 bottom-3 space-y-1.5">
+                <div className="h-3.5 w-4/5 rounded bg-white/[0.1]" />
+                <div className="h-2.5 w-1/2 rounded bg-white/[0.07]" />
+              </div>
+            </div>
           ))}
         </div>
       </section>
@@ -51,14 +59,14 @@ export default function NewReleasesRow({
   if (movies.length === 0) return null;
 
   return (
-    <section className="w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-16">
-      <div className="flex items-center justify-between mb-5">
+    <section className="w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-14 sm:pb-16">
+      <div className="flex items-center justify-between mb-4">
         <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
           New releases
         </h2>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+      <div className="flex gap-3.5 overflow-x-auto snap-x snap-mandatory pb-2 no-scrollbar sm:grid sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 sm:gap-4 sm:overflow-visible sm:pb-0">
         {movies.map((movie, idx) => {
           const torrent = pickBestTorrent(movie.torrents);
           const saved = isInMyList(movie.id);
@@ -69,18 +77,22 @@ export default function NewReleasesRow({
             <article
               key={movie.id}
               onClick={() => torrent && !streamLoading && onPlay(movie)}
-              className="group relative rounded-2xl overflow-hidden bg-[#101424] border border-white/[0.08] hover:border-white/20 transition-all duration-300 cursor-pointer flex flex-col shadow-[0_12px_30px_rgba(0,0,0,0.38)]"
+              className="group relative shrink-0 snap-start w-[150px] sm:w-auto rounded-md overflow-hidden bg-[#101424] border border-white/[0.08] will-change-transform transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-2 hover:scale-[1.03] cursor-pointer flex flex-col shadow-[0_12px_30px_rgba(0,0,0,0.38)] hover:shadow-[0_24px_48px_rgba(0,0,0,0.8)]"
             >
               {/* Colorful top highlight bar echoing the mockup */}
               <div className={`h-1.5 w-full bg-gradient-to-r ${accent}`} />
 
               <div className="relative aspect-[2/3] w-full overflow-hidden bg-[#161B30]">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={movie.large_cover_image || movie.medium_cover_image}
+                <PosterImage
+                  src={movie.large_cover_image || movie.medium_cover_image || ""}
                   alt={movie.title_english}
-                  loading="lazy"
-                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  className="h-full w-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110"
+                />
+
+                {/* Subtle specular sheen sweep on hover */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/[0.12] to-transparent skew-x-[-20deg] transition-transform duration-700 ease-out group-hover:translate-x-full"
                 />
 
                 <div className="absolute inset-0 bg-gradient-to-t from-[#0B0E1A] via-transparent to-black/30 opacity-90" />
@@ -88,9 +100,7 @@ export default function NewReleasesRow({
                 {/* Top badges */}
                 <div className="absolute top-2.5 inset-x-2.5 flex items-center justify-between">
                   {movie.rating > 0 ? (
-                    <span className="px-2 py-0.5 rounded-full bg-black/55 backdrop-blur-md border border-white/10 text-[11px] font-semibold text-amber-300">
-                      ★ {movie.rating.toFixed(1)}
-                    </span>
+                    <RatingBadge rating={movie.rating} />
                   ) : (
                     <span />
                   )}
@@ -130,7 +140,7 @@ export default function NewReleasesRow({
 
                 {/* Hover play button */}
                 {torrent && (
-                  <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                  <div className="absolute inset-0 flex items-center justify-center opacity-0 scale-90 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:opacity-100 group-hover:scale-100">
                     <span className="h-12 w-12 rounded-full bg-[#2F6BFF]/95 text-white flex items-center justify-center shadow-[0_0_28px_rgba(47,107,255,0.65)]">
                       {isLoadingThis ? (
                         <span className="h-5 w-5 rounded-full border-2 border-white border-t-transparent animate-spin" />

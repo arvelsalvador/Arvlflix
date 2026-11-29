@@ -5,10 +5,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Navbar, { type NavTab } from "@/components/Navbar";
 import StreamLoader from "@/components/StreamLoader";
+import RatingBadge from "@/components/RatingBadge";
 import SubtitleControls, {
   type SubtitleSize,
 } from "@/components/SubtitleControls";
 import { useMyList } from "@/lib/myList";
+import { upsertContinueWatching } from "@/lib/continueWatching";
 import {
   convertSrtToVtt,
   shiftVttTimestamps,
@@ -33,6 +35,16 @@ const AUTOPLAY_STORAGE_KEY = "arvlflix_autoplay";
 const SUBTITLE_LANG_STORAGE_KEY = "arvlflix_sub_lang";
 const SUBTITLE_ENABLED_STORAGE_KEY = "arvlflix_sub_enabled";
 const SUBTITLE_SIZE_STORAGE_KEY = "arvlflix_sub_size";
+
+const EMBED_SERVERS = [
+  "VidSrc V2",
+  "VidSrc V1",
+  "VidFast",
+  "VidBolt",
+  "VidRush",
+  "VidMoly",
+  "MappleTV",
+] as const;
 
 interface MovieWatchViewProps {
   movieId: string;
@@ -84,22 +96,29 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
   const router = useRouter();
   const { myList, isInMyList, toggleMyList } = useMyList();
 
-  const [movie, setMovie] = useState<Movie | null>(() => readCachedMovie(movieId));
+  const [movie, setMovie] = useState<Movie | null>(() =>
+    readCachedMovie(movieId),
+  );
   const [suggestions, setSuggestions] = useState<Movie[]>([]);
-  const [loadingMovie, setLoadingMovie] = useState<boolean>(() => !readCachedMovie(movieId));
+  const [loadingMovie, setLoadingMovie] = useState<boolean>(
+    () => !readCachedMovie(movieId),
+  );
   const [movieError, setMovieError] = useState<string | null>(null);
 
   // Player & streaming state
+  const [playerMode, setPlayerMode] = useState<"embed" | "torrent">("embed");
+  const [embedUrl, setEmbedUrl] = useState<string | null>(null);
+  const [selectedServer, setSelectedServer] = useState<number>(0);
   const [selectedTorrent, setSelectedTorrent] = useState<Torrent | null>(() => {
     const cached = readCachedMovie(movieId);
-    return cached ? pickBestTorrent(cached.torrents) ?? null : null;
+    return cached ? (pickBestTorrent(cached.torrents) ?? null) : null;
   });
   const [streamUrl, setStreamUrl] = useState<string | null>(null);
   const [infoHash, setInfoHash] = useState<string | null>(null);
   const [streamStats, setStreamStats] = useState<StreamStats | null>(null);
   const [streamLoading, setStreamLoading] = useState(false);
   const [streamStatusText, setStreamStatusText] = useState(
-    "Connecting to peers & preparing stream..."
+    "Connecting to peers & preparing stream...",
   );
   const [videoBuffering, setVideoBuffering] = useState(false);
   const [streamError, setStreamError] = useState<string | null>(null);
@@ -114,11 +133,15 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
   const [showTrailer, setShowTrailer] = useState(false);
 
   // Subtitle state (3 layers: local upload -> bundled torrent -> OpenSubtitles v3)
-  const [externalSubtitles, setExternalSubtitles] = useState<SubtitleTrack[]>([]);
+  const [externalSubtitles, setExternalSubtitles] = useState<SubtitleTrack[]>(
+    [],
+  );
   const [torrentSubtitles, setTorrentSubtitles] = useState<SubtitleTrack[]>([]);
   const [localSubtitles, setLocalSubtitles] = useState<SubtitleTrack[]>([]);
   const [subtitlesLoadingList, setSubtitlesLoadingList] = useState(false);
-  const [selectedSubtitleId, setSelectedSubtitleId] = useState<string | null>(null);
+  const [selectedSubtitleId, setSelectedSubtitleId] = useState<string | null>(
+    null,
+  );
   const [subtitleOffset, setSubtitleOffset] = useState(0);
   const [subtitleSize, setSubtitleSize] = useState<SubtitleSize>(() => {
     if (typeof window === "undefined") return "md";
@@ -140,12 +163,12 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
 
   const allSubtitles = useMemo(
     () => [...localSubtitles, ...torrentSubtitles, ...externalSubtitles],
-    [localSubtitles, torrentSubtitles, externalSubtitles]
+    [localSubtitles, torrentSubtitles, externalSubtitles],
   );
 
   const activeSubtitleTrack = useMemo(
     () => allSubtitles.find((t) => t.id === selectedSubtitleId) ?? null,
-    [allSubtitles, selectedSubtitleId]
+    [allSubtitles, selectedSubtitleId],
   );
 
   const enableActiveTextTrack = useCallback(() => {
@@ -181,10 +204,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
         setMovie(data.movie);
         setSuggestions(Array.isArray(data.suggestions) ? data.suggestions : []);
         setSelectedTorrent((prev) => {
-          if (
-            prev &&
-            data.movie.torrents?.some((t) => t.hash === prev.hash)
-          ) {
+          if (prev && data.movie.torrents?.some((t) => t.hash === prev.hash)) {
             return prev;
           }
           return pickBestTorrent(data.movie.torrents) ?? null;
@@ -256,7 +276,9 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
       .then((res) => (res.ok ? res.json() : { subtitles: [] }))
       .then((data: { subtitles?: SubtitleTrack[] }) => {
         if (!active) return;
-        setExternalSubtitles(Array.isArray(data?.subtitles) ? data.subtitles : []);
+        setExternalSubtitles(
+          Array.isArray(data?.subtitles) ? data.subtitles : [],
+        );
       })
       .catch(() => {
         // Silent fallback if subtitle service is temporarily unreachable
@@ -275,7 +297,9 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
   useEffect(() => {
     if (userPickedSubtitleRef.current || allSubtitles.length === 0) return;
     if (typeof window !== "undefined") {
-      const enabledPref = window.localStorage.getItem(SUBTITLE_ENABLED_STORAGE_KEY);
+      const enabledPref = window.localStorage.getItem(
+        SUBTITLE_ENABLED_STORAGE_KEY,
+      );
       if (enabledPref === "false") return;
     }
 
@@ -332,7 +356,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
           if (err instanceof Error && err.name === "AbortError") return;
           if (!cancelled) {
             setSubtitleError(
-              "Could not load this subtitle track — try another variant or load a local .srt."
+              "Could not load this subtitle track — try another variant or load a local .srt.",
             );
             setActiveVttUrl(null);
           }
@@ -380,8 +404,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
   const startStream = useCallback(
     async (targetMovie: Movie, preferredTorrent?: Torrent) => {
       const ranked = rankTorrentsForStreaming(targetMovie.torrents);
-      const firstTorrent =
-        preferredTorrent ?? selectedTorrent ?? ranked[0];
+      const firstTorrent = preferredTorrent ?? selectedTorrent ?? ranked[0];
       if (!firstTorrent) {
         setStreamError("No playable torrent is available for this movie.");
         return;
@@ -391,7 +414,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
       const candidates: Torrent[] = [
         firstTorrent,
         ...ranked.filter(
-          (t) => (t.hash || t.url) !== (firstTorrent.hash || firstTorrent.url)
+          (t) => (t.hash || t.url) !== (firstTorrent.hash || firstTorrent.url),
         ),
       ].slice(0, 4);
 
@@ -399,6 +422,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
       const controller = new AbortController();
       abortControllerRef.current = controller;
 
+      setEmbedUrl(null);
       setStreamUrl(null);
       setInfoHash(null);
       setStreamStats(null);
@@ -416,7 +440,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
           setStreamStatusText(
             prevCandidate
               ? `No active peers for ${prevCandidate.quality || "stream"} — trying ${candidate.quality || "next quality"}...`
-              : "Connecting to peers & preparing stream..."
+              : "Connecting to peers & preparing stream...",
           );
 
           const magnetLink = getMagnetLink(targetMovie, candidate);
@@ -445,7 +469,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
             setVideoBuffering(true);
             setInfoHash(data.infoHash ?? null);
             setTorrentSubtitles(
-              Array.isArray(data.subtitles) ? data.subtitles : []
+              Array.isArray(data.subtitles) ? data.subtitles : [],
             );
             return;
           }
@@ -453,7 +477,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
           // Non-JSON 5xx from Next.js proxy means the backend on port 3001 is down/unreachable
           if (!data && res.status >= 500) {
             setStreamError(
-              "Streaming backend on port 3001 is not running. Please launch start-app.bat."
+              "Streaming backend on port 3001 is not running. Please launch start-app.bat.",
             );
             return;
           }
@@ -468,14 +492,14 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
         setStreamError(
           candidates.length > 1
             ? `Tried ${candidates.map((c) => c.quality || "HD").join(" & ")} — no active peers responded right now.`
-            : lastServerError
+            : lastServerError,
         );
       } catch (err) {
         if (err instanceof Error && err.name === "AbortError") {
           return;
         }
         setStreamError(
-          "Could not connect to streaming backend. Make sure the backend server is running on port 3001."
+          "Could not connect to streaming backend. Make sure the backend server is running on port 3001.",
         );
       } finally {
         if (abortControllerRef.current === controller) {
@@ -485,13 +509,88 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
         }
       }
     },
-    [selectedTorrent]
+    [selectedTorrent],
   );
 
-  // Pre-warm the selected torrent in the background when the watch page opens
+  const startEmbed = useCallback(
+    async (targetMovie: Movie, serverIndex?: number) => {
+      const imdbId = targetMovie.imdb_code?.trim();
+      if (!imdbId) {
+        setStreamError("No IMDB ID is available for this movie.");
+        return;
+      }
+
+      abortControllerRef.current?.abort();
+      abortControllerRef.current = null;
+      setStreamUrl(null);
+      setInfoHash(null);
+      setStreamStats(null);
+      setEmbedUrl(null);
+      setStreamError(null);
+      setStreamLoading(true);
+      setStreamStatusText(
+        typeof serverIndex === "number"
+          ? `Connecting to ${EMBED_SERVERS[serverIndex] || "server"}...`
+          : "Finding fastest available server...",
+      );
+
+      try {
+        const params = new URLSearchParams({ id: imdbId, type: "movie" });
+        if (typeof serverIndex === "number") {
+          params.set("server", String(serverIndex));
+        }
+        const res = await fetch(`/api/universal?${params.toString()}`);
+        const data = (await res.json()) as {
+          success?: boolean;
+          url?: string;
+          serverIndex?: number;
+          error?: string;
+        };
+
+        if (!res.ok || !data?.success || !data?.url) {
+          setStreamError(
+            data?.error ||
+              "All servers failed. Try another server or Torrent mode.",
+          );
+          return;
+        }
+
+        if (typeof data.serverIndex === "number") {
+          setSelectedServer(data.serverIndex);
+        }
+        setEmbedUrl(data.url);
+      } catch {
+        setStreamError("Network error while fetching embed server.");
+      } finally {
+        setStreamLoading(false);
+        setStreamStatusText("Connecting to peers & preparing stream...");
+      }
+    },
+    [],
+  );
+
+  const handlePlay = useCallback(
+    (targetMovie: Movie) => {
+      if (playerMode === "embed") {
+        void startEmbed(targetMovie);
+      } else {
+        void startStream(targetMovie);
+      }
+    },
+    [playerMode, startEmbed, startStream],
+  );
+
+  // Pre-warm the selected torrent in the background when in torrent mode
   // so peers connect and the opening ~1.5 MB buffers before the user even clicks Play
   useEffect(() => {
-    if (!movie || !selectedTorrent || streamUrl || streamLoading || autoPlay) {
+    if (
+      playerMode !== "torrent" ||
+      !movie ||
+      !selectedTorrent ||
+      streamUrl ||
+      streamLoading ||
+      autoPlay
+    ) {
       return;
     }
     const key = selectedTorrent.hash || selectedTorrent.url;
@@ -512,23 +611,37 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
     });
 
     return () => controller.abort();
-  }, [movie, selectedTorrent, streamUrl, streamLoading, autoPlay]);
+  }, [playerMode, movie, selectedTorrent, streamUrl, streamLoading, autoPlay]);
 
-  // If user enabled Auto Play, start streaming automatically once movie loads
+  // If user enabled Auto Play, start playing automatically once movie loads
   useEffect(() => {
+    const canAutoPlay =
+      playerMode === "embed"
+        ? Boolean(movie?.imdb_code)
+        : Boolean(movie?.torrents?.length);
     if (
       autoPlay &&
       movie &&
+      canAutoPlay &&
       !autoPlayedRef.current &&
+      !embedUrl &&
       !streamUrl &&
       !streamLoading &&
-      !streamError &&
-      movie.torrents?.length
+      !streamError
     ) {
       autoPlayedRef.current = true;
-      startStream(movie);
+      handlePlay(movie);
     }
-  }, [autoPlay, movie, streamUrl, streamLoading, streamError, startStream]);
+  }, [
+    autoPlay,
+    playerMode,
+    movie,
+    embedUrl,
+    streamUrl,
+    streamLoading,
+    streamError,
+    handlePlay,
+  ]);
 
   const handleCancelStream = () => {
     abortControllerRef.current?.abort();
@@ -554,7 +667,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
     try {
       window.localStorage.setItem(
         SUBTITLE_ENABLED_STORAGE_KEY,
-        trackId ? "true" : "false"
+        trackId ? "true" : "false",
       );
       if (trackId) {
         const picked = allSubtitles.find((t) => t.id === trackId);
@@ -640,7 +753,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
     try {
       window.sessionStorage.setItem(
         `arvlflix_movie_${suggested.id}`,
-        JSON.stringify(suggested)
+        JSON.stringify(suggested),
       );
     } catch {
       // ignore storage errors
@@ -655,8 +768,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
     movie?.background_image ||
     movie?.large_cover_image ||
     "";
-  const posterUrl =
-    movie?.large_cover_image || movie?.medium_cover_image || "";
+  const posterUrl = movie?.large_cover_image || movie?.medium_cover_image || "";
   const description =
     movie?.description_full ||
     movie?.description_intro ||
@@ -695,12 +807,12 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
         {loadingMovie && !movie ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div className="lg:col-span-8 xl:col-span-9 space-y-4">
-              <div className="aspect-video w-full rounded-2xl bg-[#111524] border border-white/[0.08] animate-pulse" />
-              <div className="h-12 w-full rounded-xl bg-[#111524] border border-white/[0.06] animate-pulse" />
+              <div className="aspect-video w-full rounded-2xl arvl-shimmer border border-white/[0.08]" />
+              <div className="h-12 w-full rounded-xl arvl-shimmer border border-white/[0.06]" />
             </div>
             <div className="lg:col-span-4 xl:col-span-3 space-y-4">
-              <div className="h-5 w-48 rounded bg-[#111524] animate-pulse" />
-              <div className="h-[520px] w-full rounded-2xl bg-[#111524] border border-white/[0.08] animate-pulse" />
+              <div className="h-5 w-48 rounded arvl-shimmer" />
+              <div className="h-[520px] w-full rounded-2xl arvl-shimmer border border-white/[0.08]" />
             </div>
           </div>
         ) : movieError || !movie ? (
@@ -728,7 +840,17 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
               >
                 {/* 16:9 Player Frame */}
                 <div className="relative aspect-video w-full rounded-2xl overflow-hidden bg-black border border-white/[0.1] shadow-[0_24px_70px_rgba(0,0,0,0.75)]">
-                  {streamUrl ? (
+                  {embedUrl ? (
+                    <iframe
+                      key={embedUrl}
+                      src={embedUrl}
+                      title={movie.title_english}
+                      className="absolute top-0 left-0 h-full w-full border-0 bg-black"
+                      allowFullScreen
+                      allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+                      scrolling="no"
+                    />
+                  ) : streamUrl ? (
                     <>
                       <video
                         ref={videoRef}
@@ -744,7 +866,46 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                         onWaiting={() => setVideoBuffering(true)}
                         onStalled={() => setVideoBuffering(true)}
                         onCanPlay={() => setVideoBuffering(false)}
-                        onPlaying={() => setVideoBuffering(false)}
+                        onPlaying={() => {
+                          setVideoBuffering(false);
+                          const v = videoRef.current;
+                          if (movie && v) {
+                            upsertContinueWatching({
+                              key: `movie-${movie.id}`,
+                              id: movie.id,
+                              kind: "movie",
+                              title: movie.title_english || movie.title || "Movie",
+                              poster: movie.large_cover_image || movie.medium_cover_image || "",
+                              backdrop: movie.background_image || movie.large_cover_image,
+                              year: movie.year,
+                              genre: movie.genres?.[0],
+                              rating: movie.rating,
+                              href: `/movie/${movie.id}`,
+                              currentTime: v.currentTime || 0,
+                              duration: Number.isFinite(v.duration) ? v.duration : (movie.runtime ? movie.runtime * 60 : 0),
+                              progress: v.duration > 0 ? (v.currentTime / v.duration) * 100 : 5,
+                            });
+                          }
+                        }}
+                        onTimeUpdate={() => {
+                          const v = videoRef.current;
+                          if (!movie || !v || !Number.isFinite(v.duration) || v.duration <= 0) return;
+                          if (Math.floor(v.currentTime) % 5 !== 0) return;
+                          upsertContinueWatching({
+                            key: `movie-${movie.id}`,
+                            id: movie.id,
+                            kind: "movie",
+                            title: movie.title_english || movie.title || "Movie",
+                            poster: movie.large_cover_image || movie.medium_cover_image || "",
+                            backdrop: movie.background_image || movie.large_cover_image,
+                            year: movie.year,
+                            genre: movie.genres?.[0],
+                            rating: movie.rating,
+                            href: `/movie/${movie.id}`,
+                            currentTime: v.currentTime,
+                            duration: v.duration,
+                          });
+                        }}
                         onError={() => setVideoBuffering(false)}
                         className={`h-full w-full bg-black object-contain sub-size-${subtitleSize}`}
                       >
@@ -804,10 +965,12 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                           />
                         ) : streamError ? (
                           <div className="flex flex-col items-center gap-3 rounded-2xl bg-black/75 backdrop-blur-md border border-red-500/35 px-6 py-5 max-w-md">
-                            <p className="text-sm text-red-300">{streamError}</p>
+                            <p className="text-sm text-red-300">
+                              {streamError}
+                            </p>
                             <button
                               type="button"
-                              onClick={() => startStream(movie)}
+                              onClick={() => handlePlay(movie)}
                               className="px-5 py-2 rounded-full bg-[#2F6BFF] hover:bg-[#2558DB] text-xs font-semibold text-white transition cursor-pointer"
                             >
                               Try Again
@@ -816,8 +979,12 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                         ) : (
                           <button
                             type="button"
-                            onClick={() => startStream(movie)}
-                            disabled={!selectedTorrent}
+                            onClick={() => handlePlay(movie)}
+                            disabled={
+                              playerMode === "embed"
+                                ? !movie.imdb_code
+                                : !selectedTorrent
+                            }
                             className="group flex flex-col items-center gap-3 focus:outline-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                           >
                             <span className="h-16 w-16 sm:h-20 sm:w-20 rounded-full bg-[#2F6BFF] group-hover:bg-[#3B7BFF] group-hover:scale-105 text-white flex items-center justify-center shadow-[0_0_45px_rgba(47,107,255,0.65)] ring-4 ring-white/15 transition-all duration-200">
@@ -829,7 +996,13 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                               </svg>
                             </span>
                             <span className="text-xs sm:text-sm font-bold tracking-[0.2em] uppercase text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]">
-                              {selectedTorrent ? "PLAY NOW" : "UNAVAILABLE"}
+                              {(
+                                playerMode === "embed"
+                                  ? Boolean(movie.imdb_code)
+                                  : Boolean(selectedTorrent)
+                              )
+                                ? "PLAY NOW"
+                                : "UNAVAILABLE"}
                             </span>
                           </button>
                         )}
@@ -884,6 +1057,45 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                 {/* Player Utility & Quality Control Bar (matches screenshot bottom bar) */}
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#101424]/85 border border-white/[0.08] px-4 py-2.5">
                   <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                    {/* Player Source Toggle: Embed (Vidsrc) vs Torrent */}
+                    <div className="inline-flex items-center rounded-lg bg-white/[0.05] p-0.5 border border-white/[0.08]">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPlayerMode("embed");
+                          setStreamError(null);
+                          if (streamUrl || embedUrl) {
+                            void startEmbed(movie);
+                          }
+                        }}
+                        className={`px-2.5 py-1 rounded-md text-xs font-semibold transition cursor-pointer ${
+                          playerMode === "embed"
+                            ? "bg-[#2F6BFF] text-white shadow-[0_0_12px_rgba(47,107,255,0.4)]"
+                            : "text-slate-300 hover:text-white"
+                        }`}
+                      >
+                        Embed
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPlayerMode("torrent");
+                          setStreamError(null);
+                          if (embedUrl) {
+                            setEmbedUrl(null);
+                            void startStream(movie);
+                          }
+                        }}
+                        className={`px-2.5 py-1 rounded-md text-xs font-semibold transition cursor-pointer ${
+                          playerMode === "torrent"
+                            ? "bg-[#2F6BFF] text-white shadow-[0_0_12px_rgba(47,107,255,0.4)]"
+                            : "text-slate-300 hover:text-white"
+                        }`}
+                      >
+                        Torrent
+                      </button>
+                    </div>
+
                     {/* Focus Mode */}
                     <button
                       type="button"
@@ -966,31 +1178,22 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                     )}
                   </div>
 
-                  {/* Quality / Torrent Selector */}
-                  {movie.torrents && movie.torrents.length > 0 && (
+                  {/* Embed Server Picker (only in Embed mode) */}
+                  {playerMode === "embed" && (
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="text-[11px] text-slate-500 mr-1 hidden sm:inline">
-                        Quality:
+                        Server:
                       </span>
-                      {rankTorrentsForStreaming(movie.torrents).slice(0, 6).map((t) => {
-                        const isSelected = selectedTorrent?.hash === t.hash;
-                        const sourceTag =
-                          t.type === "tpb"
-                            ? "TPB"
-                            : t.type === "nyaa"
-                              ? "NYAA"
-                              : null;
+                      {EMBED_SERVERS.map((serverName, index) => {
+                        const isSelected = selectedServer === index;
                         return (
                           <button
-                            key={`${t.hash}-${t.quality}-${t.type ?? ""}`}
+                            key={serverName}
                             type="button"
-                            disabled={streamLoading}
-                            title={`${t.quality || "HD"}${sourceTag ? ` · ${sourceTag}` : ""}${t.size ? ` · ${t.size}` : ""}${typeof t.seeds === "number" ? ` · ${t.seeds} seeds` : ""}${t.title ? `\n${t.title}` : ""}`}
+                            disabled={streamLoading || !movie.imdb_code}
                             onClick={() => {
-                              setSelectedTorrent(t);
-                              if (streamUrl) {
-                                startStream(movie, t);
-                              }
+                              setSelectedServer(index);
+                              void startEmbed(movie, index);
                             }}
                             className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer disabled:opacity-50 ${
                               isSelected
@@ -998,22 +1201,65 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                                 : "bg-white/[0.06] text-slate-300 hover:bg-white/[0.14] hover:text-white"
                             }`}
                           >
-                            {t.quality || "HD"}
-                            {sourceTag ? (
-                              <span className="ml-1 opacity-80 text-[10px] uppercase">
-                                {sourceTag}
-                              </span>
-                            ) : null}
-                            {t.size ? (
-                              <span className="ml-1 opacity-70 font-normal">
-                                {t.size}
-                              </span>
-                            ) : null}
+                            {serverName}
                           </button>
                         );
                       })}
                     </div>
                   )}
+
+                  {/* Quality / Torrent Selector (only in Torrent mode) */}
+                  {playerMode === "torrent" &&
+                    movie.torrents &&
+                    movie.torrents.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[11px] text-slate-500 mr-1 hidden sm:inline">
+                          Quality:
+                        </span>
+                        {rankTorrentsForStreaming(movie.torrents)
+                          .slice(0, 6)
+                          .map((t) => {
+                            const isSelected = selectedTorrent?.hash === t.hash;
+                            const sourceTag =
+                              t.type === "tpb"
+                                ? "TPB"
+                                : t.type === "nyaa"
+                                  ? "NYAA"
+                                  : null;
+                            return (
+                              <button
+                                key={`${t.hash}-${t.quality}-${t.type ?? ""}`}
+                                type="button"
+                                disabled={streamLoading}
+                                title={`${t.quality || "HD"}${sourceTag ? ` · ${sourceTag}` : ""}${t.size ? ` · ${t.size}` : ""}${typeof t.seeds === "number" ? ` · ${t.seeds} seeds` : ""}${t.title ? `\n${t.title}` : ""}`}
+                                onClick={() => {
+                                  setSelectedTorrent(t);
+                                  if (streamUrl) {
+                                    startStream(movie, t);
+                                  }
+                                }}
+                                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer disabled:opacity-50 ${
+                                  isSelected
+                                    ? "bg-[#2F6BFF] text-white shadow-[0_0_12px_rgba(47,107,255,0.4)]"
+                                    : "bg-white/[0.06] text-slate-300 hover:bg-white/[0.14] hover:text-white"
+                                }`}
+                              >
+                                {t.quality || "HD"}
+                                {sourceTag ? (
+                                  <span className="ml-1 opacity-80 text-[10px] uppercase">
+                                    {sourceTag}
+                                  </span>
+                                ) : null}
+                                {t.size ? (
+                                  <span className="ml-1 opacity-70 font-normal">
+                                    {t.size}
+                                  </span>
+                                ) : null}
+                              </button>
+                            );
+                          })}
+                      </div>
+                    )}
                 </div>
               </div>
 
@@ -1223,7 +1469,9 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                           <span className="text-sm font-bold text-white">
                             {movie.rating.toFixed(1)}
                           </span>
-                          <span className="text-[11px] text-slate-500">/10</span>
+                          <span className="text-[11px] text-slate-500">
+                            /10
+                          </span>
                         </div>
 
                         <div className="flex-1 h-1.5 rounded-full bg-white/[0.08] overflow-hidden">
@@ -1303,21 +1551,24 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                     <article
                       key={item.id}
                       onClick={() => handleOpenSuggestion(item)}
-                      className="group relative rounded-2xl overflow-hidden bg-[#101424] border border-white/[0.08] hover:border-white/25 transition-all duration-300 cursor-pointer shadow-[0_12px_30px_rgba(0,0,0,0.4)]"
+                      className="group relative rounded-md overflow-hidden bg-[#101424] border border-white/[0.08] hover:border-white/25 transition-all duration-300 cursor-pointer shadow-[0_12px_30px_rgba(0,0,0,0.4)]"
                     >
                       <div className="relative aspect-[2/3] w-full overflow-hidden bg-[#161B30]">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
-                          src={item.large_cover_image || item.medium_cover_image}
+                          src={
+                            item.large_cover_image || item.medium_cover_image
+                          }
                           alt={item.title_english}
                           loading="lazy"
                           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent" />
                         {item.rating > 0 && (
-                          <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-md border border-white/10 text-[11px] font-semibold text-amber-300">
-                            ★ {item.rating.toFixed(1)}
-                          </span>
+                          <RatingBadge
+                            rating={item.rating}
+                            className="absolute top-2.5 left-2.5"
+                          />
                         )}
                         <div className="absolute inset-x-0 bottom-0 p-3">
                           <h4 className="text-sm font-bold text-white line-clamp-1">

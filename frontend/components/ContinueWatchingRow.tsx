@@ -1,0 +1,145 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import type { ContinueWatchingItem } from "@/lib/continueWatching";
+import RatingBadge from "@/components/RatingBadge";
+
+interface ContinueWatchingRowProps {
+  items: ContinueWatchingItem[];
+  onRemove: (key: string) => void;
+}
+
+function formatTimeLeft(currentTime: number, duration: number): string | null {
+  if (!duration || duration <= 0) return null;
+  const remainingSec = Math.max(0, Math.round(duration - currentTime));
+  const mins = Math.ceil(remainingSec / 60);
+  if (mins >= 60) {
+    const hrs = Math.floor(mins / 60);
+    const remMins = mins % 60;
+    return remMins > 0 ? `${hrs}h ${remMins}m left` : `${hrs}h left`;
+  }
+  return `${Math.max(1, mins)}m left`;
+}
+
+export default function ContinueWatchingRow({
+  items,
+  onRemove,
+}: ContinueWatchingRowProps) {
+  const router = useRouter();
+
+  if (items.length === 0) return null;
+
+  return (
+    <section className="w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-10 sm:pb-12">
+      <div className="flex items-end justify-between gap-4 mb-4">
+        <div>
+          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
+            Continue Watching
+          </h2>
+          <p className="text-xs sm:text-[13px] text-slate-200 mt-1">
+            Pick up right where you left off.
+          </p>
+        </div>
+      </div>
+
+      <div className="flex items-stretch gap-4 overflow-x-auto snap-x snap-mandatory pb-2 scroll-smooth no-scrollbar">
+        {items.map((item) => {
+          const thumb = item.backdrop || item.poster;
+          const timeLeft = formatTimeLeft(item.currentTime, item.duration);
+          const progress = Math.min(100, Math.max(4, item.progress));
+
+          return (
+            <div
+              key={item.key}
+              onClick={() => router.push(item.href)}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  router.push(item.href);
+                }
+              }}
+              className="group relative shrink-0 snap-start w-[264px] sm:w-[296px] h-[154px] sm:h-[168px] rounded-md overflow-hidden bg-[#101424] border border-white/[0.1] will-change-transform shadow-[0_14px_34px_rgba(0,0,0,0.5)] hover:shadow-[0_24px_48px_rgba(0,0,0,0.8)] transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1.5 hover:scale-[1.02] cursor-pointer"
+            >
+              {thumb && (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={thumb}
+                  alt={item.title}
+                  loading="lazy"
+                  className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110"
+                />
+              )}
+
+              {/* Subtle specular sheen sweep on hover */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/[0.12] to-transparent skew-x-[-20deg] transition-transform duration-700 ease-out group-hover:translate-x-full"
+              />
+
+              <div className="absolute inset-0 bg-gradient-to-t from-[#060914]/95 via-[#070B19]/55 to-black/25" />
+
+              {/* Top row: Rating badge + Remove button */}
+              <div className="absolute top-2.5 inset-x-2.5 z-10 flex items-center justify-between">
+                <RatingBadge rating={item.rating} size="sm" />
+
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onRemove(item.key);
+                  }}
+                  aria-label={`Remove ${item.title} from Continue Watching`}
+                  title="Remove from Continue Watching"
+                  className="h-6 w-6 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-slate-200 hover:bg-black/85 hover:text-white flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 transition cursor-pointer"
+                >
+                  <svg
+                    className="h-3 w-3"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                  >
+                    <path d="M18 6 6 18M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+
+              {/* Bottom info + Resume play button */}
+              <div className="absolute inset-x-0 bottom-2 z-10 px-3.5 pb-2 flex items-end justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-sm font-bold text-white leading-snug line-clamp-1 drop-shadow">
+                    {item.title}
+                  </h3>
+                  <p className="text-[11px] text-slate-200 mt-0.5 line-clamp-1">
+                    {item.subtitle || item.genre || (item.kind === "series" ? "Series" : "Movie")}
+                    {timeLeft ? ` · ${timeLeft}` : ` · ${item.progress}%`}
+                  </p>
+                </div>
+
+                <span className="h-9 w-9 shrink-0 rounded-full bg-[#2F6BFF] group-hover:bg-[#3f77ff] text-white flex items-center justify-center shadow-[0_0_20px_rgba(47,107,255,0.55)] transition">
+                  <svg
+                    className="h-3.5 w-3.5 fill-current ml-0.5"
+                    viewBox="0 0 24 24"
+                  >
+                    <path d="M8 5v14l11-7z" />
+                  </svg>
+                </span>
+              </div>
+
+              {/* Progress bar */}
+              <div className="absolute inset-x-0 bottom-0 z-10 h-1.5 bg-white/15">
+                <div
+                  className="h-full bg-[#2F6BFF] shadow-[0_0_10px_rgba(47,107,255,0.8)] transition-all duration-300"
+                  style={{ width: `${progress}%` }}
+                />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}

@@ -287,12 +287,12 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
         {loading && !show ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div className="lg:col-span-8 xl:col-span-9 space-y-4">
-              <div className="aspect-video w-full rounded-2xl bg-[#111524] border border-white/[0.08] animate-pulse" />
-              <div className="h-44 w-full rounded-2xl bg-[#111524] border border-white/[0.06] animate-pulse" />
+              <div className="aspect-video w-full rounded-2xl arvl-shimmer border border-white/[0.08]" />
+              <div className="h-44 w-full rounded-2xl arvl-shimmer border border-white/[0.06]" />
             </div>
             <div className="lg:col-span-4 xl:col-span-3 space-y-4">
-              <div className="h-5 w-48 rounded bg-[#111524] animate-pulse" />
-              <div className="h-[520px] w-full rounded-2xl bg-[#111524] border border-white/[0.08] animate-pulse" />
+              <div className="h-5 w-48 rounded arvl-shimmer" />
+              <div className="h-[520px] w-full rounded-2xl arvl-shimmer border border-white/[0.08]" />
             </div>
           </div>
         ) : error || !show ? (

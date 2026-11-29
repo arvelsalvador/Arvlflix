@@ -1,9 +1,11 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Movie } from "@/types/movie";
 import type { SeriesShow } from "@/types/series";
 import { pickBestTorrent } from "@/lib/torrent";
+import RatingBadge from "@/components/RatingBadge";
+import PosterImage from "@/components/PosterImage";
 
 type TopTenCategory = "movies" | "series";
 
@@ -33,7 +35,27 @@ export default function TopTenRow({
   onToggleMyList,
 }: TopTenRowProps) {
   const [activeCategory, setActiveCategory] = useState<TopTenCategory>("movies");
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
   const scrollerRef = useRef<HTMLDivElement | null>(null);
+
+  const updateScrollState = useCallback(() => {
+    const el = scrollerRef.current;
+    if (!el) {
+      setCanScrollLeft(false);
+      setCanScrollRight(false);
+      return;
+    }
+    const maxScrollLeft = el.scrollWidth - el.clientWidth;
+    setCanScrollLeft(el.scrollLeft > 4);
+    setCanScrollRight(maxScrollLeft - el.scrollLeft > 4);
+  }, []);
+
+  useEffect(() => {
+    updateScrollState();
+    window.addEventListener("resize", updateScrollState);
+    return () => window.removeEventListener("resize", updateScrollState);
+  }, [updateScrollState, activeCategory, movies.length, series.length, moviesLoading, seriesLoading]);
 
   const handleSwitchCategory = (category: TopTenCategory) => {
     setActiveCategory(category);
@@ -56,13 +78,13 @@ export default function TopTenRow({
     activeCategory === "movies" ? movies.length > 0 : series.length > 0;
 
   return (
-    <section className="w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-9">
+    <section className="w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-10 sm:pb-12">
       <div className="flex flex-wrap items-end justify-between gap-4 mb-4">
         <div>
           <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
             Top 10 today
           </h2>
-          <p className="text-xs sm:text-sm text-slate-400 mt-1">
+          <p className="text-xs sm:text-[13px] text-slate-200 mt-1">
             The most watched on ArvlFlix right now.
           </p>
         </div>
@@ -144,12 +166,27 @@ export default function TopTenRow({
       </div>
 
       {isLoading ? (
-        <div className="flex gap-4 sm:gap-5 overflow-hidden py-1">
+        <div className="flex items-end gap-2 sm:gap-2.5 overflow-hidden pl-1 py-1">
           {Array.from({ length: 6 }).map((_, i) => (
-            <div
-              key={i}
-              className="shrink-0 w-[180px] sm:w-[206px] h-[222px] sm:h-[249px] rounded-2xl bg-[#13182B] animate-pulse border border-white/[0.06]"
-            />
+            <div key={i} className="shrink-0 flex items-end">
+              <span
+                aria-hidden="true"
+                className="relative z-0 shrink-0 -mr-2.5 sm:-mr-3 -mb-[2px] font-black leading-[0.8] text-[104px] sm:text-[120px] opacity-30"
+                style={{
+                  color: "transparent",
+                  WebkitTextStroke: "2.2px #2F6BFF",
+                }}
+              >
+                {i + 1}
+              </span>
+              <div className="relative z-10 w-[148px] sm:w-[166px] aspect-[2/3] rounded-md overflow-hidden arvl-shimmer border border-white/[0.08]">
+                <div className="absolute top-2.5 left-2.5 h-4 w-12 rounded-full bg-white/[0.08]" />
+                <div className="absolute inset-x-2.5 bottom-3 space-y-1.5">
+                  <div className="h-3.5 w-4/5 rounded bg-white/[0.1]" />
+                  <div className="h-2.5 w-1/2 rounded bg-white/[0.07]" />
+                </div>
+              </div>
+            </div>
           ))}
         </div>
       ) : !hasItems ? (
@@ -159,10 +196,32 @@ export default function TopTenRow({
             : "No top TV series available right now."}
         </div>
       ) : (
-        <div
-          ref={scrollerRef}
-          className="flex items-end gap-3.5 sm:gap-5 overflow-x-auto overflow-y-hidden pb-3 pt-1 scroll-smooth no-scrollbar"
-        >
+        <div className="relative">
+          <div
+            ref={scrollerRef}
+            onScroll={updateScrollState}
+            style={
+              canScrollLeft || canScrollRight
+                ? {
+                    maskImage: `linear-gradient(to right, ${
+                      canScrollLeft ? "transparent 0%, black 44px" : "black 0%"
+                    }, ${
+                      canScrollRight
+                        ? "black calc(100% - 64px), transparent 100%"
+                        : "black 100%"
+                    })`,
+                    WebkitMaskImage: `linear-gradient(to right, ${
+                      canScrollLeft ? "transparent 0%, black 44px" : "black 0%"
+                    }, ${
+                      canScrollRight
+                        ? "black calc(100% - 64px), transparent 100%"
+                        : "black 100%"
+                    })`,
+                  }
+                : undefined
+            }
+            className="flex items-end gap-2 sm:gap-2.5 overflow-x-auto overflow-y-hidden snap-x snap-mandatory scroll-pl-1 pl-1 pr-8 sm:pr-12 pb-5 pt-3 scroll-smooth no-scrollbar"
+          >
           {activeCategory === "movies"
             ? movies.slice(0, 10).map((movie, idx) => {
                 const rank = idx + 1;
@@ -175,15 +234,15 @@ export default function TopTenRow({
                   <div
                     key={movie.id}
                     onClick={() => torrent && !streamLoading && onPlayMovie(movie)}
-                    className="group relative shrink-0 flex items-end pl-8 sm:pl-10 cursor-pointer select-none"
+                    className="group relative shrink-0 snap-start flex items-end cursor-pointer select-none"
                   >
-                    {/* Outlined royal-blue rank number peeking behind the left edge */}
+                    {/* Outlined royal-blue rank number positioned to the left with slight poster overlap */}
                     <span
                       aria-hidden="true"
-                      className={`pointer-events-none absolute left-0 bottom-[-2px] z-0 font-black leading-[0.82] transition-transform duration-300 group-hover:scale-105 ${
+                      className={`pointer-events-none relative z-0 shrink-0 -mr-2.5 sm:-mr-3 -mb-[2px] font-black leading-[0.8] origin-bottom transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-1.5 group-hover:scale-105 ${
                         rank === 10
-                          ? "text-[96px] sm:text-[112px] tracking-[-0.1em]"
-                          : "text-[122px] sm:text-[144px] tracking-[-0.04em]"
+                          ? "text-[84px] sm:text-[98px] tracking-[-0.08em]"
+                          : "text-[104px] sm:text-[120px] tracking-[-0.04em]"
                       }`}
                       style={{
                         color: "transparent",
@@ -194,23 +253,25 @@ export default function TopTenRow({
                     </span>
 
                     {/* Compact Poster Card */}
-                    <article className="relative z-10 w-[148px] sm:w-[166px] aspect-[2/3] rounded-2xl overflow-hidden bg-[#101424] border border-white/[0.1] group-hover:border-white/25 shadow-[0_14px_34px_rgba(0,0,0,0.5)] transition-all duration-300">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={movie.large_cover_image || movie.medium_cover_image}
+                    <article className="relative z-10 w-[136px] sm:w-[156px] md:w-[166px] aspect-[2/3] rounded-md overflow-hidden bg-[#101424] border border-white/[0.08] will-change-transform transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-2 group-hover:scale-[1.04] group-hover:z-20 shadow-[0_14px_34px_rgba(0,0,0,0.5)] group-hover:shadow-[0_24px_50px_rgba(0,0,0,0.85)]">
+                      <PosterImage
+                        src={movie.large_cover_image || movie.medium_cover_image || ""}
                         alt={movie.title_english}
-                        loading="lazy"
-                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                        className="h-full w-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110"
                       />
 
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
+                      {/* Subtle specular sheen sweep on hover */}
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/[0.12] to-transparent skew-x-[-20deg] transition-transform duration-700 ease-out group-hover:translate-x-full"
+                      />
+
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/30 to-transparent" />
 
                       {/* Top badges */}
-                      <div className="absolute top-2 inset-x-2 flex items-center justify-between">
+                      <div className="absolute top-2 inset-x-2 z-20 flex items-center justify-between">
                         {movie.rating > 0 ? (
-                          <span className="px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-md border border-white/10 text-[10px] font-semibold text-amber-300">
-                            ★ {movie.rating.toFixed(1)}
-                          </span>
+                          <RatingBadge rating={movie.rating} />
                         ) : (
                           <span />
                         )}
@@ -252,32 +313,54 @@ export default function TopTenRow({
                         </button>
                       </div>
 
-                      {/* Hover Play button */}
-                      {torrent && (
-                        <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-                          <span className="h-11 w-11 rounded-full bg-[#2F6BFF]/95 text-white flex items-center justify-center shadow-[0_0_24px_rgba(47,107,255,0.65)]">
-                            {isLoadingThis ? (
-                              <span className="h-4 w-4 rounded-full border-2 border-white border-t-transparent animate-spin" />
-                            ) : (
-                              <svg
-                                className="h-4 w-4 fill-current ml-0.5"
-                                viewBox="0 0 24 24"
-                              >
-                                <path d="M8 5v14l11-7z" />
-                              </svg>
-                            )}
-                          </span>
-                        </div>
-                      )}
-
-                      {/* Bottom title */}
-                      <div className="absolute inset-x-0 bottom-0 p-2.5">
-                        <h3 className="text-[13px] font-bold text-white line-clamp-1 drop-shadow">
+                      {/* Default bottom title (2-line max with ellipsis) */}
+                      <div className="absolute inset-x-0 bottom-0 p-2.5 transition-all duration-200 ease-out group-hover:opacity-0 group-hover:-translate-y-1">
+                        <h3 className="text-[13px] font-bold text-white leading-snug line-clamp-2 drop-shadow">
                           {movie.title_english}
                         </h3>
-                        <p className="text-[10px] text-slate-300/80 mt-0.5 line-clamp-1">
+                        <p className="text-[11px] text-slate-200 mt-0.5 line-clamp-1">
                           {movie.genres?.[0] || "Movie"} · {movie.year}
                         </p>
+                      </div>
+
+                      {/* Modern hover overlay with staggered slide-up title, year, and Play button */}
+                      <div className="absolute inset-0 z-10 flex flex-col justify-end p-3 bg-gradient-to-t from-[#050814] via-[#050814]/70 to-transparent opacity-0 transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:opacity-100">
+                        <div className="flex items-baseline justify-between gap-2 translate-y-3 opacity-0 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-y-0 group-hover:opacity-100">
+                          <h3 className="text-[13px] font-bold text-white leading-snug drop-shadow min-w-0">
+                            {movie.title_english}
+                          </h3>
+                          {movie.year > 0 && (
+                            <span className="shrink-0 text-[11px] font-medium text-slate-300 tabular-nums">
+                              {movie.year}
+                            </span>
+                          )}
+                        </div>
+
+                        {torrent && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (!streamLoading) onPlayMovie(movie);
+                            }}
+                            disabled={streamLoading}
+                            className="mt-2.5 w-full py-1.5 px-3 rounded-lg bg-[#2F6BFF] hover:bg-[#3f77ff] active:scale-[0.97] text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow-[0_8px_24px_rgba(47,107,255,0.45)] translate-y-4 opacity-0 transition-all duration-300 delay-75 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-y-0 group-hover:opacity-100 cursor-pointer disabled:opacity-60"
+                          >
+                            {isLoadingThis ? (
+                              <span className="h-3.5 w-3.5 rounded-full border-2 border-white border-t-transparent animate-spin" />
+                            ) : (
+                              <>
+                                <svg
+                                  className="h-3.5 w-3.5 fill-current"
+                                  viewBox="0 0 24 24"
+                                >
+                                  <path d="M8 5v14l11-7z" />
+                                </svg>
+                                <span>Play</span>
+                              </>
+                            )}
+                          </button>
+                        )}
                       </div>
                     </article>
                   </div>
@@ -290,15 +373,15 @@ export default function TopTenRow({
                   <div
                     key={show.id}
                     onClick={() => onOpenSeries(show)}
-                    className="group relative shrink-0 flex items-end pl-8 sm:pl-10 cursor-pointer select-none"
+                    className="group relative shrink-0 snap-start flex items-end cursor-pointer select-none"
                   >
-                    {/* Outlined royal-blue rank number peeking behind the left edge */}
+                    {/* Outlined royal-blue rank number positioned to the left with slight poster overlap */}
                     <span
                       aria-hidden="true"
-                      className={`pointer-events-none absolute left-0 bottom-[-2px] z-0 font-black leading-[0.82] transition-transform duration-300 group-hover:scale-105 ${
+                      className={`pointer-events-none relative z-0 shrink-0 -mr-2.5 sm:-mr-3 -mb-[2px] font-black leading-[0.8] origin-bottom transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-1.5 group-hover:scale-105 ${
                         rank === 10
-                          ? "text-[96px] sm:text-[112px] tracking-[-0.1em]"
-                          : "text-[122px] sm:text-[144px] tracking-[-0.04em]"
+                          ? "text-[84px] sm:text-[98px] tracking-[-0.08em]"
+                          : "text-[104px] sm:text-[120px] tracking-[-0.04em]"
                       }`}
                       style={{
                         color: "transparent",
@@ -309,14 +392,12 @@ export default function TopTenRow({
                     </span>
 
                     {/* Compact Poster Card */}
-                    <article className="relative z-10 w-[148px] sm:w-[166px] aspect-[2/3] rounded-2xl overflow-hidden bg-[#101424] border border-white/[0.1] group-hover:border-white/25 shadow-[0_14px_34px_rgba(0,0,0,0.5)] transition-all duration-300">
+                    <article className="relative z-10 w-[136px] sm:w-[156px] md:w-[166px] aspect-[2/3] rounded-md overflow-hidden bg-[#101424] border border-white/[0.08] will-change-transform transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-2 group-hover:scale-[1.04] group-hover:z-20 shadow-[0_14px_34px_rgba(0,0,0,0.5)] group-hover:shadow-[0_24px_50px_rgba(0,0,0,0.85)]">
                       {show.poster ? (
-                        /* eslint-disable-next-line @next/next/no-img-element */
-                        <img
+                        <PosterImage
                           src={show.poster}
                           alt={show.name}
-                          loading="lazy"
-                          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                          className="h-full w-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110"
                         />
                       ) : (
                         <div className="h-full w-full flex items-center justify-center bg-[#161B30] text-slate-500 text-xs px-3 text-center">
@@ -324,14 +405,18 @@ export default function TopTenRow({
                         </div>
                       )}
 
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
+                      {/* Subtle specular sheen sweep on hover */}
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/[0.12] to-transparent skew-x-[-20deg] transition-transform duration-700 ease-out group-hover:translate-x-full"
+                      />
+
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/30 to-transparent" />
 
                       {/* Top badges */}
-                      <div className="absolute top-2 inset-x-2 flex items-center justify-between">
+                      <div className="absolute top-2 inset-x-2 z-20 flex items-center justify-between">
                         {show.rating > 0 ? (
-                          <span className="px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-md border border-white/10 text-[10px] font-semibold text-amber-300">
-                            ★ {show.rating.toFixed(1)}
-                          </span>
+                          <RatingBadge rating={show.rating} />
                         ) : (
                           <span />
                         )}
@@ -341,32 +426,52 @@ export default function TopTenRow({
                         </span>
                       </div>
 
-                      {/* Hover Play button */}
-                      <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-                        <span className="h-11 w-11 rounded-full bg-[#2F6BFF]/95 text-white flex items-center justify-center shadow-[0_0_24px_rgba(47,107,255,0.65)]">
+                      {/* Default bottom title (2-line max with ellipsis) */}
+                      <div className="absolute inset-x-0 bottom-0 p-2.5 transition-all duration-200 ease-out group-hover:opacity-0 group-hover:-translate-y-1">
+                        <h3 className="text-[13px] font-bold text-white leading-snug line-clamp-2 drop-shadow">
+                          {show.name}
+                        </h3>
+                        <p className="text-[11px] text-slate-200 mt-0.5 line-clamp-1">
+                          {show.genres?.[0] || "Series"}
+                          {show.year ? ` · ${show.year}` : ""}
+                        </p>
+                      </div>
+
+                      {/* Modern hover overlay with staggered slide-up title, year, and Play button */}
+                      <div className="absolute inset-0 z-10 flex flex-col justify-end p-3 bg-gradient-to-t from-[#050814] via-[#050814]/70 to-transparent opacity-0 transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:opacity-100">
+                        <div className="flex items-baseline justify-between gap-2 translate-y-3 opacity-0 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-y-0 group-hover:opacity-100">
+                          <h3 className="text-[13px] font-bold text-white leading-snug drop-shadow min-w-0">
+                            {show.name}
+                          </h3>
+                          {show.year > 0 && (
+                            <span className="shrink-0 text-[11px] font-medium text-slate-300 tabular-nums">
+                              {show.year}
+                            </span>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onOpenSeries(show);
+                          }}
+                          className="mt-2.5 w-full py-1.5 px-3 rounded-lg bg-[#2F6BFF] hover:bg-[#3f77ff] active:scale-[0.97] text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow-[0_8px_24px_rgba(47,107,255,0.45)] translate-y-4 opacity-0 transition-all duration-300 delay-75 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-y-0 group-hover:opacity-100 cursor-pointer"
+                        >
                           <svg
-                            className="h-4 w-4 fill-current ml-0.5"
+                            className="h-3.5 w-3.5 fill-current"
                             viewBox="0 0 24 24"
                           >
                             <path d="M8 5v14l11-7z" />
                           </svg>
-                        </span>
-                      </div>
-
-                      {/* Bottom title */}
-                      <div className="absolute inset-x-0 bottom-0 p-2.5">
-                        <h3 className="text-[13px] font-bold text-white line-clamp-1 drop-shadow">
-                          {show.name}
-                        </h3>
-                        <p className="text-[10px] text-slate-300/80 mt-0.5 line-clamp-1">
-                          {show.genres?.[0] || "Series"}
-                          {show.year ? ` · ${show.year}` : ""}
-                        </p>
+                          <span>Play</span>
+                        </button>
                       </div>
                     </article>
                   </div>
                 );
               })}
+          </div>
         </div>
       )}
     </section>

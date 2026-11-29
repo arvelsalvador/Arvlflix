@@ -10,6 +10,7 @@ import {
 import { useRouter } from "next/navigation";
 import Navbar, { type NavTab } from "@/components/Navbar";
 import HeroSection from "@/components/HeroSection";
+import ContinueWatchingRow from "@/components/ContinueWatchingRow";
 import TopTenRow from "@/components/TopTenRow";
 import TrendingBento from "@/components/TrendingBento";
 import NewReleasesRow from "@/components/NewReleasesRow";
@@ -17,6 +18,7 @@ import MovieGrid from "@/components/MovieGrid";
 import SeriesGrid from "@/components/SeriesGrid";
 import AnimeGrid, { type AnimeFilter } from "@/components/AnimeGrid";
 import { useMyList } from "@/lib/myList";
+import { useContinueWatching } from "@/lib/continueWatching";
 import type { HomeFeedResponse, Movie } from "@/types/movie";
 import type { SeriesShow } from "@/types/series";
 import type { AnimeShow } from "@/types/anime";
@@ -26,7 +28,7 @@ export default function Home() {
   const [activeTab, setActiveTab] = useState<NavTab>("home");
   const [query, setQuery] = useState("");
   const [submittedQuery, setSubmittedQuery] = useState<string | null>(null);
-  const [activeGenre, setActiveGenre] = useState<string | null>(null);
+  const [activeGenres, setActiveGenres] = useState<string[]>([]);
 
   // Home discovery feeds (Top 10 movies + Top 10 series + Trending + New releases)
   const [topTen, setTopTen] = useState<Movie[]>([]);
@@ -55,8 +57,10 @@ export default function Home() {
   const [animeSearchQuery, setAnimeSearchQuery] = useState("");
   const [animeFilter, setAnimeFilter] = useState<AnimeFilter>("bypopularity");
 
-  // Shared My List store
+  // Shared My List & Continue Watching stores
   const { myList, isInMyList, toggleMyList } = useMyList();
+  const { items: continueWatchingItems, remove: removeContinueWatchingItem } =
+    useContinueWatching();
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -120,7 +124,7 @@ export default function Home() {
   const resetToHome = useCallback(() => {
     setActiveTab("home");
     setSubmittedQuery(null);
-    setActiveGenre(null);
+    setActiveGenres([]);
     setBrowseError(null);
     setBrowseMovies([]);
   }, []);
@@ -144,28 +148,50 @@ export default function Home() {
     }
   }, []);
 
-  const loadGenreMovies = useCallback(async (genre: string) => {
+  const loadGenresMovies = useCallback(async (genres: string[]) => {
+    if (genres.length === 0) {
+      setActiveGenres([]);
+      setBrowseError(null);
+      setBrowseMovies([]);
+      return;
+    }
+
     setActiveTab("home");
     setSubmittedQuery(null);
-    setActiveGenre(genre);
+    setActiveGenres(genres);
     setBrowseLoading(true);
     setBrowseError(null);
     setBrowseMovies([]);
 
     try {
-      const res = await fetch(
-        `/api/movies?genre=${encodeURIComponent(genre)}&limit=20`
+      const responses = await Promise.all(
+        genres.map(async (g) => {
+          const res = await fetch(
+            `/api/movies?genre=${encodeURIComponent(g)}&limit=24`
+          );
+          const data = await res.json();
+          return res.ok && Array.isArray(data) ? (data as Movie[]) : [];
+        })
       );
-      const data = await res.json();
 
-      if (!res.ok || !Array.isArray(data)) {
-        setBrowseError(data?.error || `Failed to load ${genre} movies.`);
-        return;
+      // Deduplicate by movie id and prioritize movies matching all selected genres
+      const byId = new Map<number, Movie>();
+      for (const list of responses) {
+        for (const movie of list) {
+          if (!byId.has(movie.id)) byId.set(movie.id, movie);
+        }
       }
 
-      setBrowseMovies(data);
+      const lowerGenres = genres.map((g) => g.toLowerCase());
+      const allMovies = Array.from(byId.values());
+      const exactMatches = allMovies.filter((m) => {
+        const movieGenres = (m.genres || []).map((g) => g.toLowerCase());
+        return lowerGenres.every((g) => movieGenres.includes(g));
+      });
+
+      setBrowseMovies(exactMatches.length > 0 ? exactMatches : allMovies);
     } catch {
-      setBrowseError(`Network error while loading ${genre} movies.`);
+      setBrowseError(`Network error while loading ${genres.join(" + ")} movies.`);
     } finally {
       setBrowseLoading(false);
     }
@@ -229,7 +255,7 @@ export default function Home() {
 
     const timer = window.setTimeout(() => {
       if (genreParam) {
-        void loadGenreMovies(genreParam);
+        void loadGenresMovies([genreParam]);
       } else if (
         tabParam === "movies" ||
         tabParam === "series" ||
@@ -252,12 +278,12 @@ export default function Home() {
     }, 0);
 
     return () => window.clearTimeout(timer);
-  }, [loadGenreMovies, loadPopularMovies, loadSeriesCatalog, loadAnimeCatalog]);
+  }, [loadGenresMovies, loadPopularMovies, loadSeriesCatalog, loadAnimeCatalog]);
 
   const handleSelectTab = async (tab: NavTab) => {
     setActiveTab(tab);
     setSubmittedQuery(null);
-    setActiveGenre(null);
+    setActiveGenres([]);
     setBrowseError(null);
 
     if (tab === "movies") {
@@ -278,7 +304,7 @@ export default function Home() {
     }
 
     setActiveTab("home");
-    setActiveGenre(null);
+    setActiveGenres([]);
     setSubmittedQuery(trimmed);
     setBrowseLoading(true);
     setBrowseError(null);
@@ -301,12 +327,17 @@ export default function Home() {
     }
   };
 
-  const handleSelectGenre = async (genre: string) => {
-    if (activeGenre === genre && activeTab === "home" && !submittedQuery) {
+  const handleToggleGenre = async (genre: string) => {
+    const exists = activeGenres.includes(genre);
+    const next = exists
+      ? activeGenres.filter((g) => g !== genre)
+      : [...activeGenres, genre];
+
+    if (next.length === 0) {
       resetToHome();
       return;
     }
-    await loadGenreMovies(genre);
+    await loadGenresMovies(next);
   };
 
   const handleSearchIconClick = () => {
@@ -364,17 +395,12 @@ export default function Home() {
     [router]
   );
 
-  const showingSearchOrGenre = Boolean(submittedQuery || activeGenre);
+  const showingSearchOrGenre = Boolean(submittedQuery || activeGenres.length > 0);
 
   return (
-    <div className="min-h-screen bg-[#080A12] text-white flex flex-col">
+    <div className="min-h-screen bg-transparent text-white flex flex-col">
       {/* Unified Atmospheric Header + Hero Stage */}
-      <div className="relative overflow-hidden">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_60%_75%_at_76%_36%,rgba(37,99,235,0.22),rgba(124,58,237,0.10)_46%,transparent_75%)]"
-        />
-
+      <div className="relative">
         <Navbar
           activeTab={activeTab}
           myListCount={myList.length}
@@ -385,29 +411,26 @@ export default function Home() {
         <HeroSection
           query={query}
           loading={browseLoading && Boolean(submittedQuery)}
-          activeGenre={activeGenre}
+          activeGenres={activeGenres}
+          filteredCount={browseMovies.length}
+          filterLoading={browseLoading && activeGenres.length > 0}
           searchInputRef={searchInputRef}
           onQueryChange={setQuery}
           onSearchSubmit={handleSearch}
-          onSelectGenre={handleSelectGenre}
-        />
-
-        {/* Smooth blend into the content canvas */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-24 bg-gradient-to-t from-[#080A12] via-[#080A12]/80 to-transparent"
+          onToggleGenre={handleToggleGenre}
+          onClearGenres={resetToHome}
         />
       </div>
 
       {/* Main Content Area */}
-      <main className="relative z-20 flex-1 -mt-4 lg:-mt-6">
+      <main className="relative z-20 flex-1">
         {/* Active Search or Genre Filter View */}
         {showingSearchOrGenre ? (
           <MovieGrid
             title={
               submittedQuery
                 ? `Search results for "${submittedQuery}"`
-                : `${activeGenre} Movies`
+                : `${activeGenres.join(" + ")} Movies`
             }
             subtitle={
               browseLoading
@@ -420,7 +443,7 @@ export default function Home() {
             emptyMessage={
               submittedQuery
                 ? `No movies matched "${submittedQuery}". Try another title.`
-                : `No ${activeGenre} movies were found right now.`
+                : `No ${activeGenres.join(" + ")} movies were found right now.`
             }
             playingMovieId={null}
             streamLoading={false}
@@ -498,6 +521,11 @@ export default function Home() {
                 </div>
               </div>
             )}
+
+            <ContinueWatchingRow
+              items={continueWatchingItems}
+              onRemove={removeContinueWatchingItem}
+            />
 
             <TopTenRow
               movies={topTen}

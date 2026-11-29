@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Poppins } from "next/font/google";
+import SmokeBackground from "@/components/SmokeBackground";
 import "./globals.css";
 
 // Brand wordmark font (matches the ArvlFlix logo)
@@ -36,7 +37,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} ${poppins.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-[#080a12] text-white selection:bg-[#2f6bff]/40 selection:text-white">
+      <body className="min-h-full flex flex-col bg-transparent text-white selection:bg-[#2f6bff]/40 selection:text-white">
+        <SmokeBackground />
         {children}
       </body>
     </html>
