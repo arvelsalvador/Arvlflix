@@ -1423,44 +1423,8 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                 </div>
               </div>
 
-              {/* RIGHT: Breadcrumb + Movie Info Sidebar + Share Card */}
+              {/* RIGHT: Movie Info Sidebar + Share Card */}
               <aside className="lg:col-span-4 xl:col-span-3 flex flex-col gap-4">
-                {/* Breadcrumb (Home / Movie / Title) */}
-                <nav
-                  aria-label="Breadcrumb"
-                  className="flex items-center gap-2 text-xs text-slate-400 px-1"
-                >
-                  <Link
-                    href="/"
-                    className="inline-flex items-center gap-1.5 hover:text-white transition"
-                  >
-                    <svg
-                      className="h-3.5 w-3.5"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-                      <polyline points="9 22 9 12 15 12 15 22" />
-                    </svg>
-                    <span>Home</span>
-                  </Link>
-                  <span className="text-slate-600">/</span>
-                  <Link
-                    href="/?tab=movies"
-                    className="hover:text-white transition"
-                  >
-                    Movie
-                  </Link>
-                  <span className="text-slate-600">/</span>
-                  <span className="text-slate-200 font-medium truncate">
-                    {movie.title_english}
-                  </span>
-                </nav>
-
                 {/* Movie Details Card */}
                 <div className="relative rounded-2xl bg-[#111524] border border-white/[0.08] overflow-hidden shadow-[0_18px_50px_rgba(0,0,0,0.45)]">
                   {/* Subtle blurred backdrop glow at the top of the card */}

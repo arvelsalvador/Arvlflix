@@ -1,11 +1,18 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono, Poppins } from "next/font/google";
+import { Barlow_Condensed, Geist, Geist_Mono, Poppins } from "next/font/google";
 import SmokeBackground from "@/components/SmokeBackground";
 import "./globals.css";
 
 // Brand wordmark font (matches the ArvlFlix logo)
 const poppins = Poppins({
   variable: "--font-poppins",
+  subsets: ["latin"],
+  weight: ["600", "700", "800"],
+});
+
+// Condensed display font for Top 10 rank numerals
+const barlowCondensed = Barlow_Condensed({
+  variable: "--font-rank",
   subsets: ["latin"],
   weight: ["700", "800"],
 });
@@ -35,7 +42,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} ${poppins.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${poppins.variable} ${barlowCondensed.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-transparent text-white selection:bg-[#2f6bff]/40 selection:text-white">
         <SmokeBackground />

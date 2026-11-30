@@ -678,25 +678,8 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
               )}
             </div>
 
-            {/* RIGHT: Breadcrumb + Anime Info Sidebar */}
+            {/* RIGHT: Anime Info Sidebar */}
             <aside className="lg:col-span-4 xl:col-span-3 flex flex-col gap-4">
-              <nav
-                aria-label="Breadcrumb"
-                className="flex items-center gap-2 text-xs text-slate-400 px-1"
-              >
-                <Link href="/" className="hover:text-white transition">
-                  Home
-                </Link>
-                <span className="text-slate-600">/</span>
-                <Link href="/?tab=anime" className="hover:text-white transition">
-                  Anime
-                </Link>
-                <span className="text-slate-600">/</span>
-                <span className="text-slate-200 font-medium truncate">
-                  {anime.title}
-                </span>
-              </nav>
-
               <div className="relative rounded-2xl bg-[#111524] border border-white/[0.08] overflow-hidden shadow-[0_18px_50px_rgba(0,0,0,0.45)]">
                 <div className="relative p-5 space-y-5">
                   <div className="flex gap-4">

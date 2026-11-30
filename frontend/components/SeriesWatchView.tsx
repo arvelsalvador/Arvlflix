@@ -611,31 +611,8 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
               )}
             </div>
 
-            {/* RIGHT: Breadcrumb + Series Info Sidebar + Share Card */}
+            {/* RIGHT: Series Info Sidebar + Share Card */}
             <aside className="lg:col-span-4 xl:col-span-3 flex flex-col gap-4">
-              <nav
-                aria-label="Breadcrumb"
-                className="flex items-center gap-2 text-xs text-slate-400 px-1"
-              >
-                <Link
-                  href="/"
-                  className="inline-flex items-center gap-1.5 hover:text-white transition"
-                >
-                  <span>Home</span>
-                </Link>
-                <span className="text-slate-600">/</span>
-                <Link
-                  href="/?tab=series"
-                  className="hover:text-white transition"
-                >
-                  Series
-                </Link>
-                <span className="text-slate-600">/</span>
-                <span className="text-slate-200 font-medium truncate">
-                  {show.name}
-                </span>
-              </nav>
-
               <div className="relative rounded-2xl bg-[#111524] border border-white/[0.08] overflow-hidden shadow-[0_18px_50px_rgba(0,0,0,0.45)]">
                 {show.poster && (
                   <div
