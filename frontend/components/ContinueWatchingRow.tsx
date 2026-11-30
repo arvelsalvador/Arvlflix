@@ -33,10 +33,10 @@ export default function ContinueWatchingRow({
     <section className="w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20 pt-2 pb-12 sm:pb-14">
       <div className="flex items-end justify-between gap-4 mb-5">
         <div>
-          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
+          <h2 className="font-[family-name:var(--font-poppins)] text-[30px] font-extrabold leading-none tracking-[-0.04em] text-white sm:text-[38px]">
             Continue Watching
           </h2>
-          <p className="text-xs sm:text-[13px] text-slate-400 mt-1">
+          <p className="mt-2 text-[13px] text-slate-400 sm:text-sm">
             Pick up right where you left off.
           </p>
         </div>

@@ -176,7 +176,7 @@ async function queryAniList<T>(
 
 export async function fetchPopularAnime(
   limit = 25,
-  filter: "bypopularity" | "airing" | "favorite" = "bypopularity",
+  filter: "bypopularity" | "airing" | "favorite" | "newest" = "bypopularity",
   genre?: string,
   page = 1
 ): Promise<AnimeShow[]> {
@@ -188,15 +188,17 @@ export async function fetchPopularAnime(
       ? ["TRENDING_DESC", "POPULARITY_DESC"]
       : filter === "favorite"
         ? ["SCORE_DESC", "POPULARITY_DESC"]
-        : ["POPULARITY_DESC"];
+        : filter === "newest"
+          ? ["START_DATE_DESC", "POPULARITY_DESC"]
+          : ["POPULARITY_DESC"];
 
   const statusFilter = filter === "airing" ? "RELEASING" : undefined;
   const genreFilter = genre?.trim() || undefined;
 
   const query = `
-    query ($page: Int, $perPage: Int, $sort: [MediaSort], $status: MediaStatus, $genre: String) {
+    query ($page: Int, $perPage: Int, $sort: [MediaSort], $status: MediaStatus, $statusNot: MediaStatus, $genre: String) {
       Page(page: $page, perPage: $perPage) {
-        media(type: ANIME, isAdult: false, sort: $sort, status: $status, genre: $genre) {
+        media(type: ANIME, isAdult: false, sort: $sort, status: $status, status_not: $statusNot, genre: $genre) {
           ${MEDIA_CARD_FIELDS}
         }
       }
@@ -210,6 +212,7 @@ export async function fetchPopularAnime(
       perPage,
       sort,
       status: statusFilter,
+      statusNot: filter === "newest" ? "NOT_YET_RELEASED" : undefined,
       genre: genreFilter,
     }
   );

@@ -57,7 +57,7 @@ export default function Home() {
   const [animeLoading, setAnimeLoading] = useState(false);
   const [animeError, setAnimeError] = useState<string | null>(null);
   const [animeSearchQuery, setAnimeSearchQuery] = useState("");
-  const [animeFilter, setAnimeFilter] = useState<AnimeFilter>("bypopularity");
+  const [animeFilter, setAnimeFilter] = useState<AnimeFilter>("all");
 
   // Shared My List & Continue Watching stores
   const { myList, isInMyList, toggleMyList } = useMyList();
@@ -74,7 +74,7 @@ export default function Home() {
       setHomeLoading(true);
       setHomeError(null);
       try {
-        const res = await fetch("/api/movies?category=home");
+        const res = await fetch("/api/movies?category=home", { cache: "no-store" });
         const data = (await res.json()) as HomeFeedResponse & { error?: string };
 
         if (!active) return;
@@ -224,7 +224,7 @@ export default function Home() {
   }, []);
 
   const loadAnimeCatalog = useCallback(
-    async (searchTerm = "", filter: AnimeFilter = "bypopularity") => {
+    async (searchTerm = "", filter: AnimeFilter = "all") => {
       setAnimeSearchQuery(searchTerm);
       setAnimeFilter(filter);
       setAnimeLoading(true);
@@ -232,7 +232,7 @@ export default function Home() {
       try {
         const url = searchTerm
           ? `/api/anime?q=${encodeURIComponent(searchTerm)}&limit=25`
-          : `/api/anime?filter=${encodeURIComponent(filter)}&limit=25`;
+          : `/api/anime?filter=${filter === "favorites" ? "favorite" : filter === "newest" ? "newest" : "bypopularity"}&limit=25`;
         const res = await fetch(url);
         const data = await res.json();
         if (!res.ok || !Array.isArray(data)) {

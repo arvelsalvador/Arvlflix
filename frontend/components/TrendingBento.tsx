@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import type { Movie } from "@/types/movie";
 import { formatRuntime, pickBestTorrent } from "@/lib/torrent";
 import RatingBadge from "@/components/RatingBadge";
@@ -27,31 +28,15 @@ export default function TrendingBento({
   if (loading) {
     return (
       <section className="w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20 pt-2 pb-10">
-        <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white mb-5">
+        <h2 className="mb-5 font-[family-name:var(--font-poppins)] text-[30px] font-extrabold leading-none tracking-[-0.04em] text-white sm:text-[38px]">
           Trending this week
         </h2>
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <div className="relative lg:col-span-6 min-h-[300px] sm:min-h-[340px] lg:min-h-[420px] rounded-md overflow-hidden arvl-shimmer border border-white/[0.08]">
+        <div className="relative min-h-[300px] sm:min-h-[380px] lg:min-h-[430px] rounded-2xl overflow-hidden arvl-shimmer border border-white/[0.08]">
             <div className="absolute top-4 left-4 h-6 w-24 rounded-full bg-white/[0.1]" />
             <div className="absolute inset-x-5 bottom-5 space-y-2">
               <div className="h-7 w-2/3 rounded bg-white/[0.12]" />
               <div className="h-4 w-1/3 rounded bg-white/[0.08]" />
             </div>
-          </div>
-          <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <div
-                key={i}
-                className="relative min-h-[195px] lg:min-h-[202px] rounded-md overflow-hidden arvl-shimmer border border-white/[0.08]"
-              >
-                <div className="absolute top-3 left-3 h-4 w-12 rounded-full bg-white/[0.08]" />
-                <div className="absolute inset-x-3.5 bottom-3.5 space-y-1.5">
-                  <div className="h-4 w-3/4 rounded bg-white/[0.1]" />
-                  <div className="h-3 w-1/2 rounded bg-white/[0.07]" />
-                </div>
-              </div>
-            ))}
-          </div>
         </div>
       </section>
     );
@@ -59,7 +44,12 @@ export default function TrendingBento({
 
   if (movies.length === 0) return null;
 
-  const [featured, ...supporting] = movies;
+  const [activeSlide, setActiveSlide] = useState(0);
+  const featured = movies[activeSlide] ?? movies[0];
+  const supporting =
+    movies.length >= 6
+      ? movies.filter((_, index) => index !== activeSlide).slice(0, 5)
+      : movies.slice(0, 5);
   const featuredCanPlay = Boolean(
     featured.imdb_code || pickBestTorrent(featured.torrents)
   );
@@ -78,138 +68,165 @@ export default function TrendingBento({
     <section className="w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20 pt-2 pb-12 sm:pb-14">
       <div className="flex items-end justify-between gap-4 mb-5">
         <div>
-          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
+          <h2 className="font-[family-name:var(--font-poppins)] text-[30px] font-extrabold leading-none tracking-[-0.04em] text-white sm:text-[38px]">
             Trending this week
           </h2>
-          <p className="text-xs sm:text-[13px] text-slate-400 mt-1">
+          <p className="mt-2 text-[13px] text-slate-400 sm:text-sm">
             Spotlight picks gaining momentum across ArvlFlix.
           </p>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* Featured #1 Trending Card */}
+      <div className="space-y-7">
         <article
           onClick={() => featuredCanPlay && !streamLoading && onPlay(featured)}
-          className="lg:col-span-6 relative min-h-[340px] sm:min-h-[380px] lg:min-h-[424px] rounded-md overflow-hidden border border-white/[0.08] bg-[#0B0F1E] group cursor-pointer will-change-transform transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1.5 shadow-[0_18px_50px_rgba(0,0,0,0.5)] hover:shadow-[0_28px_64px_rgba(0,0,0,0.85)]"
+          className="arvl-poster-hover relative min-h-[290px] sm:min-h-[330px] lg:min-h-[360px] rounded-2xl overflow-hidden border border-white/[0.1] bg-[#0B0F1E] group cursor-pointer shadow-[0_18px_50px_rgba(0,0,0,0.5)]"
         >
-          {/* Sharp movie poster artwork */}
+          {/* Wide cinematic backdrop */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={featured.large_cover_image || featured.medium_cover_image}
+            src={featured.background_image_original || featured.background_image || featured.large_cover_image || featured.medium_cover_image}
             alt={featured.title_english}
-            className="absolute inset-0 h-full w-full object-cover object-[center_20%] transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-108"
+            className="absolute inset-0 h-full w-full object-cover object-[center_35%] scale-110 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.15]"
           />
 
-          {/* Subtle specular sheen sweep on hover */}
-          <div
+          <span
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/[0.1] to-transparent skew-x-[-20deg] transition-transform duration-700 ease-out group-hover:translate-x-full"
-          />
+            className={`arvl-play-disc pointer-events-none absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 transition-all duration-300 ease-out ${
+              featuredLoading
+                ? "scale-100 opacity-100"
+                : "scale-90 opacity-0 group-hover:scale-100 group-hover:opacity-100"
+            }`}
+          >
+            {featuredLoading ? (
+              <span className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />
+            ) : (
+              <svg className="h-12 w-12 fill-current" viewBox="0 0 24 24">
+                <path d="M6 3.6c0-.78.86-1.26 1.53-.86l14.08 8.4a1 1 0 0 1 0 1.72l-14.08 8.4A1 1 0 0 1 6 20.4V3.6z" />
+              </svg>
+            )}
+          </span>
 
-          {/* Cinematic bottom scrim for text readability */}
-          <div className="absolute inset-0 bg-gradient-to-t from-[#050814] via-[#050814]/40 to-transparent" />
+          {/* Blue tinted scrims keep the copy clear over changing artwork. */}
+          <div className="absolute inset-0 bg-gradient-to-r from-[#050b1f]/95 via-[#050b1f]/65 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#050b1f]/70 via-transparent to-[#050b1f]/15" />
 
-          {/* Top row: #1 Trending badge + My List toggle */}
-          <div className="relative z-10 flex items-center justify-between p-5 sm:p-6">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#2F6BFF]/90 backdrop-blur-md border border-white/15 text-white text-[11px] font-semibold tracking-wide shadow-[0_4px_18px_rgba(47,107,255,0.45)]">
-              <span className="h-1.5 w-1.5 rounded-full bg-white" />
-              #1 Trending
+          {/* Trending badge */}
+          <div className="relative z-10 flex items-center justify-between p-5 sm:p-7 lg:p-10">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#2F6BFF]/85 backdrop-blur-md border border-blue-200/20 text-white text-[11px] font-semibold tracking-wide shadow-[0_4px_18px_rgba(47,107,255,0.4)]">
+              <span className="h-1.5 w-1.5 rounded-full bg-blue-100" />
+              Trending now
             </span>
 
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onToggleMyList(featured);
-              }}
-              aria-label={
-                featuredSaved ? "Remove from My List" : "Add to My List"
-              }
-              className={`h-9 w-9 rounded-full backdrop-blur-md border flex items-center justify-center transition-all duration-200 cursor-pointer ${
-                featuredSaved
-                  ? "bg-[#2F6BFF] border-[#5B8EFF] text-white"
-                  : "bg-black/40 border-white/15 text-white/85 hover:bg-black/70 hover:text-white"
-              }`}
-            >
-              {featuredSaved ? (
-                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M5 4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v18l-7-4-7 4V4z" />
-                </svg>
-              ) : (
-                <svg
-                  className="h-4 w-4"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                >
-                  <path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
-                </svg>
-              )}
-            </button>
           </div>
 
           {/* Bottom info + Play CTA */}
-          <div className="absolute inset-x-0 bottom-0 z-10 p-5 sm:p-6 flex items-end justify-between gap-4">
-            <div className="min-w-0">
-              <h3 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white drop-shadow line-clamp-2">
+          <div className="absolute inset-x-0 bottom-0 z-10 p-5 sm:p-7 lg:p-10 flex items-end justify-between gap-4">
+            <div className="min-w-0 max-w-2xl">
+              <p className="mb-2 text-xs font-bold uppercase tracking-[0.22em] text-blue-200">Featured film</p>
+              <h3 className="text-3xl sm:text-4xl lg:text-6xl font-extrabold tracking-tight text-white drop-shadow line-clamp-2">
                 {featured.title_english}
               </h3>
-              <div className="mt-2 flex flex-wrap items-center gap-2.5 text-xs sm:text-sm text-slate-300/90 font-medium">
+              {featured.summary && (
+                <p className="mt-3 hidden max-w-xl line-clamp-2 text-sm leading-relaxed text-slate-100/85 sm:block">
+                  {featured.summary}
+                </p>
+              )}
+              <div className="mt-3 flex flex-wrap items-center gap-2.5 text-xs sm:text-sm text-slate-200/90 font-medium">
                 <span>{featuredMeta}</span>
                 {featured.rating > 0 && (
                   <RatingBadge rating={featured.rating} size="sm" />
                 )}
               </div>
+              <div className="mt-5 flex flex-wrap items-center gap-3">
+                {featuredCanPlay && (
+                  <button
+                    type="button"
+                    disabled={streamLoading}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onPlay(featured);
+                    }}
+                    className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#07122d] shadow-lg shadow-black/25 transition hover:bg-blue-50 disabled:opacity-60"
+                  >
+                    {featuredLoading ? (
+                      <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#173c91] border-t-transparent" />
+                    ) : (
+                      <svg className="h-4 w-4 fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
+                    )}
+                    <span>{featuredLoading ? "Loading..." : "Play"}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onToggleMyList(featured);
+                  }}
+                  className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-[#0b1530]/75 px-5 py-2.5 text-sm font-semibold text-white backdrop-blur-md transition hover:bg-[#172b55]/90"
+                >
+                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill={featuredSaved ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8"><path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" /></svg>
+                  {featuredSaved ? "In My List" : "My List"}
+                </button>
+              </div>
             </div>
-
-            {featuredCanPlay && (
-              <button
-                type="button"
-                disabled={streamLoading}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onPlay(featured);
-                }}
-                className="shrink-0 inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#2F6BFF] hover:bg-[#3B76FF] active:scale-[0.97] text-white text-xs sm:text-sm font-semibold shadow-[0_8px_24px_rgba(47,107,255,0.45)] transition-all duration-200 disabled:opacity-60 cursor-pointer"
-              >
-                <svg className="h-3.5 w-3.5 fill-current" viewBox="0 0 24 24">
-                  <path d="M8 5v14l11-7z" />
-                </svg>
-                <span>{featuredLoading ? "Loading..." : "Watch"}</span>
-              </button>
-            )}
           </div>
+
+          {/* Banner pagination selects which trending movie is featured. */}
+          {movies.length > 1 && (
+            <div className="absolute bottom-5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 sm:bottom-7" aria-label="Trending movie slides">
+              {movies.slice(0, 5).map((movie, index) => (
+                <button
+                  key={movie.id}
+                  type="button"
+                  aria-label={`Show ${movie.title_english}`}
+                  aria-current={activeSlide === index ? "true" : undefined}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setActiveSlide(index);
+                  }}
+                  className={`h-2 rounded-full transition-all duration-300 ${
+                    activeSlide === index
+                      ? "w-5 bg-[#4b7eff] shadow-[0_0_12px_rgba(75,126,255,0.7)]"
+                      : "w-2 bg-white/45 hover:bg-white/80"
+                  }`}
+                />
+              ))}
+            </div>
+          )}
         </article>
 
-        {/* Right 2x2 Bento Grid (swipeable row on mobile) */}
-        <div className="lg:col-span-6 flex gap-3.5 overflow-x-auto snap-x snap-mandatory pb-2 no-scrollbar sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:pb-0">
-          {supporting.slice(0, 4).map((movie) => {
-            const canPlay = Boolean(
-              movie.imdb_code || pickBestTorrent(movie.torrents)
-            );
-            const saved = isInMyList(movie.id);
-            const isLoadingThis = streamLoading && playingMovieId === movie.id;
+        <div>
+          <div className="relative z-20 mb-4 flex items-center justify-between gap-4">
+            <h3 className="font-[family-name:var(--font-poppins)] text-[18px] font-bold leading-none tracking-[-0.03em] text-white sm:text-[22px]">
+              Trending picks
+            </h3>
+            <span className="text-xs text-slate-400">Trending picks</span>
+          </div>
+          {/* Horizontal movie cards (5-up grid on desktop, scrollable on smaller screens) */}
+          <div className="-mx-5 -mt-12 -mb-7 lg:mx-0 lg:mt-0 lg:mb-0">
+            <div className="no-scrollbar flex snap-x snap-mandatory gap-3.5 overflow-x-auto px-5 pt-16 pb-10 lg:grid lg:grid-cols-5 lg:gap-4 lg:overflow-visible lg:p-0">
+              {supporting.slice(0, 5).map((movie) => {
+                const canPlay = Boolean(
+                  movie.imdb_code || pickBestTorrent(movie.torrents)
+                );
+                const saved = isInMyList(movie.id);
+                const isLoadingThis = streamLoading && playingMovieId === movie.id;
 
-            return (
-              <article
-                key={movie.id}
-                onClick={() => canPlay && !streamLoading && onPlay(movie)}
-                className="relative shrink-0 snap-start w-[248px] sm:w-auto min-h-[188px] sm:min-h-[196px] lg:min-h-[204px] rounded-md overflow-hidden border border-white/[0.08] bg-[#0B0F1E] group cursor-pointer will-change-transform transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1.5 shadow-[0_14px_35px_rgba(0,0,0,0.45)] hover:shadow-[0_24px_50px_rgba(0,0,0,0.85)]"
-              >
+                return (
+                  <article
+                    key={movie.id}
+                    onClick={() => canPlay && !streamLoading && onPlay(movie)}
+                    className="arvl-poster-hover relative shrink-0 snap-start w-[264px] sm:w-[280px] lg:w-auto h-[168px] sm:h-[176px] rounded-xl overflow-hidden border border-white/[0.08] bg-[#0B0F1E] group cursor-pointer shadow-[0_14px_35px_rgba(0,0,0,0.45)]"
+                  >
                 {/* Sharp movie poster artwork */}
                 <PosterImage
-                  src={movie.large_cover_image || movie.medium_cover_image || ""}
+                  src={movie.background_image_original || movie.background_image || movie.large_cover_image || movie.medium_cover_image || ""}
                   alt={movie.title_english}
-                  className="absolute inset-0 h-full w-full object-cover object-[center_20%] transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110"
+                  className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110"
                 />
 
                 {/* Subtle specular sheen sweep on hover */}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/[0.12] to-transparent skew-x-[-20deg] transition-transform duration-700 ease-out group-hover:translate-x-full"
-                />
 
                 {/* Neutral dark bottom scrim for text readability */}
                 <div className="absolute inset-0 bg-gradient-to-t from-[#050814] via-[#050814]/45 to-transparent" />
@@ -255,7 +272,7 @@ export default function TrendingBento({
                   </button>
                 </div>
 
-                {/* Bottom title + year + play */}
+                {/* Bottom title + year */}
                 <div className="absolute inset-x-0 bottom-0 z-10 p-3.5 flex items-end justify-between gap-2">
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline gap-2">
@@ -269,22 +286,25 @@ export default function TrendingBento({
                       )}
                     </div>
                   </div>
-
-                  {canPlay && (
-                    <span className="shrink-0 h-8 w-8 rounded-full bg-white/15 backdrop-blur-md border border-white/20 flex items-center justify-center text-white opacity-90 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 group-hover:bg-[#2F6BFF] group-hover:border-[#5B8EFF] group-hover:shadow-[0_0_20px_rgba(47,107,255,0.55)]">
-                      {isLoadingThis ? (
-                        <span className="h-3 w-3 rounded-full border-2 border-white border-t-transparent animate-spin" />
-                      ) : (
-                        <svg className="h-3.5 w-3.5 fill-current ml-0.5" viewBox="0 0 24 24">
-                          <path d="M8 5v14l11-7z" />
-                        </svg>
-                      )}
-                    </span>
-                  )}
                 </div>
+
+                {/* Centered hover play button */}
+                {canPlay && (
+                  <span className="arvl-play-disc pointer-events-none absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 scale-90 opacity-0 transition-all duration-300 group-hover:scale-100 group-hover:opacity-100">
+                    {isLoadingThis ? (
+                      <span className="h-4 w-4 rounded-full border-2 border-white border-t-transparent animate-spin" />
+                    ) : (
+                      <svg className="h-10 w-10 fill-current" viewBox="0 0 24 24">
+                        <path d="M6 3.6c0-.78.86-1.26 1.53-.86l14.08 8.4a1 1 0 0 1 0 1.72l-14.08 8.4A1 1 0 0 1 6 20.4V3.6z" />
+                      </svg>
+                    )}
+                  </span>
+                )}
               </article>
             );
           })}
+        </div>
+        </div>
         </div>
       </div>
     </section>

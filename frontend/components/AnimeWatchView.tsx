@@ -53,6 +53,10 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
     () => !readCachedAnime(animeId)
   );
   const [error, setError] = useState<string | null>(null);
+  const [detailsLoading, setDetailsLoading] = useState(true);
+  const [detailsError, setDetailsError] = useState<string | null>(null);
+  const [sourcesLoading, setSourcesLoading] = useState(false);
+  const selectedEpNumRef = useRef<number | null>(null);
 
   // Streaming state
   const [streamUrl, setStreamUrl] = useState<string | null>(null);
@@ -89,6 +93,7 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
           if (!hasCached) {
             setError(data?.error || "Could not load anime details.");
           }
+          setDetailsError(data?.error || "Could not load episodes.");
           return;
         }
 
@@ -105,11 +110,15 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
           firstPlayable?.torrents[0] ?? torrents[0] ?? null
         );
       } catch {
+        if (active) setDetailsError("Network error while loading episodes.");
         if (active && !hasCached) {
           setError("Network error while loading anime details.");
         }
       } finally {
-        if (active) setLoading(false);
+        if (active) {
+          setLoading(false);
+          setDetailsLoading(false);
+        }
       }
     };
 
@@ -298,12 +307,16 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
     setVideoBuffering(false);
 
     // If this episode had no direct match in the initial top-50 RSS results, look it up on demand
+    selectedEpNumRef.current = ep.number;
+    setSourcesLoading(false);
     if (ep.torrents.length === 0 && anime?.title) {
+      setSourcesLoading(true);
       fetch(
         `/api/anime/episode?title=${encodeURIComponent(anime.title)}&ep=${ep.number}`
       )
         .then((r) => (r.ok ? r.json() : []))
         .then((found: AnimeTorrent[]) => {
+          if (selectedEpNumRef.current !== ep.number) return;
           if (!Array.isArray(found) || found.length === 0) return;
           setEpisodes((prev) =>
             prev.map((item) =>
@@ -317,6 +330,9 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
         })
         .catch(() => {
           // keep fallback batch torrents
+        })
+        .finally(() => {
+          if (selectedEpNumRef.current === ep.number) setSourcesLoading(false);
         });
     }
   };
@@ -457,7 +473,17 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                     <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-black/30" />
 
                     <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center">
-                      {streamLoading ? (
+                      {(detailsLoading && !selectedEpisode) || sourcesLoading ? (
+                        <StreamLoader
+                          label={sourcesLoading ? `Finding sources for ${epLabel}...` : "Loading episodes..."}
+                          sublabel="Please wait a moment"
+                        />
+                      ) : detailsError && !selectedEpisode ? (
+                        <div className="rounded-2xl bg-black/75 backdrop-blur-md border border-red-500/35 px-6 py-5 max-w-md">
+                          <p className="text-sm text-red-300">{detailsError}</p>
+                          <button type="button" onClick={() => window.location.reload()} className="mt-3 px-5 py-2 rounded-full bg-[#2F6BFF] hover:bg-[#2558DB] text-xs font-semibold text-white transition cursor-pointer">Retry</button>
+                        </div>
+                      ) : streamLoading ? (
                         <StreamLoader
                           label={streamStatusText}
                           sublabel={
@@ -502,7 +528,7 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                           <span className="text-xs sm:text-sm font-bold tracking-[0.2em] uppercase text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]">
                             {selectedTorrent
                               ? `PLAY ${epLabel}`
-                              : "NO NYAA STREAM FOUND"}
+                              : selectedEpisode ? "NO NYAA STREAM FOUND" : "SELECT AN EPISODE"}
                           </span>
                         </button>
                       )}

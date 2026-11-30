@@ -28,7 +28,7 @@ export default function AnimePage() {
   const { myList } = useMyList();
 
   const [activeGenre, setActiveGenre] = useState<string>("All");
-  const [activeFilter, setActiveFilter] = useState<AnimeFilter>("bypopularity");
+  const [activeFilter, setActiveFilter] = useState<AnimeFilter>("all");
   const [searchInput, setSearchInput] = useState("");
   const [submittedQuery, setSubmittedQuery] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
@@ -49,7 +49,14 @@ export default function AnimePage() {
         if (query) {
           params.set("q", query);
         } else {
-          params.set("filter", filter);
+          params.set(
+            "filter",
+            filter === "favorites"
+              ? "favorite"
+              : filter === "newest"
+                ? "newest"
+                : "bypopularity"
+          );
           if (genre !== "All") params.set("genre", genre);
         }
 
@@ -101,7 +108,7 @@ export default function AnimePage() {
 
     setActiveGenre(initialGenre);
     setCurrentPage(initialPage);
-    void loadAnime(initialGenre, "bypopularity", "", initialPage);
+    void loadAnime(initialGenre, "all", "", initialPage);
   }, [loadAnime]);
 
   const handleSelectGenre = (genre: string) => {
@@ -200,10 +207,10 @@ export default function AnimePage() {
         <section className="w-full pb-5">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
             <div>
-              <h1 className="text-[34px] sm:text-[38px] font-bold tracking-tight text-white leading-tight">
+              <h1 className="font-[family-name:var(--font-poppins)] text-[30px] font-extrabold leading-none tracking-[-0.04em] text-white sm:text-[38px]">
                 {submittedQuery ? "Search Anime" : "Anime"}
               </h1>
-              <p className="mt-1.5 text-base text-slate-400">
+              <p className="mt-2 text-[13px] text-slate-400 sm:text-sm">
                 {submittedQuery
                   ? `Results matching "${submittedQuery}"`
                   : "Top anime ready to stream"}

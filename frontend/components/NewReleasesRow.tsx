@@ -3,6 +3,7 @@
 import type { Movie } from "@/types/movie";
 import { pickBestTorrent } from "@/lib/torrent";
 import PosterImage from "@/components/PosterImage";
+import Link from "next/link";
 
 interface NewReleasesRowProps {
   movies: Movie[];
@@ -24,10 +25,10 @@ export default function NewReleasesRow({
     return (
       <section className="w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20 pt-2 pb-16">
         <div className="mb-5">
-          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
+          <h2 className="font-[family-name:var(--font-poppins)] text-[30px] font-extrabold leading-none tracking-[-0.04em] text-white sm:text-[38px]">
             New releases
           </h2>
-          <p className="text-xs sm:text-[13px] text-slate-400 mt-1">
+          <p className="mt-2 text-[13px] text-slate-400 sm:text-sm">
             Freshly added titles ready to stream in HD.
           </p>
         </div>
@@ -55,13 +56,16 @@ export default function NewReleasesRow({
     <section className="w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20 pt-2 pb-14 sm:pb-16">
       <div className="flex items-end justify-between gap-4 mb-5">
         <div>
-          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
+          <h2 className="font-[family-name:var(--font-poppins)] text-[30px] font-extrabold leading-none tracking-[-0.04em] text-white sm:text-[38px]">
             New releases
           </h2>
-          <p className="text-xs sm:text-[13px] text-slate-400 mt-1">
+          <p className="mt-2 text-[13px] text-slate-400 sm:text-sm">
             Freshly added titles ready to stream in HD.
           </p>
         </div>
+        <Link href="/movies?sort=latest" className="shrink-0 rounded-full border border-white/15 px-4 py-2 text-sm font-semibold text-white/80 transition hover:border-white/30 hover:bg-white/10 hover:text-white">
+          View more <span aria-hidden="true">→</span>
+        </Link>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-x-5 gap-y-8">
@@ -77,12 +81,21 @@ export default function NewReleasesRow({
               className="group flex flex-col cursor-pointer select-none"
             >
               {/* Clean unobstructed poster */}
-              <div className="relative aspect-[2/3] w-full rounded-md overflow-hidden bg-[#0B0F1E] will-change-transform transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-1.5 shadow-[0_10px_28px_rgba(0,0,0,0.45)] group-hover:shadow-[0_22px_44px_rgba(0,0,0,0.8)]">
+              <div className="arvl-poster-hover relative aspect-[2/3] w-full rounded-md overflow-hidden border border-white/[0.08] bg-[#0B0F1E] shadow-[0_10px_28px_rgba(0,0,0,0.45)]">
                 <PosterImage
                   src={movie.large_cover_image || movie.medium_cover_image || ""}
                   alt={movie.title_english}
                   className="h-full w-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-106"
                 />
+
+                <span
+                  aria-hidden="true"
+                  className="arvl-play-disc pointer-events-none absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 scale-90 opacity-0 transition-all duration-300 ease-out group-hover:scale-100 group-hover:opacity-100"
+                >
+                  <svg className="h-12 w-12 fill-current" viewBox="0 0 24 24">
+                    <path d="M6 3.6c0-.78.86-1.26 1.53-.86l14.08 8.4a1 1 0 0 1 0 1.72l-14.08 8.4A1 1 0 0 1 6 20.4V3.6z" />
+                  </svg>
+                </span>
 
                 {/* Subtle specular sheen sweep on hover */}
                 <div

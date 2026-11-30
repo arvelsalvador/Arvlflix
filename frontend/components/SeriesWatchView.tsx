@@ -53,6 +53,10 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
 
   const [loading, setLoading] = useState<boolean>(() => !readCachedSeries(seriesId));
   const [error, setError] = useState<string | null>(null);
+  const [detailsLoading, setDetailsLoading] = useState(true);
+  const [detailsError, setDetailsError] = useState<string | null>(null);
+  const [sourcesLoading, setSourcesLoading] = useState(false);
+  const sourcesTriedRef = useRef<Set<string>>(new Set());
 
   // Streaming state
   const [streamUrl, setStreamUrl] = useState<string | null>(null);
@@ -84,6 +88,7 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
           if (!hasCached) {
             setError(data?.error || "Could not load series details.");
           }
+          setDetailsError(data?.error || "Could not load episodes.");
           return;
         }
 
@@ -103,12 +108,14 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
           setSelectedSeason(seas[0]);
         }
       } catch {
+        if (active) setDetailsError("Network error while loading episodes.");
         if (active && !hasCached) {
           setError("Network error while loading series details.");
         }
       } finally {
         if (active) {
           setLoading(false);
+          setDetailsLoading(false);
         }
       }
     };
@@ -119,6 +126,48 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
       abortControllerRef.current?.abort();
     };
   }, [seriesId]);
+
+  // Torrent sources are looked up per-episode when none came with the details.
+  useEffect(() => {
+    if (!selectedEpisode || selectedEpisode.torrents.length > 0 || !show?.imdb_id) return;
+    const key = `${selectedEpisode.season}:${selectedEpisode.number}`;
+    if (sourcesTriedRef.current.has(key)) return;
+    sourcesTriedRef.current.add(key);
+
+    let active = true;
+    const imdb = show.imdb_id;
+    const { season, number } = selectedEpisode;
+    setSourcesLoading(true);
+    fetch(
+      `/api/series/${encodeURIComponent(seriesId)}/torrents?imdb=${encodeURIComponent(imdb)}&season=${season}&episode=${number}`
+    )
+      .then((r) => r.json())
+      .then((data: { torrents?: SeriesTorrent[] }) => {
+        if (!active) return;
+        const found = Array.isArray(data.torrents) ? data.torrents : [];
+        if (found.length === 0) return;
+        setEpisodes((prev) =>
+          prev.map((e) =>
+            e.season === season && e.number === number ? { ...e, torrents: found } : e
+          )
+        );
+        setSelectedEpisode((cur) =>
+          cur && cur.season === season && cur.number === number
+            ? { ...cur, torrents: found }
+            : cur
+        );
+        setSelectedTorrent((cur) => cur ?? found[0]);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setSourcesLoading(false);
+      });
+    return () => {
+      active = false;
+      setSourcesLoading(false);
+      sourcesTriedRef.current.delete(key);
+    };
+  }, [selectedEpisode, show?.imdb_id, seriesId]);
 
   // Poll live download speed & peer count while streaming
   useEffect(() => {
@@ -362,7 +411,23 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
                     <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-black/30" />
 
                     <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center">
-                      {streamLoading ? (
+                      {(detailsLoading && !selectedEpisode) || (sourcesLoading && !selectedTorrent) ? (
+                        <StreamLoader
+                          label={sourcesLoading ? `Finding sources for ${epCode}...` : "Loading episodes..."}
+                          sublabel="Please wait a moment"
+                        />
+                      ) : detailsError && !selectedEpisode ? (
+                        <div className="rounded-2xl bg-black/75 backdrop-blur-md border border-red-500/35 px-6 py-5 max-w-md">
+                          <p className="text-sm text-red-300">{detailsError}</p>
+                          <button
+                            type="button"
+                            onClick={() => window.location.reload()}
+                            className="mt-3 px-5 py-2 rounded-full bg-[#2F6BFF] hover:bg-[#2558DB] text-xs font-semibold text-white transition cursor-pointer"
+                          >
+                            Retry
+                          </button>
+                        </div>
+                      ) : streamLoading ? (
                         <StreamLoader
                           label={`Connecting to peers & preparing ${epCode}...`}
                           sublabel={
@@ -419,7 +484,9 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
                           <span className="text-xs sm:text-sm font-bold tracking-[0.2em] uppercase text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]">
                             {selectedTorrent
                               ? `PLAY ${epCode}`
-                              : "NO TORRENT FOR THIS EPISODE"}
+                              : selectedEpisode
+                                ? "NO TORRENT FOR THIS EPISODE"
+                                : "SELECT AN EPISODE"}
                           </span>
                         </button>
                       )}

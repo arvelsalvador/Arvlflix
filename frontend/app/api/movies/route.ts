@@ -63,6 +63,48 @@ export async function GET(request: Request) {
       return NextResponse.json(dedupeById(ytsFallback));
     }
 
+    if (category === "latest") {
+      const currentYear = new Date().getFullYear();
+      const years = Array.from({ length: 6 }, (_, index) => currentYear - index);
+      const yearlyCatalogs = await Promise.all(
+        years.map((year) => fetchCinemetaMoviesByYear(year, limit * page))
+      );
+      const latest = yearlyCatalogs.flat();
+      return NextResponse.json(
+        dedupeById(latest)
+          .filter((movie) => movie.year > 0)
+          .sort((a, b) => b.year - a.year || b.rating - a.rating)
+          .slice((page - 1) * limit, page * limit)
+      );
+    }
+
+    if (category === "all") {
+      const currentYear = new Date().getFullYear();
+      const [popular, recentYears] = await Promise.all([
+        fetchCinemetaTopMovies(limit * page),
+        Promise.all(
+          Array.from({ length: 5 }, (_, index) =>
+            fetchCinemetaMoviesByYear(currentYear - index, limit * page)
+          )
+        ),
+      ]);
+      const recent = dedupeById(recentYears.flat()).sort(
+        (a, b) => b.year - a.year || b.rating - a.rating
+      );
+      const popularUnique = dedupeById(popular);
+      const mixed: Movie[] = [];
+      const seen = new Set<number>();
+      for (let index = 0; index < Math.max(recent.length, popularUnique.length); index++) {
+        for (const movie of [popularUnique[index], recent[index]]) {
+          if (movie && !seen.has(movie.id)) {
+            seen.add(movie.id);
+            mixed.push(movie);
+          }
+        }
+      }
+      return NextResponse.json(mixed.slice((page - 1) * limit, page * limit));
+    }
+
     // Default / category=home:
     // Pull real-time IMDb-backed catalogs from Cinemeta so Top 10, Trending, and New Releases
     // are accurate and playable via embed servers (VidSrc V2, VidFast, VidBolt, etc.) using IMDb IDs.
@@ -79,11 +121,11 @@ export async function GET(request: Request) {
       const topTen = topUnique.slice(0, 10);
       const usedIds = new Set(topTen.map((m) => m.id));
 
-      // Trending this week: next 5 distinct popular titles (preferring rated titles for the bento)
+      // Trending this week: next 6 distinct popular titles (1 featured + 5 trending picks)
       const remainingTop = topUnique.filter((m) => !usedIds.has(m.id));
       const ratedRemaining = remainingTop.filter((m) => m.rating > 0);
       const unratedRemaining = remainingTop.filter((m) => m.rating <= 0);
-      const trending = [...ratedRemaining, ...unratedRemaining].slice(0, 5);
+      const trending = [...ratedRemaining, ...unratedRemaining].slice(0, 6);
       trending.forEach((m) => usedIds.add(m.id));
 
       // New releases: strictly current-year releases (e.g. 2026), distinct from Top 10 & Trending
@@ -137,8 +179,8 @@ export async function GET(request: Request) {
       (m) => !usedIds.has(m.id)
     );
     const trending = (
-      trendingDistinct.length >= 5 ? trendingDistinct : dedupeById(trendingRaw)
-    ).slice(0, 5);
+      trendingDistinct.length >= 6 ? trendingDistinct : dedupeById(trendingRaw)
+    ).slice(0, 6);
     trending.forEach((m) => usedIds.add(m.id));
 
     const newReleases = dedupeById(newReleasesRaw)

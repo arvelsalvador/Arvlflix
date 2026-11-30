@@ -6,6 +6,7 @@ import Navbar, { type NavTab } from "@/components/Navbar";
 import SeriesGrid from "@/components/SeriesGrid";
 import { useMyList } from "@/lib/myList";
 import type { SeriesShow } from "@/types/series";
+import type { SeriesSort } from "@/components/SeriesGrid";
 
 const SERIES_GENRES = [
   "All",
@@ -26,6 +27,7 @@ export default function SeriesPage() {
   const router = useRouter();
   const { myList } = useMyList();
 
+  const [activeSort, setActiveSort] = useState<SeriesSort>("all");
   const [activeGenre, setActiveGenre] = useState<string>("All");
   const [searchInput, setSearchInput] = useState("");
   const [submittedQuery, setSubmittedQuery] = useState("");
@@ -36,15 +38,15 @@ export default function SeriesPage() {
   const [error, setError] = useState<string | null>(null);
 
   const loadSeries = useCallback(
-    async (genre: string, query: string, page = 1) => {
+    async (genre: string, query: string, page = 1, sort: SeriesSort = "all") => {
       setLoading(true);
       setError(null);
       try {
         const url = query
           ? `/api/series?q=${encodeURIComponent(query)}&limit=36&page=${page}`
           : genre !== "All"
-            ? `/api/series?genre=${encodeURIComponent(genre)}&limit=36&page=${page}`
-            : `/api/series?limit=36&page=${page}`;
+            ? `/api/series?genre=${encodeURIComponent(genre)}&sort=${sort}&limit=36&page=${page}`
+            : `/api/series?sort=${sort}&limit=36&page=${page}`;
 
         const res = await fetch(url);
         const data = await res.json();
@@ -94,7 +96,7 @@ export default function SeriesPage() {
 
     setActiveGenre(initialGenre);
     setCurrentPage(initialPage);
-    void loadSeries(initialGenre, "", initialPage);
+    void loadSeries(initialGenre, "", initialPage, "all");
   }, [loadSeries]);
 
   const handleSelectGenre = (genre: string) => {
@@ -103,7 +105,14 @@ export default function SeriesPage() {
     setSearchInput("");
     setCurrentPage(1);
     syncUrl(genre, 1);
-    void loadSeries(genre, "", 1);
+    void loadSeries(genre, "", 1, activeSort);
+  };
+
+  const handleSortChange = (sort: SeriesSort) => {
+    setActiveSort(sort);
+    setCurrentPage(1);
+    syncUrl(activeGenre, 1);
+    if (!submittedQuery) void loadSeries(activeGenre, "", 1, sort);
   };
 
   const handleSearchSubmit = (e: FormEvent) => {
@@ -113,7 +122,7 @@ export default function SeriesPage() {
     setCurrentPage(1);
     if (!trimmed) {
       syncUrl(activeGenre, 1);
-      void loadSeries(activeGenre, "", 1);
+      void loadSeries(activeGenre, "", 1, activeSort);
       return;
     }
     syncUrl("All", 1);
@@ -126,7 +135,7 @@ export default function SeriesPage() {
     setCurrentPage(1);
     if (!query) {
       syncUrl(activeGenre, 1);
-      void loadSeries(activeGenre, "", 1);
+      void loadSeries(activeGenre, "", 1, activeSort);
       return;
     }
     syncUrl("All", 1);
@@ -139,7 +148,7 @@ export default function SeriesPage() {
       syncUrl(activeGenre, page);
     }
     window.scrollTo({ top: 0, behavior: "smooth" });
-    void loadSeries(submittedQuery ? "All" : activeGenre, submittedQuery, page);
+    void loadSeries(submittedQuery ? "All" : activeGenre, submittedQuery, page, activeSort);
   };
 
   const handleSelectTab = (tab: NavTab) => {
@@ -179,10 +188,10 @@ export default function SeriesPage() {
         <section className="w-full pb-5">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
             <div>
-              <h1 className="text-[34px] sm:text-[38px] font-bold tracking-tight text-white leading-tight">
+              <h1 className="font-[family-name:var(--font-poppins)] text-[30px] font-extrabold leading-none tracking-[-0.04em] text-white sm:text-[38px]">
                 {submittedQuery ? "Search Series" : "Series"}
               </h1>
-              <p className="mt-1.5 text-base text-slate-400">
+              <p className="mt-2 text-[13px] text-slate-400 sm:text-sm">
                 {submittedQuery
                   ? `Results matching "${submittedQuery}"`
                   : "Top shows ready to stream"}
@@ -214,7 +223,7 @@ export default function SeriesPage() {
                     setSubmittedQuery("");
                     setCurrentPage(1);
                     syncUrl(activeGenre, 1);
-                    void loadSeries(activeGenre, "", 1);
+                    void loadSeries(activeGenre, "", 1, activeSort);
                   }}
                   className="h-[46px] px-3 rounded-[10px] bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-sm text-slate-300 transition cursor-pointer"
                 >
@@ -258,6 +267,8 @@ export default function SeriesPage() {
           searchQuery={submittedQuery}
           activeGenre={activeGenre === "All" ? undefined : activeGenre}
           catalogLayout
+          sort={activeSort}
+          onSortChange={handleSortChange}
           currentPage={currentPage}
           hasMore={hasMore}
           onPageChange={handlePageChange}

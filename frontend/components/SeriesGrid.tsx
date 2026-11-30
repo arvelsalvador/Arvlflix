@@ -12,6 +12,8 @@ interface SeriesGridProps {
   searchQuery: string;
   activeGenre?: string;
   catalogLayout?: boolean;
+  sort?: SeriesSort;
+  onSortChange?: (sort: SeriesSort) => void;
   currentPage?: number;
   hasMore?: boolean;
   onPageChange?: (page: number) => void;
@@ -20,12 +22,13 @@ interface SeriesGridProps {
   onBackHome: () => void;
 }
 
-type SeriesSort = "all" | "top" | "newest";
+export type SeriesSort = "all" | "newest" | "popular" | "favorites";
 
 const SERIES_FILTERS: { id: SeriesSort; label: string }[] = [
   { id: "all", label: "All" },
-  { id: "top", label: "8.0 and up" },
   { id: "newest", label: "Newest" },
+  { id: "popular", label: "Popular" },
+  { id: "favorites", label: "Favorites" },
 ];
 
 export default function SeriesGrid({
@@ -35,6 +38,8 @@ export default function SeriesGrid({
   searchQuery,
   activeGenre,
   catalogLayout = false,
+  sort: controlledSort,
+  onSortChange,
   currentPage,
   hasMore = false,
   onPageChange,
@@ -43,14 +48,36 @@ export default function SeriesGrid({
   onBackHome,
 }: SeriesGridProps) {
   const [input, setInput] = useState(searchQuery);
-  const [sort, setSort] = useState<SeriesSort>("all");
+  const [internalSort, setInternalSort] = useState<SeriesSort>("all");
+  const sort = controlledSort ?? internalSort;
+  const setSort = (value: SeriesSort) => {
+    setInternalSort(value);
+    onSortChange?.(value);
+  };
 
   const visibleShows = useMemo(() => {
     switch (sort) {
-      case "top":
-        return shows.filter((s) => s.rating >= 8);
       case "newest":
         return [...shows].sort((a, b) => b.year - a.year || b.rating - a.rating);
+      case "popular":
+        return shows;
+      case "favorites":
+        return [...shows].sort((a, b) => b.rating - a.rating || b.year - a.year);
+      case "all": {
+        const newest = [...shows].sort((a, b) => b.year - a.year || b.rating - a.rating);
+        const popular = [...shows].sort((a, b) => b.rating - a.rating || b.year - a.year);
+        const result: SeriesShow[] = [];
+        const seen = new Set<number>();
+        for (let i = 0; i < Math.max(newest.length, popular.length); i++) {
+          for (const show of [popular[i], newest[i]]) {
+            if (show && !seen.has(show.id)) {
+              seen.add(show.id);
+              result.push(show);
+            }
+          }
+        }
+        return result;
+      }
       default:
         return shows;
     }
@@ -72,14 +99,14 @@ export default function SeriesGrid({
       {!catalogLayout && (
         <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
           <div>
-            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
+            <h2 className="font-[family-name:var(--font-poppins)] text-[30px] font-extrabold leading-none tracking-[-0.04em] text-white sm:text-[38px]">
               {searchQuery
                 ? `TV Series matching "${searchQuery}"`
                 : activeGenre
                   ? `${activeGenre} Series`
                   : "Popular TV Series"}
             </h2>
-            <p className="text-xs sm:text-sm text-slate-400 mt-1">
+            <p className="mt-2 text-[13px] text-slate-400 sm:text-sm">
               {loading
                 ? "Loading TV series..."
                 : `${shows.length} series available — pick a show to browse seasons & episodes`}
@@ -244,7 +271,7 @@ export default function SeriesGrid({
               className="group flex flex-col cursor-pointer focus:outline-none"
             >
               {/* Poster */}
-              <div className="relative aspect-[2/3] w-full overflow-hidden rounded-md border border-white/[0.08] bg-[#101424] shadow-[0_12px_30px_rgba(0,0,0,0.42)] transition-all duration-300 group-hover:-translate-y-1.5 group-hover:border-white/25 group-hover:shadow-[0_22px_44px_rgba(0,0,0,0.6)] group-focus-visible:ring-2 group-focus-visible:ring-[#2F6BFF]">
+              <div className="arvl-poster-hover relative aspect-[2/3] w-full overflow-hidden rounded-md border border-white/[0.08] bg-[#101424] shadow-[0_12px_30px_rgba(0,0,0,0.42)] group-focus-visible:ring-2 group-focus-visible:ring-white/70">
                 {show.poster ? (
                   /* eslint-disable-next-line @next/next/no-img-element */
                   <img
@@ -264,12 +291,10 @@ export default function SeriesGrid({
                 <div className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/80 via-black/30 to-transparent opacity-65 group-hover:opacity-100 pointer-events-none transition-opacity duration-300" />
 
                 {/* Top row: Rating badge */}
-                <div className="absolute top-2.5 inset-x-2.5 z-10 flex items-center justify-between">
+                <div className="absolute left-2.5 top-2.5 z-10">
                   {show.rating > 0 ? (
                     <RatingBadge rating={show.rating} />
-                  ) : (
-                    <span />
-                  )}
+                  ) : null}
                 </div>
 
                 {/* Hover Watch CTA */}
@@ -289,25 +314,25 @@ export default function SeriesGrid({
               </div>
 
               {/* Metadata below poster */}
-              <div className="mt-3 px-0.5 flex flex-col flex-1">
-                <h4
-                  className={`${
-                    catalogLayout ? "text-base" : "text-sm"
-                  } font-bold text-white leading-snug line-clamp-2 group-hover:text-[#7AA4FF] transition-colors`}
-                >
-                  {show.name}
-                </h4>
+              <div className="mt-3 px-0.5">
+                <div className="flex items-start gap-2">
+                  <h4
+                    className={`${
+                      catalogLayout ? "text-base" : "text-sm"
+                    } min-w-0 flex-1 font-bold text-white leading-snug line-clamp-2 group-hover:text-[#7AA4FF] transition-colors`}
+                  >
+                    {show.name}
+                  </h4>
+                  {show.year > 0 && <span className="shrink-0 pt-0.5 text-xs font-medium tabular-nums text-slate-400">{show.year}</span>}
+                </div>
 
-                <div className="mt-auto pt-2">
+                <div className="mt-2">
                   <div
-                    className={`flex items-center justify-between gap-2 ${
+                    className={`flex min-h-6 items-center gap-2 ${
                       catalogLayout ? "text-sm" : "text-xs"
                     }`}
                   >
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="text-slate-400 tabular-nums">
-                        {show.year > 0 ? show.year : "TV"}
-                      </span>
                       {show.genres[0] && (
                         <span
                           className={`px-2 py-0.5 rounded-md bg-[#171D30] border border-white/[0.05] ${
@@ -318,6 +343,11 @@ export default function SeriesGrid({
                         </span>
                       )}
                     </div>
+                    {show.rating > 0 && (
+                      <span className="ml-auto inline-flex shrink-0 items-center gap-1 text-xs font-semibold tabular-nums text-[#F5B942]">
+                        <span aria-hidden="true">★</span>{show.rating.toFixed(1)}
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>

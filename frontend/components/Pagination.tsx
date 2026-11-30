@@ -48,13 +48,13 @@ export default function Pagination({
       aria-label="Pagination"
       className={`flex items-center justify-center ${className}`}
     >
-      <div className="inline-flex flex-wrap items-center justify-center gap-1.5 rounded-full bg-[#101424]/85 backdrop-blur-md border border-white/[0.08] p-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.35)]">
+      <div className="inline-flex flex-wrap items-center justify-center gap-1 rounded-2xl border border-white/[0.09] bg-[#101424]/80 p-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.32)] backdrop-blur-xl sm:gap-1.5 sm:rounded-full">
         {safePage > 1 && (
           <button
             type="button"
             disabled={loading}
             onClick={() => handleSelect(safePage - 1)}
-            className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full text-sm font-medium text-slate-200 bg-white/[0.05] border border-white/[0.08] hover:bg-white/[0.12] hover:text-white disabled:opacity-45 disabled:cursor-not-allowed transition cursor-pointer"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.05] px-3.5 text-sm font-medium text-slate-200 transition hover:border-white/15 hover:bg-white/[0.11] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6f96ff] disabled:cursor-not-allowed disabled:opacity-45"
           >
             <svg
               className="h-3.5 w-3.5"
@@ -81,10 +81,10 @@ export default function Pagination({
               disabled={loading}
               aria-current={isActive ? "page" : undefined}
               onClick={() => handleSelect(page)}
-              className={`h-9 min-w-[36px] px-3 rounded-full text-sm tabular-nums transition cursor-pointer disabled:cursor-not-allowed ${
+              className={`h-9 min-w-[36px] rounded-full px-3 text-sm tabular-nums transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6f96ff] disabled:cursor-not-allowed ${
                 isActive
-                  ? "bg-[#2F6BFF] text-white font-semibold shadow-[0_4px_14px_rgba(47,107,255,0.45)]"
-                  : "text-slate-300 font-medium hover:text-white hover:bg-white/[0.08]"
+                  ? "bg-gradient-to-b from-[#4b83ff] to-[#2f6bff] font-semibold text-white shadow-[0_4px_14px_rgba(47,107,255,0.4)] ring-1 ring-white/20"
+                  : "cursor-pointer font-medium text-slate-300 hover:bg-white/[0.08] hover:text-white"
               }`}
             >
               {page}
@@ -105,7 +105,7 @@ export default function Pagination({
               type="button"
               disabled={loading}
               onClick={() => handleSelect(safePage + 1)}
-              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full text-sm font-medium text-slate-200 bg-white/[0.05] border border-white/[0.08] hover:bg-white/[0.12] hover:text-white disabled:opacity-45 disabled:cursor-not-allowed transition cursor-pointer"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.05] px-3.5 text-sm font-medium text-slate-200 transition hover:border-white/15 hover:bg-white/[0.11] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6f96ff] disabled:cursor-not-allowed disabled:opacity-45"
             >
               Next
               <svg

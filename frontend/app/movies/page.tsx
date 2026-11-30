@@ -7,6 +7,8 @@ import MovieGrid from "@/components/MovieGrid";
 import { useMyList } from "@/lib/myList";
 import type { Movie } from "@/types/movie";
 
+type MovieSort = "all" | "newest" | "popular" | "favorites";
+
 const MOVIE_GENRES = [
   "All",
   "Action",
@@ -27,6 +29,7 @@ export default function MoviesPage() {
   const { myList, isInMyList, toggleMyList } = useMyList();
 
   const [activeGenre, setActiveGenre] = useState<string>("All");
+  const [activeSort, setActiveSort] = useState<MovieSort>("all");
   const [searchInput, setSearchInput] = useState("");
   const [submittedQuery, setSubmittedQuery] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
@@ -36,7 +39,7 @@ export default function MoviesPage() {
   const [error, setError] = useState<string | null>(null);
 
   const loadMovies = useCallback(
-    async (genre: string, query: string, page = 1) => {
+    async (genre: string, query: string, page = 1, sort: MovieSort = "all") => {
       setLoading(true);
       setError(null);
       try {
@@ -44,7 +47,7 @@ export default function MoviesPage() {
           ? `/api/search?q=${encodeURIComponent(query)}&page=${page}`
           : genre !== "All"
             ? `/api/movies?genre=${encodeURIComponent(genre)}&limit=36&page=${page}`
-            : `/api/movies?category=popular&limit=36&page=${page}`;
+            : `/api/movies?category=${sort === "newest" ? "latest" : sort === "popular" ? "popular" : "all"}&limit=36&page=${page}`;
 
         const res = await fetch(url);
         const data = await res.json();
@@ -81,6 +84,13 @@ export default function MoviesPage() {
         ? new URLSearchParams(window.location.search)
         : null;
     const genreParam = params?.get("genre")?.trim();
+    const sortParam = params?.get("sort");
+    const initialSort: MovieSort =
+      sortParam === "latest" || sortParam === "newest"
+        ? "newest"
+        : sortParam === "popular" || sortParam === "favorites"
+          ? sortParam
+          : "all";
     const pageParam = Number(params?.get("page"));
     const initialPage =
       Number.isFinite(pageParam) && pageParam >= 1 ? Math.floor(pageParam) : 1;
@@ -93,23 +103,34 @@ export default function MoviesPage() {
         : "All";
 
     setActiveGenre(initialGenre);
+    setActiveSort(initialSort);
     setCurrentPage(initialPage);
-    void loadMovies(initialGenre, "", initialPage);
+    void loadMovies(initialGenre, "", initialPage, initialSort);
   }, [loadMovies]);
 
   const handleSelectGenre = (genre: string) => {
     setActiveGenre(genre);
     setSubmittedQuery("");
+    setActiveSort("all");
     setSearchInput("");
     setCurrentPage(1);
     syncUrl(genre, 1);
-    void loadMovies(genre, "", 1);
+    void loadMovies(genre, "", 1, "all");
+  };
+
+  const handleSortChange = (sort: MovieSort) => {
+    setActiveSort(sort);
+    setCurrentPage(1);
+    if (sort !== "favorites") {
+      void loadMovies(activeGenre, "", 1, sort);
+    }
   };
 
   const handleSearchSubmit = (e: FormEvent) => {
     e.preventDefault();
     const trimmed = searchInput.trim();
     setSubmittedQuery(trimmed);
+    setActiveSort("all");
     setCurrentPage(1);
     if (!trimmed) {
       syncUrl(activeGenre, 1);
@@ -126,7 +147,7 @@ export default function MoviesPage() {
       syncUrl(activeGenre, page);
     }
     window.scrollTo({ top: 0, behavior: "smooth" });
-    void loadMovies(submittedQuery ? "All" : activeGenre, submittedQuery, page);
+    void loadMovies(submittedQuery ? "All" : activeGenre, submittedQuery, page, activeSort);
   };
 
   const handleSelectTab = (tab: NavTab) => {
@@ -166,10 +187,10 @@ export default function MoviesPage() {
         <section className="w-full pb-5">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
             <div>
-              <h1 className="text-[34px] sm:text-[38px] font-bold tracking-tight text-white leading-tight">
+              <h1 className="font-[family-name:var(--font-poppins)] text-[30px] font-extrabold leading-none tracking-[-0.04em] text-white sm:text-[38px]">
                 {submittedQuery ? "Search Movies" : "Movies"}
               </h1>
-              <p className="mt-1.5 text-base text-slate-400">
+              <p className="mt-2 text-[13px] text-slate-400 sm:text-sm">
                 {submittedQuery
                   ? `Results matching "${submittedQuery}"`
                   : "Top picks ready to stream"}
@@ -242,6 +263,9 @@ export default function MoviesPage() {
           title="Movies"
           subtitle=""
           movies={movies}
+          myList={myList}
+          sort={activeSort}
+          onSortChange={handleSortChange}
           loading={loading}
           error={error}
           emptyMessage={

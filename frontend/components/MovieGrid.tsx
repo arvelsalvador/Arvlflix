@@ -21,18 +21,21 @@ interface MovieGridProps {
   hasMore?: boolean;
   onPageChange?: (page: number) => void;
   isInMyList: (movieId: number) => boolean;
+  myList?: Movie[];
+  sort?: GridFilter;
+  onSortChange?: (sort: GridFilter) => void;
   onPlay: (movie: Movie) => void;
   onToggleMyList: (movie: Movie) => void;
   onBackHome?: () => void;
 }
 
-type GridFilter = "all" | "top" | "newest" | "seeded";
+type GridFilter = "all" | "newest" | "popular" | "favorites";
 
 const FILTERS: { id: GridFilter; label: string }[] = [
   { id: "all", label: "All" },
-  { id: "top", label: "8.0 and up" },
   { id: "newest", label: "Newest" },
-  { id: "seeded", label: "Most seeded" },
+  { id: "popular", label: "Popular" },
+  { id: "favorites", label: "Favorites" },
 ];
 
 // Fallback poster gradients (used only when a cover image is missing or fails to load)
@@ -72,6 +75,9 @@ export default function MovieGrid({
   hasMore = false,
   onPageChange,
   isInMyList,
+  myList = [],
+  sort: controlledSort,
+  onSortChange,
   onPlay,
   onToggleMyList,
   onBackHome,
@@ -82,23 +88,25 @@ export default function MovieGrid({
   }>({ scope: title, value: "all" });
 
   // Automatically default back to "all" when switching between Popular, Genre, Search, or My List views
-  const filter: GridFilter =
-    filterState.scope === title ? filterState.value : "all";
-  const setFilter = (value: GridFilter) =>
+  const filter: GridFilter = controlledSort ??
+    (filterState.scope === title ? filterState.value : "all");
+  const setFilter = (value: GridFilter) => {
     setFilterState({ scope: title, value });
+    onSortChange?.(value);
+  };
 
   const visibleMovies = useMemo(() => {
     switch (filter) {
-      case "top":
-        return movies.filter((m) => m.rating >= 8);
       case "newest":
         return [...movies].sort((a, b) => b.year - a.year || b.rating - a.rating);
-      case "seeded":
-        return [...movies].sort((a, b) => maxSeeds(b) - maxSeeds(a));
+      case "popular":
+        return movies;
+      case "favorites":
+        return myList;
       default:
         return movies;
     }
-  }, [movies, filter]);
+  }, [movies, filter, myList]);
 
   return (
     <section
@@ -111,11 +119,11 @@ export default function MovieGrid({
       {/* Header */}
       {!catalogLayout && <div className="flex flex-wrap items-start justify-between gap-4 mb-5">
         <div>
-          <h2 className="text-2xl sm:text-[28px] font-bold tracking-tight text-white leading-tight">
+          <h2 className="font-[family-name:var(--font-poppins)] text-[30px] font-extrabold leading-none tracking-[-0.04em] text-white sm:text-[38px]">
             {title}
           </h2>
           {subtitle && (
-            <p className="text-xs sm:text-sm text-slate-400 mt-1.5">
+            <p className="mt-2 text-[13px] text-slate-400 sm:text-sm">
               {subtitle}
             </p>
           )}
@@ -185,7 +193,7 @@ export default function MovieGrid({
       )}
 
       {/* Top pagination */}
-      {catalogLayout && currentPage && onPageChange && !error && (
+      {catalogLayout && filter !== "favorites" && currentPage && onPageChange && !error && (
         <Pagination
           currentPage={currentPage}
           hasMore={hasMore}
@@ -210,9 +218,9 @@ export default function MovieGrid({
               </div>
               <div className="mt-3 space-y-2 px-0.5">
                 <div className="h-4 w-4/5 rounded arvl-shimmer" />
-                <div className="flex items-center justify-between gap-2 pt-0.5">
-                  <div className="h-3.5 w-1/2 rounded arvl-shimmer" />
-                  <div className="h-3.5 w-1/4 rounded arvl-shimmer" />
+                <div className="flex items-center gap-2 pt-0.5">
+                  <div className="h-3.5 w-10 rounded arvl-shimmer" />
+                  <div className="h-4 w-16 rounded arvl-shimmer" />
                 </div>
                 <div className="h-3 w-2/5 rounded arvl-shimmer" />
               </div>
@@ -260,7 +268,7 @@ export default function MovieGrid({
       )}
 
       {/* Bottom pagination */}
-      {catalogLayout && currentPage && onPageChange && !error && !loading && (
+      {catalogLayout && filter !== "favorites" && currentPage && onPageChange && !error && !loading && (
         <Pagination
           currentPage={currentPage}
           hasMore={hasMore}
@@ -324,9 +332,9 @@ function MovieCard({
     >
       {/* Poster */}
       <div
-        className={`relative aspect-[2/3] w-full overflow-hidden rounded-md border border-white/[0.08] ${
+        className={`arvl-poster-hover relative aspect-[2/3] w-full overflow-hidden rounded-md border border-white/[0.08] ${
           showImage ? "bg-[#101424]" : `bg-gradient-to-b ${gradient}`
-        } shadow-[0_12px_30px_rgba(0,0,0,0.42)] transition-all duration-300 group-hover:-translate-y-1.5 group-hover:border-white/25 group-hover:shadow-[0_22px_44px_rgba(0,0,0,0.6)] group-focus-visible:ring-2 group-focus-visible:ring-[#2F6BFF]`}
+        } shadow-[0_12px_30px_rgba(0,0,0,0.42)] group-focus-visible:ring-2 group-focus-visible:ring-white/70`}
       >
         {showImage && (
           // eslint-disable-next-line @next/next/no-img-element
@@ -390,49 +398,37 @@ function MovieCard({
           </h3>
         )}
 
-        {/* Watch Now CTA (slides in on hover / keyboard focus) */}
-        <div className="absolute inset-x-2.5 bottom-3 z-10 opacity-0 translate-y-2 transition-all duration-200 group-hover:opacity-100 group-hover:translate-y-0 group-focus-within:opacity-100 group-focus-within:translate-y-0">
-          {canPlay ? (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onPlay(movie);
-              }}
-              className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-full bg-[#2F6BFF] hover:bg-[#2558DB] text-white text-xs sm:text-sm font-semibold shadow-[0_8px_22px_rgba(47,107,255,0.5)] transition cursor-pointer"
-            >
-              {isLoading ? (
-                <span className="h-3.5 w-3.5 rounded-full border-2 border-white border-t-transparent animate-spin" />
-              ) : (
-                <svg
-                  className="h-3 w-3"
-                  viewBox="0 0 24 24"
-                  fill="currentColor"
-                  aria-hidden="true"
-                >
-                  <path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z" />
-                </svg>
-              )}
-              {isLoading ? "Loading..." : "Watch Now"}
-            </button>
+        {/* Center play disc shared with the movie rows */}
+        <span
+          aria-hidden="true"
+          className={`arvl-play-disc pointer-events-none absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 transition-all duration-300 ease-out ${
+            isLoading
+              ? "scale-100 opacity-100"
+              : "scale-90 opacity-0 group-hover:scale-100 group-hover:opacity-100 group-focus-within:scale-100 group-focus-within:opacity-100"
+          }`}
+        >
+          {isLoading ? (
+            <span className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />
           ) : (
-            <span className="block w-full text-center py-2.5 rounded-full bg-black/55 backdrop-blur-md border border-white/10 text-slate-300 text-xs sm:text-sm font-medium">
-              Unavailable
-            </span>
+            <svg className="h-12 w-12 fill-current" viewBox="0 0 24 24">
+              <path d="M6 3.6c0-.78.86-1.26 1.53-.86l14.08 8.4a1 1 0 0 1 0 1.72l-14.08 8.4A1 1 0 0 1 6 20.4V3.6z" />
+            </svg>
           )}
-        </div>
+        </span>
       </div>
 
       {/* Metadata below poster */}
-      <div className="mt-3 px-0.5 flex flex-col flex-1">
-        <h4 className={`${catalogLayout ? "text-base" : "text-sm"} font-bold text-white leading-snug line-clamp-2 group-hover:text-[#7AA4FF] transition-colors`}>
-          {movie.title_english}
-        </h4>
+      <div className="mt-3 px-0.5">
+        <div className="flex items-start gap-2">
+          <h4 className={`${catalogLayout ? "text-base" : "text-sm"} min-w-0 flex-1 font-bold text-white leading-snug line-clamp-2 group-hover:text-[#7AA4FF] transition-colors`}>
+            {movie.title_english}
+          </h4>
+          {movie.year > 0 && <span className="shrink-0 pt-0.5 text-xs font-medium tabular-nums text-slate-400">{movie.year}</span>}
+        </div>
 
-        <div className="mt-auto pt-2">
-          <div className={`flex items-center justify-between gap-2 ${catalogLayout ? "text-sm" : "text-xs"}`}>
+        <div className="mt-2">
+          <div className={`flex min-h-6 items-center gap-2 ${catalogLayout ? "text-sm" : "text-xs"}`}>
             <div className="flex items-center gap-2 min-w-0">
-              <span className="text-slate-400 tabular-nums">{movie.year}</span>
               {genre && (
                 <span className={`px-2 py-0.5 rounded-md bg-[#171D30] border border-white/[0.05] ${catalogLayout ? "text-xs" : "text-[11px]"} font-medium text-slate-300/90 truncate`}>
                   {genre}
@@ -440,7 +436,7 @@ function MovieCard({
               )}
             </div>
             {typeof seeds === "number" && seeds > 0 && (
-              <span className="inline-flex items-center gap-1.5 text-slate-400 tabular-nums shrink-0">
+              <span className="ml-auto inline-flex items-center gap-1.5 text-slate-400 tabular-nums shrink-0">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.7)]" />
                 {seeds} seeds
               </span>

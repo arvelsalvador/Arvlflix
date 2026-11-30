@@ -35,8 +35,8 @@ function BookmarkIcon({ saved }: { saved: boolean }) {
 
 function PlayIcon() {
   return (
-    <svg className="ml-0.5 h-5 w-5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M8 5v14l11-7z" />
+    <svg className="h-12 w-12 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M6 3.6c0-.78.86-1.26 1.53-.86l14.08 8.4a1 1 0 0 1 0 1.72l-14.08 8.4A1 1 0 0 1 6 20.4V3.6z" />
     </svg>
   );
 }
@@ -60,11 +60,11 @@ function RankNumber({ rank }: { rank: number }) {
 
 function Rating({ rating }: { rating: number }) {
   if (!rating || rating <= 0) {
-    return <span className="text-[12px] font-medium text-slate-400/80">Not rated yet</span>;
+    return <span className="shrink-0 whitespace-nowrap text-[11px] font-medium text-slate-400/80">N/A</span>;
   }
 
   return (
-    <span className="inline-flex items-center gap-1.5 text-[12px] font-bold tracking-tight text-white">
+    <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[12px] font-bold tracking-tight text-white">
       <span className="text-[13px] leading-none text-amber-400" aria-hidden="true">
         ★
       </span>
@@ -127,9 +127,18 @@ export default function TopTenRow({
   const isLoading = activeCategory === "movies" ? moviesLoading : seriesLoading;
   const hasItems = activeCategory === "movies" ? movies.length > 0 : series.length > 0;
 
+  const edgeMask =
+    canScrollLeft && canScrollRight
+      ? "linear-gradient(to right, transparent 0px, black 48px, black calc(100% - 72px), transparent 100%)"
+      : canScrollRight
+        ? "linear-gradient(to right, black 0px, black calc(100% - 72px), transparent 100%)"
+        : canScrollLeft
+          ? "linear-gradient(to right, transparent 0px, black 48px, black 100%)"
+          : undefined;
+
   return (
     <section className="relative mx-auto w-full max-w-[1540px] px-5 pt-7 pb-12 sm:px-8 sm:pt-9 sm:pb-14 lg:px-14 xl:px-20">
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-4 sm:mb-6">
+      <div className="relative z-20 mb-5 flex flex-wrap items-end justify-between gap-4 sm:mb-6">
         <div>
           <h2 className="font-[family-name:var(--font-poppins)] text-[30px] font-extrabold leading-none tracking-[-0.04em] text-white sm:text-[38px]">
             Top 10 today
@@ -196,9 +205,14 @@ export default function TopTenRow({
             <div key={index} className="w-[216px] shrink-0 sm:w-[240px]">
               <div className="arvl-shimmer aspect-[3/4] w-full rounded-2xl border border-white/10" />
               <div className="mt-4 pl-[66px] sm:pl-[74px]">
-                <div className="h-4 w-32 rounded bg-white/10" />
-                <div className="mt-2.5 h-5 w-24 rounded-full bg-white/[0.07]" />
-                <div className="mt-2 h-3.5 w-16 rounded bg-white/[0.06]" />
+                <div className="flex items-center justify-between gap-2">
+                  <div className="h-4 w-28 rounded bg-white/10" />
+                  <div className="h-3.5 w-9 rounded bg-white/[0.07]" />
+                </div>
+                <div className="mt-2.5 flex items-center justify-between gap-2">
+                  <div className="h-5 w-16 rounded-full bg-white/[0.07]" />
+                  <div className="h-3.5 w-14 rounded bg-white/[0.06]" />
+                </div>
               </div>
             </div>
           ))}
@@ -210,25 +224,21 @@ export default function TopTenRow({
             : "No top TV series available right now."}
         </div>
       ) : (
-        <div className="relative">
-          {/* Subtle edge fade gradients matching the dark backdrop */}
-          <div
-            aria-hidden="true"
-            className={`pointer-events-none absolute inset-y-0 left-0 z-30 w-10 bg-gradient-to-r from-[#050b1f] to-transparent transition-opacity duration-300 ${
-              canScrollLeft ? "opacity-100" : "opacity-0"
-            }`}
-          />
-          <div
-            aria-hidden="true"
-            className={`pointer-events-none absolute inset-y-0 right-0 z-30 w-16 bg-gradient-to-l from-[#050b1f] via-[#050b1f]/70 to-transparent transition-opacity duration-300 ${
-              canScrollRight ? "opacity-100" : "opacity-0"
-            }`}
-          />
-
+        <div
+          className="relative -mt-[52px] -mb-7"
+          style={
+            edgeMask
+              ? {
+                  maskImage: edgeMask,
+                  WebkitMaskImage: edgeMask,
+                }
+              : undefined
+          }
+        >
           <div
             ref={scrollerRef}
             onScroll={updateScrollState}
-            className="no-scrollbar flex items-start gap-5 overflow-x-auto overflow-y-visible scroll-smooth py-3 sm:gap-6"
+            className="no-scrollbar flex items-start gap-5 overflow-x-auto scroll-smooth pt-16 pb-10 sm:gap-6"
           >
             {activeCategory === "movies"
               ? movies.slice(0, 10).map((movie, index) => {
@@ -243,7 +253,7 @@ export default function TopTenRow({
                       className="group relative w-[216px] shrink-0 transition-transform duration-300 ease-out hover:-translate-y-1.5 sm:w-[240px]"
                     >
                       {/* Uniform Poster Container */}
-                      <div className="relative aspect-[3/4] w-full overflow-hidden rounded-2xl bg-[#0d142b] ring-1 ring-white/10 transition-all duration-300 ease-out group-hover:ring-[#4c80ff]/60 group-hover:shadow-[0_18px_38px_-10px_rgba(47,107,255,0.42)]">
+                      <div className="arvl-poster-hover relative aspect-[3/4] w-full overflow-hidden rounded-2xl border border-white/10 bg-[#0d142b]">
                         <PosterImage
                           src={movie.large_cover_image || movie.medium_cover_image || ""}
                           alt={movie.title_english}
@@ -259,7 +269,7 @@ export default function TopTenRow({
                           disabled={!canPlay || streamLoading}
                           onClick={() => onPlayMovie(movie)}
                           aria-label={`Play ${movie.title_english}`}
-                          className="absolute inset-0 z-10 cursor-pointer rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400 disabled:cursor-default"
+                          className="absolute inset-0 z-10 cursor-pointer rounded-2xl focus-visible:outline-none disabled:cursor-default"
                         >
                           <span className="sr-only">Play {movie.title_english}</span>
                         </button>
@@ -280,7 +290,7 @@ export default function TopTenRow({
 
                         {/* Hover Play Button */}
                         <span
-                          className={`pointer-events-none absolute left-1/2 top-1/2 z-20 flex h-12 w-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-[#2f6bff]/95 text-white shadow-[0_8px_24px_rgba(47,107,255,0.55)] backdrop-blur-sm transition-all duration-300 ease-out ${
+                          className={`arvl-play-disc pointer-events-none absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 transition-all duration-300 ease-out ${
                             loadingThisMovie
                               ? "scale-100 opacity-100"
                               : "scale-90 opacity-0 group-hover:scale-100 group-hover:opacity-100"
@@ -295,7 +305,7 @@ export default function TopTenRow({
                       </div>
 
                       {/* Rank + Metadata Row */}
-                      <div className="relative mt-3.5 min-h-[86px]">
+                      <div className="relative mt-3.5 min-h-[64px]">
                         <div className="absolute -left-1.5 -top-[42px] z-20 sm:-top-[46px]">
                           <RankNumber rank={rank} />
                         </div>
@@ -307,20 +317,24 @@ export default function TopTenRow({
                               : "pl-[62px] sm:pl-[68px]"
                           }
                         >
-                          <h3 className="line-clamp-2 font-[family-name:var(--font-poppins)] text-[15px] font-bold leading-[1.28] tracking-[-0.015em] text-white transition-colors duration-200 group-hover:text-blue-200 sm:text-[16px]">
-                            {movie.title_english}
-                          </h3>
-
-                          <div className="mt-2 flex flex-wrap items-center gap-2">
-                            <span className="max-w-[125px] truncate rounded-full border border-[#3b6cff]/35 bg-[#13224d]/85 px-2.5 py-0.5 text-[11px] font-medium text-blue-100/95">
-                              {movie.genres?.[0] || "Movie"}
-                            </span>
-                            <span className="text-[12px] font-medium text-slate-400/90">
-                              {movie.year}
-                            </span>
+                          <div className="flex items-start justify-between gap-2">
+                            <h3
+                              title={movie.title_english}
+                              className="min-w-0 flex-1 line-clamp-2 font-[family-name:var(--font-poppins)] text-[15px] font-bold leading-[1.28] tracking-[-0.015em] text-white transition-colors duration-200 group-hover:text-blue-200 sm:text-[16px]"
+                            >
+                              {movie.title_english}
+                            </h3>
+                            {movie.year > 0 && (
+                              <span className="shrink-0 pt-[2px] text-[12px] font-medium leading-[1.28] tabular-nums text-slate-400/90 sm:pt-[3px]">
+                                {movie.year}
+                              </span>
+                            )}
                           </div>
 
-                          <div className="mt-2">
+                          <div className="mt-2 flex items-center justify-between gap-2">
+                            <span className="min-w-0 truncate rounded-full border border-[#3b6cff]/35 bg-[#13224d]/85 px-2.5 py-0.5 text-[11px] font-medium text-blue-100/95">
+                              {movie.genres?.[0] || "Movie"}
+                            </span>
                             <Rating rating={movie.rating} />
                           </div>
                         </div>
@@ -337,7 +351,7 @@ export default function TopTenRow({
                       className="group relative w-[216px] shrink-0 transition-transform duration-300 ease-out hover:-translate-y-1.5 sm:w-[240px]"
                     >
                       {/* Uniform Poster Container */}
-                      <div className="relative aspect-[3/4] w-full overflow-hidden rounded-2xl bg-[#0d142b] ring-1 ring-white/10 transition-all duration-300 ease-out group-hover:ring-[#4c80ff]/60 group-hover:shadow-[0_18px_38px_-10px_rgba(47,107,255,0.42)]">
+                      <div className="arvl-poster-hover relative aspect-[3/4] w-full overflow-hidden rounded-2xl border border-white/10 bg-[#0d142b]">
                         {show.poster ? (
                           <PosterImage
                             src={show.poster}
@@ -356,7 +370,7 @@ export default function TopTenRow({
                           type="button"
                           onClick={() => onOpenSeries(show)}
                           aria-label={`Open ${show.name}`}
-                          className="absolute inset-0 z-10 cursor-pointer rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400"
+                          className="absolute inset-0 z-10 cursor-pointer rounded-2xl focus-visible:outline-none"
                         >
                           <span className="sr-only">Open {show.name}</span>
                         </button>
@@ -366,13 +380,13 @@ export default function TopTenRow({
                         </span>
 
                         {/* Hover Play Button */}
-                        <span className="pointer-events-none absolute left-1/2 top-1/2 z-20 flex h-12 w-12 -translate-x-1/2 -translate-y-1/2 scale-90 items-center justify-center rounded-full bg-[#2f6bff]/95 text-white opacity-0 shadow-[0_8px_24px_rgba(47,107,255,0.55)] backdrop-blur-sm transition-all duration-300 ease-out group-hover:scale-100 group-hover:opacity-100">
+                        <span className="arvl-play-disc pointer-events-none absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 scale-90 opacity-0 transition-all duration-300 ease-out group-hover:scale-100 group-hover:opacity-100">
                           <PlayIcon />
                         </span>
                       </div>
 
                       {/* Rank + Metadata Row */}
-                      <div className="relative mt-3.5 min-h-[86px]">
+                      <div className="relative mt-3.5 min-h-[64px]">
                         <div className="absolute -left-1.5 -top-[42px] z-20 sm:-top-[46px]">
                           <RankNumber rank={rank} />
                         </div>
@@ -384,22 +398,24 @@ export default function TopTenRow({
                               : "pl-[62px] sm:pl-[68px]"
                           }
                         >
-                          <h3 className="line-clamp-2 font-[family-name:var(--font-poppins)] text-[15px] font-bold leading-[1.28] tracking-[-0.015em] text-white transition-colors duration-200 group-hover:text-blue-200 sm:text-[16px]">
-                            {show.name}
-                          </h3>
-
-                          <div className="mt-2 flex flex-wrap items-center gap-2">
-                            <span className="max-w-[125px] truncate rounded-full border border-[#3b6cff]/35 bg-[#13224d]/85 px-2.5 py-0.5 text-[11px] font-medium text-blue-100/95">
-                              {show.genres?.[0] || "Series"}
-                            </span>
+                          <div className="flex items-start justify-between gap-2">
+                            <h3
+                              title={show.name}
+                              className="min-w-0 flex-1 line-clamp-2 font-[family-name:var(--font-poppins)] text-[15px] font-bold leading-[1.28] tracking-[-0.015em] text-white transition-colors duration-200 group-hover:text-blue-200 sm:text-[16px]"
+                            >
+                              {show.name}
+                            </h3>
                             {show.year > 0 && (
-                              <span className="text-[12px] font-medium text-slate-400/90">
+                              <span className="shrink-0 pt-[2px] text-[12px] font-medium leading-[1.28] tabular-nums text-slate-400/90 sm:pt-[3px]">
                                 {show.year}
                               </span>
                             )}
                           </div>
 
-                          <div className="mt-2">
+                          <div className="mt-2 flex items-center justify-between gap-2">
+                            <span className="min-w-0 truncate rounded-full border border-[#3b6cff]/35 bg-[#13224d]/85 px-2.5 py-0.5 text-[11px] font-medium text-blue-100/95">
+                              {show.genres?.[0] || "Series"}
+                            </span>
                             <Rating rating={show.rating} />
                           </div>
                         </div>

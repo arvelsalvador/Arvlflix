@@ -16,7 +16,7 @@ export async function GET(request: Request) {
     Number.isFinite(pageParam) && pageParam >= 1 ? Math.floor(pageParam) : 1;
 
   const filter =
-    filterParam === "airing" || filterParam === "favorite"
+    filterParam === "airing" || filterParam === "favorite" || filterParam === "newest"
       ? filterParam
       : "bypopularity";
 

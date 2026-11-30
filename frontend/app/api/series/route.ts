@@ -5,6 +5,11 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const query = searchParams.get("q")?.trim();
   const genre = searchParams.get("genre")?.trim();
+  const sortParam = searchParams.get("sort");
+  const sort =
+    sortParam === "popular" || sortParam === "newest" || sortParam === "favorites"
+      ? sortParam
+      : "all";
   const limitParam = Number(searchParams.get("limit"));
   const limit =
     Number.isFinite(limitParam) && limitParam > 0 && limitParam <= 50
@@ -21,7 +26,7 @@ export async function GET(request: Request) {
       return NextResponse.json(shows.slice(offset, offset + limit));
     }
 
-    const shows = await fetchPopularSeries(limit, genre || undefined, page);
+    const shows = await fetchPopularSeries(limit, genre || undefined, page, sort);
     return NextResponse.json(shows);
   } catch (error) {
     const message =

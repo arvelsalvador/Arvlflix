@@ -27,6 +27,7 @@ interface TvMazeRawShow {
   genres?: string[];
   summary?: string | null;
   rating?: { average?: number | null };
+  weight?: number | null;
   externals?: { imdb?: string | null };
   network?: { name?: string | null } | null;
   webChannel?: { name?: string | null } | null;
@@ -126,10 +127,13 @@ function matchesSeriesGenre(showGenres: string[] | undefined, target: string): b
   return showGenres.some((g) => aliases.includes(g.toLowerCase()));
 }
 
+export type SeriesSortMode = "all" | "newest" | "popular" | "favorites";
+
 export async function fetchPopularSeries(
   limit = 24,
   genre?: string,
-  page = 1
+  page = 1,
+  sort: SeriesSortMode = "all"
 ): Promise<SeriesShow[]> {
   const safePage = Math.max(1, Math.floor(page));
   const offset = (safePage - 1) * limit;
@@ -161,7 +165,17 @@ export async function fetchPopularSeries(
   return rawShows
     .filter((s) => s.image?.original || s.image?.medium)
     .filter((s) => !trimmedGenre || matchesSeriesGenre(s.genres, trimmedGenre))
-    .sort((a, b) => (b.rating?.average ?? 0) - (a.rating?.average ?? 0))
+    .sort((a, b) => {
+      const ratingDiff = (b.rating?.average ?? 0) - (a.rating?.average ?? 0);
+      if (sort === "popular") {
+        // TVMaze "weight" is its popularity index (0-100).
+        return (b.weight ?? 0) - (a.weight ?? 0) || ratingDiff;
+      }
+      if (sort === "newest") {
+        return (b.premiered || "").localeCompare(a.premiered || "") || ratingDiff;
+      }
+      return ratingDiff;
+    })
     .slice(offset, offset + limit)
     .map(normalizeShow);
 }
@@ -189,6 +203,81 @@ export async function searchSeries(query: string): Promise<SeriesShow[]> {
     .map(normalizeShow);
 }
 
+const TORRENT_TRACKERS = [
+  "udp://tracker.opentrackr.org:1337/announce",
+  "udp://open.stealth.si:80/announce",
+  "udp://tracker.torrent.eu.org:451/announce",
+  "udp://open.demonii.com:1337/announce",
+  "udp://exodus.desync.com:6969/announce",
+  "udp://explodie.org:6969",
+];
+
+function parseSizeToBytes(text: string): number {
+  const m = text.match(/💾\s*([\d.]+)\s*(GB|MB|TB)/i);
+  if (!m) return 0;
+  const n = Number(m[1]);
+  const unit = m[2].toUpperCase();
+  return Math.round(n * (unit === "TB" ? 1024 ** 4 : unit === "GB" ? 1024 ** 3 : 1024 ** 2));
+}
+
+/**
+ * Look up playable torrents for ONE episode via Torrentio (fast, per-episode).
+ * Used because EZTV mirrors are frequently unreachable.
+ */
+export async function fetchEpisodeTorrents(
+  imdbId: string,
+  season: number,
+  episode: number
+): Promise<SeriesTorrent[]> {
+  const id = imdbId.trim();
+  if (!/^tt\d+$/i.test(id)) return [];
+  try {
+    const res = await fetch(
+      `https://torrentio.strem.fun/stream/series/${id}:${season}:${episode}.json`,
+      {
+        headers: { "User-Agent": "ArvlFlix/1.0" },
+        signal: AbortSignal.timeout(12000),
+        cache: "no-store",
+      }
+    );
+    if (!res.ok) return [];
+    const data = (await res.json()) as {
+      streams?: { title?: string; infoHash?: string }[];
+    };
+    const code = new RegExp(
+      `s0?${season}[\\s._-]*e0?${episode}(?!\\d)`,
+      "i"
+    );
+    const out: SeriesTorrent[] = [];
+    for (const [i, s] of (data.streams ?? []).entries()) {
+      if (!s.infoHash || !s.title) continue;
+      const [name = ""] = s.title.split("\n");
+      // Only single-episode releases (the backend streams the whole magnet).
+      if (!code.test(name) || /e\d+\s*-\s*e?\d+/i.test(name)) continue;
+      if (/s\d+e\d+\s*-\s*e?\d+/i.test(name) && !code.test(name)) continue;
+      const seeds = Number(s.title.match(/👤\s*(\d+)/)?.[1] ?? 0);
+      out.push({
+        id: i,
+        title: name,
+        magnet_url: `magnet:?xt=urn:btih:${s.infoHash}&dn=${encodeURIComponent(name)}${TORRENT_TRACKERS.map((t) => `&tr=${encodeURIComponent(t)}`).join("")}`,
+        hash: s.infoHash,
+        season,
+        episode,
+        seeds,
+        peers: 0,
+        size_bytes: parseSizeToBytes(s.title),
+        quality: extractQuality(name),
+      });
+    }
+    return out
+      .filter((t) => t.quality !== "2160p" || t.seeds > 50)
+      .sort((a, b) => b.seeds - a.seeds)
+      .slice(0, 8);
+  } catch {
+    return [];
+  }
+}
+
 async function fetchEztvTorrentsByImdb(
   imdbId: string
 ): Promise<SeriesTorrent[]> {
@@ -199,42 +288,40 @@ async function fetchEztvTorrentsByImdb(
     ? [preferredEztvHost, ...EZTV_HOSTS.filter((h) => h !== preferredEztvHost)]
     : EZTV_HOSTS;
 
-  for (const host of hosts) {
-    try {
-      const url = `${host}/api/get-torrents?imdb_id=${encodeURIComponent(numericImdb)}&limit=100`;
-      const res = await fetch(url, {
-        headers: { "User-Agent": "ArvlFlix/1.0" },
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-        cache: "no-store",
-      });
+  const attempt = async (host: string): Promise<SeriesTorrent[]> => {
+    const url = `${host}/api/get-torrents?imdb_id=${encodeURIComponent(numericImdb)}&limit=100`;
+    const res = await fetch(url, {
+      headers: { "User-Agent": "ArvlFlix/1.0" },
+      signal: AbortSignal.timeout(3500),
+      cache: "no-store",
+    });
+    if (!res.ok) throw new Error("bad status");
+    const data = (await res.json()) as EztvApiResponse;
+    preferredEztvHost = host;
+    const raw = data?.torrents;
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .filter((t) => t.magnet_url && t.hash)
+      .map((t) => ({
+        id: t.id,
+        title: t.title || "Episode Torrent",
+        magnet_url: t.magnet_url!,
+        hash: t.hash!,
+        season: Number(t.season) || 0,
+        episode: Number(t.episode) || 0,
+        seeds: Number(t.seeds) || 0,
+        peers: Number(t.peers) || 0,
+        size_bytes: Number(t.size_bytes) || 0,
+        quality: extractQuality(t.title || ""),
+      }));
+  };
 
-      if (!res.ok) continue;
-      const data = (await res.json()) as EztvApiResponse;
-      preferredEztvHost = host;
-
-      const raw = data?.torrents;
-      if (!Array.isArray(raw)) return [];
-
-      return raw
-        .filter((t) => t.magnet_url && t.hash)
-        .map((t) => ({
-          id: t.id,
-          title: t.title || "Episode Torrent",
-          magnet_url: t.magnet_url!,
-          hash: t.hash!,
-          season: Number(t.season) || 0,
-          episode: Number(t.episode) || 0,
-          seeds: Number(t.seeds) || 0,
-          peers: Number(t.peers) || 0,
-          size_bytes: Number(t.size_bytes) || 0,
-          quality: extractQuality(t.title || ""),
-        }));
-    } catch {
-      // Try next EZTV mirror
-    }
+  try {
+    // Race all mirrors in parallel; first success wins.
+    return await Promise.any(hosts.map(attempt));
+  } catch {
+    return [];
   }
-
-  return [];
 }
 
 export async function fetchSeriesDetails(
