@@ -128,12 +128,20 @@ function matchesSeriesGenre(showGenres: string[] | undefined, target: string): b
 
 export async function fetchPopularSeries(
   limit = 24,
-  genre?: string
+  genre?: string,
+  page = 1
 ): Promise<SeriesShow[]> {
-  const pages = genre ? [0, 1, 2] : [0];
+  const safePage = Math.max(1, Math.floor(page));
+  const offset = (safePage - 1) * limit;
+  const needed = offset + limit;
+  const tvmazePageCount = genre
+    ? Math.min(12, Math.max(3, Math.ceil(needed / 40) + 1))
+    : Math.min(10, Math.max(1, Math.ceil(needed / 180) + (safePage > 1 ? 1 : 0)));
+  const pages = Array.from({ length: tvmazePageCount }, (_, i) => i);
+
   const responses = await Promise.all(
-    pages.map(async (page) => {
-      const res = await fetch(`${TVMAZE_BASE}/shows?page=${page}`, {
+    pages.map(async (tvmazePage) => {
+      const res = await fetch(`${TVMAZE_BASE}/shows?page=${tvmazePage}`, {
         headers: { "User-Agent": "ArvlFlix/1.0" },
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         next: { revalidate: 3600 },
@@ -154,7 +162,7 @@ export async function fetchPopularSeries(
     .filter((s) => s.image?.original || s.image?.medium)
     .filter((s) => !trimmedGenre || matchesSeriesGenre(s.genres, trimmedGenre))
     .sort((a, b) => (b.rating?.average ?? 0) - (a.rating?.average ?? 0))
-    .slice(0, limit)
+    .slice(offset, offset + limit)
     .map(normalizeShow);
 }
 

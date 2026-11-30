@@ -25,10 +25,14 @@ export async function GET(request: Request) {
     Number.isFinite(limitParam) && limitParam > 0 && limitParam <= 50
       ? limitParam
       : 20;
+  const pageParam = Number(searchParams.get("page"));
+  const page =
+    Number.isFinite(pageParam) && pageParam >= 1 ? Math.floor(pageParam) : 1;
 
   try {
     if (genre) {
-      const cinemetaGenre = await fetchCinemetaMoviesByGenre(genre, limit);
+      const skip = (page - 1) * limit;
+      const cinemetaGenre = await fetchCinemetaMoviesByGenre(genre, limit, skip);
       if (cinemetaGenre.length > 0) {
         return NextResponse.json(dedupeById(cinemetaGenre));
       }
@@ -37,13 +41,15 @@ export async function GET(request: Request) {
         sort_by: "download_count",
         order_by: "desc",
         limit,
+        page,
       });
       return NextResponse.json(dedupeById(ytsFallback));
     }
 
     if (category === "popular") {
       const targetLimit = Math.max(limit, 24);
-      const cinemetaPopular = await fetchCinemetaTopMovies(targetLimit);
+      const skip = (page - 1) * targetLimit;
+      const cinemetaPopular = await fetchCinemetaTopMovies(targetLimit, skip);
       if (cinemetaPopular.length > 0) {
         return NextResponse.json(dedupeById(cinemetaPopular).slice(0, targetLimit));
       }
@@ -52,6 +58,7 @@ export async function GET(request: Request) {
         order_by: "desc",
         minimum_rating: 6,
         limit: targetLimit,
+        page,
       });
       return NextResponse.json(dedupeById(ytsFallback));
     }

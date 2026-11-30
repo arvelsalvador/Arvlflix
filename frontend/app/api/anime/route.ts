@@ -8,9 +8,12 @@ export async function GET(request: Request) {
   const filterParam = searchParams.get("filter")?.trim();
   const limitParam = Number(searchParams.get("limit"));
   const limit =
-    Number.isFinite(limitParam) && limitParam > 0 && limitParam <= 25
+    Number.isFinite(limitParam) && limitParam > 0 && limitParam <= 50
       ? limitParam
       : 25;
+  const pageParam = Number(searchParams.get("page"));
+  const page =
+    Number.isFinite(pageParam) && pageParam >= 1 ? Math.floor(pageParam) : 1;
 
   const filter =
     filterParam === "airing" || filterParam === "favorite"
@@ -19,8 +22,8 @@ export async function GET(request: Request) {
 
   try {
     const anime = query
-      ? await searchAnime(query, limit)
-      : await fetchPopularAnime(limit, filter, genre || undefined);
+      ? await searchAnime(query, limit, page)
+      : await fetchPopularAnime(limit, filter, genre || undefined, page);
     return NextResponse.json(anime);
   } catch (error) {
     const message =

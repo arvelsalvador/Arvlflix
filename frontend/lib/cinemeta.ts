@@ -302,8 +302,15 @@ async function fetchCinemetaCatalogPath(
 /**
  * Fetch current popular / trending movies from Cinemeta (IMDb-backed).
  */
-export async function fetchCinemetaTopMovies(limit = 50): Promise<Movie[]> {
-  return fetchCinemetaCatalogPath("/catalog/movie/top.json", limit);
+export async function fetchCinemetaTopMovies(
+  limit = 50,
+  skip = 0
+): Promise<Movie[]> {
+  const path =
+    skip > 0
+      ? `/catalog/movie/top/skip=${skip}.json`
+      : "/catalog/movie/top.json";
+  return fetchCinemetaCatalogPath(path, limit);
 }
 
 /**
@@ -331,12 +338,15 @@ export async function fetchCinemetaMoviesByYear(
  */
 export async function fetchCinemetaMoviesByGenre(
   genre: string,
-  limit = 30
+  limit = 30,
+  skip = 0
 ): Promise<Movie[]> {
   const trimmed = genre.trim();
   if (!trimmed) return [];
-  return fetchCinemetaCatalogPath(
-    `/catalog/movie/top/genre=${encodeURIComponent(trimmed)}.json`,
-    limit
-  );
+  const encoded = encodeURIComponent(trimmed);
+  const path =
+    skip > 0
+      ? `/catalog/movie/top/genre=${encoded}&skip=${skip}.json`
+      : `/catalog/movie/top/genre=${encoded}.json`;
+  return fetchCinemetaCatalogPath(path, limit);
 }

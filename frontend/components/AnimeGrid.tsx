@@ -3,6 +3,7 @@
 import { FormEvent, useState } from "react";
 import type { AnimeShow } from "@/types/anime";
 import RatingBadge from "@/components/RatingBadge";
+import Pagination from "@/components/Pagination";
 
 export type AnimeFilter = "bypopularity" | "airing" | "favorite";
 
@@ -13,6 +14,10 @@ interface AnimeGridProps {
   searchQuery: string;
   activeGenre?: string;
   activeFilter: AnimeFilter;
+  catalogLayout?: boolean;
+  currentPage?: number;
+  hasMore?: boolean;
+  onPageChange?: (page: number) => void;
   onSelectFilter: (filter: AnimeFilter) => void;
   onSearchAnime: (query: string) => void;
   onOpenAnime: (show: AnimeShow) => void;
@@ -32,6 +37,10 @@ export default function AnimeGrid({
   searchQuery,
   activeGenre,
   activeFilter,
+  catalogLayout = false,
+  currentPage,
+  hasMore = false,
+  onPageChange,
   onSelectFilter,
   onSearchAnime,
   onOpenAnime,
@@ -45,8 +54,15 @@ export default function AnimeGrid({
   };
 
   return (
-    <section className="w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20 pt-2 pb-16">
+    <section
+      className={
+        catalogLayout
+          ? "w-full pt-0 pb-16"
+          : "w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20 pt-2 pb-16"
+      }
+    >
       {/* Header */}
+      {!catalogLayout && (
       <div className="flex flex-wrap items-start justify-between gap-4 mb-5">
         <div>
           <h2 className="text-2xl sm:text-[28px] font-bold tracking-tight text-white leading-tight">
@@ -113,15 +129,25 @@ export default function AnimeGrid({
           </button>
         </div>
       </div>
+      )}
 
       {/* Filter pills */}
       {!searchQuery && (
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-7">
+        <div
+          className={`flex flex-wrap items-center justify-between gap-3 ${
+            catalogLayout
+              ? "h-[64px] mb-2 border-t border-b border-white/[0.07]"
+              : "mb-7"
+          }`}
+        >
           <div
             role="tablist"
             aria-label="Filter anime"
             className="flex flex-wrap items-center gap-2"
           >
+            {catalogLayout && (
+              <span className="mr-1 text-sm text-slate-500">Sort by:</span>
+            )}
             {FILTERS.map((f) => {
               const active = activeFilter === f.id;
               return (
@@ -131,7 +157,9 @@ export default function AnimeGrid({
                   role="tab"
                   aria-selected={active}
                   onClick={() => onSelectFilter(f.id)}
-                  className={`px-3.5 py-1.5 rounded-full text-xs transition cursor-pointer ${
+                  className={`${
+                    catalogLayout ? "px-4 py-2 text-sm" : "px-3.5 py-1.5 text-xs"
+                  } rounded-full transition cursor-pointer ${
                     active
                       ? "bg-white text-[#0B0E17] font-semibold shadow-[0_4px_14px_rgba(255,255,255,0.16)]"
                       : "bg-[#151A2C] border border-white/[0.06] text-slate-400 font-medium hover:text-white hover:bg-[#1C2238] hover:border-white/15"
@@ -144,11 +172,26 @@ export default function AnimeGrid({
           </div>
 
           {!loading && shows.length > 0 && (
-            <span className="text-xs text-slate-500 tabular-nums">
+            <span
+              className={`${
+                catalogLayout ? "text-sm" : "text-xs"
+              } text-slate-500 tabular-nums`}
+            >
               {shows.length} title{shows.length === 1 ? "" : "s"}
             </span>
           )}
         </div>
+      )}
+
+      {/* Top pagination */}
+      {catalogLayout && currentPage && onPageChange && !error && (
+        <Pagination
+          currentPage={currentPage}
+          hasMore={hasMore}
+          loading={loading}
+          onPageChange={onPageChange}
+          className="my-5"
+        />
       )}
 
       {error && (
@@ -244,11 +287,19 @@ export default function AnimeGrid({
 
               {/* Meta */}
               <div className="mt-3 px-0.5 flex flex-col flex-1">
-                <h4 className="text-sm font-bold text-white leading-snug line-clamp-2 group-hover:text-[#7AA4FF] transition-colors">
+                <h4
+                  className={`${
+                    catalogLayout ? "text-base" : "text-sm"
+                  } font-bold text-white leading-snug line-clamp-2 group-hover:text-[#7AA4FF] transition-colors`}
+                >
                   {show.title}
                 </h4>
 
-                <div className="mt-auto pt-2 flex items-center justify-between gap-2 text-xs">
+                <div
+                  className={`mt-auto pt-2 flex items-center justify-between gap-2 ${
+                    catalogLayout ? "text-sm" : "text-xs"
+                  }`}
+                >
                   <div className="flex items-center gap-2 min-w-0">
                     {show.year > 0 && (
                       <span className="text-slate-400 tabular-nums">
@@ -256,13 +307,21 @@ export default function AnimeGrid({
                       </span>
                     )}
                     {show.genres[0] && (
-                      <span className="px-2 py-0.5 rounded-md bg-[#171D30] border border-white/[0.05] text-[11px] font-medium text-slate-300/90 truncate">
+                      <span
+                        className={`px-2 py-0.5 rounded-md bg-[#171D30] border border-white/[0.05] ${
+                          catalogLayout ? "text-xs" : "text-[11px]"
+                        } font-medium text-slate-300/90 truncate`}
+                      >
                         {show.genres[0]}
                       </span>
                     )}
                   </div>
                   {show.episodes_count && show.episodes_count > 0 ? (
-                    <span className="text-[11px] text-slate-500 tabular-nums shrink-0">
+                    <span
+                      className={`${
+                        catalogLayout ? "text-xs" : "text-[11px]"
+                      } text-slate-500 tabular-nums shrink-0`}
+                    >
                       {show.episodes_count} ep{show.episodes_count === 1 ? "" : "s"}
                     </span>
                   ) : null}
@@ -271,6 +330,17 @@ export default function AnimeGrid({
             </article>
           ))}
         </div>
+      )}
+
+      {/* Bottom pagination */}
+      {catalogLayout && currentPage && onPageChange && !error && !loading && (
+        <Pagination
+          currentPage={currentPage}
+          hasMore={hasMore}
+          loading={loading}
+          onPageChange={onPageChange}
+          className="mt-10"
+        />
       )}
     </section>
   );

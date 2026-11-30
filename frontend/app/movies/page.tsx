@@ -29,35 +29,51 @@ export default function MoviesPage() {
   const [activeGenre, setActiveGenre] = useState<string>("All");
   const [searchInput, setSearchInput] = useState("");
   const [submittedQuery, setSubmittedQuery] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [hasMore, setHasMore] = useState(true);
   const [movies, setMovies] = useState<Movie[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadMovies = useCallback(async (genre: string, query: string) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const url = query
-        ? `/api/search?q=${encodeURIComponent(query)}`
-        : genre !== "All"
-          ? `/api/movies?genre=${encodeURIComponent(genre)}&limit=36`
-          : "/api/movies?category=popular&limit=36";
+  const loadMovies = useCallback(
+    async (genre: string, query: string, page = 1) => {
+      setLoading(true);
+      setError(null);
+      try {
+        const url = query
+          ? `/api/search?q=${encodeURIComponent(query)}&page=${page}`
+          : genre !== "All"
+            ? `/api/movies?genre=${encodeURIComponent(genre)}&limit=36&page=${page}`
+            : `/api/movies?category=popular&limit=36&page=${page}`;
 
-      const res = await fetch(url);
-      const data = await res.json();
-      if (!res.ok || !Array.isArray(data)) {
-        setError(data?.error || "Failed to load movies.");
+        const res = await fetch(url);
+        const data = await res.json();
+        if (!res.ok || !Array.isArray(data)) {
+          setError(data?.error || "Failed to load movies.");
+          setMovies([]);
+          setHasMore(false);
+          return;
+        }
+        setMovies(data);
+        setHasMore(data.length >= (query ? 18 : 24));
+      } catch {
+        setError("Network error while loading movies.");
         setMovies([]);
-        return;
+        setHasMore(false);
+      } finally {
+        setLoading(false);
       }
-      setMovies(data);
-    } catch {
-      setError("Network error while loading movies.");
-      setMovies([]);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+    },
+    []
+  );
+
+  const syncUrl = (genre: string, page: number) => {
+    const params = new URLSearchParams();
+    if (genre !== "All") params.set("genre", genre);
+    if (page > 1) params.set("page", String(page));
+    const qs = params.toString();
+    window.history.replaceState(null, "", qs ? `/movies?${qs}` : "/movies");
+  };
 
   useEffect(() => {
     const params =
@@ -65,6 +81,9 @@ export default function MoviesPage() {
         ? new URLSearchParams(window.location.search)
         : null;
     const genreParam = params?.get("genre")?.trim();
+    const pageParam = Number(params?.get("page"));
+    const initialPage =
+      Number.isFinite(pageParam) && pageParam >= 1 ? Math.floor(pageParam) : 1;
     const initialGenre =
       genreParam &&
       MOVIE_GENRES.some((g) => g.toLowerCase() === genreParam.toLowerCase())
@@ -74,28 +93,40 @@ export default function MoviesPage() {
         : "All";
 
     setActiveGenre(initialGenre);
-    void loadMovies(initialGenre, "");
+    setCurrentPage(initialPage);
+    void loadMovies(initialGenre, "", initialPage);
   }, [loadMovies]);
 
   const handleSelectGenre = (genre: string) => {
     setActiveGenre(genre);
     setSubmittedQuery("");
     setSearchInput("");
-    const nextUrl =
-      genre === "All" ? "/movies" : `/movies?genre=${encodeURIComponent(genre)}`;
-    window.history.replaceState(null, "", nextUrl);
-    void loadMovies(genre, "");
+    setCurrentPage(1);
+    syncUrl(genre, 1);
+    void loadMovies(genre, "", 1);
   };
 
   const handleSearchSubmit = (e: FormEvent) => {
     e.preventDefault();
     const trimmed = searchInput.trim();
     setSubmittedQuery(trimmed);
+    setCurrentPage(1);
     if (!trimmed) {
-      void loadMovies(activeGenre, "");
+      syncUrl(activeGenre, 1);
+      void loadMovies(activeGenre, "", 1);
       return;
     }
-    void loadMovies("All", trimmed);
+    syncUrl("All", 1);
+    void loadMovies("All", trimmed, 1);
+  };
+
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page);
+    if (!submittedQuery) {
+      syncUrl(activeGenre, page);
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    void loadMovies(submittedQuery ? "All" : activeGenre, submittedQuery, page);
   };
 
   const handleSelectTab = (tab: NavTab) => {
@@ -130,8 +161,9 @@ export default function MoviesPage() {
       />
 
       <main className="relative z-20 flex-1 pt-4 sm:pt-5">
+        <div className="w-full max-w-[1460px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20">
         {/* Catalog heading, search, and genre filter */}
-        <section className="w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-12 xl:px-12 pb-5">
+        <section className="w-full pb-5">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
             <div>
               <h1 className="text-[34px] sm:text-[38px] font-bold tracking-tight text-white leading-tight">
@@ -167,7 +199,9 @@ export default function MoviesPage() {
                   onClick={() => {
                     setSearchInput("");
                     setSubmittedQuery("");
-                    void loadMovies(activeGenre, "");
+                    setCurrentPage(1);
+                    syncUrl(activeGenre, 1);
+                    void loadMovies(activeGenre, "", 1);
                   }}
                   className="h-[46px] px-3 rounded-[10px] bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-sm text-slate-300 transition cursor-pointer"
                 >
@@ -219,11 +253,15 @@ export default function MoviesPage() {
           streamLoading={false}
           showBackHome
           catalogLayout
+          currentPage={currentPage}
+          hasMore={hasMore}
+          onPageChange={handlePageChange}
           isInMyList={isInMyList}
           onPlay={handleOpenMovie}
           onToggleMyList={toggleMyList}
           onBackHome={() => router.push("/")}
         />
+        </div>
       </main>
     </div>
   );

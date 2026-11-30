@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import type { Movie } from "@/types/movie";
 import { pickBestTorrent } from "@/lib/torrent";
 import RatingBadge from "@/components/RatingBadge";
+import Pagination from "@/components/Pagination";
 
 interface MovieGridProps {
   title: string;
@@ -16,6 +17,9 @@ interface MovieGridProps {
   streamLoading: boolean;
   showBackHome?: boolean;
   catalogLayout?: boolean;
+  currentPage?: number;
+  hasMore?: boolean;
+  onPageChange?: (page: number) => void;
   isInMyList: (movieId: number) => boolean;
   onPlay: (movie: Movie) => void;
   onToggleMyList: (movie: Movie) => void;
@@ -64,6 +68,9 @@ export default function MovieGrid({
   streamLoading,
   showBackHome = false,
   catalogLayout = false,
+  currentPage,
+  hasMore = false,
+  onPageChange,
   isInMyList,
   onPlay,
   onToggleMyList,
@@ -94,7 +101,13 @@ export default function MovieGrid({
   }, [movies, filter]);
 
   return (
-    <section className={`w-full max-w-[1540px] mx-auto px-5 sm:px-8 ${catalogLayout ? "lg:px-12 xl:px-12 pt-0" : "lg:px-14 xl:px-20 pt-2"} pb-16`}>
+    <section
+      className={
+        catalogLayout
+          ? "w-full pt-0 pb-16"
+          : "w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20 pt-2 pb-16"
+      }
+    >
       {/* Header */}
       {!catalogLayout && <div className="flex flex-wrap items-start justify-between gap-4 mb-5">
         <div>
@@ -171,6 +184,17 @@ export default function MovieGrid({
         </div>
       )}
 
+      {/* Top pagination */}
+      {catalogLayout && currentPage && onPageChange && !error && (
+        <Pagination
+          currentPage={currentPage}
+          hasMore={hasMore}
+          loading={loading}
+          onPageChange={onPageChange}
+          className="my-5"
+        />
+      )}
+
       {error && (
         <div className="rounded-2xl bg-red-500/10 border border-red-500/25 px-5 py-4 text-sm text-red-300 mb-6">
           {error}
@@ -233,6 +257,17 @@ export default function MovieGrid({
             />
           ))}
         </div>
+      )}
+
+      {/* Bottom pagination */}
+      {catalogLayout && currentPage && onPageChange && !error && !loading && (
+        <Pagination
+          currentPage={currentPage}
+          hasMore={hasMore}
+          loading={loading}
+          onPageChange={onPageChange}
+          className="mt-10"
+        />
       )}
     </section>
   );

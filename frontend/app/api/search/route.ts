@@ -85,6 +85,9 @@ async function resolveFallbackMovies(
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const query = searchParams.get("q")?.trim();
+  const pageParam = Number(searchParams.get("page"));
+  const page =
+    Number.isFinite(pageParam) && pageParam >= 1 ? Math.floor(pageParam) : 1;
 
   if (!query) {
     return NextResponse.json({ error: "Missing query" }, { status: 400 });
@@ -99,6 +102,7 @@ export async function GET(request: Request) {
       sort_by: "seeds",
       order_by: "desc",
       limit: 24,
+      page,
     });
   } catch (error) {
     ytsError = error instanceof Error ? error.message : "Failed to fetch";
@@ -107,7 +111,7 @@ export async function GET(request: Request) {
   // Option 1 fallback: when YTS has no results, very few matches, or is unreachable,
   // supplement with Cinemeta movie metadata + Pirate Bay torrents
   let fallbackMovies: Movie[] = [];
-  if (ytsMovies.length < 4) {
+  if (page === 1 && ytsMovies.length < 4) {
     fallbackMovies = await resolveFallbackMovies(query, ytsMovies);
   }
 

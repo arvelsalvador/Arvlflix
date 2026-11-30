@@ -177,9 +177,11 @@ async function queryAniList<T>(
 export async function fetchPopularAnime(
   limit = 25,
   filter: "bypopularity" | "airing" | "favorite" = "bypopularity",
-  genre?: string
+  genre?: string,
+  page = 1
 ): Promise<AnimeShow[]> {
-  const perPage = Math.min(Math.max(limit, 1), 25);
+  const perPage = Math.min(Math.max(limit, 1), 50);
+  const safePage = Math.max(1, Math.floor(page));
 
   const sort =
     filter === "airing"
@@ -192,8 +194,8 @@ export async function fetchPopularAnime(
   const genreFilter = genre?.trim() || undefined;
 
   const query = `
-    query ($perPage: Int, $sort: [MediaSort], $status: MediaStatus, $genre: String) {
-      Page(page: 1, perPage: $perPage) {
+    query ($page: Int, $perPage: Int, $sort: [MediaSort], $status: MediaStatus, $genre: String) {
+      Page(page: $page, perPage: $perPage) {
         media(type: ANIME, isAdult: false, sort: $sort, status: $status, genre: $genre) {
           ${MEDIA_CARD_FIELDS}
         }
@@ -204,6 +206,7 @@ export async function fetchPopularAnime(
   const data = await queryAniList<{ Page?: { media?: AniListMedia[] } }>(
     query,
     {
+      page: safePage,
       perPage,
       sort,
       status: statusFilter,
@@ -217,15 +220,17 @@ export async function fetchPopularAnime(
 
 export async function searchAnime(
   queryText: string,
-  limit = 25
+  limit = 25,
+  page = 1
 ): Promise<AnimeShow[]> {
   const trimmed = queryText.trim();
-  if (!trimmed) return fetchPopularAnime(limit);
+  if (!trimmed) return fetchPopularAnime(limit, "bypopularity", undefined, page);
 
-  const perPage = Math.min(Math.max(limit, 1), 25);
+  const perPage = Math.min(Math.max(limit, 1), 50);
+  const safePage = Math.max(1, Math.floor(page));
   const query = `
-    query ($search: String, $perPage: Int) {
-      Page(page: 1, perPage: $perPage) {
+    query ($search: String, $page: Int, $perPage: Int) {
+      Page(page: $page, perPage: $perPage) {
         media(type: ANIME, isAdult: false, search: $search, sort: [SEARCH_MATCH, POPULARITY_DESC]) {
           ${MEDIA_CARD_FIELDS}
         }
@@ -237,6 +242,7 @@ export async function searchAnime(
     query,
     {
       search: trimmed,
+      page: safePage,
       perPage,
     }
   );
