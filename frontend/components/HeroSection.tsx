@@ -5,88 +5,50 @@ import { useRouter } from "next/navigation";
 import type { Movie } from "@/types/movie";
 import RatingBadge from "@/components/RatingBadge";
 
-export const HERO_GENRES = [
-  "Action",
-  "Comedy",
-  "Drama",
-  "Sci-Fi",
-  "Horror",
-  "Thriller",
-  "Romance",
-  "Animation",
-  "Adventure",
-  "Crime",
-] as const;
-
-const GENRE_META: Record<string, { icon: string; activeClass: string }> = {
-  Action: {
-    icon: "💥",
-    activeClass: "bg-orange-500/25 border-orange-400/70 text-orange-100 shadow-[0_0_16px_rgba(249,115,22,0.3)]",
+export const TRUST_POINTS = [
+  {
+    label: "100% free",
+    hint: "no card needed",
+    icon: <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" />,
   },
-  Comedy: {
-    icon: "😂",
-    activeClass: "bg-amber-500/25 border-amber-400/70 text-amber-100 shadow-[0_0_16px_rgba(245,158,11,0.3)]",
+  {
+    label: "Zero ads",
+    hint: "nothing interrupts",
+    icon: (
+      <>
+        <circle cx="12" cy="12" r="10" />
+        <path d="m4.9 4.9 14.2 14.2" />
+      </>
+    ),
   },
-  Drama: {
-    icon: "🎭",
-    activeClass: "bg-purple-500/25 border-purple-400/70 text-purple-100 shadow-[0_0_16px_rgba(168,85,247,0.3)]",
+  {
+    label: "No sign-up",
+    hint: "just press play",
+    icon: (
+      <>
+        <rect x="3" y="11" width="18" height="11" rx="2" />
+        <path d="M7 11V7a5 5 0 0 1 9.9-1" />
+      </>
+    ),
   },
-  "Sci-Fi": {
-    icon: "🚀",
-    activeClass: "bg-cyan-500/25 border-cyan-400/70 text-cyan-100 shadow-[0_0_16px_rgba(6,182,212,0.3)]",
-  },
-  Horror: {
-    icon: "👻",
-    activeClass: "bg-rose-500/25 border-rose-400/70 text-rose-100 shadow-[0_0_16px_rgba(244,63,94,0.3)]",
-  },
-  Thriller: {
-    icon: "🔪",
-    activeClass: "bg-red-500/25 border-red-400/70 text-red-100 shadow-[0_0_16px_rgba(239,68,68,0.3)]",
-  },
-  Romance: {
-    icon: "💘",
-    activeClass: "bg-pink-500/25 border-pink-400/70 text-pink-100 shadow-[0_0_16px_rgba(236,72,153,0.3)]",
-  },
-  Animation: {
-    icon: "🎨",
-    activeClass: "bg-emerald-500/25 border-emerald-400/70 text-emerald-100 shadow-[0_0_16px_rgba(16,185,129,0.3)]",
-  },
-  Adventure: {
-    icon: "🧭",
-    activeClass: "bg-teal-500/25 border-teal-400/70 text-teal-100 shadow-[0_0_16px_rgba(20,184,166,0.3)]",
-  },
-  Crime: {
-    icon: "🕵️",
-    activeClass: "bg-indigo-500/25 border-indigo-400/70 text-indigo-100 shadow-[0_0_16px_rgba(99,102,241,0.3)]",
-  },
-};
+];
 
 const HERO_IMAGE_SRC = "/images/background/bg2-no-bg.png";
 
 interface HeroSectionProps {
   query: string;
   loading: boolean;
-  activeGenres: string[];
-  filteredCount: number;
-  filterLoading: boolean;
   searchInputRef: RefObject<HTMLInputElement | null>;
   onQueryChange: (value: string) => void;
   onSearchSubmit: (e: FormEvent) => void;
-  onToggleGenre: (genre: string) => void;
-  onClearGenres: () => void;
 }
 
 export default function HeroSection({
   query,
   loading,
-  activeGenres,
-  filteredCount,
-  filterLoading,
   searchInputRef,
   onQueryChange,
   onSearchSubmit,
-  onToggleGenre,
-  onClearGenres,
 }: HeroSectionProps) {
   const router = useRouter();
   const searchBoxRef = useRef<HTMLDivElement | null>(null);
@@ -208,11 +170,6 @@ export default function HeroSection({
             </span>
           </h1>
 
-          <p className="mt-3 text-xs xl:text-[13px] font-normal uppercase tracking-[0.28em] leading-[2] text-[#9BB8E8]/80">
-            <span className="normal-case text-[#4F8BFF]">By:</span>{" "}
-            Marc Arvel L. Salvador
-          </p>
-
           {/* Integrated Glass Pill Search Bar + Live Suggestions Dropdown */}
           <div ref={searchBoxRef} className="relative mt-7 w-full max-w-[600px]">
             <form
@@ -332,78 +289,46 @@ export default function HeroSection({
             )}
           </div>
 
-          {/* Horizontally Scrollable Multi-Select Genre Filter Bar (aligned with search bar) */}
+          {/* Value strip: free, ad-free, no account */}
           <div className="mt-4 w-full max-w-[600px]">
-            <div
-              role="group"
-              aria-label="Filter movies by genre"
-              style={{
-                maskImage:
-                  "linear-gradient(to right, black 0%, black calc(100% - 64px), transparent 100%)",
-                WebkitMaskImage:
-                  "linear-gradient(to right, black 0%, black calc(100% - 64px), transparent 100%)",
-              }}
-              className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1 pr-10 scroll-smooth"
-            >
-              {/* "All" reset chip */}
-              <button
-                type="button"
-                aria-pressed={activeGenres.length === 0}
-                onClick={onClearGenres}
-                className={`shrink-0 px-[18px] py-2 rounded-full text-[13px] font-medium inline-flex items-center transition-all duration-200 cursor-pointer ${
-                  activeGenres.length === 0
-                    ? "bg-[#2F6BFF] border border-[#5B8EFF]/70 text-white shadow-[0_4px_18px_rgba(47,107,255,0.45)] font-semibold"
-                    : "bg-white/[0.04] backdrop-blur-md border border-white/[0.09] text-slate-300 hover:bg-white/[0.1] hover:text-white"
-                }`}
-              >
-                All
-              </button>
-
-              {HERO_GENRES.map((genre) => {
-                const isSelected = activeGenres.includes(genre);
-                return (
-                  <button
-                    key={genre}
-                    type="button"
-                    aria-pressed={isSelected}
-                    onClick={() => onToggleGenre(genre)}
-                    className={`shrink-0 px-[18px] py-2 rounded-full text-[13px] font-medium inline-flex items-center transition-all duration-200 cursor-pointer ${
-                      isSelected
-                        ? "bg-[#2F6BFF] border border-[#5B8EFF]/70 text-white shadow-[0_4px_18px_rgba(47,107,255,0.45)] font-semibold"
-                        : "bg-white/[0.04] backdrop-blur-md border border-white/[0.09] text-slate-300 hover:bg-white/[0.1] hover:text-white"
-                    }`}
-                  >
-                    {genre}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Active Filter Status + Result Count + Clear All */}
-            {activeGenres.length > 0 && (
-              <div className="mt-2 flex flex-wrap items-center justify-center lg:justify-start gap-2 text-sm text-slate-200">
-                <span>
-                  Showing:{" "}
-                  <strong className="text-white font-semibold">
-                    {activeGenres.join(" + ")}
-                  </strong>
-                </span>
-                <span className="text-slate-400">·</span>
-                <span className="text-slate-300">
-                  {filterLoading
-                    ? "Updating..."
-                    : `${filteredCount} result${filteredCount === 1 ? "" : "s"}`}
-                </span>
-                <button
-                  type="button"
-                  onClick={onClearGenres}
-                  className="ml-1 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/[0.1] hover:bg-white/[0.18] border border-white/[0.16] text-xs font-semibold text-white transition cursor-pointer"
+            <div className="flex flex-col sm:grid sm:grid-cols-3 items-stretch rounded-2xl sm:rounded-full border border-white/[0.08] bg-white/[0.03] px-1 py-1.5 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
+              {TRUST_POINTS.map((point, index) => (
+                <div
+                  key={point.label}
+                  className={`flex items-center justify-start sm:justify-center gap-2 px-3 py-2 sm:py-1.5 ${
+                    index > 0
+                      ? "border-t sm:border-t-0 sm:border-l border-white/[0.08]"
+                      : ""
+                  }`}
                 >
-                  <span>Clear all</span>
-                  <span aria-hidden="true">×</span>
-                </button>
-              </div>
-            )}
+                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#2F6BFF]/15 text-[#9AB8FF] ring-1 ring-inset ring-[#4F8BFF]/20">
+                    <svg
+                      className="h-3.5 w-3.5"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      {point.icon}
+                    </svg>
+                  </span>
+                  <span className="flex min-w-0 flex-col leading-tight">
+                    <span className="text-[12.5px] font-semibold text-white">
+                      {point.label}
+                    </span>
+                    <span className="text-[10.5px] font-medium text-slate-400">
+                      {point.hint}
+                    </span>
+                  </span>
+                </div>
+              ))}
+            </div>
+            <p className="mt-2.5 text-center lg:text-left text-[11.5px] font-medium tracking-wide text-slate-500">
+              Sit back, relax — the movies are on us.
+            </p>
           </div>
         </div>
 
@@ -419,7 +344,7 @@ export default function HeroSection({
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={HERO_IMAGE_SRC}
-              alt="Marc Arvel L. Salvador"
+              alt="ArvlFlix"
               decoding="async"
               style={{
                 maskImage:

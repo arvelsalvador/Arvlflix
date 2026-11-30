@@ -2,6 +2,8 @@
 
 import {
   FormEvent,
+  ViewTransition,
+  startTransition,
   useCallback,
   useEffect,
   useRef,
@@ -122,11 +124,13 @@ export default function Home() {
   }, []);
 
   const resetToHome = useCallback(() => {
-    setActiveTab("home");
-    setSubmittedQuery(null);
-    setActiveGenres([]);
-    setBrowseError(null);
-    setBrowseMovies([]);
+    startTransition(() => {
+      setActiveTab("home");
+      setSubmittedQuery(null);
+      setActiveGenres([]);
+      setBrowseError(null);
+      setBrowseMovies([]);
+    });
   }, []);
 
   const loadPopularMovies = useCallback(async () => {
@@ -288,10 +292,12 @@ export default function Home() {
       return;
     }
 
-    setActiveTab(tab);
-    setSubmittedQuery(null);
-    setActiveGenres([]);
-    setBrowseError(null);
+    startTransition(() => {
+      setActiveTab(tab);
+      setSubmittedQuery(null);
+      setActiveGenres([]);
+      setBrowseError(null);
+    });
   };
 
   const handleSearch = async (e: FormEvent) => {
@@ -324,19 +330,6 @@ export default function Home() {
     } finally {
       setBrowseLoading(false);
     }
-  };
-
-  const handleToggleGenre = async (genre: string) => {
-    const exists = activeGenres.includes(genre);
-    const next = exists
-      ? activeGenres.filter((g) => g !== genre)
-      : [...activeGenres, genre];
-
-    if (next.length === 0) {
-      resetToHome();
-      return;
-    }
-    await loadGenresMovies(next);
   };
 
   const handleSearchIconClick = () => {
@@ -410,157 +403,160 @@ export default function Home() {
         <HeroSection
           query={query}
           loading={browseLoading && Boolean(submittedQuery)}
-          activeGenres={activeGenres}
-          filteredCount={browseMovies.length}
-          filterLoading={browseLoading && activeGenres.length > 0}
           searchInputRef={searchInputRef}
           onQueryChange={setQuery}
           onSearchSubmit={handleSearch}
-          onToggleGenre={handleToggleGenre}
-          onClearGenres={resetToHome}
         />
       </div>
 
       {/* Main Content Area */}
-      <main className="relative z-20 flex-1">
-        {/* Active Search or Genre Filter View */}
-        {showingSearchOrGenre ? (
-          <MovieGrid
-            title={
-              submittedQuery
-                ? `Search results for "${submittedQuery}"`
-                : `${activeGenres.join(" + ")} Movies`
-            }
-            subtitle={
-              browseLoading
-                ? "Fetching movies..."
-                : `${browseMovies.length} title${browseMovies.length === 1 ? "" : "s"} available to stream`
-            }
-            movies={browseMovies}
-            loading={browseLoading}
-            error={browseError}
-            emptyMessage={
-              submittedQuery
-                ? `No movies matched "${submittedQuery}". Try another title.`
-                : `No ${activeGenres.join(" + ")} movies were found right now.`
-            }
-            playingMovieId={null}
-            streamLoading={false}
-            showBackHome
-            isInMyList={isInMyList}
-            onPlay={handleOpenMovie}
-            onToggleMyList={toggleMyList}
-            onBackHome={resetToHome}
-          />
-        ) : activeTab === "movies" ? (
-          <MovieGrid
-            title="Popular Movies"
-            subtitle="Top-rated movies ready to stream"
-            movies={browseMovies}
-            loading={browseLoading}
-            error={browseError}
-            emptyMessage="No movies could be loaded right now."
-            playingMovieId={null}
-            streamLoading={false}
-            showBackHome
-            isInMyList={isInMyList}
-            onPlay={handleOpenMovie}
-            onToggleMyList={toggleMyList}
-            onBackHome={resetToHome}
-          />
-        ) : activeTab === "series" ? (
-          <SeriesGrid
-            shows={seriesList}
-            loading={seriesLoading}
-            error={seriesError}
-            searchQuery={seriesSearchQuery}
-            onSearchSeries={(q) => void loadSeriesCatalog(q)}
-            onOpenSeries={handleOpenSeries}
-            onBackHome={resetToHome}
-          />
-        ) : activeTab === "anime" ? (
-          <AnimeGrid
-            shows={animeList}
-            loading={animeLoading}
-            error={animeError}
-            searchQuery={animeSearchQuery}
-            activeFilter={animeFilter}
-            onSelectFilter={(f) => void loadAnimeCatalog("", f)}
-            onSearchAnime={(q) => void loadAnimeCatalog(q, animeFilter)}
-            onOpenAnime={handleOpenAnime}
-            onBackHome={resetToHome}
-          />
-        ) : activeTab === "mylist" ? (
-          <MovieGrid
-            title="My List"
-            subtitle={
-              myList.length > 0
-                ? `${myList.length} saved movie${myList.length === 1 ? "" : "s"}`
-                : "Bookmark movies to watch later"
-            }
-            movies={myList}
-            loading={false}
-            error={null}
-            emptyMessage="Your list is empty. Click the bookmark icon on any movie card to save it here."
-            playingMovieId={null}
-            streamLoading={false}
-            showBackHome
-            isInMyList={isInMyList}
-            onPlay={handleOpenMovie}
-            onToggleMyList={toggleMyList}
-            onBackHome={resetToHome}
-          />
-        ) : (
-          /* Default Home Discovery View: Top 10 + Trending Bento + New Releases */
-          <>
-            {homeError && (
-              <div className="w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20 pb-6">
-                <div className="rounded-2xl bg-red-500/10 border border-red-500/25 px-5 py-4 text-sm text-red-300">
-                  {homeError}
-                </div>
-              </div>
-            )}
-
-            <ContinueWatchingRow
-              items={continueWatchingItems}
-              onRemove={removeContinueWatchingItem}
-            />
-
-            <TopTenRow
-              movies={topTen}
-              series={topTenSeries}
-              moviesLoading={homeLoading}
-              seriesLoading={topTenSeriesLoading}
+      <ViewTransition
+        key={activeTab}
+        name="home-main"
+        share="auto"
+        enter="auto"
+        default="none"
+      >
+        <main className="relative z-20 flex-1">
+          {/* Active Search or Genre Filter View */}
+          {showingSearchOrGenre ? (
+            <MovieGrid
+              title={
+                submittedQuery
+                  ? `Search results for "${submittedQuery}"`
+                  : `${activeGenres.join(" + ")} Movies`
+              }
+              subtitle={
+                browseLoading
+                  ? "Fetching movies..."
+                  : `${browseMovies.length} title${browseMovies.length === 1 ? "" : "s"} available to stream`
+              }
+              movies={browseMovies}
+              loading={browseLoading}
+              error={browseError}
+              emptyMessage={
+                submittedQuery
+                  ? `No movies matched "${submittedQuery}". Try another title.`
+                  : `No ${activeGenres.join(" + ")} movies were found right now.`
+              }
               playingMovieId={null}
               streamLoading={false}
+              showBackHome
               isInMyList={isInMyList}
-              onPlayMovie={handleOpenMovie}
+              onPlay={handleOpenMovie}
+              onToggleMyList={toggleMyList}
+              onBackHome={resetToHome}
+            />
+          ) : activeTab === "movies" ? (
+            <MovieGrid
+              title="Popular Movies"
+              subtitle="Top-rated movies ready to stream"
+              movies={browseMovies}
+              loading={browseLoading}
+              error={browseError}
+              emptyMessage="No movies could be loaded right now."
+              playingMovieId={null}
+              streamLoading={false}
+              showBackHome
+              isInMyList={isInMyList}
+              onPlay={handleOpenMovie}
+              onToggleMyList={toggleMyList}
+              onBackHome={resetToHome}
+            />
+          ) : activeTab === "series" ? (
+            <SeriesGrid
+              shows={seriesList}
+              loading={seriesLoading}
+              error={seriesError}
+              searchQuery={seriesSearchQuery}
+              onSearchSeries={(q) => void loadSeriesCatalog(q)}
               onOpenSeries={handleOpenSeries}
-              onToggleMyList={toggleMyList}
+              onBackHome={resetToHome}
             />
-
-            <TrendingBento
-              movies={trending}
-              loading={homeLoading}
+          ) : activeTab === "anime" ? (
+            <AnimeGrid
+              shows={animeList}
+              loading={animeLoading}
+              error={animeError}
+              searchQuery={animeSearchQuery}
+              activeFilter={animeFilter}
+              onSelectFilter={(f) => void loadAnimeCatalog("", f)}
+              onSearchAnime={(q) => void loadAnimeCatalog(q, animeFilter)}
+              onOpenAnime={handleOpenAnime}
+              onBackHome={resetToHome}
+            />
+          ) : activeTab === "mylist" ? (
+            <MovieGrid
+              title="My List"
+              subtitle={
+                myList.length > 0
+                  ? `${myList.length} saved movie${myList.length === 1 ? "" : "s"}`
+                  : "Bookmark movies to watch later"
+              }
+              movies={myList}
+              loading={false}
+              error={null}
+              emptyMessage="Your list is empty. Click the bookmark icon on any movie card to save it here."
               playingMovieId={null}
               streamLoading={false}
+              showBackHome
               isInMyList={isInMyList}
               onPlay={handleOpenMovie}
               onToggleMyList={toggleMyList}
+              onBackHome={resetToHome}
             />
+          ) : (
+            /* Default Home Discovery View: Top 10 + Trending Bento + New Releases */
+            <>
+              {homeError && (
+                <div className="w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20 pb-6">
+                  <div className="rounded-2xl bg-red-500/10 border border-red-500/25 px-5 py-4 text-sm text-red-300">
+                    {homeError}
+                  </div>
+                </div>
+              )}
 
-            <NewReleasesRow
-              movies={newReleases}
-              loading={homeLoading}
-              playingMovieId={null}
-              streamLoading={false}
-              isInMyList={isInMyList}
-              onPlay={handleOpenMovie}
-              onToggleMyList={toggleMyList}
-            />
-          </>
-        )}
-      </main>
+              <ContinueWatchingRow
+                items={continueWatchingItems}
+                onRemove={removeContinueWatchingItem}
+              />
+
+              <TopTenRow
+                movies={topTen}
+                series={topTenSeries}
+                moviesLoading={homeLoading}
+                seriesLoading={topTenSeriesLoading}
+                playingMovieId={null}
+                streamLoading={false}
+                isInMyList={isInMyList}
+                onPlayMovie={handleOpenMovie}
+                onOpenSeries={handleOpenSeries}
+                onToggleMyList={toggleMyList}
+              />
+
+              <TrendingBento
+                movies={trending}
+                loading={homeLoading}
+                playingMovieId={null}
+                streamLoading={false}
+                isInMyList={isInMyList}
+                onPlay={handleOpenMovie}
+                onToggleMyList={toggleMyList}
+              />
+
+              <NewReleasesRow
+                movies={newReleases}
+                loading={homeLoading}
+                playingMovieId={null}
+                streamLoading={false}
+                isInMyList={isInMyList}
+                onPlay={handleOpenMovie}
+                onToggleMyList={toggleMyList}
+              />
+            </>
+          )}
+        </main>
+      </ViewTransition>
 
       {/* Minimal Modern Footer */}
       <footer className="relative z-20 border-t border-white/[0.06] mt-4">
@@ -571,10 +567,6 @@ export default function Home() {
               <span className="bg-gradient-to-r from-[#4F8BFF] to-[#7BA6FF] bg-clip-text text-transparent">
                 Flix
               </span>
-            </span>
-            <span className="text-white/15">·</span>
-            <span className="text-xs text-slate-400">
-              by Marc Arvel L. Salvador
             </span>
           </div>
 

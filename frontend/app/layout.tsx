@@ -23,7 +23,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "ArvlFlix",
   description:
-    "ArvlFlix by Marc Arvel L. Salvador — search, discover, and stream movies with Next.js and WebTorrent.",
+    "ArvlFlix — search, discover, and stream movies with Next.js and WebTorrent.",
   applicationName: "ArvlFlix",
 };
 

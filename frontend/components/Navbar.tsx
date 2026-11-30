@@ -52,6 +52,7 @@ export default function Navbar({
   return (
     <>
     <header
+      style={{ viewTransitionName: "site-header" }}
       className={`fixed top-0 inset-x-0 z-40 border-b transition-all duration-300 ${
         scrolled
           ? "bg-[#050814]/45 backdrop-blur-lg border-white/[0.1] shadow-[0_6px_24px_rgba(0,0,0,0.3)]"
@@ -115,7 +116,7 @@ export default function Navbar({
           })}
         </div>
 
-        {/* Right: Minimal icons + profile avatar */}
+        {/* Right: Minimal icons */}
         <div className="flex items-center gap-4 sm:gap-5">
           <button
             type="button"
@@ -160,16 +161,6 @@ export default function Navbar({
               <span className="absolute top-1 right-1 h-1.5 w-1.5 rounded-full bg-[#2F6BFF]" />
             )}
           </button>
-
-          <button
-            type="button"
-            onClick={() => onSelectTab("mylist")}
-            aria-label="My List Profile"
-            title="Arvel — My List"
-            className="h-9 w-9 rounded-full bg-gradient-to-br from-[#2F6BFF] to-[#6366F1] flex items-center justify-center text-sm font-bold text-white ring-1 ring-white/20 hover:brightness-110 active:scale-95 transition-all duration-200 cursor-pointer"
-          >
-            A
-          </button>
         </div>
       </nav>
       </div>
@@ -180,6 +171,7 @@ export default function Navbar({
     {/* Mobile fixed bottom tab bar */}
     <nav
       aria-label="Mobile navigation"
+      style={{ viewTransitionName: "site-bottom-nav" }}
       className="fixed bottom-0 inset-x-0 z-40 md:hidden bg-[#0A0F20]/95 backdrop-blur-xl border-t border-white/[0.1] px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-10px_30px_rgba(0,0,0,0.65)]"
     >
       <div className="grid grid-cols-5 items-center max-w-md mx-auto">

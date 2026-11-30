@@ -18,6 +18,7 @@ import {
 } from "@/lib/subtitles";
 import {
   formatSpeed,
+  getDownloadableTorrents,
   getMagnetLink,
   getTorrentDownloadUrl,
   pickBestTorrent,
@@ -32,6 +33,7 @@ import type {
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || "";
 const AUTOPLAY_STORAGE_KEY = "arvlflix_autoplay";
+const PREFERRED_MODE_STORAGE_KEY = "arvlflix_preferred_watch_mode";
 const SUBTITLE_LANG_STORAGE_KEY = "arvlflix_sub_lang";
 const SUBTITLE_ENABLED_STORAGE_KEY = "arvlflix_sub_enabled";
 const SUBTITLE_SIZE_STORAGE_KEY = "arvlflix_sub_size";
@@ -129,8 +131,14 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
     if (typeof window === "undefined") return false;
     return window.localStorage.getItem(AUTOPLAY_STORAGE_KEY) === "true";
   });
-  const [copied, setCopied] = useState(false);
   const [showTrailer, setShowTrailer] = useState(false);
+  const [showModeModal, setShowModeModal] = useState(false);
+  const [showDownloadModal, setShowDownloadModal] = useState(false);
+  const [rememberChoice, setRememberChoice] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    const saved = window.localStorage.getItem(PREFERRED_MODE_STORAGE_KEY);
+    return saved === "torrent" || saved === "embed";
+  });
 
   // Subtitle state (3 layers: local upload -> bundled torrent -> OpenSubtitles v3)
   const [externalSubtitles, setExternalSubtitles] = useState<SubtitleTrack[]>(
@@ -160,6 +168,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const vttCacheRef = useRef<Map<string, string>>(new Map());
   const userPickedSubtitleRef = useRef(false);
+  const lastEmbedSaveAtRef = useRef(0);
 
   const allSubtitles = useMemo(
     () => [...localSubtitles, ...torrentSubtitles, ...externalSubtitles],
@@ -169,6 +178,11 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
   const activeSubtitleTrack = useMemo(
     () => allSubtitles.find((t) => t.id === selectedSubtitleId) ?? null,
     [allSubtitles, selectedSubtitleId],
+  );
+
+  const downloadableTorrents = useMemo(
+    () => getDownloadableTorrents(movie?.torrents),
+    [movie?.torrents],
   );
 
   const enableActiveTextTrack = useCallback(() => {
@@ -389,12 +403,14 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
     enableActiveTextTrack();
   }, [enableActiveTextTrack, streamUrl]);
 
-  // Escape key exits Focus mode or Trailer modal
+  // Escape key exits Focus mode, Trailer modal, Watch Mode modal, or Download modal
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setFocusMode(false);
         setShowTrailer(false);
+        setShowModeModal(false);
+        setShowDownloadModal(false);
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -580,6 +596,45 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
     [playerMode, startEmbed, startStream],
   );
 
+  const handleChooseWatchMode = useCallback(
+    (mode: "torrent" | "embed", targetMovie: Movie) => {
+      setShowModeModal(false);
+      setPlayerMode(mode);
+      setStreamError(null);
+      try {
+        if (rememberChoice) {
+          window.localStorage.setItem(PREFERRED_MODE_STORAGE_KEY, mode);
+        } else {
+          window.localStorage.removeItem(PREFERRED_MODE_STORAGE_KEY);
+        }
+      } catch {
+        // ignore storage errors
+      }
+      if (mode === "torrent") {
+        void startStream(targetMovie);
+      } else {
+        void startEmbed(targetMovie);
+      }
+    },
+    [rememberChoice, startEmbed, startStream],
+  );
+
+  // Keyboard shortcuts (1 = Torrent, 2 = Embed) while Watch Mode modal is open
+  useEffect(() => {
+    if (!showModeModal || !movie) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "1" && selectedTorrent) {
+        e.preventDefault();
+        handleChooseWatchMode("torrent", movie);
+      } else if (e.key === "2" && movie.imdb_code) {
+        e.preventDefault();
+        handleChooseWatchMode("embed", movie);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showModeModal, movie, selectedTorrent, handleChooseWatchMode]);
+
   // Pre-warm the selected torrent in the background when in torrent mode
   // so peers connect and the opening ~1.5 MB buffers before the user even clicks Play
   useEffect(() => {
@@ -612,6 +667,46 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
 
     return () => controller.abort();
   }, [playerMode, movie, selectedTorrent, streamUrl, streamLoading, autoPlay]);
+
+  // Track Continue Watching for Embed playback (cross-origin iframe)
+  useEffect(() => {
+    if (!embedUrl || !movie) return;
+
+    const saveEmbedProgress = (force = false) => {
+      const now = Date.now();
+      if (!force && now - lastEmbedSaveAtRef.current < 30_000) return;
+      lastEmbedSaveAtRef.current = now;
+      upsertContinueWatching({
+        key: `movie-${movie.id}`,
+        id: movie.id,
+        kind: "movie",
+        title: movie.title_english || movie.title || "Movie",
+        poster: movie.large_cover_image || movie.medium_cover_image || "",
+        backdrop: movie.background_image || movie.large_cover_image,
+        year: movie.year,
+        genre: movie.genres?.[0],
+        rating: movie.rating,
+        href: `/movie/${movie.id}`,
+        currentTime: 0,
+        duration: 0,
+        progress: 1,
+      });
+    };
+
+    saveEmbedProgress(true);
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") {
+        saveEmbedProgress();
+      }
+    };
+
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      saveEmbedProgress();
+    };
+  }, [embedUrl, movie]);
 
   // If user enabled Auto Play, start playing automatically once movie loads
   useEffect(() => {
@@ -727,16 +822,6 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
     }
   };
 
-  const handleCopyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(window.location.href);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // ignore clipboard errors
-    }
-  };
-
   const handleSelectNavTab = (tab: NavTab) => {
     if (tab === "home") {
       router.push("/");
@@ -785,7 +870,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
   const activeQualityLabel = selectedTorrent?.quality || "HD";
 
   return (
-    <div className="min-h-screen bg-[#080A12] text-white flex flex-col">
+    <div className="min-h-screen bg-transparent text-white flex flex-col">
       {/* Focus mode dimmed backdrop */}
       {focusMode && (
         <div
@@ -805,7 +890,34 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
         />
       </div>
 
-      <main className="relative z-20 flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-16">
+      <main className="relative z-20 flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-16">
+        {/* Back / Return button */}
+        <div className="mb-4 flex items-center">
+          <button
+            type="button"
+            onClick={() => {
+              if (typeof window !== "undefined" && window.history.length > 1) {
+                router.back();
+              } else {
+                router.push("/movies");
+              }
+            }}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] text-xs sm:text-sm font-semibold text-slate-200 hover:text-white backdrop-blur-md transition cursor-pointer"
+          >
+            <svg
+              className="h-4 w-4"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="m15 18-6-6 6-6" />
+            </svg>
+            <span>Back</span>
+          </button>
+        </div>
         {loadingMovie && !movie ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div className="lg:col-span-8 xl:col-span-9 space-y-4">
@@ -981,12 +1093,32 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                         ) : (
                           <button
                             type="button"
-                            onClick={() => handlePlay(movie)}
-                            disabled={
-                              playerMode === "embed"
-                                ? !movie.imdb_code
-                                : !selectedTorrent
-                            }
+                            onClick={() => {
+                              try {
+                                const savedMode = window.localStorage.getItem(
+                                  PREFERRED_MODE_STORAGE_KEY,
+                                );
+                                if (
+                                  savedMode === "torrent" &&
+                                  selectedTorrent
+                                ) {
+                                  setPlayerMode("torrent");
+                                  setStreamError(null);
+                                  void startStream(movie);
+                                  return;
+                                }
+                                if (savedMode === "embed" && movie.imdb_code) {
+                                  setPlayerMode("embed");
+                                  setStreamError(null);
+                                  void startEmbed(movie);
+                                  return;
+                                }
+                              } catch {
+                                // ignore storage errors
+                              }
+                              setShowModeModal(true);
+                            }}
+                            disabled={!movie.imdb_code && !selectedTorrent}
                             className="group flex flex-col items-center gap-3 focus:outline-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                           >
                             <span className="h-16 w-16 sm:h-20 sm:w-20 rounded-full bg-[#2F6BFF] group-hover:bg-[#3B7BFF] group-hover:scale-105 text-white flex items-center justify-center shadow-[0_0_45px_rgba(47,107,255,0.65)] ring-4 ring-white/15 transition-all duration-200">
@@ -998,11 +1130,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                               </svg>
                             </span>
                             <span className="text-xs sm:text-sm font-bold tracking-[0.2em] uppercase text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]">
-                              {(
-                                playerMode === "embed"
-                                  ? Boolean(movie.imdb_code)
-                                  : Boolean(selectedTorrent)
-                              )
+                              {Boolean(movie.imdb_code) || Boolean(selectedTorrent)
                                 ? "PLAY NOW"
                                 : "UNAVAILABLE"}
                             </span>
@@ -1057,8 +1185,9 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                 )}
 
                 {/* Player Utility & Quality Control Bar (matches screenshot bottom bar) */}
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#101424]/85 border border-white/[0.08] px-4 py-2.5">
-                  <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                <div className="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl bg-[#101424]/85 border border-white/[0.08] px-4 py-3">
+                  <div className="flex flex-col gap-2.5 flex-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                     {/* Player Source Toggle: Embed (Vidsrc) vs Torrent */}
                     <div className="inline-flex items-center rounded-lg bg-white/[0.05] p-0.5 border border-white/[0.08]">
                       <button
@@ -1178,90 +1307,119 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                         <span>Trailer</span>
                       </button>
                     )}
-                  </div>
-
-                  {/* Embed Server Picker (only in Embed mode) */}
-                  {playerMode === "embed" && (
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[11px] text-slate-500 mr-1 hidden sm:inline">
-                        Server:
-                      </span>
-                      {EMBED_SERVERS.map((serverName, index) => {
-                        const isSelected = selectedServer === index;
-                        return (
-                          <button
-                            key={serverName}
-                            type="button"
-                            disabled={streamLoading || !movie.imdb_code}
-                            onClick={() => {
-                              setSelectedServer(index);
-                              void startEmbed(movie, index);
-                            }}
-                            className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer disabled:opacity-50 ${
-                              isSelected
-                                ? "bg-[#2F6BFF] text-white shadow-[0_0_12px_rgba(47,107,255,0.4)]"
-                                : "bg-white/[0.06] text-slate-300 hover:bg-white/[0.14] hover:text-white"
-                            }`}
-                          >
-                            {serverName}
-                          </button>
-                        );
-                      })}
                     </div>
-                  )}
 
-                  {/* Quality / Torrent Selector (only in Torrent mode) */}
-                  {playerMode === "torrent" &&
-                    movie.torrents &&
-                    movie.torrents.length > 0 && (
+                    {/* Embed Server Picker (only in Embed mode) */}
+                    {playerMode === "embed" && (
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="text-[11px] text-slate-500 mr-1 hidden sm:inline">
-                          Quality:
+                          Server:
                         </span>
-                        {rankTorrentsForStreaming(movie.torrents)
-                          .slice(0, 6)
-                          .map((t) => {
-                            const isSelected = selectedTorrent?.hash === t.hash;
-                            const sourceTag =
-                              t.type === "tpb"
-                                ? "TPB"
-                                : t.type === "nyaa"
-                                  ? "NYAA"
-                                  : null;
-                            return (
-                              <button
-                                key={`${t.hash}-${t.quality}-${t.type ?? ""}`}
-                                type="button"
-                                disabled={streamLoading}
-                                title={`${t.quality || "HD"}${sourceTag ? ` · ${sourceTag}` : ""}${t.size ? ` · ${t.size}` : ""}${typeof t.seeds === "number" ? ` · ${t.seeds} seeds` : ""}${t.title ? `\n${t.title}` : ""}`}
-                                onClick={() => {
-                                  setSelectedTorrent(t);
-                                  if (streamUrl) {
-                                    startStream(movie, t);
-                                  }
-                                }}
-                                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer disabled:opacity-50 ${
-                                  isSelected
-                                    ? "bg-[#2F6BFF] text-white shadow-[0_0_12px_rgba(47,107,255,0.4)]"
-                                    : "bg-white/[0.06] text-slate-300 hover:bg-white/[0.14] hover:text-white"
-                                }`}
-                              >
-                                {t.quality || "HD"}
-                                {sourceTag ? (
-                                  <span className="ml-1 opacity-80 text-[10px] uppercase">
-                                    {sourceTag}
-                                  </span>
-                                ) : null}
-                                {t.size ? (
-                                  <span className="ml-1 opacity-70 font-normal">
-                                    {t.size}
-                                  </span>
-                                ) : null}
-                              </button>
-                            );
-                          })}
+                        {EMBED_SERVERS.map((serverName, index) => {
+                          const isSelected = selectedServer === index;
+                          return (
+                            <button
+                              key={serverName}
+                              type="button"
+                              disabled={streamLoading || !movie.imdb_code}
+                              onClick={() => {
+                                setSelectedServer(index);
+                                void startEmbed(movie, index);
+                              }}
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer disabled:opacity-50 ${
+                                isSelected
+                                  ? "bg-[#2F6BFF] text-white shadow-[0_0_12px_rgba(47,107,255,0.4)]"
+                                  : "bg-white/[0.06] text-slate-300 hover:bg-white/[0.14] hover:text-white"
+                              }`}
+                            >
+                              {serverName}
+                            </button>
+                          );
+                        })}
                       </div>
                     )}
+
+                    {/* Quality / Torrent Selector (only in Torrent mode) */}
+                    {playerMode === "torrent" &&
+                      movie.torrents &&
+                      movie.torrents.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-[11px] text-slate-500 mr-1 hidden sm:inline">
+                            Quality:
+                          </span>
+                          {rankTorrentsForStreaming(movie.torrents)
+                            .slice(0, 6)
+                            .map((t) => {
+                              const isSelected = selectedTorrent?.hash === t.hash;
+                              const sourceTag =
+                                t.type === "tpb"
+                                  ? "TPB"
+                                  : t.type === "nyaa"
+                                    ? "NYAA"
+                                    : null;
+                              return (
+                                <button
+                                  key={`${t.hash}-${t.quality}-${t.type ?? ""}`}
+                                  type="button"
+                                  disabled={streamLoading}
+                                  title={`${t.quality || "HD"}${sourceTag ? ` · ${sourceTag}` : ""}${t.size ? ` · ${t.size}` : ""}${typeof t.seeds === "number" ? ` · ${t.seeds} seeds` : ""}${t.title ? `\n${t.title}` : ""}`}
+                                  onClick={() => {
+                                    setSelectedTorrent(t);
+                                    if (streamUrl) {
+                                      startStream(movie, t);
+                                    }
+                                  }}
+                                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer disabled:opacity-50 ${
+                                    isSelected
+                                      ? "bg-[#2F6BFF] text-white shadow-[0_0_12px_rgba(47,107,255,0.4)]"
+                                      : "bg-white/[0.06] text-slate-300 hover:bg-white/[0.14] hover:text-white"
+                                  }`}
+                                >
+                                  {t.quality || "HD"}
+                                  {sourceTag ? (
+                                    <span className="ml-1 opacity-80 text-[10px] uppercase">
+                                      {sourceTag}
+                                    </span>
+                                  ) : null}
+                                  {t.size ? (
+                                    <span className="ml-1 opacity-70 font-normal">
+                                      {t.size}
+                                    </span>
+                                  ) : null}
+                                </button>
+                              );
+                            })}
+                        </div>
+                      )}
+                  </div>
+
+                  {/* Download Torrent button — anchored at the very end of the bar */}
+                  <button
+                    type="button"
+                    disabled={downloadableTorrents.length === 0}
+                    onClick={() => setShowDownloadModal(true)}
+                    title={
+                      downloadableTorrents.length > 0
+                        ? `Download torrent (${downloadableTorrents.length} option${downloadableTorrents.length === 1 ? "" : "s"})`
+                        : "No torrents available for this movie"
+                    }
+                    className="shrink-0 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-bold bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 hover:text-white shadow-[0_0_20px_rgba(16,185,129,0.18)] transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    <svg
+                      className="h-4 w-4"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.25"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M12 3v12" />
+                      <path d="m7 10 5 5 5-5" />
+                      <path d="M5 20h14" />
+                    </svg>
+                    <span>Download</span>
+                  </button>
                 </div>
               </div>
 
@@ -1503,42 +1661,76 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                   </div>
                 </div>
 
-                {/* Share Card */}
-                <div className="rounded-2xl bg-[#111524] border border-white/[0.08] p-4 text-center space-y-3">
-                  <p className="text-xs text-slate-400">
-                    Share this movie and let others know!
-                  </p>
-                  <div className="flex items-center justify-center gap-2">
-                    <button
-                      type="button"
-                      onClick={handleCopyLink}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white/[0.07] hover:bg-white/[0.14] border border-white/10 text-xs font-semibold text-white transition cursor-pointer"
-                    >
-                      <svg
-                        className="h-3.5 w-3.5"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                      >
-                        <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-                        <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-                      </svg>
-                      <span>{copied ? "Link Copied!" : "Copy Link"}</span>
-                    </button>
+                {/* Download Torrent Card */}
+                {downloadableTorrents.length > 0 && (
+                  <div className="rounded-2xl bg-[#111524] border border-white/[0.08] p-4 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <svg
+                          className="h-4 w-4 text-emerald-400"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <path d="M12 3v12" />
+                          <path d="m7 10 5 5 5-5" />
+                          <path d="M5 20h14" />
+                        </svg>
+                        <h3 className="text-xs font-bold uppercase tracking-wider text-slate-200">
+                          Download Torrent
+                        </h3>
+                      </div>
+                      {downloadableTorrents.length > 4 && (
+                        <button
+                          type="button"
+                          onClick={() => setShowDownloadModal(true)}
+                          className="text-[11px] font-medium text-[#7FA6FF] hover:text-white transition cursor-pointer"
+                        >
+                          All ({downloadableTorrents.length})
+                        </button>
+                      )}
+                    </div>
 
-                    {movie.imdb_code && (
-                      <a
-                        href={`https://www.imdb.com/title/${movie.imdb_code}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/30 text-xs font-semibold text-amber-300 transition"
-                      >
-                        <span>IMDb Page</span>
-                      </a>
-                    )}
+                    <div className="grid grid-cols-2 gap-2">
+                      {downloadableTorrents.slice(0, 4).map((t) => {
+                        const directUrl = getTorrentDownloadUrl(t);
+                        const magnetUrl = getMagnetLink(movie, t);
+                        const href = directUrl || magnetUrl;
+                        const qualityLabel = t.quality || "HD";
+                        const typeLabel = t.type ? t.type.toUpperCase() : "";
+                        return (
+                          <a
+                            key={`dl-card-${t.hash}-${t.quality}-${t.type ?? ""}`}
+                            href={href}
+                            download={directUrl ? true : undefined}
+                            target={directUrl ? "_blank" : undefined}
+                            rel={directUrl ? "noreferrer" : undefined}
+                            title={`Download ${qualityLabel}${typeLabel ? ` ${typeLabel}` : ""}${t.size ? ` · ${t.size}` : ""}${typeof t.seeds === "number" ? ` · ${t.seeds} seeds` : ""}`}
+                            className="group flex flex-col justify-between gap-1 rounded-xl bg-white/[0.05] hover:bg-emerald-500/15 border border-white/[0.08] hover:border-emerald-400/40 px-3 py-2 text-left transition"
+                          >
+                            <div className="flex items-center justify-between gap-1.5">
+                              <span className="text-xs font-bold text-white group-hover:text-emerald-200">
+                                {qualityLabel}
+                              </span>
+                              <span className="text-[10px] font-medium text-emerald-400/90 uppercase">
+                                {directUrl ? ".torrent" : "Magnet"}
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between gap-1 text-[10px] text-slate-400">
+                              <span className="truncate">
+                                {[typeLabel, t.size].filter(Boolean).join(" · ") || "Torrent"}
+                              </span>
+                            </div>
+                          </a>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
+                )}
+
               </aside>
             </div>
 
@@ -1589,6 +1781,333 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
           </>
         )}
       </main>
+
+      {/* Choose How to Watch Modal */}
+      {showModeModal && movie && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="watch-mode-modal-title"
+          onClick={() => setShowModeModal(false)}
+          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-[3px] flex items-center justify-center p-4 animate-[fadeIn_150ms_ease-out]"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[580px] rounded-2xl bg-[#141926] border border-white/[0.08] shadow-[0_28px_90px_rgba(0,0,0,0.7)] p-6 sm:p-7 transition-all duration-200"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2
+                  id="watch-mode-modal-title"
+                  className="text-xl sm:text-[22px] font-bold text-white tracking-tight"
+                >
+                  How do you want to watch?
+                </h2>
+                <p className="mt-1.5 text-[13px] leading-relaxed text-slate-400">
+                  Choose a source for{" "}
+                  <span className="text-white font-semibold">
+                    {movie.title_english || movie.title}
+                  </span>
+                  . You can switch anytime from the player.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowModeModal(false)}
+                aria-label="Close"
+                className="shrink-0 h-9 w-9 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-slate-300 hover:text-white flex items-center justify-center transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2F6BFF]"
+              >
+                <svg
+                  className="h-4 w-4"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M18 6 6 18" />
+                  <path d="m6 6 12 12" />
+                </svg>
+              </button>
+            </div>
+
+            <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {/* Torrent Card */}
+              <button
+                type="button"
+                disabled={!selectedTorrent}
+                onClick={() => handleChooseWatchMode("torrent", movie)}
+                className="group flex flex-col text-left rounded-2xl bg-[#1A2136] hover:bg-[#1E2740] border border-[#5B7CFF]/75 hover:border-[#7492FF] shadow-[0_0_24px_rgba(79,117,255,0.22)] p-5 transition-all duration-150 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B7CFF]"
+              >
+                <div className="w-full flex items-start justify-between gap-2">
+                  <span className="h-10 w-10 rounded-xl bg-[#5B7CFF]/15 border border-[#5B7CFF]/25 text-[#8AA5FF] flex items-center justify-center">
+                    <svg
+                      className="h-5 w-5"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M12 4v11" />
+                      <path d="m7 11 5 5 5-5" />
+                      <path d="M5 19h14" />
+                    </svg>
+                  </span>
+                  <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-[#5B7CFF] text-[11px] font-semibold text-white shadow-sm">
+                    Best quality
+                  </span>
+                </div>
+
+                <div className="mt-4 text-base font-bold text-white">
+                  Torrent
+                </div>
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-400 group-hover:text-slate-300">
+                  Full HD and up. Takes a little longer to buffer before
+                  playback starts.
+                </p>
+
+                <div className="mt-auto pt-5 flex flex-wrap items-center gap-2">
+                  <span className="px-2.5 py-1 rounded-md bg-white/[0.06] border border-white/[0.06] text-[11px] font-medium text-slate-300">
+                    1080p+
+                  </span>
+                  <span className="px-2.5 py-1 rounded-md bg-white/[0.06] border border-white/[0.06] text-[11px] font-medium text-slate-300">
+                    ~20s start
+                  </span>
+                </div>
+              </button>
+
+              {/* Embed Card */}
+              <button
+                type="button"
+                disabled={!movie.imdb_code}
+                onClick={() => handleChooseWatchMode("embed", movie)}
+                className="group flex flex-col text-left rounded-2xl bg-[#171C2B] hover:bg-[#1D2336] border border-white/[0.08] hover:border-emerald-400/50 p-5 transition-all duration-150 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+              >
+                <div className="w-full flex items-start justify-between gap-2">
+                  <span className="h-10 w-10 rounded-xl bg-emerald-500/15 border border-emerald-400/20 text-emerald-400 flex items-center justify-center">
+                    <svg
+                      className="h-5 w-5 fill-current"
+                      viewBox="0 0 24 24"
+                    >
+                      <path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z" />
+                    </svg>
+                  </span>
+                  <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/25 text-[11px] font-semibold text-emerald-300">
+                    Instant
+                  </span>
+                </div>
+
+                <div className="mt-4 text-base font-bold text-white">Embed</div>
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-400 group-hover:text-slate-300">
+                  Starts right away at standard quality. Best for a quick look
+                  or slow connections.
+                </p>
+
+                <div className="mt-auto pt-5 flex flex-wrap items-center gap-2">
+                  <span className="px-2.5 py-1 rounded-md bg-white/[0.06] border border-white/[0.06] text-[11px] font-medium text-slate-300">
+                    720p
+                  </span>
+                  <span className="px-2.5 py-1 rounded-md bg-white/[0.06] border border-white/[0.06] text-[11px] font-medium text-slate-300">
+                    Starts instantly
+                  </span>
+                </div>
+              </button>
+            </div>
+
+            {/* Footer: Remember choice + Keyboard shortcuts */}
+            <div className="mt-6 pt-4 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-3">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={rememberChoice}
+                onClick={() => {
+                  const next = !rememberChoice;
+                  setRememberChoice(next);
+                  if (!next) {
+                    try {
+                      window.localStorage.removeItem(
+                        PREFERRED_MODE_STORAGE_KEY,
+                      );
+                    } catch {
+                      // ignore storage errors
+                    }
+                  }
+                }}
+                className="inline-flex items-center gap-2.5 text-xs text-slate-400 hover:text-slate-200 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B7CFF] rounded-md"
+              >
+                <span
+                  className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
+                    rememberChoice ? "bg-[#5B7CFF]" : "bg-white/[0.14]"
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-3.5 w-3.5 rounded-full bg-slate-200 shadow transition-transform ${
+                      rememberChoice ? "translate-x-[18px]" : "translate-x-[3px]"
+                    }`}
+                  />
+                </span>
+                <span>Remember my choice</span>
+              </button>
+
+              <div className="hidden sm:flex items-center gap-3 text-[11px] text-slate-400">
+                <span className="inline-flex items-center gap-1.5">
+                  <kbd className="px-1.5 py-0.5 rounded bg-white/[0.06] border border-white/[0.1] text-[10px] font-mono text-slate-300">
+                    1
+                  </kbd>
+                  <span>Torrent</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <kbd className="px-1.5 py-0.5 rounded bg-white/[0.06] border border-white/[0.1] text-[10px] font-mono text-slate-300">
+                    2
+                  </kbd>
+                  <span>Embed</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <kbd className="px-1.5 py-0.5 rounded bg-white/[0.06] border border-white/[0.1] text-[10px] font-mono text-slate-300">
+                    Esc
+                  </kbd>
+                  <span>Close</span>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Download Torrent Modal */}
+      {showDownloadModal && movie && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="download-torrent-modal-title"
+          onClick={() => setShowDownloadModal(false)}
+          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-[3px] flex items-center justify-center p-4 animate-[fadeIn_150ms_ease-out]"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[560px] max-h-[85vh] flex flex-col rounded-2xl bg-[#141926] border border-white/[0.08] shadow-[0_28px_90px_rgba(0,0,0,0.7)] p-6 transition-all duration-200"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2
+                  id="download-torrent-modal-title"
+                  className="text-lg sm:text-xl font-bold text-white tracking-tight"
+                >
+                  Download Torrent
+                </h2>
+                <p className="mt-1 text-xs sm:text-[13px] text-slate-400">
+                  Choose a resolution for{" "}
+                  <span className="text-white font-semibold">
+                    {movie.title_english || movie.title}
+                  </span>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowDownloadModal(false)}
+                aria-label="Close"
+                className="shrink-0 h-9 w-9 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-slate-300 hover:text-white flex items-center justify-center transition cursor-pointer"
+              >
+                <svg
+                  className="h-4 w-4"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M18 6 6 18" />
+                  <path d="m6 6 12 12" />
+                </svg>
+              </button>
+            </div>
+
+            <div className="mt-5 space-y-2.5 overflow-y-auto pr-1">
+              {downloadableTorrents.map((t) => {
+                const directUrl = getTorrentDownloadUrl(t);
+                const magnetUrl = getMagnetLink(movie, t);
+                const qualityLabel = t.quality || "HD";
+                const typeLabel = t.type ? t.type.toUpperCase() : "";
+                return (
+                  <div
+                    key={`dl-modal-${t.hash}-${t.quality}-${t.type ?? ""}`}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.07] border border-white/[0.08] px-4 py-3 transition"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#2F6BFF]/20 border border-[#2F6BFF]/40 text-xs font-bold text-[#9AB5FF]">
+                          {qualityLabel}
+                        </span>
+                        {typeLabel && (
+                          <span className="px-2 py-0.5 rounded-md bg-white/[0.06] text-[11px] font-semibold text-slate-300">
+                            {typeLabel}
+                          </span>
+                        )}
+                        {t.size && (
+                          <span className="text-xs font-medium text-slate-300">
+                            {t.size}
+                          </span>
+                        )}
+                        {typeof t.seeds === "number" && (
+                          <span className="text-[11px] text-emerald-400">
+                            {t.seeds} seeds
+                          </span>
+                        )}
+                      </div>
+                      {t.title && (
+                        <p className="mt-1 text-[11px] text-slate-400 truncate">
+                          {t.title}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      {directUrl && (
+                        <a
+                          href={directUrl}
+                          download
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-xs font-semibold text-emerald-200 transition"
+                        >
+                          <svg
+                            className="h-3.5 w-3.5"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          >
+                            <path d="M12 3v12" />
+                            <path d="m7 10 5 5 5-5" />
+                            <path d="M5 20h14" />
+                          </svg>
+                          <span>.torrent</span>
+                        </a>
+                      )}
+                      <a
+                        href={magnetUrl}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                          directUrl
+                            ? "bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-slate-200"
+                            : "bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200"
+                        }`}
+                      >
+                        <span>Magnet</span>
+                      </a>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Optional YouTube Trailer Modal */}
       {showTrailer && movie?.yt_trailer_code && (

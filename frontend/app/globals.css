@@ -320,3 +320,116 @@ video.sub-size-xl:fullscreen::cue,
 video.sub-size-xl:-webkit-full-screen::cue {
   font-size: clamp(2.4rem, 4vw, 4.4rem);
 }
+
+/* ------------------------------------------------------------------ */
+/* Cinematic page swaps (native View Transitions)                     */
+/* ------------------------------------------------------------------ */
+
+:root {
+  --vt-exit: 180ms;
+  --vt-enter: 380ms;
+  --vt-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* The outgoing page settles back and blurs away quickly... */
+::view-transition-old(.page-out) {
+  animation: vt-page-out var(--vt-exit) ease-in both;
+}
+
+/* ...the incoming page rises into focus slightly slower, so the two
+   overlap and read as one continuous shot rather than two fades. */
+::view-transition-new(.page-in) {
+  animation: vt-page-in var(--vt-enter) var(--vt-ease) 60ms both;
+}
+
+/* Class-based participants should not inherit the default group morph. */
+::view-transition-group(.page-out),
+::view-transition-group(.page-in) {
+  animation: none;
+  z-index: 50;
+}
+
+@keyframes vt-page-out {
+  to {
+    opacity: 0;
+    scale: 0.985;
+    filter: blur(4px);
+  }
+}
+
+@keyframes vt-page-in {
+  from {
+    opacity: 0;
+    translate: 0 14px;
+    scale: 0.995;
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+    filter: blur(0);
+  }
+}
+
+/* Keep the navbar perfectly still while the content swaps beneath it. */
+::view-transition-group(site-header),
+::view-transition-group(site-bottom-nav) {
+  animation: none;
+  z-index: 100;
+}
+
+::view-transition-old(site-header),
+::view-transition-new(site-header),
+::view-transition-old(site-bottom-nav),
+::view-transition-new(site-bottom-nav) {
+  animation: none;
+}
+
+::view-transition-old(site-header),
+::view-transition-old(site-bottom-nav) {
+  display: none;
+}
+
+/* Let clicks reach the live page instead of the snapshot overlay. */
+::view-transition {
+  pointer-events: none;
+}
+
+/* Phones: skip the blur pass, keep the cheap opacity + lift. */
+@media (max-width: 639px) {
+  ::view-transition-old(.page-out) {
+    animation-name: vt-page-out-flat;
+  }
+
+  ::view-transition-new(.page-in) {
+    animation-name: vt-page-in-flat;
+  }
+}
+
+@keyframes vt-page-out-flat {
+  to {
+    opacity: 0;
+    scale: 0.992;
+  }
+}
+
+@keyframes vt-page-in-flat {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+}

@@ -105,3 +105,47 @@ export function getTorrentDownloadUrl(torrent: Torrent): string | undefined {
   }
   return undefined;
 }
+
+const QUALITY_ORDER: Record<string, number> = {
+  "2160p": 1,
+  "4k": 1,
+  "1080p": 2,
+  "720p": 3,
+  "480p": 4,
+  "3d": 5,
+};
+
+function getQualityRank(quality?: string): number {
+  if (!quality) return 99;
+  const key = quality.trim().toLowerCase();
+  return QUALITY_ORDER[key] ?? 50;
+}
+
+/**
+ * Deduplicate and sort torrents for the download menu:
+ * highest resolution first (2160p -> 1080p -> 720p -> 480p -> 3D -> other),
+ * preferring direct .torrent URLs and higher seeder counts within the same quality.
+ */
+export function getDownloadableTorrents(torrents?: Torrent[]): Torrent[] {
+  if (!torrents?.length) return [];
+
+  const seen = new Set<string>();
+  const unique: Torrent[] = [];
+  for (const t of torrents) {
+    const key = (t.hash || t.url || "").toLowerCase();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    unique.push(t);
+  }
+
+  return unique.sort((a, b) => {
+    const qDiff = getQualityRank(a.quality) - getQualityRank(b.quality);
+    if (qDiff !== 0) return qDiff;
+
+    const aDirect = isDirectTorrentUrl(a) ? 1 : 0;
+    const bDirect = isDirectTorrentUrl(b) ? 1 : 0;
+    if (aDirect !== bDirect) return bDirect - aDirect;
+
+    return (b.seeds ?? 0) - (a.seeds ?? 0);
+  });
+}
