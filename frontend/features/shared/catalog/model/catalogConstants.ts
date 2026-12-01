@@ -7,6 +7,8 @@ export const CATALOG_SORT = {
   NEWEST: "newest",
   POPULAR: "popular",
   FAVORITES: "favorites",
+  TOP_RATED: "top_rated",
+  DECENT_RATED: "decent_rated",
 } as const;
 
 export const CATALOG_FILTER_OPTIONS: readonly {
@@ -17,9 +19,11 @@ export const CATALOG_FILTER_OPTIONS: readonly {
   { id: CATALOG_SORT.NEWEST, label: "Newest" },
   { id: CATALOG_SORT.POPULAR, label: "Popular" },
   { id: CATALOG_SORT.FAVORITES, label: "Favorites" },
+  { id: CATALOG_SORT.TOP_RATED, label: "Top Rated" },
+  { id: CATALOG_SORT.DECENT_RATED, label: "Decent Rated" },
 ];
 
-export const CATALOG_PAGE_LIMIT = 36;
+export const CATALOG_PAGE_LIMIT = 30;
 
 export const CATALOG_HAS_MORE_THRESHOLD = {
   SEARCH: 18,

@@ -28,7 +28,9 @@ export interface MovieGridViewProps {
   catalogLayout?: boolean;
   currentPage?: number;
   hasMore?: boolean;
+  canClearFilters?: boolean;
   onSortChange: (sort: MovieSort) => void;
+  onClearFilters?: () => void;
   onPageChange?: (page: number) => void;
   isInMyList: (movieId: number) => boolean;
   onPlay: (movie: Movie) => void;
@@ -52,7 +54,9 @@ export default function MovieGridView({
   catalogLayout = false,
   currentPage,
   hasMore = false,
+  canClearFilters,
   onSortChange,
+  onClearFilters,
   onPageChange,
   isInMyList,
   onPlay,
@@ -65,7 +69,9 @@ export default function MovieGridView({
     activeSort !== MOVIE_SORT.FAVORITES &&
     Boolean(currentPage) &&
     Boolean(onPageChange) &&
-    !error;
+    !error &&
+    !loading &&
+    visibleMovies.length > 0;
 
   const countText =
     activeSort === MOVIE_SORT.ALL
@@ -140,7 +146,9 @@ export default function MovieGridView({
           ariaLabel="Filter movies"
           countText={countText}
           catalogLayout={catalogLayout}
+          canClear={canClearFilters ?? activeSort !== MOVIE_SORT.ALL}
           onSortChange={onSortChange}
+          onClearFilters={onClearFilters ?? (() => onSortChange(MOVIE_SORT.ALL))}
         />
       )}
 

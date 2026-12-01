@@ -193,6 +193,21 @@ export function useAnimeController() {
     router.push(NAV_TAB_ROUTES.home);
   }, [router]);
 
+  const handleClearFilters = useCallback(() => {
+    setActiveGenre(DEFAULT_ANIME_GENRE);
+    setActiveFilter(ANIME_FILTER.ALL);
+    setSearchInput("");
+    setSubmittedQuery("");
+    setCurrentPage(1);
+    syncUrl(DEFAULT_ANIME_GENRE, 1);
+    void loadAnime(DEFAULT_ANIME_GENRE, ANIME_FILTER.ALL, "", 1);
+  }, [loadAnime, syncUrl]);
+
+  const hasActiveFilters =
+    activeGenre !== DEFAULT_ANIME_GENRE ||
+    activeFilter !== ANIME_FILTER.ALL ||
+    Boolean(submittedQuery);
+
   const visibleShows = useMemo(
     () => sortAnimeShows(shows, activeFilter),
     [shows, activeFilter]
@@ -213,6 +228,8 @@ export function useAnimeController() {
     setSearchInput,
     handleSelectGenre,
     handleSelectFilter,
+    hasActiveFilters,
+    handleClearFilters,
     handleSearchSubmit,
     submitSearch,
     handleClearSearch,

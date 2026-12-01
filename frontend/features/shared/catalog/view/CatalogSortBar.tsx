@@ -8,7 +8,9 @@ interface CatalogSortBarProps {
   ariaLabel: string;
   countText?: string;
   catalogLayout: boolean;
+  canClear?: boolean;
   onSortChange: (sort: CatalogSort) => void;
+  onClearFilters?: () => void;
 }
 
 export default function CatalogSortBar({
@@ -16,45 +18,85 @@ export default function CatalogSortBar({
   ariaLabel,
   countText,
   catalogLayout,
+  canClear = false,
   onSortChange,
+  onClearFilters,
 }: CatalogSortBarProps) {
   return (
     <div
       className={`flex flex-wrap items-center justify-between gap-3 ${
         catalogLayout
-          ? "h-[64px] mb-2 border-t border-b border-white/[0.07]"
+          ? "min-h-[64px] py-3 mb-2 border-t border-b border-white/[0.07]"
           : "mb-7"
       }`}
     >
-      <div
-        role="tablist"
-        aria-label={ariaLabel}
-        className="flex flex-wrap items-center gap-2"
-      >
-        {catalogLayout && (
-          <span className="mr-1 text-sm text-slate-500">Sort by:</span>
-        )}
-        {CATALOG_FILTER_OPTIONS.map((option) => {
-          const active = activeSort === option.id;
-          return (
+      <div className="flex flex-wrap items-center gap-2">
+        <div
+          role="tablist"
+          aria-label={ariaLabel}
+          className="flex flex-wrap items-center gap-2"
+        >
+          {catalogLayout && (
+            <span className="mr-1 text-sm text-slate-500">Sort by:</span>
+          )}
+          {CATALOG_FILTER_OPTIONS.map((option) => {
+            const active = activeSort === option.id;
+            return (
+              <button
+                key={option.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => onSortChange(option.id)}
+                className={`${
+                  catalogLayout ? "px-4 py-2 text-sm" : "px-3.5 py-1.5 text-xs"
+                } rounded-full transition cursor-pointer ${
+                  active
+                    ? "bg-white text-[#0B0E17] font-semibold shadow-[0_4px_14px_rgba(255,255,255,0.16)]"
+                    : "bg-[#151A2C] border border-white/[0.06] text-slate-400 font-medium hover:text-white hover:bg-[#1C2238] hover:border-white/15"
+                }`}
+              >
+                {option.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {onClearFilters && (
+          <>
+            <span
+              aria-hidden="true"
+              className="mx-1.5 h-6 w-px bg-white/15"
+            />
             <button
-              key={option.id}
               type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => onSortChange(option.id)}
+              onClick={onClearFilters}
+              disabled={!canClear}
               className={`${
                 catalogLayout ? "px-4 py-2 text-sm" : "px-3.5 py-1.5 text-xs"
-              } rounded-full transition cursor-pointer ${
-                active
-                  ? "bg-white text-[#0B0E17] font-semibold shadow-[0_4px_14px_rgba(255,255,255,0.16)]"
-                  : "bg-[#151A2C] border border-white/[0.06] text-slate-400 font-medium hover:text-white hover:bg-[#1C2238] hover:border-white/15"
+              } inline-flex items-center gap-2 rounded-full border font-semibold transition ${
+                canClear
+                  ? "border-white/30 bg-[#0d142a]/80 text-red-400 hover:bg-[#162040] hover:border-white/45 hover:text-red-300 cursor-pointer"
+                  : "border-white/15 bg-[#0d142a]/40 text-red-400/45 cursor-not-allowed"
               }`}
             >
-              {option.label}
+              <svg
+                className="h-4 w-4"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                <path d="M21 3v6h-6" />
+              </svg>
+              <span>Clear Filters</span>
             </button>
-          );
-        })}
+          </>
+        )}
       </div>
 
       {countText && (

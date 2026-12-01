@@ -34,7 +34,6 @@ export default function TrendingBento({
           Trending this week
         </h2>
         <div className="relative min-h-[300px] sm:min-h-[380px] lg:min-h-[430px] rounded-2xl overflow-hidden arvl-shimmer border border-white/[0.08]">
-            <div className="absolute top-4 left-4 h-6 w-24 rounded-full bg-white/[0.1]" />
             <div className="absolute inset-x-5 bottom-5 space-y-2">
               <div className="h-7 w-2/3 rounded bg-white/[0.12]" />
               <div className="h-4 w-1/3 rounded bg-white/[0.08]" />
@@ -46,24 +45,26 @@ export default function TrendingBento({
 
   if (movies.length === 0) return null;
 
-  const featured = movies[activeSlide] ?? movies[0];
+  const featuredSlides = movies.slice(0, 5);
+  const slideCount = featuredSlides.length;
+  const safeActiveSlide = Math.min(activeSlide, Math.max(0, slideCount - 1));
+  const featured = featuredSlides[safeActiveSlide] ?? movies[0];
   const supporting =
     movies.length >= 6
-      ? movies.filter((_, index) => index !== activeSlide).slice(0, 5)
+      ? movies.filter((_, index) => index !== safeActiveSlide).slice(0, 5)
       : movies.slice(0, 5);
   const featuredCanPlay = Boolean(
     featured.imdb_code || pickBestTorrent(featured.torrents)
   );
-  const featuredRuntime = formatRuntime(featured.runtime);
-  const featuredMeta = [
-    featured.genres?.[0] || "Featured",
-    featured.year,
-    featuredRuntime,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-  const featuredSaved = isInMyList(featured.id);
-  const featuredLoading = streamLoading && playingMovieId === featured.id;
+  const canGoPrev = safeActiveSlide > 0;
+  const canGoNext = safeActiveSlide < slideCount - 1;
+
+  const goToPrevSlide = () => {
+    setActiveSlide((prev) => Math.max(0, prev - 1));
+  };
+  const goToNextSlide = () => {
+    setActiveSlide((prev) => Math.min(slideCount - 1, prev + 1));
+  };
 
   return (
     <section className="w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20 pt-2 pb-12 sm:pb-14">
@@ -83,116 +84,211 @@ export default function TrendingBento({
           onClick={() => featuredCanPlay && !streamLoading && onPlay(featured)}
           className="arvl-poster-hover relative min-h-[290px] sm:min-h-[330px] lg:min-h-[360px] rounded-2xl overflow-hidden border border-white/[0.1] bg-[#0B0F1E] group cursor-pointer shadow-[0_18px_50px_rgba(0,0,0,0.5)]"
         >
-          {/* Wide cinematic backdrop */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={featured.background_image_original || featured.background_image || featured.large_cover_image || featured.medium_cover_image}
-            alt={featured.title_english}
-            className="absolute inset-0 h-full w-full object-cover object-[center_35%] scale-110 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.15]"
-          />
-
-          <span
-            aria-hidden="true"
-            className={`arvl-play-disc pointer-events-none absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 transition-all duration-300 ease-out ${
-              featuredLoading
-                ? "scale-100 opacity-100"
-                : "scale-90 opacity-0 group-hover:scale-100 group-hover:opacity-100"
-            }`}
+          {/* Smooth horizontal scrolling track */}
+          <div
+            className="flex h-full w-full transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none will-change-transform"
+            style={{ transform: `translate3d(-${safeActiveSlide * 100}%, 0, 0)` }}
           >
-            {featuredLoading ? (
-              <span className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />
-            ) : (
-              <svg className="h-12 w-12 fill-current" viewBox="0 0 24 24">
-                <path d="M6 3.6c0-.78.86-1.26 1.53-.86l14.08 8.4a1 1 0 0 1 0 1.72l-14.08 8.4A1 1 0 0 1 6 20.4V3.6z" />
-              </svg>
-            )}
-          </span>
+            {featuredSlides.map((slideMovie, index) => {
+              const slideCanPlay = Boolean(
+                slideMovie.imdb_code || pickBestTorrent(slideMovie.torrents)
+              );
+              const slideRuntime = formatRuntime(slideMovie.runtime);
+              const slideMeta = [
+                slideMovie.genres?.[0] || "Featured",
+                slideMovie.year,
+                slideRuntime,
+              ]
+                .filter(Boolean)
+                .join(" · ");
+              const slideSaved = isInMyList(slideMovie.id);
+              const slideLoading = streamLoading && playingMovieId === slideMovie.id;
+              const isActive = index === safeActiveSlide;
 
-          {/* Blue tinted scrims keep the copy clear over changing artwork. */}
-          <div className="absolute inset-0 bg-gradient-to-r from-[#050b1f]/95 via-[#050b1f]/65 to-transparent" />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#050b1f]/70 via-transparent to-[#050b1f]/15" />
-
-          {/* Trending badge */}
-          <div className="relative z-10 flex items-center justify-between p-5 sm:p-7 lg:p-10">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#2F6BFF]/85 backdrop-blur-md border border-blue-200/20 text-white text-[11px] font-semibold tracking-wide shadow-[0_4px_18px_rgba(47,107,255,0.4)]">
-              <span className="h-1.5 w-1.5 rounded-full bg-blue-100" />
-              Trending now
-            </span>
-
-          </div>
-
-          {/* Bottom info + Play CTA */}
-          <div className="absolute inset-x-0 bottom-0 z-10 p-5 sm:p-7 lg:p-10 flex items-end justify-between gap-4">
-            <div className="min-w-0 max-w-2xl">
-              <p className="mb-2 text-xs font-bold uppercase tracking-[0.22em] text-blue-200">Featured film</p>
-              <h3 className="text-3xl sm:text-4xl lg:text-6xl font-extrabold tracking-tight text-white drop-shadow line-clamp-2">
-                {featured.title_english}
-              </h3>
-              {featured.summary && (
-                <p className="mt-3 hidden max-w-xl line-clamp-2 text-sm leading-relaxed text-slate-100/85 sm:block">
-                  {featured.summary}
-                </p>
-              )}
-              <div className="mt-3 flex flex-wrap items-center gap-2.5 text-xs sm:text-sm text-slate-200/90 font-medium">
-                <span>{featuredMeta}</span>
-                {featured.rating > 0 && (
-                  <RatingBadge rating={featured.rating} size="sm" />
-                )}
-              </div>
-              <div className="mt-5 flex flex-wrap items-center gap-3">
-                {featuredCanPlay && (
-                  <button
-                    type="button"
-                    disabled={streamLoading}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onPlay(featured);
-                    }}
-                    className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#07122d] shadow-lg shadow-black/25 transition hover:bg-blue-50 disabled:opacity-60"
-                  >
-                    {featuredLoading ? (
-                      <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#173c91] border-t-transparent" />
-                    ) : (
-                      <svg className="h-4 w-4 fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
-                    )}
-                    <span>{featuredLoading ? "Loading..." : "Play"}</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onToggleMyList(featured);
-                  }}
-                  className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-[#0b1530]/75 px-5 py-2.5 text-sm font-semibold text-white backdrop-blur-md transition hover:bg-[#172b55]/90"
+              return (
+                <div
+                  key={slideMovie.id}
+                  aria-hidden={!isActive}
+                  className="relative min-h-[290px] sm:min-h-[330px] lg:min-h-[360px] w-full shrink-0 overflow-hidden"
                 >
-                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill={featuredSaved ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8"><path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" /></svg>
-                  {featuredSaved ? "In My List" : "My List"}
-                </button>
-              </div>
-            </div>
+                  {/* Wide cinematic backdrop */}
+                  <div className="absolute inset-0">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={
+                        slideMovie.background_image_original ||
+                        slideMovie.background_image ||
+                        slideMovie.large_cover_image ||
+                        slideMovie.medium_cover_image
+                      }
+                      alt={slideMovie.title_english}
+                      className="absolute inset-0 h-full w-full object-cover object-[center_35%] scale-110 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.15]"
+                    />
+                  </div>
+
+                  <span
+                    aria-hidden="true"
+                    className={`arvl-play-disc pointer-events-none absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 transition-all duration-300 ease-out ${
+                      slideLoading
+                        ? "scale-100 opacity-100"
+                        : "scale-90 opacity-0 group-hover:scale-100 group-hover:opacity-100"
+                    }`}
+                  >
+                    {slideLoading ? (
+                      <span className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                    ) : (
+                      <svg className="h-12 w-12 fill-current" viewBox="0 0 24 24">
+                        <path d="M6 3.6c0-.78.86-1.26 1.53-.86l14.08 8.4a1 1 0 0 1 0 1.72l-14.08 8.4A1 1 0 0 1 6 20.4V3.6z" />
+                      </svg>
+                    )}
+                  </span>
+
+                  {/* Blue tinted scrims keep the copy clear over changing artwork. */}
+                  <div className="absolute inset-0 bg-gradient-to-r from-[#050b1f]/95 via-[#050b1f]/65 to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#050b1f]/70 via-transparent to-[#050b1f]/15" />
+
+                  {/* Bottom info + Play CTA */}
+                  <div className="absolute inset-x-0 bottom-0 z-10 px-5 pt-5 pb-8 sm:px-7 sm:pt-7 sm:pb-10 lg:px-10 lg:pt-10 lg:pb-14 flex items-end justify-between gap-4">
+                    <div className="min-w-0 max-w-2xl">
+                      <p className="mb-2 text-xs font-bold uppercase tracking-[0.22em] text-blue-200">
+                        Featured film
+                      </p>
+                      <h3 className="text-3xl sm:text-4xl lg:text-6xl font-extrabold tracking-tight text-white drop-shadow line-clamp-2">
+                        {slideMovie.title_english}
+                      </h3>
+                      {slideMovie.summary && (
+                        <p className="mt-3 hidden max-w-xl line-clamp-2 text-sm leading-relaxed text-slate-100/85 sm:block">
+                          {slideMovie.summary}
+                        </p>
+                      )}
+                      <div className="mt-3 flex flex-wrap items-center gap-2.5 text-xs sm:text-sm text-slate-200/90 font-medium">
+                        <span>{slideMeta}</span>
+                        {slideMovie.rating > 0 && (
+                          <RatingBadge rating={slideMovie.rating} size="sm" />
+                        )}
+                      </div>
+                      <div className="mt-5 flex flex-wrap items-center gap-3">
+                        {slideCanPlay && (
+                          <button
+                            type="button"
+                            tabIndex={isActive ? 0 : -1}
+                            disabled={streamLoading}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onPlay(slideMovie);
+                            }}
+                            className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#07122d] shadow-lg shadow-black/25 transition hover:bg-blue-50 disabled:opacity-60"
+                          >
+                            {slideLoading ? (
+                              <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#173c91] border-t-transparent" />
+                            ) : (
+                              <svg className="h-4 w-4 fill-current" viewBox="0 0 24 24">
+                                <path d="M8 5v14l11-7z" />
+                              </svg>
+                            )}
+                            <span>{slideLoading ? "Loading..." : "Play"}</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          tabIndex={isActive ? 0 : -1}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onToggleMyList(slideMovie);
+                          }}
+                          className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-[#0b1530]/75 px-5 py-2.5 text-sm font-semibold text-white backdrop-blur-md transition hover:bg-[#172b55]/90"
+                        >
+                          <svg
+                            className="h-4 w-4"
+                            viewBox="0 0 24 24"
+                            fill={slideSaved ? "currentColor" : "none"}
+                            stroke="currentColor"
+                            strokeWidth="1.8"
+                          >
+                            <path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+                          </svg>
+                          {slideSaved ? "In My List" : "My List"}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
 
           {/* Banner pagination selects which trending movie is featured. */}
-          {movies.length > 1 && (
+          {slideCount > 1 && (
             <div className="absolute bottom-5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 sm:bottom-7" aria-label="Trending movie slides">
-              {movies.slice(0, 5).map((movie, index) => (
+              {featuredSlides.map((movie, index) => (
                 <button
                   key={movie.id}
                   type="button"
                   aria-label={`Show ${movie.title_english}`}
-                  aria-current={activeSlide === index ? "true" : undefined}
+                  aria-current={safeActiveSlide === index ? "true" : undefined}
                   onClick={(event) => {
                     event.stopPropagation();
                     setActiveSlide(index);
                   }}
                   className={`h-2 rounded-full transition-all duration-300 ${
-                    activeSlide === index
+                    safeActiveSlide === index
                       ? "w-5 bg-[#4b7eff] shadow-[0_0_12px_rgba(75,126,255,0.7)]"
                       : "w-2 bg-white/45 hover:bg-white/80"
                   }`}
                 />
               ))}
+            </div>
+          )}
+
+          {/* Featured banner prev/next controls */}
+          {movies.length > 1 && (
+            <div className="absolute right-3 top-3 z-30 hidden items-center gap-2 sm:flex sm:right-5 sm:top-5 lg:right-7 lg:top-6">
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  goToPrevSlide();
+                }}
+                disabled={!canGoPrev}
+                aria-label="Previous featured film"
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-[#0a1024]/70 text-white/90 backdrop-blur-md transition-all duration-200 hover:bg-[#0a1024]/90 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <svg
+                  className="h-[18px] w-[18px]"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="m15 18-6-6 6-6" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  goToNextSlide();
+                }}
+                disabled={!canGoNext}
+                aria-label="Next featured film"
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-blue-300/30 bg-[#2f6bff] text-white shadow-[0_5px_18px_rgba(47,107,255,0.45)] transition-all duration-200 hover:bg-[#4b7eff] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <svg
+                  className="h-[18px] w-[18px]"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="m9 18 6-6-6-6" />
+                </svg>
+              </button>
             </div>
           )}
         </article>

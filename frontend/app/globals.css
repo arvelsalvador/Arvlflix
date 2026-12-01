@@ -484,3 +484,41 @@ video.sub-size-xl:-webkit-full-screen::cue {
     animation-delay: 0s !important;
   }
 }
+
+/* Featured banner slide transition (driven by the prev/next arrows) */
+@keyframes arvl-featured-in-next {
+  from {
+    opacity: 0;
+    transform: translateX(6%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes arvl-featured-in-prev {
+  from {
+    opacity: 0;
+    transform: translateX(-6%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.arvl-featured-next {
+  animation: arvl-featured-in-next 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.arvl-featured-prev {
+  animation: arvl-featured-in-prev 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arvl-featured-next,
+  .arvl-featured-prev {
+    animation: none;
+  }
+}

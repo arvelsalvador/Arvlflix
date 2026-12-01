@@ -25,7 +25,9 @@ export interface SeriesGridViewProps {
   catalogLayout?: boolean;
   currentPage?: number;
   hasMore?: boolean;
+  canClearFilters?: boolean;
   onSortChange: (sort: SeriesSort) => void;
+  onClearFilters?: () => void;
   onPageChange?: (page: number) => void;
   onSearchSeries: (query: string) => void;
   onOpenSeries: (show: SeriesShow) => void;
@@ -43,14 +45,21 @@ export default function SeriesGridView({
   catalogLayout = false,
   currentPage,
   hasMore = false,
+  canClearFilters,
   onSortChange,
+  onClearFilters,
   onPageChange,
   onSearchSeries,
   onOpenSeries,
   onBackHome,
 }: SeriesGridViewProps) {
   const showPagination =
-    catalogLayout && Boolean(currentPage) && Boolean(onPageChange) && !error;
+    catalogLayout &&
+    Boolean(currentPage) &&
+    Boolean(onPageChange) &&
+    !error &&
+    !loading &&
+    visibleShows.length > 0;
 
   const countText =
     activeSort === SERIES_SORT.ALL
@@ -134,7 +143,9 @@ export default function SeriesGridView({
           ariaLabel="Filter series"
           countText={countText}
           catalogLayout={catalogLayout}
+          canClear={canClearFilters ?? activeSort !== SERIES_SORT.ALL}
           onSortChange={onSortChange}
+          onClearFilters={onClearFilters ?? (() => onSortChange(SERIES_SORT.ALL))}
         />
       )}
 

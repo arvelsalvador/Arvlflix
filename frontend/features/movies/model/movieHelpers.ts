@@ -31,6 +31,14 @@ export function sortAndFilterMovies(
       return movies;
     case MOVIE_SORT.FAVORITES:
       return myList;
+    case MOVIE_SORT.TOP_RATED:
+      return [...movies]
+        .filter((movie) => movie.rating >= 7.5 && movie.rating <= 10)
+        .sort((a, b) => b.rating - a.rating || b.year - a.year);
+    case MOVIE_SORT.DECENT_RATED:
+      return [...movies]
+        .filter((movie) => movie.rating > 0 && movie.rating < 7.5)
+        .sort((a, b) => b.rating - a.rating || b.year - a.year);
     default:
       return movies;
   }
@@ -46,7 +54,10 @@ export function parseMoviesUrlParams(search: string): MoviesUrlState {
   const sort: MovieSort =
     sortParam === "latest" || sortParam === MOVIE_SORT.NEWEST
       ? MOVIE_SORT.NEWEST
-      : sortParam === MOVIE_SORT.POPULAR || sortParam === MOVIE_SORT.FAVORITES
+      : sortParam === MOVIE_SORT.POPULAR ||
+          sortParam === MOVIE_SORT.FAVORITES ||
+          sortParam === MOVIE_SORT.TOP_RATED ||
+          sortParam === MOVIE_SORT.DECENT_RATED
         ? sortParam
         : MOVIE_SORT.ALL;
 

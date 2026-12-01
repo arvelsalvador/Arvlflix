@@ -2,6 +2,7 @@
 
 import type { AnimeShow } from "@/types/anime";
 import Pagination from "@/components/Pagination";
+import { ANIME_FILTER } from "@/features/anime/model/constants";
 import type { AnimeFilter } from "@/features/anime/model/types";
 import CatalogBackHomeButton from "@/features/shared/catalog/view/CatalogBackHomeButton";
 import CatalogEmptyState from "@/features/shared/catalog/view/CatalogEmptyState";
@@ -24,8 +25,10 @@ export interface AnimeGridViewProps {
   catalogLayout?: boolean;
   currentPage?: number;
   hasMore?: boolean;
+  canClearFilters?: boolean;
   onPageChange?: (page: number) => void;
   onSelectFilter: (filter: AnimeFilter) => void;
+  onClearFilters?: () => void;
   onSearchAnime: (query: string) => void;
   onOpenAnime: (show: AnimeShow) => void;
   onBackHome: () => void;
@@ -42,18 +45,27 @@ export default function AnimeGridView({
   catalogLayout = false,
   currentPage,
   hasMore = false,
+  canClearFilters,
   onPageChange,
   onSelectFilter,
+  onClearFilters,
   onSearchAnime,
   onOpenAnime,
   onBackHome,
 }: AnimeGridViewProps) {
   const showPagination =
-    catalogLayout && Boolean(currentPage) && Boolean(onPageChange) && !error;
+    catalogLayout &&
+    Boolean(currentPage) &&
+    Boolean(onPageChange) &&
+    !error &&
+    !loading &&
+    visibleShows.length > 0;
 
   const countText =
     !loading && totalCount > 0
-      ? `${totalCount} title${totalCount === 1 ? "" : "s"}`
+      ? activeFilter === ANIME_FILTER.ALL
+        ? `${totalCount} title${totalCount === 1 ? "" : "s"}`
+        : `${visibleShows.length} of ${totalCount} titles`
       : undefined;
 
   let heading = "Popular Anime";
@@ -78,6 +90,17 @@ export default function AnimeGridView({
               ? `No anime matched "${searchQuery}". Try another title.`
               : "No anime could be loaded right now."
           }
+        />
+      );
+    }
+
+    if (visibleShows.length === 0) {
+      return (
+        <CatalogEmptyState
+          message="No anime match this filter."
+          actionLabel="Show all anime"
+          actionVariant="secondary"
+          onAction={() => onSelectFilter(ANIME_FILTER.ALL)}
         />
       );
     }
@@ -123,7 +146,11 @@ export default function AnimeGridView({
           ariaLabel="Filter anime"
           countText={countText}
           catalogLayout={catalogLayout}
+          canClear={canClearFilters ?? activeFilter !== ANIME_FILTER.ALL}
           onSortChange={onSelectFilter}
+          onClearFilters={
+            onClearFilters ?? (() => onSelectFilter(ANIME_FILTER.ALL))
+          }
         />
       )}
 

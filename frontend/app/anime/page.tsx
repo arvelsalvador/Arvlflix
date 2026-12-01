@@ -64,8 +64,10 @@ export default function AnimePage() {
             catalogLayout
             currentPage={controller.currentPage}
             hasMore={controller.hasMore}
+            canClearFilters={controller.hasActiveFilters}
             onPageChange={controller.handlePageChange}
             onSelectFilter={controller.handleSelectFilter}
+            onClearFilters={controller.handleClearFilters}
             onSearchAnime={controller.handleSearchAnime}
             onOpenAnime={controller.handleOpenAnime}
             onBackHome={controller.handleBackHome}

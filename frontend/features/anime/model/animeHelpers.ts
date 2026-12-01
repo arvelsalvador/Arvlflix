@@ -57,6 +57,20 @@ export function sortAnimeShows(
       (a, b) => b.rating - a.rating || (b.scored_by ?? 0) - (a.scored_by ?? 0)
     );
   }
+  if (activeFilter === ANIME_FILTER.TOP_RATED) {
+    return [...shows]
+      .filter((show) => show.rating >= 7.5 && show.rating <= 10)
+      .sort(
+        (a, b) => b.rating - a.rating || (b.scored_by ?? 0) - (a.scored_by ?? 0)
+      );
+  }
+  if (activeFilter === ANIME_FILTER.DECENT_RATED) {
+    return [...shows]
+      .filter((show) => show.rating > 0 && show.rating < 7.5)
+      .sort(
+        (a, b) => b.rating - a.rating || (b.scored_by ?? 0) - (a.scored_by ?? 0)
+      );
+  }
 
   return interleaveById(popular, newest);
 }

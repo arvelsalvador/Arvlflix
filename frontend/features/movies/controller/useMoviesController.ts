@@ -196,6 +196,21 @@ export function useMoviesController() {
     router.push(NAV_TAB_ROUTES.home);
   }, [router]);
 
+  const handleClearFilters = useCallback(() => {
+    setActiveGenre(DEFAULT_MOVIE_GENRE);
+    setActiveSort(MOVIE_SORT.ALL);
+    setSearchInput("");
+    setSubmittedQuery("");
+    setCurrentPage(1);
+    syncUrl(DEFAULT_MOVIE_GENRE, 1);
+    void loadMovies(DEFAULT_MOVIE_GENRE, "", 1, MOVIE_SORT.ALL);
+  }, [loadMovies, syncUrl]);
+
+  const hasActiveFilters =
+    activeGenre !== DEFAULT_MOVIE_GENRE ||
+    activeSort !== MOVIE_SORT.ALL ||
+    Boolean(submittedQuery);
+
   const visibleMovies = useMemo(
     () => sortAndFilterMovies(movies, activeSort, myList),
     [movies, activeSort, myList]
@@ -224,6 +239,8 @@ export function useMoviesController() {
     setSearchInput,
     handleSelectGenre,
     handleSortChange,
+    hasActiveFilters,
+    handleClearFilters,
     handleSearchSubmit,
     submitSearch,
     handleClearSearch,

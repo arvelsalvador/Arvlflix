@@ -1,4 +1,10 @@
-export type CatalogSort = "all" | "newest" | "popular" | "favorites";
+export type CatalogSort =
+  | "all"
+  | "newest"
+  | "popular"
+  | "favorites"
+  | "top_rated"
+  | "decent_rated";
 
 export interface CatalogUrlState<TGenre extends string> {
   genre: TGenre;

@@ -51,7 +51,9 @@ export default function MoviesPage() {
             visibleMovies={controller.visibleMovies}
             totalCount={controller.moviesCount}
             activeSort={controller.activeSort}
+            canClearFilters={controller.hasActiveFilters}
             onSortChange={controller.handleSortChange}
+            onClearFilters={controller.handleClearFilters}
             loading={controller.loading}
             error={controller.error}
             emptyMessage={controller.emptyMessage}

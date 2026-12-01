@@ -38,6 +38,8 @@ export const ANIME_API_FILTER_BY_SORT: Record<
   popular: "bypopularity",
   newest: "newest",
   favorites: "favorite",
+  top_rated: "bypopularity",
+  decent_rated: "bypopularity",
 };
 
 export const ANIME_CACHE_KEY_PREFIX = "arvlflix_anime_";

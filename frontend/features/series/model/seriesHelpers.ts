@@ -47,6 +47,14 @@ export function sortSeriesShows(
       return shows;
     case SERIES_SORT.FAVORITES:
       return [...shows].sort((a, b) => b.rating - a.rating || b.year - a.year);
+    case SERIES_SORT.TOP_RATED:
+      return [...shows]
+        .filter((show) => show.rating >= 7.5 && show.rating <= 10)
+        .sort((a, b) => b.rating - a.rating || b.year - a.year);
+    case SERIES_SORT.DECENT_RATED:
+      return [...shows]
+        .filter((show) => show.rating > 0 && show.rating < 7.5)
+        .sort((a, b) => b.rating - a.rating || b.year - a.year);
     case SERIES_SORT.ALL: {
       const newest = [...shows].sort(
         (a, b) => b.year - a.year || b.rating - a.rating

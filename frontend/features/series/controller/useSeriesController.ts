@@ -194,6 +194,21 @@ export function useSeriesController() {
     router.push(NAV_TAB_ROUTES.home);
   }, [router]);
 
+  const handleClearFilters = useCallback(() => {
+    setActiveGenre(DEFAULT_SERIES_GENRE);
+    setActiveSort(SERIES_SORT.ALL);
+    setSearchInput("");
+    setSubmittedQuery("");
+    setCurrentPage(1);
+    syncUrl(DEFAULT_SERIES_GENRE, 1);
+    void loadSeries(DEFAULT_SERIES_GENRE, "", 1, SERIES_SORT.ALL);
+  }, [loadSeries, syncUrl]);
+
+  const hasActiveFilters =
+    activeGenre !== DEFAULT_SERIES_GENRE ||
+    activeSort !== SERIES_SORT.ALL ||
+    Boolean(submittedQuery);
+
   const visibleShows = useMemo(
     () => sortSeriesShows(shows, activeSort),
     [shows, activeSort]
@@ -214,6 +229,8 @@ export function useSeriesController() {
     setSearchInput,
     handleSelectGenre,
     handleSortChange,
+    hasActiveFilters,
+    handleClearFilters,
     handleSearchSubmit,
     submitSearch,
     handleClearSearch,

@@ -101,11 +101,12 @@ export default function CatalogCardShell({
           )}
         />
 
-        {/* Top row: Rating badge + optional right badge */}
-        <div className="absolute top-2.5 inset-x-2.5 z-10 flex items-center justify-between">
-          {rating > 0 ? <RatingBadge rating={rating} /> : <span />}
-          {topRightBadge}
-        </div>
+        {/* Top row: optional right badge */}
+        {topRightBadge && (
+          <div className="absolute top-2.5 right-2.5 z-10 flex items-center justify-end">
+            {topRightBadge}
+          </div>
+        )}
 
         {/* Fallback overlay title when poster artwork is unavailable */}
         {!showImage && (
@@ -152,6 +153,17 @@ export default function CatalogCardShell({
                   )}
                 >
                   {genre}
+                </span>
+              )}
+              {rating > 0 ? (
+                <RatingBadge rating={rating} className="shrink-0" />
+              ) : (
+                <span
+                  title="Rating not available"
+                  aria-label="Rating not available"
+                  className="inline-flex shrink-0 items-center rounded-full backdrop-blur-md border border-white/10 bg-slate-900/75 px-2 py-0.5 text-[10px] font-semibold leading-none whitespace-nowrap text-slate-400"
+                >
+                  N/A
                 </span>
               )}
             </div>

@@ -40,6 +40,8 @@ export const MOVIE_API_CATEGORY_BY_SORT: Record<
   all: "all",
   newest: "latest",
   popular: "popular",
+  top_rated: "all",
+  decent_rated: "all",
 };
 
 export const MOVIE_CACHE_KEY_PREFIX = "arvlflix_movie_";
