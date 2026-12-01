@@ -2,7 +2,7 @@
 
 import { Suspense } from "react";
 import { useParams } from "next/navigation";
-import AnimeWatchView from "@/components/AnimeWatchView";
+import AnimeWatchView from "@/features/anime/view/AnimeWatchView";
 
 function AnimePageContent() {
   const params = useParams<{ id: string }>();

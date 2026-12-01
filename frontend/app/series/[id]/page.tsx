@@ -2,7 +2,7 @@
 
 import { Suspense } from "react";
 import { useParams } from "next/navigation";
-import SeriesWatchView from "@/components/SeriesWatchView";
+import SeriesWatchView from "@/features/series/view/SeriesWatchView";
 
 function SeriesPageContent() {
   const params = useParams<{ id: string }>();

@@ -1,0 +1,255 @@
+"use client";
+
+import { ViewTransition } from "react";
+import Navbar from "@/components/Navbar";
+import HeroSection from "@/components/HeroSection";
+import ContinueWatchingRow from "@/components/ContinueWatchingRow";
+import TopTenRow from "@/components/TopTenRow";
+import TrendingBento from "@/components/TrendingBento";
+import NewReleasesRow from "@/components/NewReleasesRow";
+import MovieGrid from "@/features/movies/view/MovieGridContainer";
+import SeriesGrid from "@/features/series/view/SeriesGridContainer";
+import AnimeGrid from "@/features/anime/view/AnimeGridContainer";
+import type { HomeController } from "@/features/home/controller/useHomeController";
+
+interface HomeViewProps {
+  controller: HomeController;
+}
+
+export default function HomeView({ controller }: HomeViewProps) {
+  const {
+    activeTab,
+    query,
+    submittedQuery,
+    activeGenres,
+    topTen,
+    topTenSeries,
+    topTenSeriesLoading,
+    trending,
+    newReleases,
+    homeLoading,
+    homeError,
+    browseMovies,
+    browseLoading,
+    browseError,
+    seriesList,
+    seriesLoading,
+    seriesError,
+    seriesSearchQuery,
+    animeList,
+    animeLoading,
+    animeError,
+    animeSearchQuery,
+    animeFilter,
+    myList,
+    isInMyList,
+    toggleMyList,
+    continueWatchingItems,
+    removeContinueWatchingItem,
+    searchInputRef,
+    showingSearchOrGenre,
+    setQuery,
+    resetToHome,
+    loadSeriesCatalog,
+    loadAnimeCatalog,
+    handleSelectTab,
+    handleSearch,
+    handleSearchIconClick,
+    handleOpenMovie,
+    handleOpenSeries,
+    handleOpenAnime,
+  } = controller;
+
+  return (
+    <div className="min-h-screen bg-transparent text-white flex flex-col">
+      <div className="relative">
+        <Navbar
+          activeTab={activeTab}
+          myListCount={myList.length}
+          onSelectTab={handleSelectTab}
+          onSearchIconClick={handleSearchIconClick}
+        />
+        <HeroSection
+          query={query}
+          loading={browseLoading && Boolean(submittedQuery)}
+          searchInputRef={searchInputRef}
+          onQueryChange={setQuery}
+          onSearchSubmit={handleSearch}
+        />
+      </div>
+
+      <ViewTransition
+        key={activeTab}
+        name="home-main"
+        share="auto"
+        enter="auto"
+        default="none"
+      >
+        <main className="relative z-20 flex-1">
+          {showingSearchOrGenre ? (
+            <MovieGrid
+              title={
+                submittedQuery
+                  ? `Search results for "${submittedQuery}"`
+                  : `${activeGenres.join(" + ")} Movies`
+              }
+              subtitle={
+                browseLoading
+                  ? "Fetching movies..."
+                  : `${browseMovies.length} title${browseMovies.length === 1 ? "" : "s"} available to stream`
+              }
+              movies={browseMovies}
+              loading={browseLoading}
+              error={browseError}
+              emptyMessage={
+                submittedQuery
+                  ? `No movies matched "${submittedQuery}". Try another title.`
+                  : `No ${activeGenres.join(" + ")} movies were found right now.`
+              }
+              playingMovieId={null}
+              streamLoading={false}
+              showBackHome
+              isInMyList={isInMyList}
+              onPlay={handleOpenMovie}
+              onToggleMyList={toggleMyList}
+              onBackHome={resetToHome}
+            />
+          ) : activeTab === "movies" ? (
+            <MovieGrid
+              title="Popular Movies"
+              subtitle="Top-rated movies ready to stream"
+              movies={browseMovies}
+              loading={browseLoading}
+              error={browseError}
+              emptyMessage="No movies could be loaded right now."
+              playingMovieId={null}
+              streamLoading={false}
+              showBackHome
+              isInMyList={isInMyList}
+              onPlay={handleOpenMovie}
+              onToggleMyList={toggleMyList}
+              onBackHome={resetToHome}
+            />
+          ) : activeTab === "series" ? (
+            <SeriesGrid
+              shows={seriesList}
+              loading={seriesLoading}
+              error={seriesError}
+              searchQuery={seriesSearchQuery}
+              onSearchSeries={(searchTerm) => void loadSeriesCatalog(searchTerm)}
+              onOpenSeries={handleOpenSeries}
+              onBackHome={resetToHome}
+            />
+          ) : activeTab === "anime" ? (
+            <AnimeGrid
+              shows={animeList}
+              loading={animeLoading}
+              error={animeError}
+              searchQuery={animeSearchQuery}
+              activeFilter={animeFilter}
+              onSelectFilter={(filter) => void loadAnimeCatalog("", filter)}
+              onSearchAnime={(searchTerm) =>
+                void loadAnimeCatalog(searchTerm, animeFilter)
+              }
+              onOpenAnime={handleOpenAnime}
+              onBackHome={resetToHome}
+            />
+          ) : activeTab === "mylist" ? (
+            <MovieGrid
+              title="My List"
+              subtitle={
+                myList.length > 0
+                  ? `${myList.length} saved movie${myList.length === 1 ? "" : "s"}`
+                  : "Bookmark movies to watch later"
+              }
+              movies={myList}
+              loading={false}
+              error={null}
+              emptyMessage="Your list is empty. Click the bookmark icon on any movie card to save it here."
+              playingMovieId={null}
+              streamLoading={false}
+              showBackHome
+              isInMyList={isInMyList}
+              onPlay={handleOpenMovie}
+              onToggleMyList={toggleMyList}
+              onBackHome={resetToHome}
+            />
+          ) : (
+            <>
+              {homeError && (
+                <div className="w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20 pb-6">
+                  <div className="rounded-2xl bg-red-500/10 border border-red-500/25 px-5 py-4 text-sm text-red-300">
+                    {homeError}
+                  </div>
+                </div>
+              )}
+              <ContinueWatchingRow
+                items={continueWatchingItems}
+                onRemove={removeContinueWatchingItem}
+              />
+              <TopTenRow
+                movies={topTen}
+                series={topTenSeries}
+                moviesLoading={homeLoading}
+                seriesLoading={topTenSeriesLoading}
+                playingMovieId={null}
+                streamLoading={false}
+                isInMyList={isInMyList}
+                onPlayMovie={handleOpenMovie}
+                onOpenSeries={handleOpenSeries}
+                onToggleMyList={toggleMyList}
+              />
+              <TrendingBento
+                movies={trending}
+                loading={homeLoading}
+                playingMovieId={null}
+                streamLoading={false}
+                isInMyList={isInMyList}
+                onPlay={handleOpenMovie}
+                onToggleMyList={toggleMyList}
+              />
+              <NewReleasesRow
+                movies={newReleases}
+                loading={homeLoading}
+                playingMovieId={null}
+                streamLoading={false}
+                isInMyList={isInMyList}
+                onPlay={handleOpenMovie}
+                onToggleMyList={toggleMyList}
+              />
+            </>
+          )}
+        </main>
+      </ViewTransition>
+
+      <footer className="relative z-20 border-t border-white/[0.06] mt-4">
+        <div className="w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20 py-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <span className="font-[family-name:var(--font-poppins)] text-base font-bold tracking-tight">
+              <span className="text-white">Arvl</span>
+              <span className="bg-gradient-to-r from-[#4F8BFF] to-[#7BA6FF] bg-clip-text text-transparent">
+                Flix
+              </span>
+            </span>
+          </div>
+          <div className="flex items-center gap-5 text-xs text-slate-400">
+            {(["home", "movies", "series", "anime", "mylist"] as const).map(
+              (tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => handleSelectTab(tab)}
+                  className="hover:text-white transition-colors cursor-pointer"
+                >
+                  {tab === "mylist"
+                    ? "My List"
+                    : tab.charAt(0).toUpperCase() + tab.slice(1)}
+                </button>
+              )
+            )}
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}

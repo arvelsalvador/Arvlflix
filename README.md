@@ -5,9 +5,11 @@ A 100% TypeScript movie search and torrent streaming app.
 ## Project Structure
 
 - `frontend/` — Next.js + React + Tailwind CSS web app (port `3000`)
-  - `app/` — Pages, layout, and `/api/search` route
-  - `types/` — Shared TypeScript types
-  - `lib/` — Torrent helper functions
+  - `app/` — Route entry points, layouts, and API route handlers
+  - `features/` — User-facing features organized by domain, with controller/model/view modules and shared feature modules
+  - `components/` — Shared UI components used across features
+  - `types/` — Shared TypeScript contracts
+  - `lib/` — Shared browser and streaming utilities
 - `backend/` — Node.js + Express + WebTorrent streaming server (port `3001`)
   - `src/server.ts` — Streaming API (`/api/stream`, `/api/video/:infoHash`, `/api/status/:infoHash`, `/api/health`)
   - `src/types/` — WebTorrent TypeScript definitions

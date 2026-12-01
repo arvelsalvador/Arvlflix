@@ -2,7 +2,7 @@
 
 import { Suspense } from "react";
 import { useParams } from "next/navigation";
-import MovieWatchView from "@/components/MovieWatchView";
+import MovieWatchView from "@/features/movies/view/MovieWatchView";
 
 function MoviePageContent() {
   const params = useParams<{ id: string }>();
