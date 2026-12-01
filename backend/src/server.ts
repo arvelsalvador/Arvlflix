@@ -1,7 +1,9 @@
 // backend/server.ts
+import { execFile, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { Transform } from 'node:stream';
 import express, { type Request, type Response } from 'express';
 import cors from 'cors';
 import WebTorrent, { type Torrent, type TorrentFile } from 'webtorrent';
@@ -25,14 +27,87 @@ clearStreamCacheDir();
 fs.mkdirSync(STREAM_CACHE_DIR, { recursive: true });
 
 const client = new WebTorrent({
-  maxConns: 150,
+  maxConns: 200,
   dht: true,
   lsd: true,
-  utp: true,
+  // Disable uTP so Node immediately opens fast kernel TCP sockets instead of
+  // spending 4x UDP connect timeouts (~45s) per peer before falling back to TCP.
+  utp: false,
+  webSeeds: true,
 });
 
 const lastActivityByHash = new Map<string, number>();
 const selectedFileByHash = new Map<string, TorrentFile>();
+const activePriorityRangeByHash = new Map<string, { start: number; end: number }>();
+
+interface MediaProbeResult {
+  audioCodec: string | null;
+  videoCodec: string | null;
+  audioStreamIndex: number;
+  durationSeconds: number | null;
+  needsAudioTranscode: boolean;
+  needsVideoTranscode: boolean;
+}
+
+interface FfprobeStream {
+  index?: number;
+  codec_type?: string;
+  codec_name?: string;
+  channels?: number;
+  duration?: string;
+  disposition?: {
+    default?: number;
+    comment?: number;
+    hearing_impaired?: number;
+    visual_impaired?: number;
+  };
+  tags?: {
+    language?: string;
+    title?: string;
+    LANGUAGE?: string;
+    TITLE?: string;
+    DURATION?: string;
+    duration?: string;
+  };
+}
+
+interface FfprobeOutput {
+  format?: {
+    duration?: string;
+  };
+  streams?: FfprobeStream[];
+}
+
+// Audio & video codecs reliably decoded natively by modern browsers inside <video>
+const BROWSER_SAFE_AUDIO_CODECS = new Set(['aac', 'mp3', 'opus', 'vorbis']);
+const BROWSER_SAFE_VIDEO_CODECS = new Set(['h264', 'hevc', 'av1', 'vp8', 'vp9']);
+// Fallback filename/release-title check when ffprobe cannot run
+const UNSUPPORTED_AUDIO_FILENAME_RE =
+  /(?:^|[\s._\-[({])(ac-?3|e-?ac-?3|ddp\s*[257]?\.?[01]?|dd\s*[257]\.?[01]|dd\+|dts(?:-?hd|-?ma|-?x)?|truehd|atmos|flac|pcm|mp2|wma)(?:$|[\s._\])}-])/i;
+
+const mediaProbeCache = new Map<string, MediaProbeResult>();
+const mediaProbeInFlight = new Map<string, Promise<MediaProbeResult>>();
+
+function checkBinaryAvailable(bin: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    execFile(bin, ['-version'], { timeout: 4000 }, (err) => {
+      resolve(!err);
+    });
+  });
+}
+
+const ffmpegAvailablePromise = checkBinaryAvailable('ffmpeg');
+const ffprobeAvailablePromise = checkBinaryAvailable('ffprobe');
+
+function clearProbeCacheForHash(infoHash: string): void {
+  const prefix = `${infoHash}:`;
+  for (const key of mediaProbeCache.keys()) {
+    if (key.startsWith(prefix)) mediaProbeCache.delete(key);
+  }
+  for (const key of mediaProbeInFlight.keys()) {
+    if (key.startsWith(prefix)) mediaProbeInFlight.delete(key);
+  }
+}
 
 function touchTorrentActivity(infoHash: string): void {
   lastActivityByHash.set(infoHash, Date.now());
@@ -42,6 +117,8 @@ function removeTorrentAndFiles(torrent: Torrent): void {
   if (!torrent || torrent.destroyed) return;
   lastActivityByHash.delete(torrent.infoHash);
   selectedFileByHash.delete(torrent.infoHash);
+  activePriorityRangeByHash.delete(torrent.infoHash);
+  clearProbeCacheForHash(torrent.infoHash);
   try {
     const maybePromise = client.remove(torrent, { destroyStore: true }, (err) => {
       if (err) {
@@ -75,10 +152,11 @@ const idleTimer = setInterval(() => {
 idleTimer.unref();
 
 const VIDEO_EXTENSIONS = /\.(mp4|mkv|webm|mov|avi|m4v)$/i;
+const MP4_LIKE_EXTENSIONS = /\.(mp4|m4v|mov)$/i;
 const SUBTITLE_EXTENSIONS = /\.(srt|vtt)$/i;
 const MAX_SUBTITLE_BYTES = 5 * 1024 * 1024; // 5 MB safety cap for subtitle files
-const MAX_CHUNK_SIZE = 2 * 1024 * 1024; // 2 MB chunks for faster startup & snappier seeking
-const LOOKAHEAD_BYTES = 12 * 1024 * 1024; // Pre-buffer 12 MB sequentially ahead of the playhead
+const CRITICAL_WINDOW_BYTES = 4 * 1024 * 1024; // 4 MB immediate critical window at playhead/seek
+const LOOKAHEAD_BYTES = 32 * 1024 * 1024; // 32 MB high-priority window ahead of playhead
 
 interface TorrentSubtitleInfo {
   id: string;
@@ -119,15 +197,33 @@ function inferSubtitleLanguage(filePath: string): { lang: string; langLabel: str
   return { lang: 'en', langLabel: 'English' };
 }
 
-function listTorrentSubtitles(torrent: Torrent): TorrentSubtitleInfo[] {
+function listTorrentSubtitles(torrent: Torrent, targetVideo?: TorrentFile): TorrentSubtitleInfo[] {
   if (!torrent?.files?.length) return [];
 
-  const subs: TorrentSubtitleInfo[] = [];
+  const targetStem = targetVideo
+    ? path.basename(targetVideo.name, path.extname(targetVideo.name)).toLowerCase()
+    : '';
+  const targetEpTag = targetVideo ? extractSeasonEpisodeTag(targetVideo.path || targetVideo.name) : null;
+
+  const allSubs: Array<TorrentSubtitleInfo & { matchesTarget: boolean }> = [];
   torrent.files.forEach((file, index) => {
     if (!SUBTITLE_EXTENSIONS.test(file.name)) return;
     if (file.length <= 0 || file.length > MAX_SUBTITLE_BYTES) return;
-    const { lang, langLabel } = inferSubtitleLanguage(file.path || file.name);
-    subs.push({
+    const subPath = file.path || file.name;
+    const subBaseLower = path.basename(file.name, path.extname(file.name)).toLowerCase();
+    const subEpTag = extractSeasonEpisodeTag(subPath);
+
+    let matchesTarget = true;
+    if (targetEpTag && subEpTag) {
+      matchesTarget =
+        subEpTag.episode === targetEpTag.episode &&
+        (targetEpTag.season === null || subEpTag.season === null || subEpTag.season === targetEpTag.season);
+    } else if (targetStem && torrent.files.filter((f) => VIDEO_EXTENSIONS.test(f.name)).length > 1) {
+      matchesTarget = subBaseLower.startsWith(targetStem) || targetStem.startsWith(subBaseLower);
+    }
+
+    const { lang, langLabel } = inferSubtitleLanguage(subPath);
+    allSubs.push({
       id: `torrent_${torrent.infoHash}_${index}`,
       lang,
       langLabel,
@@ -135,8 +231,14 @@ function listTorrentSubtitles(torrent: Torrent): TorrentSubtitleInfo[] {
       url: `/api/torrent-subtitles/${torrent.infoHash}/${index}`,
       source: 'torrent',
       releaseName: path.basename(file.name),
+      matchesTarget,
     });
   });
+
+  const matchedOnly = allSubs.filter((s) => s.matchesTarget);
+  const subs = (matchedOnly.length > 0 ? matchedOnly : allSubs).map(
+    ({ matchesTarget: _m, ...rest }) => rest
+  );
 
   // Sort English first so it becomes the default synced track
   subs.sort((a, b) => {
@@ -235,19 +337,459 @@ function getVideoContentType(file: TorrentFile): string {
   }
 }
 
+function resetCriticalOutsideRange(torrent: Torrent, keepStart: number, keepEnd: number): void {
+  const crit = torrent._critical;
+  if (!Array.isArray(crit)) return;
+  for (let i = 0; i < crit.length; i++) {
+    if (crit[i] && (i < keepStart || i > keepEnd)) {
+      crit[i] = false;
+    }
+  }
+}
+
+function selectSequentialLookahead(
+  torrent: Torrent,
+  file: TorrentFile,
+  byteOffset: number,
+  criticalBytes = CRITICAL_WINDOW_BYTES
+): void {
+  if (!torrent.pieceLength) return;
+  const pieceLength = torrent.pieceLength;
+  const fileSize = file.length;
+  const fileStartPiece = Math.floor(file.offset / pieceLength);
+  const fileEndPiece = Math.floor((file.offset + fileSize - 1) / pieceLength);
+
+  const clampedStart = Math.max(0, Math.min(byteOffset, fileSize - 1));
+  const criticalEndByte = Math.min(clampedStart + criticalBytes - 1, fileSize - 1);
+  const pStart = Math.floor((file.offset + clampedStart) / pieceLength);
+  const pEnd = Math.min(
+    fileEndPiece,
+    Math.floor((file.offset + criticalEndByte) / pieceLength)
+  );
+  const lookaheadEnd = Math.min(
+    fileEndPiece,
+    pEnd + Math.ceil(LOOKAHEAD_BYTES / pieceLength)
+  );
+
+  // If the browser or ffprobe is only probing the last ~2 MB (MP4 moov / MKV Cues),
+  // prioritize the tail immediately WITHOUT dropping the active playhead window.
+  if (fileSize > 8 * 1024 * 1024 && clampedStart >= fileSize - 2 * 1024 * 1024) {
+    torrent.select(pStart, fileEndPiece, 3);
+    torrent.critical(pStart, fileEndPiece);
+    return;
+  }
+
+  // Clear any stale high-priority window from an earlier seek so WebTorrent
+  // immediately focuses all peer pipelines on the current playhead.
+  const prevRange = activePriorityRangeByHash.get(torrent.infoHash);
+  if (prevRange && (prevRange.start < pStart || prevRange.start > lookaheadEnd)) {
+    torrent.deselect(prevRange.start, prevRange.end);
+    torrent.select(fileStartPiece, fileEndPiece, 0);
+  }
+
+  activePriorityRangeByHash.set(torrent.infoHash, { start: pStart, end: lookaheadEnd });
+  resetCriticalOutsideRange(torrent, pStart, pEnd);
+  torrent.select(pStart, lookaheadEnd, 2);
+  torrent.critical(pStart, pEnd);
+}
+
+/**
+ * Wait until the opening piece (and tail piece for MP4 moov atoms) of the video file
+ * is verified in the store, bounded by timeoutMs so slow swarms never hang indefinitely.
+ */
+function waitForOpeningPieces(
+  torrent: Torrent,
+  file: TorrentFile,
+  timeoutMs = 8_000
+): Promise<boolean> {
+  const pieceLength = torrent.pieceLength;
+  if (!pieceLength || !torrent.bitfield) return Promise.resolve(false);
+
+  const startPiece = Math.floor(file.offset / pieceLength);
+  const endPiece = Math.floor((file.offset + Math.max(1, file.length) - 1) / pieceLength);
+  const needsTail = MP4_LIKE_EXTENSIONS.test(file.name) && endPiece > startPiece;
+
+  const isReady = (): boolean => {
+    if (!torrent.bitfield?.get(startPiece)) return false;
+    if (needsTail && !torrent.bitfield.get(endPiece)) return false;
+    return true;
+  };
+
+  if (isReady()) return Promise.resolve(true);
+
+  return new Promise((resolve) => {
+    let settled = false;
+    let headVerifiedTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const finish = (ready: boolean) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (headVerifiedTimer) clearTimeout(headVerifiedTimer);
+      torrent.off('verified', onVerified);
+      torrent.off('close', onClose);
+      resolve(ready);
+    };
+
+    const onVerified = () => {
+      if (isReady()) {
+        finish(true);
+        return;
+      }
+      // For faststart MP4s, once piece 0 is verified don't wait more than 1.5s extra for the tail piece
+      if (needsTail && torrent.bitfield?.get(startPiece) && !headVerifiedTimer) {
+        headVerifiedTimer = setTimeout(() => finish(true), 1_500);
+      }
+    };
+
+    const onClose = () => finish(false);
+    const timer = setTimeout(() => finish(Boolean(torrent.bitfield?.get(startPiece))), timeoutMs);
+
+    torrent.on('verified', onVerified);
+    torrent.once('close', onClose);
+  });
+}
+
+function pickPreferredAudioStreamIndex(audioStreams: FfprobeStream[]): number {
+  if (audioStreams.length <= 1) return 0;
+
+  const scoreStream = (stream: FfprobeStream, idx: number): number => {
+    const lang = (stream.tags?.language ?? stream.tags?.LANGUAGE ?? '').trim().toLowerCase();
+    const title = (stream.tags?.title ?? stream.tags?.TITLE ?? '').trim().toLowerCase();
+    const isCommentary =
+      stream.disposition?.comment === 1 ||
+      stream.disposition?.visual_impaired === 1 ||
+      /\b(commentary|descriptive|director|isolated)\b/i.test(title);
+
+    let score = 0;
+    if (/^en(g|glish)?$/i.test(lang) || /\benglish\b/i.test(title)) {
+      score += 100;
+    } else if (!lang || lang === 'und') {
+      score += 35;
+    }
+
+    if (stream.disposition?.default === 1) score += 15;
+    if (BROWSER_SAFE_AUDIO_CODECS.has((stream.codec_name ?? '').toLowerCase())) score += 10;
+    if (isCommentary) score -= 80;
+    score -= idx; // Tie-break to earlier track
+    return score;
+  };
+
+  let bestIdx = 0;
+  let bestScore = -Infinity;
+  audioStreams.forEach((s, idx) => {
+    const sc = scoreStream(s, idx);
+    if (sc > bestScore) {
+      bestScore = sc;
+      bestIdx = idx;
+    }
+  });
+  return bestIdx;
+}
+
+function parseTimestampDuration(raw?: string): number | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  const numeric = Number.parseFloat(trimmed);
+  if (/^\d+(?:\.\d+)?$/.test(trimmed) && Number.isFinite(numeric) && numeric > 0) {
+    return numeric;
+  }
+  const hms = /^(\d{1,3}):(\d{2}):(\d{2}(?:\.\d+)?)$/.exec(trimmed);
+  if (hms) {
+    const secs =
+      Number.parseInt(hms[1], 10) * 3600 +
+      Number.parseInt(hms[2], 10) * 60 +
+      Number.parseFloat(hms[3]);
+    if (Number.isFinite(secs) && secs > 0) return secs;
+  }
+  return null;
+}
+
+function extractDurationSeconds(parsed: FfprobeOutput, videoStream?: FfprobeStream): number | null {
+  return (
+    parseTimestampDuration(parsed.format?.duration) ??
+    parseTimestampDuration(videoStream?.duration) ??
+    parseTimestampDuration(videoStream?.tags?.DURATION ?? videoStream?.tags?.duration)
+  );
+}
+
+/**
+ * Patch the initial ftyp+moov boxes of a fragmented MP4 stream with the real duration
+ * read from ffprobe metadata (mvhd, tkhd, mdhd, and 64-bit mvex/mehd) so browsers display
+ * the true total episode/movie length instead of only the fragments received so far.
+ */
+function patchFmp4MoovDuration(buf: Buffer, durationSec: number): Buffer {
+  if (!Number.isFinite(durationSec) || durationSec <= 0) return buf;
+  let off = 0;
+  while (off + 8 <= buf.length) {
+    const boxSize = buf.readUInt32BE(off);
+    if (boxSize < 8 || off + boxSize > buf.length) return buf;
+    const boxType = buf.toString('ascii', off + 4, off + 8);
+    if (boxType === 'moov') {
+      const moovStart = off;
+      const moovEnd = off + boxSize;
+      const out = Buffer.from(buf);
+      let mvhdTimescale = 0;
+      let mvexStart = -1;
+      let mvexSize = 0;
+
+      const walk = (start: number, end: number): void => {
+        let p = start;
+        while (p + 8 <= end) {
+          const s = out.readUInt32BE(p);
+          if (s < 8 || p + s > end) break;
+          const t = out.toString('ascii', p + 4, p + 8);
+          if (t === 'mvhd') {
+            const ver = out[p + 8];
+            mvhdTimescale = ver === 1 ? out.readUInt32BE(p + 28) : out.readUInt32BE(p + 20);
+            const ticks = BigInt(Math.round(durationSec * mvhdTimescale));
+            if (ver === 1) out.writeBigUInt64BE(ticks, p + 32);
+            else if (ticks <= 0xffffffffn) out.writeUInt32BE(Number(ticks), p + 24);
+          } else if (t === 'tkhd' && mvhdTimescale > 0) {
+            const ver = out[p + 8];
+            const ticks = BigInt(Math.round(durationSec * mvhdTimescale));
+            if (ver === 1) out.writeBigUInt64BE(ticks, p + 36);
+            else if (ticks <= 0xffffffffn) out.writeUInt32BE(Number(ticks), p + 28);
+          } else if (t === 'mdhd') {
+            const ver = out[p + 8];
+            const ts = ver === 1 ? out.readUInt32BE(p + 28) : out.readUInt32BE(p + 20);
+            if (ts > 0) {
+              const ticks = BigInt(Math.round(durationSec * ts));
+              if (ver === 1) out.writeBigUInt64BE(ticks, p + 32);
+              else if (ticks <= 0xffffffffn) out.writeUInt32BE(Number(ticks), p + 24);
+            }
+          } else if (t === 'mvex') {
+            mvexStart = p;
+            mvexSize = s;
+          } else if (t === 'trak' || t === 'mdia') {
+            walk(p + 8, p + s);
+          }
+          p += s;
+        }
+      };
+
+      walk(moovStart + 8, moovEnd);
+      if (!mvhdTimescale || mvexStart < 0) return out;
+
+      const totalTicks = BigInt(Math.round(durationSec * mvhdTimescale));
+      const mehd = Buffer.alloc(20);
+      mehd.writeUInt32BE(20, 0);
+      mehd.write('mehd', 4, 'ascii');
+      mehd[8] = 1; // version 1 (64-bit fragment_duration)
+      mehd.writeBigUInt64BE(totalTicks, 12);
+
+      const insertAt = mvexStart + 8;
+      out.writeUInt32BE(boxSize + 20, moovStart);
+      out.writeUInt32BE(mvexSize + 20, mvexStart);
+      return Buffer.concat([out.subarray(0, insertAt), mehd, out.subarray(insertAt)]);
+    }
+    off += boxSize;
+  }
+  return buf;
+}
+
+function createFmp4DurationPatcher(durationSeconds: number): Transform {
+  let headerPatched = false;
+  let buffered: Buffer = Buffer.alloc(0);
+
+  return new Transform({
+    transform(chunk: Buffer, _encoding, callback) {
+      if (headerPatched) {
+        callback(null, chunk);
+        return;
+      }
+
+      buffered = buffered.length > 0 ? Buffer.concat([buffered, chunk]) : chunk;
+
+      // Check whether we have received the complete ftyp + moov boxes (typically ~1.2 KB)
+      let off = 0;
+      let hasCompleteMoov = false;
+      while (off + 8 <= buffered.length) {
+        const boxSize = buffered.readUInt32BE(off);
+        if (boxSize < 8) {
+          headerPatched = true;
+          callback(null, buffered);
+          buffered = Buffer.alloc(0);
+          return;
+        }
+        if (off + boxSize > buffered.length) {
+          // Wait for more bytes unless header exceeds a safe cap
+          if (buffered.length > 256 * 1024) {
+            headerPatched = true;
+            callback(null, buffered);
+            buffered = Buffer.alloc(0);
+          } else {
+            callback();
+          }
+          return;
+        }
+        const boxType = buffered.toString('ascii', off + 4, off + 8);
+        if (boxType === 'moov') {
+          hasCompleteMoov = true;
+          break;
+        }
+        off += boxSize;
+      }
+
+      if (hasCompleteMoov) {
+        headerPatched = true;
+        const patched = patchFmp4MoovDuration(buffered, durationSeconds);
+        buffered = Buffer.alloc(0);
+        callback(null, patched);
+        return;
+      }
+
+      if (buffered.length > 256 * 1024) {
+        headerPatched = true;
+        const out = buffered;
+        buffered = Buffer.alloc(0);
+        callback(null, out);
+        return;
+      }
+
+      callback();
+    },
+    flush(callback) {
+      if (!headerPatched && buffered.length > 0) {
+        const out = patchFmp4MoovDuration(buffered, durationSeconds);
+        buffered = Buffer.alloc(0);
+        callback(null, out);
+        return;
+      }
+      callback();
+    },
+  });
+}
+
+async function probeTorrentMedia(torrent: Torrent, file: TorrentFile): Promise<MediaProbeResult> {
+  const infoHash = torrent.infoHash;
+  const cacheKey = `${infoHash}:${file.path || file.name}`;
+  const cached = mediaProbeCache.get(cacheKey);
+  if (cached) return cached;
+
+  const existing = mediaProbeInFlight.get(cacheKey);
+  if (existing) return existing;
+
+  const combinedName = `${torrent.name ?? ''} ${file.path ?? ''} ${file.name}`;
+  const isHevcByName = /\b(x265|h[\s._-]?265|hevc)\b/i.test(combinedName);
+  const fallbackResult: MediaProbeResult = {
+    audioCodec: null,
+    videoCodec: isHevcByName ? 'hevc' : null,
+    audioStreamIndex: 0,
+    durationSeconds: null,
+    needsAudioTranscode: UNSUPPORTED_AUDIO_FILENAME_RE.test(combinedName),
+    needsVideoTranscode: /\.avi$/i.test(file.name),
+  };
+
+  const probePromise = (async (): Promise<MediaProbeResult> => {
+    const hasFfprobe = await ffprobeAvailablePromise;
+    if (!hasFfprobe) {
+      mediaProbeCache.set(cacheKey, fallbackResult);
+      return fallbackResult;
+    }
+
+    const rawUrl = `http://127.0.0.1:${PORT}/api/video/${infoHash}?raw=1`;
+
+    return new Promise<MediaProbeResult>((resolve) => {
+      execFile(
+        'ffprobe',
+        [
+          '-v',
+          'quiet',
+          '-print_format',
+          'json',
+          '-show_format',
+          '-show_streams',
+          '-probesize',
+          '5000000',
+          '-analyzeduration',
+          '5000000',
+          rawUrl,
+        ],
+        { timeout: 10_000, maxBuffer: 2 * 1024 * 1024 },
+        (err, stdout) => {
+          if (err || !stdout) {
+            // Do NOT cache failed/timed-out probes (e.g. when piece 0 is still arriving),
+            // so the subsequent /api/video request will re-probe once opening bytes arrive.
+            resolve(fallbackResult);
+            return;
+          }
+
+          try {
+            const parsed = JSON.parse(stdout) as FfprobeOutput;
+            const streams = Array.isArray(parsed.streams) ? parsed.streams : [];
+            if (streams.length === 0) {
+              resolve(fallbackResult);
+              return;
+            }
+
+            const videoStream = streams.find((s) => s.codec_type === 'video');
+            const audioStreams = streams.filter((s) => s.codec_type === 'audio');
+            const firstAudioCodec = audioStreams[0]?.codec_name?.toLowerCase() ?? null;
+            const audioStreamIndex = pickPreferredAudioStreamIndex(audioStreams);
+            const chosenAudio = audioStreams[audioStreamIndex];
+
+            const videoCodec = videoStream?.codec_name?.toLowerCase() ?? fallbackResult.videoCodec;
+            const audioCodec = chosenAudio?.codec_name?.toLowerCase() ?? firstAudioCodec;
+            const durationSeconds = extractDurationSeconds(parsed, videoStream);
+            const needsVideoTranscode = Boolean(
+              videoCodec && !BROWSER_SAFE_VIDEO_CODECS.has(videoCodec)
+            );
+            // Only transcode via FFmpeg when the container's default playable audio track
+            // is unsupported by browsers (AC3/EAC3/DTS/TrueHD/FLAC/PCM/etc.) or video itself
+            // requires transcoding (e.g. XviD AVI). Browser-native audio (AAC/Opus/MP3/Vorbis)
+            // streams directly with full Content-Length, 206 Range seeking, and real duration.
+            const defaultTrackIsBrowserSafe = Boolean(
+              firstAudioCodec && BROWSER_SAFE_AUDIO_CODECS.has(firstAudioCodec)
+            );
+            const needsAudioTranscode = Boolean(
+              needsVideoTranscode ||
+                (!defaultTrackIsBrowserSafe && audioStreams.length > 0)
+            );
+
+            const result: MediaProbeResult = {
+              audioCodec: needsAudioTranscode ? audioCodec : firstAudioCodec,
+              videoCodec,
+              audioStreamIndex,
+              durationSeconds,
+              needsAudioTranscode,
+              needsVideoTranscode,
+            };
+            mediaProbeCache.set(cacheKey, result);
+            resolve(result);
+          } catch {
+            resolve(fallbackResult);
+          }
+        }
+      );
+    });
+  })().finally(() => {
+    mediaProbeInFlight.delete(cacheKey);
+  });
+
+  mediaProbeInFlight.set(cacheKey, probePromise);
+  return probePromise;
+}
+
 const DEFAULT_TRACKERS: string[] = [
-  'http://nyaa.tracker.wf:7777/announce',
   'udp://tracker.opentrackr.org:1337/announce',
   'udp://open.stealth.si:80/announce',
   'udp://tracker.torrent.eu.org:451/announce',
   'udp://exodus.desync.com:6969/announce',
   'udp://open.demonii.com:1337/announce',
   'udp://explodie.org:6969/announce',
+  'udp://tracker.openbittorrent.com:6969/announce',
+  'udp://open.tracker.cl:1337/announce',
+  'udp://opentracker.io:6969/announce',
+  'udp://tracker.bittor.pw:1337/announce',
+  'udp://tracker-udp.gbitt.info:80/announce',
   'udp://tracker.tiny-vps.com:6969/announce',
   'udp://p4p.arenabg.com:1337/announce',
   'udp://tracker.dler.org:6969/announce',
+  'http://nyaa.tracker.wf:7777/announce',
   'http://tracker.opentrackr.org:1337/announce',
   'http://tracker.openbittorrent.com:80/announce',
+  'http://tracker.gbitt.info:80/announce',
   'wss://tracker.openwebtorrent.com',
   'wss://tracker.webtorrent.dev',
   'wss://tracker.btorrent.xyz',
@@ -260,47 +802,134 @@ client.on('error', (err: Error) => {
 app.use(cors());
 app.use(express.json());
 
+interface SeasonEpisodeTag {
+  season: number | null;
+  episode: number;
+}
+
 /**
- * Extract an episode number from a video filename inside a batch torrent.
+ * Extract season + episode numbers from a path/filename inside a batch or multi-season torrent.
  */
-function extractEpisodeFromFilename(filename: string): number | null {
-  const base = path.basename(filename);
-  const patterns = [
-    /S\d{1,2}E(\d{1,4})/i,
-    /\b(?:EP|Episode)\.?\s*(\d{1,4})\b/i,
+function extractSeasonEpisodeTag(filePath: string): SeasonEpisodeTag | null {
+  const normalized = filePath.replace(/\\/g, '/');
+  const base = path.basename(normalized);
+
+  // S01E01 / S1.E01 / S01_E01
+  const seMatch = /\bS(\d{1,2})[\s._-]*E(\d{1,4})\b/i.exec(normalized);
+  if (seMatch) {
+    const s = Number.parseInt(seMatch[1], 10);
+    const e = Number.parseInt(seMatch[2], 10);
+    if (s > 0 && e > 0 && e < 3000) return { season: s, episode: e };
+  }
+
+  // 1x01 / 01x01
+  const xMatch = /\b(\d{1,2})x(\d{2,4})\b/i.exec(normalized);
+  if (xMatch) {
+    const s = Number.parseInt(xMatch[1], 10);
+    const e = Number.parseInt(xMatch[2], 10);
+    if (s > 0 && e > 0 && e < 3000) return { season: s, episode: e };
+  }
+
+  // Folder hints like "Season 1/Episode 01.mkv" or "S01/01 - Pilot.mkv"
+  const folderSeasonMatch =
+    /\b(?:Season|Sezon|Temporada|Stagione|Saison)[\s._-]*0?(\d{1,2})\b/i.exec(normalized) ||
+    /(?:^|\/)S0?(\d{1,2})\//i.exec(normalized);
+  const inferredSeason = folderSeasonMatch ? Number.parseInt(folderSeasonMatch[1], 10) : null;
+
+  const epPatterns = [
+    /\b(?:EP|Episode|Capitulo|Cap)\.?\s*0?(\d{1,4})\b/i,
     /\s-\s(\d{1,4})(?:\s*v\d)?(?:\s*[\[\(.]|\s|$)/,
     /\bE(\d{2,4})\b/,
+    /^0?(\d{1,3})(?:[\s._-]+)(?!\d*p\b)/i,
   ];
-  for (const regex of patterns) {
+
+  for (const regex of epPatterns) {
     const match = regex.exec(base);
     if (match) {
       const num = Number.parseInt(match[1], 10);
-      if (Number.isFinite(num) && num > 0 && num < 3000) return num;
+      if (Number.isFinite(num) && num > 0 && num < 3000) {
+        return { season: inferredSeason, episode: num };
+      }
     }
   }
+
   return null;
+}
+
+interface EpisodeLookupOpts {
+  seasonNumber?: number;
+  episodeNumber?: number;
+  fileIndex?: number;
 }
 
 /**
  * Pick the target video file in a torrent:
- * - If episodeNumber is provided and the torrent has multiple video files (batch),
- *   pick the matching episode file.
- * - Otherwise fall back to the largest video file.
+ * - Honors Torrentio's exact fileIndex when valid and consistent with season/episode
+ * - Matches both season + episode in multi-season / batch packs (ignoring tiny "sample" clips)
+ * - Falls back to largest playable video file for movies / single-file torrents
  */
-function getVideoFile(torrent: Torrent, episodeNumber?: number): TorrentFile | null {
+function getVideoFile(torrent: Torrent, opts?: EpisodeLookupOpts): TorrentFile | null {
   if (!torrent?.files?.length) return null;
 
-  const videoFiles = torrent.files.filter((file) => VIDEO_EXTENSIONS.test(file.name));
-  const candidates = videoFiles.length > 0 ? videoFiles : torrent.files;
+  const { seasonNumber, episodeNumber, fileIndex } = opts ?? {};
+  const videoFiles = torrent.files.filter(
+    (file) => VIDEO_EXTENSIONS.test(file.name) && !/\bsample\b/i.test(file.name)
+  );
+  const allVideoFiles =
+    videoFiles.length > 0
+      ? videoFiles
+      : torrent.files.filter((file) => VIDEO_EXTENSIONS.test(file.name));
+  const candidates = allVideoFiles.length > 0 ? allVideoFiles : torrent.files;
 
+  const matchesRequestedEpisode = (file: TorrentFile, strictSeason: boolean): boolean => {
+    if (typeof episodeNumber !== 'number' || episodeNumber <= 0) return true;
+    const tag = extractSeasonEpisodeTag(file.path || file.name);
+    if (!tag || tag.episode !== episodeNumber) return false;
+    if (typeof seasonNumber === 'number' && seasonNumber > 0) {
+      if (strictSeason) return tag.season === seasonNumber;
+      return tag.season === null || tag.season === seasonNumber;
+    }
+    return true;
+  };
+
+  // 1) Exact season + episode match across video files (safest for multi-season packs)
   if (typeof episodeNumber === 'number' && episodeNumber > 0 && candidates.length > 1) {
-    const exactMatch = candidates.find(
-      (file) => extractEpisodeFromFilename(file.name) === episodeNumber
-    );
-    if (exactMatch) return exactMatch;
+    if (typeof seasonNumber === 'number' && seasonNumber > 0) {
+      const strictMatch = candidates.find((f) => matchesRequestedEpisode(f, true));
+      if (strictMatch) return strictMatch;
+    }
+  }
 
-    // Fallback: sort video files alphabetically and pick by 1-based index if within range
-    const sorted = [...candidates].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  // 2) Explicit fileIndex from Torrentio (validated so a mis-indexed pack never plays the wrong episode)
+  if (typeof fileIndex === 'number' && Number.isInteger(fileIndex) && fileIndex >= 0) {
+    const indexed = torrent.files[fileIndex];
+    if (indexed && VIDEO_EXTENSIONS.test(indexed.name)) {
+      const tag = extractSeasonEpisodeTag(indexed.path || indexed.name);
+      const conflictsSeason =
+        tag?.season !== null &&
+        tag?.season !== undefined &&
+        typeof seasonNumber === 'number' &&
+        seasonNumber > 0 &&
+        tag.season !== seasonNumber;
+      const conflictsEpisode =
+        tag !== null &&
+        typeof episodeNumber === 'number' &&
+        episodeNumber > 0 &&
+        tag.episode !== episodeNumber;
+      if (!conflictsSeason && !conflictsEpisode) {
+        return indexed;
+      }
+    }
+  }
+
+  // 3) Episode match allowing season-implicit filenames (e.g. single-season pack "Episode 01.mkv")
+  if (typeof episodeNumber === 'number' && episodeNumber > 0 && candidates.length > 1) {
+    const looseMatch = candidates.find((f) => matchesRequestedEpisode(f, false));
+    if (looseMatch) return looseMatch;
+
+    const sorted = [...candidates].sort((a, b) =>
+      a.path.localeCompare(b.path, undefined, { numeric: true })
+    );
     if (episodeNumber <= sorted.length) {
       return sorted[episodeNumber - 1];
     }
@@ -315,12 +944,12 @@ function getVideoFile(torrent: Torrent, episodeNumber?: number): TorrentFile | n
  * Download a .torrent file directly into a Buffer so WebTorrent gets full metadata instantly.
  * Verifies the payload starts with a bencoded dictionary ('d') so HTML error pages fall back cleanly to magnetLink.
  */
-async function fetchTorrentBuffer(torrentUrl: string): Promise<Buffer | null> {
+async function fetchTorrentBuffer(torrentUrl: string, timeoutMs = 6000): Promise<Buffer | null> {
   if (!/^https?:\/\//i.test(torrentUrl)) return null;
   try {
     const res = await fetch(torrentUrl, {
       headers: { 'User-Agent': 'ArvlFlix/1.0' },
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     if (!res.ok) return null;
     const arrayBuf = await res.arrayBuffer();
@@ -335,14 +964,41 @@ async function fetchTorrentBuffer(torrentUrl: string): Promise<Buffer | null> {
 }
 
 /**
- * Configure strict sequential streaming:
- * 1) Deselect ALL files so WebTorrent never wastes bandwidth on random middle pieces.
- * 2) During initial startup, mark ONLY the tight opening (~1.5 MB) and closing (~768 KB, MP4 moov atom)
- *    as critical so the browser gets the very first playable frames as fast as possible.
- *    Once playback requests bytes, the streaming route expands the rolling 12 MB lookahead.
+ * Extract 40-char hex infoHash + tracker URLs from a magnet URI so we can fetch
+ * cached .torrent metadata in <1s without losing any magnet trackers.
+ */
+function parseMagnetInfo(magnetLink?: string): { infoHash: string | null; trackers: string[] } {
+  if (!magnetLink || !magnetLink.startsWith('magnet:')) {
+    return { infoHash: null, trackers: [] };
+  }
+  const hashMatch = /xt=urn:btih:([a-f0-9]{40})\b/i.exec(magnetLink);
+  const trackers: string[] = [];
+  try {
+    const queryIndex = magnetLink.indexOf('?');
+    if (queryIndex >= 0) {
+      const params = new URLSearchParams(magnetLink.slice(queryIndex + 1));
+      for (const tr of params.getAll('tr')) {
+        if (/^(udp|https?|wss?):\/\//i.test(tr)) trackers.push(tr);
+      }
+    }
+  } catch {
+    // ignore malformed magnet params
+  }
+  return {
+    infoHash: hashMatch ? hashMatch[1].toLowerCase() : null,
+    trackers,
+  };
+}
+
+/**
+ * Configure high-throughput sequential streaming:
+ * 1) Deselect all OTHER files in batch/season-pack torrents so zero bytes are wasted on unplayed episodes.
+ * 2) Select the entire target videoFile at base priority 0 (WebTorrent's sequential strategy pipelines
+ *    the whole episode continuously across all peers instead of stalling at a 12 MB wall).
+ * 3) Elevate the opening ~3 MB + container tail (~512 KB for MP4 moov / MKV Cues) as critical so
+ *    ffprobe, duration, seeking, and first frames start as fast as possible.
  */
 function prioritizeVideoForStreaming(torrent: Torrent, videoFile: TorrentFile): void {
-  // Deselect every file first (including videoFile) to prevent random rarest-first downloading
   for (const file of torrent.files) {
     file.deselect();
   }
@@ -354,22 +1010,32 @@ function prioritizeVideoForStreaming(torrent: Torrent, videoFile: TorrentFile): 
   }
 
   const startPiece = Math.floor(videoFile.offset / pieceLength);
-  const endPiece = Math.floor((videoFile.offset + videoFile.length - 1) / pieceLength);
+  const endPiece = Math.floor((videoFile.offset + Math.max(1, videoFile.length) - 1) / pieceLength);
 
-  // Tight opening ~1.5 MB (header + opening seconds) + tail ~768 KB (MP4 moov atom)
+  // Base sequential selection across the whole episode/movie so download speed stays maxed out
+  torrent.select(startPiece, endPiece, 0);
+
+  // High-priority opening window (~24 MB) + immediate critical startup (~3 MB)
+  const lookaheadEnd = Math.min(
+    endPiece,
+    startPiece + Math.max(2, Math.ceil((24 * 1024 * 1024) / pieceLength))
+  );
   const criticalHeadEnd = Math.min(
     endPiece,
-    startPiece + Math.max(1, Math.ceil((1.5 * 1024 * 1024) / pieceLength))
+    startPiece + Math.max(1, Math.ceil((3 * 1024 * 1024) / pieceLength))
   );
+  const tailBytes = MP4_LIKE_EXTENSIONS.test(videoFile.name) ? 768 * 1024 : 256 * 1024;
   const tailStart = Math.max(
     startPiece,
-    endPiece - Math.max(1, Math.ceil((768 * 1024) / pieceLength))
+    endPiece - Math.max(0, Math.ceil(tailBytes / pieceLength) - 1)
   );
 
-  torrent.select(startPiece, criticalHeadEnd, 2);
+  resetCriticalOutsideRange(torrent, startPiece, criticalHeadEnd);
+  activePriorityRangeByHash.set(torrent.infoHash, { start: startPiece, end: lookaheadEnd });
+  torrent.select(startPiece, lookaheadEnd, 2);
   torrent.critical(startPiece, criticalHeadEnd);
   if (tailStart > criticalHeadEnd) {
-    torrent.select(tailStart, endPiece, 2);
+    torrent.select(tailStart, endPiece, 3);
     torrent.critical(tailStart, endPiece);
   }
 }
@@ -414,7 +1080,7 @@ app.get('/api/health', (_req: Request, res: Response) => {
   res.json({ status: 'ok', activeTorrents: client.torrents.length });
 });
 
-// Live download stats for a torrent
+// Live download stats for a torrent (reports active file progress for multi-episode packs)
 app.get('/api/status/:infoHash', async (req: Request<{ infoHash: string }>, res: Response) => {
   const torrent = await client.get(req.params.infoHash);
   if (!torrent) {
@@ -422,23 +1088,43 @@ app.get('/api/status/:infoHash', async (req: Request<{ infoHash: string }>, res:
   }
 
   touchTorrentActivity(torrent.infoHash);
+  const selectedFile = selectedFileByHash.get(torrent.infoHash);
+  const fileProgress =
+    selectedFile && typeof selectedFile.progress === 'number' && Number.isFinite(selectedFile.progress)
+      ? selectedFile.progress
+      : torrent.progress;
+  const fileDownloaded =
+    selectedFile && typeof selectedFile.downloaded === 'number'
+      ? selectedFile.downloaded
+      : torrent.downloaded;
+  const fileLength = selectedFile ? selectedFile.length : torrent.length;
 
   return res.json({
     infoHash: torrent.infoHash,
-    progress: torrent.progress,
+    progress: Math.min(1, Math.max(0, fileProgress)),
     downloadSpeed: torrent.downloadSpeed,
     uploadSpeed: torrent.uploadSpeed,
     numPeers: torrent.numPeers,
-    downloaded: torrent.downloaded,
-    length: torrent.length,
-    done: torrent.done,
+    downloaded: fileDownloaded,
+    length: fileLength,
+    done: Boolean(selectedFile?.done ?? torrent.done),
   });
 });
 
 interface StreamRequestBody {
   magnetLink?: unknown;
   torrentUrl?: unknown;
+  seasonNumber?: unknown;
   episodeNumber?: unknown;
+  fileIndex?: unknown;
+}
+
+function parsePositiveInt(val: unknown): number | undefined {
+  return typeof val === 'number' && Number.isInteger(val) && val > 0 ? val : undefined;
+}
+
+function parseNonNegativeInt(val: unknown): number | undefined {
+  return typeof val === 'number' && Number.isInteger(val) && val >= 0 ? val : undefined;
 }
 
 /**
@@ -447,13 +1133,16 @@ interface StreamRequestBody {
 async function prepareTorrentStream(
   magnetLink?: string,
   torrentUrl?: string,
-  episodeNumber?: number
+  lookupOpts?: EpisodeLookupOpts
 ): Promise<{ torrent: Torrent; file: TorrentFile }> {
   let addedHere = false;
   let torrent: Torrent | null = null;
 
   try {
-    if (magnetLink) {
+    const { infoHash: magnetHash, trackers: magnetTrackers } = parseMagnetInfo(magnetLink);
+    if (magnetHash) {
+      torrent = await client.get(magnetHash);
+    } else if (magnetLink) {
       torrent = await client.get(magnetLink);
     }
 
@@ -468,25 +1157,38 @@ async function prepareTorrentStream(
       addedHere = true;
       fs.mkdirSync(STREAM_CACHE_DIR, { recursive: true });
 
-      // Prefer downloading the .torrent file directly for instant metadata (<1s)
-      const torrentBuffer = torrentUrl ? await fetchTorrentBuffer(torrentUrl) : null;
+      // Prefer downloading the .torrent file directly (or from itorrents cache) for <1s metadata
+      let torrentBuffer = torrentUrl ? await fetchTorrentBuffer(torrentUrl) : null;
+      if (!torrentBuffer && magnetHash) {
+        torrentBuffer = await fetchTorrentBuffer(
+          `https://itorrents.org/torrent/${magnetHash.toUpperCase()}.torrent`,
+          2500
+        );
+      }
+      const mergedTrackers = Array.from(new Set([...magnetTrackers, ...DEFAULT_TRACKERS]));
       const source: string | Buffer = torrentBuffer ?? (magnetLink as string);
       torrent = client.add(source, {
-        announce: DEFAULT_TRACKERS,
+        announce: mergedTrackers,
         path: STREAM_CACHE_DIR,
+        storeCacheSlots: 64,
+        uploads: 4,
+        strategy: 'sequential',
       });
     }
 
-    await waitForTorrentReady(torrent, 22000);
+    await waitForTorrentReady(torrent, 20000);
     touchTorrentActivity(torrent.infoHash);
 
-    const file = getVideoFile(torrent, episodeNumber);
+    const prevSelected = selectedFileByHash.get(torrent.infoHash);
+    const file = getVideoFile(torrent, lookupOpts);
     if (!file) {
       throw new Error('No playable file found in torrent');
     }
 
     selectedFileByHash.set(torrent.infoHash, file);
-    prioritizeVideoForStreaming(torrent, file);
+    if (prevSelected !== file) {
+      prioritizeVideoForStreaming(torrent, file);
+    }
     return { torrent, file };
   } catch (err) {
     if (addedHere && torrent && !torrent.ready) {
@@ -497,13 +1199,14 @@ async function prepareTorrentStream(
 }
 
 // API: Pre-warm a torrent in the background when the user opens a watch page
-// Connects peers & pre-fetches the opening ~1.5 MB + MP4 header so clicking Play is near-instant
+// Connects peers & pre-fetches the opening pieces so clicking Play is near-instant
 app.post('/api/prefetch', async (req: Request<unknown, unknown, StreamRequestBody>, res: Response) => {
-  const { magnetLink, torrentUrl, episodeNumber } = req.body ?? {};
-  const parsedEpisode =
-    typeof episodeNumber === 'number' && Number.isInteger(episodeNumber) && episodeNumber > 0
-      ? episodeNumber
-      : undefined;
+  const { magnetLink, torrentUrl, seasonNumber, episodeNumber, fileIndex } = req.body ?? {};
+  const lookupOpts: EpisodeLookupOpts = {
+    seasonNumber: parsePositiveInt(seasonNumber),
+    episodeNumber: parsePositiveInt(episodeNumber),
+    fileIndex: parseNonNegativeInt(fileIndex),
+  };
 
   if (
     (!magnetLink || typeof magnetLink !== 'string') &&
@@ -516,14 +1219,14 @@ app.post('/api/prefetch', async (req: Request<unknown, unknown, StreamRequestBod
     const { torrent, file } = await prepareTorrentStream(
       typeof magnetLink === 'string' ? magnetLink : undefined,
       typeof torrentUrl === 'string' ? torrentUrl : undefined,
-      parsedEpisode
+      lookupOpts
     );
     console.log(`Pre-warmed: ${file.name} (${torrent.numPeers} peers)`);
     return res.json({
       ok: true,
       infoHash: torrent.infoHash,
       numPeers: torrent.numPeers,
-      progress: torrent.progress,
+      progress: file.progress ?? torrent.progress,
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Prefetch failed';
@@ -533,11 +1236,12 @@ app.post('/api/prefetch', async (req: Request<unknown, unknown, StreamRequestBod
 
 // API: Add a torrent (.torrent URL or magnet link) and get the HTTP stream URL
 app.post('/api/stream', async (req: Request<unknown, unknown, StreamRequestBody>, res: Response) => {
-  const { magnetLink, torrentUrl, episodeNumber } = req.body ?? {};
-  const parsedEpisode =
-    typeof episodeNumber === 'number' && Number.isInteger(episodeNumber) && episodeNumber > 0
-      ? episodeNumber
-      : undefined;
+  const { magnetLink, torrentUrl, seasonNumber, episodeNumber, fileIndex } = req.body ?? {};
+  const lookupOpts: EpisodeLookupOpts = {
+    seasonNumber: parsePositiveInt(seasonNumber),
+    episodeNumber: parsePositiveInt(episodeNumber),
+    fileIndex: parseNonNegativeInt(fileIndex),
+  };
 
   if (
     (!magnetLink || typeof magnetLink !== 'string') &&
@@ -550,10 +1254,21 @@ app.post('/api/stream', async (req: Request<unknown, unknown, StreamRequestBody>
     const { torrent, file } = await prepareTorrentStream(
       typeof magnetLink === 'string' ? magnetLink : undefined,
       typeof torrentUrl === 'string' ? torrentUrl : undefined,
-      parsedEpisode
+      lookupOpts
     );
 
     console.log(`Torrent ready: ${file.name} (${torrent.numPeers} peers)`);
+
+    // Wait briefly for opening bytes so ffprobe reliably detects AC3/EAC3/DTS audio
+    // and <video> begins playing immediately without cold-start stalling.
+    await waitForOpeningPieces(torrent, file, 8_000);
+    const probe = await probeTorrentMedia(torrent, file);
+    const hasFfmpeg = await ffmpegAvailablePromise;
+    const audioTranscoded = Boolean(probe.needsAudioTranscode && hasFfmpeg);
+
+    console.log(
+      `Media probe: ${file.name} [video=${probe.videoCodec ?? 'unknown'}, audio=${probe.audioCodec ?? 'unknown'}#${probe.audioStreamIndex}${audioTranscoded ? ' -> transcoding audio to stereo AAC' : ''}]`
+    );
 
     const streamUrl = `http://localhost:${PORT}/api/video/${torrent.infoHash}`;
 
@@ -562,8 +1277,10 @@ app.post('/api/stream', async (req: Request<unknown, unknown, StreamRequestBody>
       infoHash: torrent.infoHash,
       fileName: file.name,
       fileSize: file.length,
-      mimeType: getVideoContentType(file),
-      subtitles: listTorrentSubtitles(torrent),
+      mimeType: audioTranscoded ? 'video/mp4' : getVideoContentType(file),
+      audioCodec: probe.audioCodec,
+      audioTranscoded,
+      subtitles: listTorrentSubtitles(torrent, file),
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Failed to prepare torrent stream';
@@ -617,7 +1334,7 @@ app.get(
   }
 );
 
-// API: Stream video bytes with capped HTTP Range chunks for fast startup & seeking
+// API: Stream video bytes (continuous HTTP 206 Range stream for browser-safe audio, or FFmpeg AAC transcode)
 app.get('/api/video/:infoHash', async (req: Request<{ infoHash: string }>, res: Response) => {
   const { infoHash } = req.params;
   const torrent = await client.get(infoHash);
@@ -633,21 +1350,171 @@ app.get('/api/video/:infoHash', async (req: Request<{ infoHash: string }>, res: 
     return res.status(404).json({ error: 'No playable file found in torrent' });
   }
 
+  const isRawRequest = req.query.raw === '1';
+
+  if (!isRawRequest) {
+    // Ensure piece 0 has arrived before probing if it wasn't cached during /api/stream
+    await waitForOpeningPieces(torrent, file, 12_000);
+    const [probe, hasFfmpeg] = await Promise.all([
+      probeTorrentMedia(torrent, file),
+      ffmpegAvailablePromise,
+    ]);
+
+    if (probe.needsAudioTranscode && hasFfmpeg) {
+      const useWebmContainer = probe.videoCodec === 'vp8' || probe.videoCodec === 'vp9';
+      const outContentType = useWebmContainer ? 'video/webm' : 'video/mp4';
+
+      if (req.method === 'HEAD') {
+        res.writeHead(200, {
+          'Access-Control-Allow-Origin': '*',
+          'Accept-Ranges': 'none',
+          'Content-Type': outContentType,
+          'Cache-Control': 'no-store',
+        });
+        return res.end();
+      }
+
+      const rawUrl = `http://127.0.0.1:${PORT}/api/video/${torrent.infoHash}?raw=1`;
+      const videoCodecArgs: string[] = probe.needsVideoTranscode
+        ? ['-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '23', '-pix_fmt', 'yuv420p']
+        : [
+            '-c:v',
+            'copy',
+            ...(!useWebmContainer && probe.videoCodec === 'hevc' ? ['-tag:v', 'hvc1'] : []),
+          ];
+      const audioCodecArgs: string[] = useWebmContainer
+        ? ['-c:a', 'libopus', '-ac', '2', '-b:a', '160k']
+        : ['-c:a', 'aac', '-ac', '2', '-b:a', '192k'];
+      const containerArgs: string[] = useWebmContainer
+        ? ['-f', 'webm']
+        : ['-movflags', 'frag_keyframe+empty_moov+default_base_moof', '-f', 'mp4'];
+
+      const ffmpegArgs: string[] = [
+        '-hide_banner',
+        '-loglevel',
+        'error',
+        '-probesize',
+        '5000000',
+        '-analyzeduration',
+        '5000000',
+        '-fflags',
+        '+genpts+discardcorrupt',
+        '-i',
+        rawUrl,
+        '-map',
+        '0:v:0',
+        '-map',
+        `0:a:${probe.audioStreamIndex}`,
+        '-sn',
+        '-dn',
+        ...videoCodecArgs,
+        ...audioCodecArgs,
+        '-avoid_negative_ts',
+        'make_zero',
+        '-max_muxing_queue_size',
+        '1024',
+        ...containerArgs,
+        'pipe:1',
+      ];
+
+      res.writeHead(200, {
+        'Access-Control-Allow-Origin': '*',
+        'Accept-Ranges': 'none',
+        'Content-Type': outContentType,
+        'Cache-Control': 'no-store',
+      });
+
+      const ffmpegProc = spawn('ffmpeg', ffmpegArgs, {
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+
+      const activityPulse = setInterval(() => {
+        touchTorrentActivity(torrent.infoHash);
+      }, 30_000);
+      activityPulse.unref();
+
+      let cleanedUp = false;
+      const cleanupFfmpeg = () => {
+        if (cleanedUp) return;
+        cleanedUp = true;
+        clearInterval(activityPulse);
+        if (!ffmpegProc.killed) {
+          ffmpegProc.kill('SIGKILL');
+        }
+      };
+
+      ffmpegProc.stderr.on('data', (chunk: Buffer) => {
+        const msg = chunk.toString('utf8').trim();
+        if (msg && !req.destroyed && !res.destroyed) {
+          console.error('ffmpeg transcode stderr:', msg);
+        }
+      });
+
+      ffmpegProc.on('error', (err: Error) => {
+        console.error('ffmpeg spawn error:', err.message);
+        cleanupFfmpeg();
+        if (!res.writableEnded) res.end();
+      });
+
+      ffmpegProc.on('close', () => {
+        clearInterval(activityPulse);
+        if (!res.writableEnded) res.end();
+      });
+
+      req.on('close', cleanupFfmpeg);
+      res.on('close', cleanupFfmpeg);
+
+      if (!useWebmContainer && probe.durationSeconds && probe.durationSeconds > 0) {
+        const patcher = createFmp4DurationPatcher(probe.durationSeconds);
+        ffmpegProc.stdout.pipe(patcher).pipe(res);
+      } else {
+        ffmpegProc.stdout.pipe(res);
+      }
+      return;
+    }
+  }
+
   const fileSize = file.length;
   const contentType = getVideoContentType(file);
+
+  if (req.method === 'HEAD') {
+    res.writeHead(200, {
+      'Access-Control-Allow-Origin': '*',
+      'Accept-Ranges': 'bytes',
+      'Content-Length': fileSize,
+      'Content-Type': contentType,
+    });
+    return res.end();
+  }
+
   const range = req.headers.range;
 
   if (range) {
     const match = /^bytes=(\d*)-(\d*)$/.exec(range);
-    if (!match) {
+    if (!match || (!match[1] && !match[2])) {
       res.setHeader('Content-Range', `bytes */${fileSize}`);
       return res.status(416).end();
     }
 
-    const start = match[1] ? Number.parseInt(match[1], 10) : 0;
-    const requestedEnd = match[2]
-      ? Math.min(Number.parseInt(match[2], 10), fileSize - 1)
-      : Math.min(start + MAX_CHUNK_SIZE - 1, fileSize - 1);
+    let start: number;
+    let requestedEnd: number;
+    if (!match[1] && match[2]) {
+      // RFC 9110 suffix-byte-range (e.g. bytes=-65536 for tail moov/Cues metadata)
+      const suffixLength = Number.parseInt(match[2], 10);
+      if (Number.isNaN(suffixLength) || suffixLength <= 0) {
+        res.setHeader('Content-Range', `bytes */${fileSize}`);
+        return res.status(416).end();
+      }
+      start = Math.max(0, fileSize - suffixLength);
+      requestedEnd = fileSize - 1;
+    } else {
+      start = Number.parseInt(match[1], 10);
+      // Serve open-ended Range requests continuously to EOF so <video> streams smoothly
+      // with full Content-Length and instant seeking.
+      requestedEnd = match[2]
+        ? Math.min(Number.parseInt(match[2], 10), fileSize - 1)
+        : fileSize - 1;
+    }
 
     if (
       Number.isNaN(start) ||
@@ -659,18 +1526,12 @@ app.get('/api/video/:infoHash', async (req: Request<{ infoHash: string }>, res: 
       return res.status(416).end();
     }
 
-    // Prioritize the exact pieces needed for this seek/buffer window + sequential lookahead
-    if (torrent.pieceLength) {
-      const fileEndPiece = Math.floor((file.offset + fileSize - 1) / torrent.pieceLength);
-      const pStart = Math.floor((file.offset + start) / torrent.pieceLength);
-      const pEnd = Math.floor((file.offset + requestedEnd) / torrent.pieceLength);
-      const lookaheadEnd = Math.min(
-        fileEndPiece,
-        pEnd + Math.ceil(LOOKAHEAD_BYTES / torrent.pieceLength)
-      );
-      torrent.select(pStart, lookaheadEnd, 1);
-      torrent.critical(pStart, pEnd);
-    }
+    selectSequentialLookahead(
+      torrent,
+      file,
+      start,
+      Math.min(requestedEnd - start + 1, CRITICAL_WINDOW_BYTES)
+    );
 
     const chunkSize = requestedEnd - start + 1;
 
@@ -683,6 +1544,16 @@ app.get('/api/video/:infoHash', async (req: Request<{ infoHash: string }>, res: 
     });
 
     const stream = file.createReadStream({ start, end: requestedEnd });
+    let currentOffset = start;
+    let lastLookaheadOffset = start;
+    stream.on('data', (chunk: Buffer | Uint8Array) => {
+      currentOffset += chunk.length;
+      if (currentOffset - lastLookaheadOffset >= 2 * 1024 * 1024) {
+        lastLookaheadOffset = currentOffset;
+        touchTorrentActivity(torrent.infoHash);
+        selectSequentialLookahead(torrent, file, currentOffset);
+      }
+    });
     stream.on('error', (err: Error) => {
       if (req.destroyed || res.destroyed || err.message === 'Writable stream closed') return;
       console.error('Stream error:', err.message);
@@ -692,6 +1563,8 @@ app.get('/api/video/:infoHash', async (req: Request<{ infoHash: string }>, res: 
     req.on('close', () => stream.destroy());
     stream.pipe(res);
   } else {
+    selectSequentialLookahead(torrent, file, 0);
+
     res.writeHead(200, {
       'Access-Control-Allow-Origin': '*',
       'Accept-Ranges': 'bytes',
@@ -700,6 +1573,16 @@ app.get('/api/video/:infoHash', async (req: Request<{ infoHash: string }>, res: 
     });
 
     const stream = file.createReadStream();
+    let currentOffset = 0;
+    let lastLookaheadOffset = 0;
+    stream.on('data', (chunk: Buffer | Uint8Array) => {
+      currentOffset += chunk.length;
+      if (currentOffset - lastLookaheadOffset >= 2 * 1024 * 1024) {
+        lastLookaheadOffset = currentOffset;
+        touchTorrentActivity(torrent.infoHash);
+        selectSequentialLookahead(torrent, file, currentOffset);
+      }
+    });
     stream.on('error', (err: Error) => {
       if (req.destroyed || res.destroyed || err.message === 'Writable stream closed') return;
       console.error('Stream error:', err.message);

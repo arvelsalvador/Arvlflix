@@ -27,23 +27,28 @@ export default function SearchCommandOverlay({
   isOpen,
   onClose,
 }: SearchCommandOverlayProps) {
+  if (!isOpen) return null;
+  return <SearchCommandDialog onClose={onClose} />;
+}
+
+function SearchCommandDialog({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<SuggestionItem[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [searchState, setSearchState] = useState<{
+    query: string;
+    items: SuggestionItem[];
+  }>({ query: "", items: [] });
   const [activeIndex, setActiveIndex] = useState(0);
+
+  const trimmedQuery = query.trim();
+  const isQueryReady = trimmedQuery.length >= 2;
+  const results =
+    isQueryReady && searchState.query === trimmedQuery ? searchState.items : [];
+  const loading = isQueryReady && searchState.query !== trimmedQuery;
 
   // Auto-focus input and lock body scroll while open
   useEffect(() => {
-    if (!isOpen) {
-      setQuery("");
-      setResults([]);
-      setLoading(false);
-      setActiveIndex(0);
-      return;
-    }
-
     const focusTimer = setTimeout(() => {
       inputRef.current?.focus();
     }, 20);
@@ -55,30 +60,21 @@ export default function SearchCommandOverlay({
       clearTimeout(focusTimer);
       document.body.style.overflow = prevOverflow;
     };
-  }, [isOpen]);
+  }, []);
 
   // Debounced live suggestions from movies + series APIs
   useEffect(() => {
-    if (!isOpen) return;
-
-    const trimmed = query.trim();
-    if (trimmed.length < 2) {
-      setResults([]);
-      setLoading(false);
-      setActiveIndex(0);
-      return;
-    }
+    if (!isQueryReady) return;
 
     const controller = new AbortController();
-    setLoading(true);
 
     const timer = setTimeout(async () => {
       try {
         const [moviesRes, seriesRes] = await Promise.all([
-          fetch(`/api/search?q=${encodeURIComponent(trimmed)}`, {
+          fetch(`/api/search?q=${encodeURIComponent(trimmedQuery)}`, {
             signal: controller.signal,
           }).catch(() => null),
-          fetch(`/api/series?q=${encodeURIComponent(trimmed)}`, {
+          fetch(`/api/series?q=${encodeURIComponent(trimmedQuery)}`, {
             signal: controller.signal,
           }).catch(() => null),
         ]);
@@ -131,11 +127,14 @@ export default function SearchCommandOverlay({
             href: `/series/${s.id}`,
           }));
 
-        setResults([...movieItems, ...seriesItems]);
+        setSearchState({
+          query: trimmedQuery,
+          items: [...movieItems, ...seriesItems],
+        });
         setActiveIndex(0);
-      } finally {
+      } catch {
         if (!controller.signal.aborted) {
-          setLoading(false);
+          setSearchState({ query: trimmedQuery, items: [] });
         }
       }
     }, 250);
@@ -144,9 +143,7 @@ export default function SearchCommandOverlay({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [isOpen, query]);
-
-  if (!isOpen) return null;
+  }, [isQueryReady, trimmedQuery]);
 
   const handleSelect = (item: SuggestionItem) => {
     onClose();
@@ -206,7 +203,10 @@ export default function SearchCommandOverlay({
             type="text"
             data-no-outline="true"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setActiveIndex(0);
+            }}
             onKeyDown={handleKeyDown}
             placeholder="Search movies and series..."
             className="w-full bg-transparent text-sm sm:text-base text-white placeholder:text-slate-400 focus:outline-none"

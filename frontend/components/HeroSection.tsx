@@ -52,10 +52,21 @@ export default function HeroSection({
 }: HeroSectionProps) {
   const router = useRouter();
   const searchBoxRef = useRef<HTMLDivElement | null>(null);
-  const [suggestions, setSuggestions] = useState<Movie[]>([]);
-  const [suggestionsLoading, setSuggestionsLoading] = useState(false);
+  const [suggestionState, setSuggestionState] = useState<{
+    query: string;
+    items: Movie[];
+  }>({ query: "", items: [] });
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
+
+  const trimmedQuery = query.trim();
+  const isQueryReady = trimmedQuery.length >= 2;
+  const suggestions =
+    isQueryReady && suggestionState.query === trimmedQuery
+      ? suggestionState.items
+      : [];
+  const suggestionsLoading =
+    isQueryReady && suggestionState.query !== trimmedQuery;
 
   // Close suggestions dropdown on outside click
   useEffect(() => {
@@ -73,26 +84,19 @@ export default function HeroSection({
 
   // Debounced live movie suggestions as the user types
   useEffect(() => {
-    const trimmed = query.trim();
-    if (trimmed.length < 2) {
-      setSuggestions([]);
-      setSuggestionsLoading(false);
-      setActiveIndex(-1);
-      return;
-    }
+    if (!isQueryReady) return;
 
     const controller = new AbortController();
-    setSuggestionsLoading(true);
 
     const timer = setTimeout(async () => {
       try {
         const res = await fetch(
-          `/api/search?q=${encodeURIComponent(trimmed)}`,
+          `/api/search?q=${encodeURIComponent(trimmedQuery)}&suggest=1`,
           { signal: controller.signal }
         );
         if (controller.signal.aborted) return;
         if (!res.ok) {
-          setSuggestions([]);
+          setSuggestionState({ query: trimmedQuery, items: [] });
           return;
         }
         const data = await res.json();
@@ -102,15 +106,11 @@ export default function HeroSection({
           : Array.isArray(data?.movies)
             ? data.movies
             : [];
-        setSuggestions(list.slice(0, 2));
+        setSuggestionState({ query: trimmedQuery, items: list.slice(0, 6) });
         setActiveIndex(-1);
       } catch {
         if (!controller.signal.aborted) {
-          setSuggestions([]);
-        }
-      } finally {
-        if (!controller.signal.aborted) {
-          setSuggestionsLoading(false);
+          setSuggestionState({ query: trimmedQuery, items: [] });
         }
       }
     }, 250);
@@ -119,7 +119,7 @@ export default function HeroSection({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query]);
+  }, [isQueryReady, trimmedQuery]);
 
   const showDropdown =
     dropdownOpen &&
@@ -196,17 +196,20 @@ export default function HeroSection({
               <input
                 ref={searchInputRef}
                 type="text"
+                role="combobox"
                 data-no-outline="true"
                 value={query}
                 onFocus={() => setDropdownOpen(true)}
                 onChange={(e) => {
                   onQueryChange(e.target.value);
+                  setActiveIndex(-1);
                   setDropdownOpen(true);
                 }}
                 onKeyDown={handleInputKeyDown}
                 placeholder="Search movies, genres, or years..."
                 aria-label="Search for a movie"
                 aria-expanded={showDropdown}
+                aria-controls="home-movie-suggestions"
                 aria-autocomplete="list"
                 className="flex-1 min-w-0 bg-transparent text-[15px] text-white placeholder:text-slate-400 outline-none focus:outline-none pr-2"
               />
@@ -222,6 +225,7 @@ export default function HeroSection({
 
             {showDropdown && (
               <div
+                id="home-movie-suggestions"
                 role="listbox"
                 aria-label="Search suggestions"
                 className="absolute left-0 right-0 top-full mt-1.5 z-50 rounded-xl bg-[#0D1224]/98 backdrop-blur-xl border border-white/[0.12] shadow-[0_16px_45px_rgba(0,0,0,0.8)] overflow-hidden text-left"

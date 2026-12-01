@@ -82,9 +82,39 @@ async function resolveFallbackMovies(
   return existingMovies.length === 0 ? enriched.slice(0, 4) : [];
 }
 
+async function resolveSuggestionMovies(
+  query: string,
+  existingMovies: Movie[]
+): Promise<Movie[]> {
+  const candidates = await searchFallbackMovieMetadata(query, 10).catch(
+    () => []
+  );
+  const existingImdb = new Set(
+    existingMovies.map((movie) => (movie.imdb_code || "").toLowerCase())
+  );
+  const existingTitles = new Set(
+    existingMovies.map((movie) =>
+      normalizeTitleKey(movie.title_english || movie.title || "", movie.year)
+    )
+  );
+
+  return candidates
+    .filter((movie) => {
+      const imdb = (movie.imdb_code || "").toLowerCase();
+      if (imdb && existingImdb.has(imdb)) return false;
+      const titleKey = normalizeTitleKey(
+        movie.title_english || movie.title || "",
+        movie.year
+      );
+      return !titleKey || !existingTitles.has(titleKey);
+    })
+    .slice(0, Math.max(0, 6 - existingMovies.length));
+}
+
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const query = searchParams.get("q")?.trim();
+  const isSuggestion = searchParams.get("suggest") === "1";
   const pageParam = Number(searchParams.get("page"));
   const page =
     Number.isFinite(pageParam) && pageParam >= 1 ? Math.floor(pageParam) : 1;
@@ -111,7 +141,11 @@ export async function GET(request: Request) {
   // Option 1 fallback: when YTS has no results, very few matches, or is unreachable,
   // supplement with Cinemeta movie metadata + Pirate Bay torrents
   let fallbackMovies: Movie[] = [];
-  if (page === 1 && ytsMovies.length < 4) {
+  if (isSuggestion) {
+    if (ytsMovies.length < 6) {
+      fallbackMovies = await resolveSuggestionMovies(query, ytsMovies);
+    }
+  } else if (page === 1 && ytsMovies.length < 4) {
     fallbackMovies = await resolveFallbackMovies(query, ytsMovies);
   }
 
@@ -124,5 +158,5 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "No movies found" }, { status: 404 });
   }
 
-  return NextResponse.json(combined);
+  return NextResponse.json(isSuggestion ? combined.slice(0, 6) : combined);
 }

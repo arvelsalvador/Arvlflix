@@ -7,19 +7,25 @@ declare module 'webtorrent' {
     path: string;
     length: number;
     offset: number;
+    downloaded?: number;
+    progress?: number;
+    done?: boolean;
     type?: string;
-    select(): void;
+    select(priority?: number): void;
     deselect(): void;
     createReadStream(opts?: { start?: number; end?: number }): Readable;
   }
 
   export interface Torrent extends EventEmitter {
+    name?: string;
     infoHash: string;
     ready: boolean;
     done: boolean;
     destroyed?: boolean;
     files: TorrentFile[];
     pieceLength?: number;
+    bitfield?: { get(index: number): boolean };
+    _critical?: boolean[];
     progress: number;
     downloadSpeed: number;
     uploadSpeed: number;

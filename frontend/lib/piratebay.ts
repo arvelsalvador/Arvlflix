@@ -1,7 +1,7 @@
 import type { Torrent } from "@/types/movie";
 
 const DEFAULT_TPB_HOSTS = ["https://apibay.org"];
-const REQUEST_TIMEOUT_MS = 6500;
+const REQUEST_TIMEOUT_MS = 3000;
 
 // Movie categories on The Pirate Bay: 201 = Movies, 207 = HD Movies
 const ALLOWED_MOVIE_CATEGORIES = new Set(["201", "207"]);
@@ -379,20 +379,29 @@ export async function fetchPirateBayMovieTorrents({
     .trim();
   if (!cleanTitle) return [];
 
-  const textQuery = year && year > 1900 ? `${cleanTitle} ${year}` : cleanTitle;
-  const textItems = await queryApibay(textQuery);
-  const textTorrents = filterAndRankItems(textItems, {
-    expectedTitle: cleanTitle,
-    expectedYear: year,
-    requireTitleMatch: true,
-    limit,
-  });
-
-  if (textTorrents.length > 0 || !year) {
-    return textTorrents;
+  if (year && year > 1900) {
+    const textQuery = `${cleanTitle} ${year}`;
+    const [textItems, fallbackItems] = await Promise.all([
+      queryApibay(textQuery),
+      queryApibay(cleanTitle),
+    ]);
+    const textTorrents = filterAndRankItems(textItems, {
+      expectedTitle: cleanTitle,
+      expectedYear: year,
+      requireTitleMatch: true,
+      limit,
+    });
+    if (textTorrents.length > 0) {
+      return textTorrents;
+    }
+    return filterAndRankItems(fallbackItems, {
+      expectedTitle: cleanTitle,
+      expectedYear: year,
+      requireTitleMatch: true,
+      limit,
+    });
   }
 
-  // Last resort: clean title without year
   const fallbackItems = await queryApibay(cleanTitle);
   return filterAndRankItems(fallbackItems, {
     expectedTitle: cleanTitle,

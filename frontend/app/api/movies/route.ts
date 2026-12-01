@@ -32,6 +32,30 @@ export async function GET(request: Request) {
   try {
     if (genre) {
       const skip = (page - 1) * limit;
+      if (category === "latest") {
+        const cinemetaGenre = await fetchCinemetaMoviesByGenre(
+          genre,
+          Math.max(limit, 50),
+          skip
+        );
+        if (cinemetaGenre.length > 0) {
+          return NextResponse.json(
+            dedupeById(cinemetaGenre)
+              .filter((movie) => movie.year > 0)
+              .sort((a, b) => b.year - a.year || b.rating - a.rating)
+              .slice(0, limit)
+          );
+        }
+        const ytsFallback = await fetchYtsMovies({
+          genre,
+          sort_by: "year",
+          order_by: "desc",
+          limit,
+          page,
+        });
+        return NextResponse.json(dedupeById(ytsFallback));
+      }
+
       const cinemetaGenre = await fetchCinemetaMoviesByGenre(genre, limit, skip);
       if (cinemetaGenre.length > 0) {
         return NextResponse.json(dedupeById(cinemetaGenre));

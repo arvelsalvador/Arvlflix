@@ -9,6 +9,7 @@ export interface SeriesTorrent {
   peers: number;
   size_bytes: number;
   quality: string;
+  fileIdx?: number;
 }
 
 export interface SeriesEpisode {

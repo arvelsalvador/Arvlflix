@@ -133,25 +133,6 @@ export default function Home() {
     });
   }, []);
 
-  const loadPopularMovies = useCallback(async () => {
-    setBrowseLoading(true);
-    setBrowseError(null);
-    setBrowseMovies([]);
-    try {
-      const res = await fetch("/api/movies?category=popular&limit=25");
-      const data = await res.json();
-      if (!res.ok || !Array.isArray(data)) {
-        setBrowseError(data?.error || "Failed to load popular movies.");
-        return;
-      }
-      setBrowseMovies(data);
-    } catch {
-      setBrowseError("Network error while loading movies.");
-    } finally {
-      setBrowseLoading(false);
-    }
-  }, []);
-
   const loadGenresMovies = useCallback(async (genres: string[]) => {
     if (genres.length === 0) {
       setActiveGenres([]);
@@ -343,10 +324,18 @@ export default function Home() {
   const handleOpenMovie = useCallback(
     (movie: Movie) => {
       try {
-        window.sessionStorage.setItem(
-          `arvlflix_movie_${movie.id}`,
-          JSON.stringify(movie)
-        );
+        const key = `arvlflix_movie_${movie.id}`;
+        const existingRaw = window.sessionStorage.getItem(key);
+        let shouldWrite = true;
+        if (existingRaw && !(movie.torrents && movie.torrents.length > 0)) {
+          const existing = JSON.parse(existingRaw) as Movie;
+          if (existing?.torrents && existing.torrents.length > 0) {
+            shouldWrite = false;
+          }
+        }
+        if (shouldWrite) {
+          window.sessionStorage.setItem(key, JSON.stringify(movie));
+        }
       } catch {
         // ignore storage errors
       }

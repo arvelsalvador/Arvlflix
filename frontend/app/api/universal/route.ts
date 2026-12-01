@@ -4,50 +4,481 @@ import { NextResponse } from 'next/server';
 export interface EmbedServer {
   name: string;
   url: string;
+  episodeSep?: '-' | '/';
+  animeTemplate?: (id: string, ep: string) => string;
+  subtitleParam?: 'ds_lang' | 'sub';
 }
+
+const DEFAULT_SUBTITLE_LANG = 'en';
 
 // Selected embed servers
 const MOVIE_SERVERS: EmbedServer[] = [
-  { name: 'VidSrc V2', url: 'https://vidsrc.xyz/embed/movie' },
+  { name: 'VidSrc V2', url: 'https://vidsrc.xyz/embed/movie', subtitleParam: 'ds_lang' },
   { name: 'VidSrc V1', url: 'https://vidsrc.to/embed/movie' },
-  { name: 'VidFast', url: 'https://vidfast.io/embed/movie' },
+  { name: 'VidFast', url: 'https://vidfast.io/embed/movie', subtitleParam: 'sub' },
   { name: 'VidBolt', url: 'https://vidbolt.io/embed/movie' },
   { name: 'VidRush', url: 'https://vidrush.xyz/embed/movie' },
   { name: 'VidMoly', url: 'https://vidmoly.to/embed-movie' },
-  { name: 'MappleTV', url: 'https://vidsrc.xyz/embed/movie?tmdb=1' },
+  { name: 'MappleTV', url: 'https://vidsrc.xyz/embed/movie?tmdb=1', subtitleParam: 'ds_lang' },
 ];
 
 const TV_SERVERS: EmbedServer[] = [
-  { name: 'VidSrc TV V2', url: 'https://vidsrc.xyz/embed/tv' },
-  { name: 'VidSrc TV V1', url: 'https://vidsrc.to/embed/tv' },
+  { name: 'VidSrc V2', url: 'https://vidsrc.xyz/embed/tv', episodeSep: '-', subtitleParam: 'ds_lang' },
+  { name: 'VidSrc V1', url: 'https://vidsrc.to/embed/tv', episodeSep: '/' },
+  { name: 'VidFast', url: 'https://vidfast.io/embed/tv', episodeSep: '/', subtitleParam: 'sub' },
+  { name: 'VidBolt', url: 'https://vidbolt.io/embed/tv', episodeSep: '/' },
+  { name: 'VidRush', url: 'https://vidrush.xyz/embed/tv', episodeSep: '/' },
+  { name: 'VidMoly', url: 'https://vidmoly.to/embed-tv', episodeSep: '/' },
+  { name: 'MappleTV', url: 'https://vidsrc.xyz/embed/tv?tmdb=1', episodeSep: '-', subtitleParam: 'ds_lang' },
 ];
 
-function buildServerUrl(serverUrl: string, imdbId: string): string {
-  const [base, query] = serverUrl.split('?');
-  const path = `${base}/${encodeURIComponent(imdbId)}`;
-  return query ? `${path}?${query}` : path;
+const ANIME_SERVERS: EmbedServer[] = [
+  {
+    name: 'VidSrc CC',
+    url: 'https://vidsrc.cc/v2/embed/anime',
+    animeTemplate: (id, ep) => `https://vidsrc.cc/v2/embed/anime/ani${id}/${ep}/sub`,
+  },
+  {
+    name: 'VidSrc ICU',
+    url: 'https://vidsrc.icu/embed/anime',
+    animeTemplate: (id, ep) => `https://vidsrc.icu/embed/anime/${id}/${ep}/0`,
+  },
+  {
+    name: 'Videasy',
+    url: 'https://player.videasy.net/anime',
+    animeTemplate: (id, ep) => `https://player.videasy.net/anime/${id}/${ep}`,
+  },
+  {
+    name: 'VidLink',
+    url: 'https://vidlink.pro/anime',
+    animeTemplate: (id, ep) => `https://vidlink.pro/anime/${id}/${ep}/sub`,
+    subtitleParam: 'ds_lang',
+  },
+  {
+    name: 'AutoEmbed',
+    url: 'https://player.autoembed.cc/embed/anime',
+    animeTemplate: (id, ep) => `https://player.autoembed.cc/embed/anime/${id}/${ep}`,
+  },
+];
+
+function appendSubtitleParam(
+  rawUrl: string,
+  subtitleParam?: 'ds_lang' | 'sub',
+  lang = DEFAULT_SUBTITLE_LANG
+): string {
+  if (!subtitleParam || !lang) return rawUrl;
+  const sep = rawUrl.includes('?') ? '&' : '?';
+  return `${rawUrl}${sep}${subtitleParam}=${encodeURIComponent(lang)}`;
+}
+
+function buildServerUrl(
+  entry: EmbedServer,
+  imdbId: string,
+  type: 'movie' | 'tv' | 'anime',
+  season?: string | null,
+  episode?: string | null
+): string {
+  if (type === 'anime' && entry.animeTemplate) {
+    const ep =
+      episode && /^\d+$/.test(episode) && Number(episode) > 0 ? episode : '1';
+    return appendSubtitleParam(
+      entry.animeTemplate(encodeURIComponent(imdbId), ep),
+      entry.subtitleParam
+    );
+  }
+  const [base, query] = entry.url.split('?');
+  let path = `${base}/${encodeURIComponent(imdbId)}`;
+  if (
+    type === 'tv' &&
+    season &&
+    episode &&
+    /^\d+$/.test(season) &&
+    /^\d+$/.test(episode) &&
+    Number(season) > 0 &&
+    Number(episode) > 0
+  ) {
+    path += `/${season}${entry.episodeSep ?? '/'}${episode}`;
+  }
+  const url = query ? `${path}?${query}` : path;
+  return appendSubtitleParam(url, entry.subtitleParam);
+}
+
+const PROBE_USER_AGENT =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
+const PROBE_TIMEOUT_MS = 3500;
+
+interface ProbeOutcome {
+  available: boolean;
+  url: string;
+  server: string;
+  serverIndex: number;
+  serverName: string;
+  availableServerIndices: number[];
+}
+
+interface ProbeCacheEntry {
+  outcome: ProbeOutcome;
+  expiresAt: number;
+}
+
+const PROBE_CACHE_TTL_AVAILABLE_MS = 5 * 60 * 1000;
+const PROBE_CACHE_TTL_UNAVAILABLE_MS = 2 * 60 * 1000;
+const MAX_PROBE_CACHE_ENTRIES = 300;
+const PROBE_CACHE = new Map<string, ProbeCacheEntry>();
+const IN_FLIGHT_PROBES = new Map<string, Promise<ProbeOutcome>>();
+
+function getCachedProbe(key: string): ProbeOutcome | null {
+  const entry = PROBE_CACHE.get(key);
+  if (!entry) return null;
+  if (Date.now() >= entry.expiresAt) {
+    PROBE_CACHE.delete(key);
+    return null;
+  }
+  return entry.outcome;
+}
+
+function setCachedProbe(key: string, outcome: ProbeOutcome): void {
+  if (PROBE_CACHE.size >= MAX_PROBE_CACHE_ENTRIES && !PROBE_CACHE.has(key)) {
+    const oldestKey = PROBE_CACHE.keys().next().value;
+    if (oldestKey !== undefined) {
+      PROBE_CACHE.delete(oldestKey);
+    }
+  }
+  const ttl = outcome.available
+    ? PROBE_CACHE_TTL_AVAILABLE_MS
+    : PROBE_CACHE_TTL_UNAVAILABLE_MS;
+  PROBE_CACHE.set(key, {
+    outcome,
+    expiresAt: Date.now() + ttl,
+  });
+}
+
+const ANILIST_API_URL = 'https://graphql.anilist.co';
+
+function isPositiveInt(value?: string | null): value is string {
+  return Boolean(value && /^\d+$/.test(value) && Number(value) > 0);
+}
+
+function isMissingMediaHtml(html: string): boolean {
+  const trimmed = html.trim();
+  if (trimmed.length < 120) return true;
+  if (/<title[^>]*>[^<]*(?:\b404\b|not found|unavailable|error)[^<]*<\/title>/i.test(trimmed)) {
+    return true;
+  }
+  if (
+    /\b(?:media|movie|anime|episode|video|title|content|file|stream)\s+(?:not found|is unavailable|unavailable|removed|deleted|does not exist)\b/i.test(
+      trimmed
+    )
+  ) {
+    return true;
+  }
+  if (
+    /\b(?:no (?:sources?|episodes?) found|404\s+not\s+found|this media is unavailable|sorry,\s+we\s+couldn'?t\s+find)\b/i.test(
+      trimmed
+    )
+  ) {
+    return true;
+  }
+  return false;
+}
+
+async function verifyAnimeEpisodeAvailability(
+  animeId: string,
+  episode?: string | null
+): Promise<boolean> {
+  if (!isPositiveInt(animeId) || !isPositiveInt(episode)) {
+    return false;
+  }
+
+  const idNum = Number(animeId);
+  const epNum = Number(episode);
+
+  try {
+    const res = await fetch(ANILIST_API_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'User-Agent': PROBE_USER_AGENT,
+      },
+      body: JSON.stringify({
+        query: `query ($id: Int) {
+          Media(id: $id, type: ANIME) {
+            id
+            status
+            episodes
+            nextAiringEpisode {
+              episode
+            }
+          }
+        }`,
+        variables: { id: idNum },
+      }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+    });
+
+    if (!res.ok) return false;
+
+    const payload = (await res.json()) as {
+      data?: {
+        Media?: {
+          id?: number;
+          status?: string | null;
+          episodes?: number | null;
+          nextAiringEpisode?: { episode?: number | null } | null;
+        } | null;
+      };
+    };
+
+    const media = payload?.data?.Media;
+    if (!media || media.id !== idNum) return false;
+    if (media.status === 'NOT_YET_RELEASED' || media.status === 'CANCELLED') {
+      return false;
+    }
+
+    const nextEp = media.nextAiringEpisode?.episode;
+    if (typeof nextEp === 'number' && nextEp > 0 && epNum >= nextEp) {
+      return false;
+    }
+
+    if (
+      typeof media.episodes === 'number' &&
+      media.episodes > 0 &&
+      epNum > media.episodes
+    ) {
+      return false;
+    }
+
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function verifyVidsrcShAvailability(
+  imdbId: string,
+  type: 'movie' | 'tv' | 'anime',
+  season?: string | null,
+  episode?: string | null
+): Promise<boolean> {
+  // vidsrc.sh/api.php only supports IMDb movie/tv lookups, not AniList anime IDs.
+  if (type === 'anime') return false;
+  try {
+    const params = new URLSearchParams({
+      type: type === 'tv' ? 'tv' : 'movie',
+      imdb: imdbId,
+    });
+    if (
+      type === 'tv' &&
+      season &&
+      episode &&
+      /^\d+$/.test(season) &&
+      /^\d+$/.test(episode) &&
+      Number(season) > 0 &&
+      Number(episode) > 0
+    ) {
+      params.set('season', season);
+      params.set('episode', episode);
+    }
+    const res = await fetch(`https://data.vidsrc.sh/api.php?${params.toString()}`, {
+      headers: {
+        'User-Agent': PROBE_USER_AGENT,
+        Referer: 'https://vidsrc.sh/',
+      },
+      signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+    });
+    if (!res.ok) return false;
+    const data = (await res.json()) as {
+      status_code?: string | number;
+      data?: Record<string, unknown> | null;
+    };
+    return String(data?.status_code) === '200' && Boolean(data?.data);
+  } catch {
+    return false;
+  }
+}
+
+async function probeSingleServer(
+  entry: EmbedServer,
+  imdbId: string,
+  type: 'movie' | 'tv' | 'anime',
+  season?: string | null,
+  episode?: string | null
+): Promise<boolean> {
+  if (type === 'anime' && !isPositiveInt(episode)) {
+    return false;
+  }
+  const url = buildServerUrl(entry, imdbId, type, season, episode);
+  try {
+    const response = await fetch(url, {
+      headers: { 'User-Agent': PROBE_USER_AGENT },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+    });
+
+    if (!response.ok) {
+      return false;
+    }
+
+    const html = await response.text();
+    if (isMissingMediaHtml(html)) {
+      return false;
+    }
+
+    // Handle JS-redirect challenge/wrapper pages (e.g. VidMoly)
+    const jsRedirect = html.match(
+      /window\.location\.(?:replace|href)\s*(?:\(\s*|=\s*)['"]([^'"]+)['"]/i
+    );
+    if (jsRedirect && html.trim().length < 1200) {
+      const targetUrl = jsRedirect[1].startsWith('//')
+        ? `https:${jsRedirect[1]}`
+        : jsRedirect[1];
+      const redirectedRes = await fetch(targetUrl, {
+        headers: { 'User-Agent': PROBE_USER_AGENT, Referer: url },
+        cache: 'no-store',
+        signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+      });
+      if (!redirectedRes.ok) return false;
+      const redirectedHtml = await redirectedRes.text();
+      if (isMissingMediaHtml(redirectedHtml)) return false;
+      return true;
+    }
+
+    // Handle thin wrapper pages that delegate to an inner player iframe (e.g. vidsrc.to -> vidsrc.sh)
+    const iframeMatch = html.match(/<iframe[^>]+src=["']([^"']+)["']/i);
+    if (iframeMatch) {
+      const iframeSrc = iframeMatch[1].startsWith('//')
+        ? `https:${iframeMatch[1]}`
+        : iframeMatch[1];
+      if (/vidsrc\.sh/i.test(iframeSrc)) {
+        return await verifyVidsrcShAvailability(imdbId, type, season, episode);
+      }
+    }
+
+    if (/vidsrc\.sh/i.test(url) || /data-api=["']\/vs_src\.php/i.test(html)) {
+      return await verifyVidsrcShAvailability(imdbId, type, season, episode);
+    }
+
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function probeAllServers(
+  servers: EmbedServer[],
+  imdbId: string,
+  type: 'movie' | 'tv' | 'anime',
+  season?: string | null,
+  episode?: string | null
+): Promise<ProbeOutcome> {
+  const cacheKey = `${type}:${imdbId.toLowerCase()}:${season || ''}:${episode || ''}`;
+  const cached = getCachedProbe(cacheKey);
+  if (cached) return cached;
+
+  const existing = IN_FLIGHT_PROBES.get(cacheKey);
+  if (existing) return existing;
+
+  const promise = (async (): Promise<ProbeOutcome> => {
+    if (type === 'anime') {
+      const episodeExists = await verifyAnimeEpisodeAvailability(imdbId, episode);
+      if (!episodeExists) {
+        const unavailableOutcome: ProbeOutcome = {
+          available: false,
+          url: '',
+          server: '',
+          serverIndex: -1,
+          serverName: '',
+          availableServerIndices: [],
+        };
+        setCachedProbe(cacheKey, unavailableOutcome);
+        return unavailableOutcome;
+      }
+    }
+
+    const checks = await Promise.all(
+      servers.map((entry) => probeSingleServer(entry, imdbId, type, season, episode))
+    );
+
+    const availableServerIndices: number[] = [];
+    for (let i = 0; i < checks.length; i++) {
+      if (checks[i]) availableServerIndices.push(i);
+    }
+
+    let outcome: ProbeOutcome;
+    if (availableServerIndices.length > 0) {
+      const firstIdx = availableServerIndices[0];
+      const entry = servers[firstIdx];
+      outcome = {
+        available: true,
+        url: buildServerUrl(entry, imdbId, type, season, episode),
+        server: entry.url,
+        serverIndex: firstIdx,
+        serverName: entry.name,
+        availableServerIndices,
+      };
+    } else {
+      outcome = {
+        available: false,
+        url: '',
+        server: '',
+        serverIndex: -1,
+        serverName: '',
+        availableServerIndices: [],
+      };
+    }
+
+    setCachedProbe(cacheKey, outcome);
+    return outcome;
+  })();
+
+  IN_FLIGHT_PROBES.set(cacheKey, promise);
+  try {
+    return await promise;
+  } finally {
+    if (IN_FLIGHT_PROBES.get(cacheKey) === promise) {
+      IN_FLIGHT_PROBES.delete(cacheKey);
+    }
+  }
 }
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const imdbId = searchParams.get('id')?.trim();
-  const type = searchParams.get('type') === 'tv' ? 'tv' : 'movie';
+  const rawType = searchParams.get('type');
+  const type: 'movie' | 'tv' | 'anime' =
+    rawType === 'tv' ? 'tv' : rawType === 'anime' ? 'anime' : 'movie';
   const serverParam = searchParams.get('server');
+  const checkOnly = searchParams.get('check') === '1';
+  const season = searchParams.get('season')?.trim();
+  const episode = searchParams.get('episode')?.trim();
 
   if (!imdbId) {
     return NextResponse.json({ error: 'Missing IMDB ID' }, { status: 400 });
   }
 
-  const servers = type === 'tv' ? TV_SERVERS : MOVIE_SERVERS;
+  const servers =
+    type === 'tv'
+      ? TV_SERVERS
+      : type === 'anime'
+        ? ANIME_SERVERS
+        : MOVIE_SERVERS;
 
   // If the user explicitly picked a server index, return that server directly
-  if (serverParam !== null && serverParam !== '' && serverParam !== 'auto') {
+  if (
+    !checkOnly &&
+    serverParam !== null &&
+    serverParam !== '' &&
+    serverParam !== 'auto'
+  ) {
     const idx = Number.parseInt(serverParam, 10);
     if (!Number.isNaN(idx) && idx >= 0 && idx < servers.length) {
       const picked = servers[idx];
       return NextResponse.json({
         success: true,
-        url: buildServerUrl(picked.url, imdbId),
+        available: true,
+        url: buildServerUrl(picked, imdbId, type, season, episode),
         server: picked.url,
         serverIndex: idx,
         serverName: picked.name,
@@ -55,42 +486,31 @@ export async function GET(request: Request) {
     }
   }
 
-  // Otherwise, loop through all matching servers to find the first working link
-  for (let i = 0; i < servers.length; i++) {
-    const entry = servers[i];
-    try {
-      const url = buildServerUrl(entry.url, imdbId);
+  // Probe all matching servers in parallel to determine real availability
+  const outcome = await probeAllServers(servers, imdbId, type, season, episode);
 
-      // Check if the server responds within a short timeout
-      const response = await fetch(url, {
-        next: { revalidate: 60 },
-        signal: AbortSignal.timeout(4000),
-      });
-
-      if (response.ok) {
-        return NextResponse.json({
-          success: true,
-          url,
-          server: entry.url,
-          serverIndex: i,
-          serverName: entry.name,
-        });
-      }
-    } catch {
-      // If this server fails or times out, try the next one
-      console.error(`Server failed: ${entry.name} (${entry.url})`);
-      continue;
-    }
+  if (outcome.available) {
+    return NextResponse.json({
+      success: true,
+      available: true,
+      url: outcome.url,
+      server: outcome.server,
+      serverIndex: outcome.serverIndex,
+      serverName: outcome.serverName,
+      availableServerIndices: outcome.availableServerIndices,
+    });
   }
 
-  // Fallback to primary server URL if server-side probes were blocked (e.g. Cloudflare)
-  const fallback = servers[0];
-  return NextResponse.json({
-    success: true,
-    url: buildServerUrl(fallback.url, imdbId),
-    server: fallback.url,
-    serverIndex: 0,
-    serverName: fallback.name,
-    fallback: true,
-  });
+  const mediaLabel =
+    type === 'tv' ? 'episode' : type === 'anime' ? 'anime' : 'movie';
+
+  return NextResponse.json(
+    {
+      success: false,
+      available: false,
+      availableServerIndices: [],
+      error: `This ${mediaLabel} is not available on any server.`,
+    },
+    { status: checkOnly ? 200 : 404 }
+  );
 }

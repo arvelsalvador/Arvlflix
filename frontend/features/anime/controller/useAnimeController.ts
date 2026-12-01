@@ -1,0 +1,225 @@
+"use client";
+
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import type { NavTab } from "@/components/Navbar";
+import { useMyList } from "@/lib/myList";
+import type { AnimeShow } from "@/types/anime";
+import {
+  ANIME_DETAIL_ROUTE_PREFIX,
+  ANIME_FILTER,
+  DEFAULT_ANIME_GENRE,
+  NAV_TAB_ROUTES,
+} from "@/features/anime/model/constants";
+import {
+  buildAnimeRouteUrl,
+  parseAnimeUrlParams,
+  sortAnimeShows,
+} from "@/features/anime/model/animeHelpers";
+import { fetchAnimeCatalog } from "@/features/anime/model/animeService";
+import { cacheAnimeShow } from "@/features/anime/model/animeStorage";
+import type { AnimeFilter, AnimeGenre } from "@/features/anime/model/types";
+
+export function useAnimeController() {
+  const router = useRouter();
+  const { myList } = useMyList();
+
+  const [activeGenre, setActiveGenre] = useState<AnimeGenre>(DEFAULT_ANIME_GENRE);
+  const [activeFilter, setActiveFilter] = useState<AnimeFilter>(ANIME_FILTER.ALL);
+  const [searchInput, setSearchInput] = useState("");
+  const [submittedQuery, setSubmittedQuery] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [hasMore, setHasMore] = useState(true);
+  const [shows, setShows] = useState<AnimeShow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadAnime = useCallback(
+    async (
+      genre: string,
+      filter: AnimeFilter,
+      query: string,
+      page = 1
+    ) => {
+      setLoading(true);
+      setError(null);
+      const result = await fetchAnimeCatalog({ genre, filter, query, page });
+      setShows(result.items);
+      setHasMore(result.hasMore);
+      setError(result.error);
+      setLoading(false);
+    },
+    []
+  );
+
+  const syncUrl = useCallback((genre: string, page: number) => {
+    window.history.replaceState(null, "", buildAnimeRouteUrl(genre, page));
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const search =
+      typeof window !== "undefined" ? window.location.search : "";
+    const { genre, page } = parseAnimeUrlParams(search);
+
+    const initialize = async () => {
+      await Promise.resolve();
+      if (cancelled) return;
+      setActiveGenre(genre);
+      setCurrentPage(page);
+
+      const result = await fetchAnimeCatalog({
+        genre,
+        filter: ANIME_FILTER.ALL,
+        query: "",
+        page,
+      });
+      if (cancelled) return;
+      setShows(result.items);
+      setHasMore(result.hasMore);
+      setError(result.error);
+      setLoading(false);
+    };
+
+    void initialize();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleSelectGenre = useCallback(
+    (genre: AnimeGenre) => {
+      setActiveGenre(genre);
+      setSubmittedQuery("");
+      setSearchInput("");
+      setCurrentPage(1);
+      syncUrl(genre, 1);
+      void loadAnime(genre, activeFilter, "", 1);
+    },
+    [activeFilter, loadAnime, syncUrl]
+  );
+
+  const handleSelectFilter = useCallback(
+    (filter: AnimeFilter) => {
+      setActiveFilter(filter);
+      setSubmittedQuery("");
+      setSearchInput("");
+      setCurrentPage(1);
+      syncUrl(activeGenre, 1);
+      void loadAnime(activeGenre, filter, "", 1);
+    },
+    [activeGenre, loadAnime, syncUrl]
+  );
+
+  const submitSearch = useCallback(() => {
+    const trimmed = searchInput.trim();
+    setSubmittedQuery(trimmed);
+    setCurrentPage(1);
+    if (!trimmed) {
+      syncUrl(activeGenre, 1);
+      void loadAnime(activeGenre, activeFilter, "", 1);
+      return;
+    }
+    syncUrl(DEFAULT_ANIME_GENRE, 1);
+    void loadAnime(DEFAULT_ANIME_GENRE, activeFilter, trimmed, 1);
+  }, [activeFilter, activeGenre, loadAnime, searchInput, syncUrl]);
+
+  const handleSearchSubmit = useCallback(
+    (e: FormEvent) => {
+      e.preventDefault();
+      submitSearch();
+    },
+    [submitSearch]
+  );
+
+  const handleClearSearch = useCallback(() => {
+    setSearchInput("");
+    setSubmittedQuery("");
+    setCurrentPage(1);
+    syncUrl(activeGenre, 1);
+    void loadAnime(activeGenre, activeFilter, "", 1);
+  }, [activeFilter, activeGenre, loadAnime, syncUrl]);
+
+  const handleSearchAnime = useCallback(
+    (query: string) => {
+      setSearchInput(query);
+      setSubmittedQuery(query);
+      setCurrentPage(1);
+      if (!query) {
+        syncUrl(activeGenre, 1);
+        void loadAnime(activeGenre, activeFilter, "", 1);
+        return;
+      }
+      syncUrl(DEFAULT_ANIME_GENRE, 1);
+      void loadAnime(DEFAULT_ANIME_GENRE, activeFilter, query, 1);
+    },
+    [activeFilter, activeGenre, loadAnime, syncUrl]
+  );
+
+  const handlePageChange = useCallback(
+    (page: number) => {
+      setCurrentPage(page);
+      if (!submittedQuery) {
+        syncUrl(activeGenre, page);
+      }
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      void loadAnime(
+        submittedQuery ? DEFAULT_ANIME_GENRE : activeGenre,
+        activeFilter,
+        submittedQuery,
+        page
+      );
+    },
+    [activeFilter, activeGenre, loadAnime, submittedQuery, syncUrl]
+  );
+
+  const handleSelectTab = useCallback(
+    (tab: NavTab) => {
+      router.push(NAV_TAB_ROUTES[tab]);
+    },
+    [router]
+  );
+
+  const handleOpenAnime = useCallback(
+    (show: AnimeShow) => {
+      cacheAnimeShow(show);
+      router.push(`${ANIME_DETAIL_ROUTE_PREFIX}${show.id}`);
+    },
+    [router]
+  );
+
+  const handleBackHome = useCallback(() => {
+    router.push(NAV_TAB_ROUTES.home);
+  }, [router]);
+
+  const visibleShows = useMemo(
+    () => sortAnimeShows(shows, activeFilter),
+    [shows, activeFilter]
+  );
+
+  return {
+    activeGenre,
+    activeFilter,
+    searchInput,
+    submittedQuery,
+    currentPage,
+    hasMore,
+    showsCount: shows.length,
+    visibleShows,
+    myListCount: myList.length,
+    loading,
+    error,
+    setSearchInput,
+    handleSelectGenre,
+    handleSelectFilter,
+    handleSearchSubmit,
+    submitSearch,
+    handleClearSearch,
+    handleSearchAnime,
+    handlePageChange,
+    handleSelectTab,
+    handleOpenAnime,
+    handleBackHome,
+  };
+}

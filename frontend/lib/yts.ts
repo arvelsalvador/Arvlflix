@@ -8,22 +8,27 @@ const DEFAULT_API_HOSTS = [
   "https://yts.mx",
 ];
 
-const REQUEST_TIMEOUT_MS = 8000;
+const DEFAULT_TIMEOUT_MS = 3500;
+const PREFERRED_TIMEOUT_MS = 3000;
+const ENV_TIMEOUT_MS = 4000;
 
 let preferredHost: string | null = null;
 
-function getCandidateHosts(): string[] {
+function getCandidateHosts(): { hosts: string[]; fromEnv: boolean } {
   const envUrl = process.env.YTS_API_URL?.trim();
   if (envUrl) {
     try {
-      return [new URL(envUrl).origin];
+      return { hosts: [new URL(envUrl).origin], fromEnv: true };
     } catch {
-      return DEFAULT_API_HOSTS;
+      return { hosts: DEFAULT_API_HOSTS, fromEnv: false };
     }
   }
-  return preferredHost
-    ? [preferredHost, ...DEFAULT_API_HOSTS.filter((h) => h !== preferredHost)]
-    : DEFAULT_API_HOSTS;
+  return {
+    hosts: preferredHost
+      ? [preferredHost, ...DEFAULT_API_HOSTS.filter((h) => h !== preferredHost)]
+      : DEFAULT_API_HOSTS,
+    fromEnv: false,
+  };
 }
 
 export interface YtsQueryParams {
@@ -61,45 +66,119 @@ function normalizeMovie(raw: Movie): Movie {
   };
 }
 
+async function fetchFromYtsHost(
+  host: string,
+  endpointPath: string,
+  queryString: string,
+  timeoutMs: number,
+  externalSignal?: AbortSignal
+): Promise<{ host: string; payload: YtsApiResponse }> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      controller.abort();
+    } else {
+      externalSignal.addEventListener("abort", onExternalAbort, { once: true });
+    }
+  }
+
+  try {
+    const url = queryString
+      ? `${host}${endpointPath}?${queryString}`
+      : `${host}${endpointPath}`;
+    const response = await fetch(url, {
+      headers: { "User-Agent": "ArvlFlix/1.0" },
+      signal: controller.signal,
+      cache: "no-store",
+    });
+
+    if (!response.ok) {
+      throw new Error(`${host}${endpointPath} returned HTTP ${response.status}.`);
+    }
+
+    const payload = (await response.json()) as YtsApiResponse;
+    if (payload?.status !== "ok") {
+      throw new Error(
+        payload?.status_message || `Invalid API status from ${host}.`
+      );
+    }
+
+    return { host, payload };
+  } finally {
+    clearTimeout(timeoutId);
+    externalSignal?.removeEventListener("abort", onExternalAbort);
+  }
+}
+
 async function fetchYtsEndpoint(
   endpointPath: string,
   searchParams?: URLSearchParams
 ): Promise<YtsApiResponse> {
-  const hosts = getCandidateHosts();
+  const { hosts, fromEnv } = getCandidateHosts();
   const queryString = searchParams?.toString() ?? "";
-  let lastError = "Failed to connect to YTS API.";
 
-  for (const host of hosts) {
+  if (fromEnv) {
+    const result = await fetchFromYtsHost(
+      hosts[0],
+      endpointPath,
+      queryString,
+      ENV_TIMEOUT_MS
+    );
+    preferredHost = result.host;
+    return result.payload;
+  }
+
+  let remainingHosts = hosts;
+  if (preferredHost && hosts.includes(preferredHost)) {
+    const currentPreferred = preferredHost;
     try {
-      const url = queryString
-        ? `${host}${endpointPath}?${queryString}`
-        : `${host}${endpointPath}`;
-      const response = await fetch(url, {
-        headers: { "User-Agent": "ArvlFlix/1.0" },
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-        cache: "no-store",
-      });
-
-      if (!response.ok) {
-        lastError = `${host}${endpointPath} returned HTTP ${response.status}.`;
-        continue;
+      const result = await fetchFromYtsHost(
+        currentPreferred,
+        endpointPath,
+        queryString,
+        PREFERRED_TIMEOUT_MS
+      );
+      preferredHost = result.host;
+      return result.payload;
+    } catch {
+      if (preferredHost === currentPreferred) {
+        preferredHost = null;
       }
-
-      const payload = (await response.json()) as YtsApiResponse;
-      if (payload?.status !== "ok") {
-        lastError =
-          payload?.status_message || `Invalid API status from ${host}.`;
-        continue;
-      }
-
-      preferredHost = host;
-      return payload;
-    } catch (error) {
-      lastError = error instanceof Error ? error.message : String(error);
+      remainingHosts = hosts.filter((h) => h !== currentPreferred);
     }
   }
 
-  throw new Error(lastError);
+  const controllers = remainingHosts.map(() => new AbortController());
+  try {
+    const winner = await Promise.any(
+      remainingHosts.map((host, index) =>
+        fetchFromYtsHost(
+          host,
+          endpointPath,
+          queryString,
+          DEFAULT_TIMEOUT_MS,
+          controllers[index].signal
+        )
+      )
+    );
+    preferredHost = winner.host;
+    for (const c of controllers) {
+      c.abort();
+    }
+    return winner.payload;
+  } catch (error) {
+    if (error instanceof AggregateError && error.errors.length > 0) {
+      const firstErr = error.errors[0];
+      throw new Error(
+        firstErr instanceof Error ? firstErr.message : String(firstErr)
+      );
+    }
+    throw new Error(
+      error instanceof Error ? error.message : "Failed to connect to YTS API."
+    );
+  }
 }
 
 export async function fetchYtsMovies(params: YtsQueryParams): Promise<Movie[]> {

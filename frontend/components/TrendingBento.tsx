@@ -25,6 +25,8 @@ export default function TrendingBento({
   onPlay,
   onToggleMyList,
 }: TrendingBentoProps) {
+  const [activeSlide, setActiveSlide] = useState(0);
+
   if (loading) {
     return (
       <section className="w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20 pt-2 pb-10">
@@ -44,7 +46,6 @@ export default function TrendingBento({
 
   if (movies.length === 0) return null;
 
-  const [activeSlide, setActiveSlide] = useState(0);
   const featured = movies[activeSlide] ?? movies[0];
   const supporting =
     movies.length >= 6

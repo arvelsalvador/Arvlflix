@@ -1,0 +1,237 @@
+"use client";
+
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import type { NavTab } from "@/components/Navbar";
+import { useMyList } from "@/lib/myList";
+import type { Movie } from "@/types/movie";
+import {
+  DEFAULT_MOVIE_GENRE,
+  MOVIE_DETAIL_ROUTE_PREFIX,
+  MOVIE_SORT,
+  NAV_TAB_ROUTES,
+} from "@/features/movies/model/constants";
+import {
+  buildMoviesRouteUrl,
+  getEmptyMoviesMessage,
+  parseMoviesUrlParams,
+  sortAndFilterMovies,
+} from "@/features/movies/model/movieHelpers";
+import {
+  fetchMoviesCatalog,
+  prefetchMovieDetail,
+} from "@/features/movies/model/movieService";
+import { cacheMoviePreservingTorrents } from "@/features/movies/model/movieStorage";
+import type { MovieGenre, MovieSort } from "@/features/movies/model/types";
+
+export function useMoviesController() {
+  const router = useRouter();
+  const { myList, isInMyList, toggleMyList } = useMyList();
+
+  const [activeGenre, setActiveGenre] = useState<MovieGenre>(DEFAULT_MOVIE_GENRE);
+  const [activeSort, setActiveSort] = useState<MovieSort>(MOVIE_SORT.ALL);
+  const [searchInput, setSearchInput] = useState("");
+  const [submittedQuery, setSubmittedQuery] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [hasMore, setHasMore] = useState(true);
+  const [movies, setMovies] = useState<Movie[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadMovies = useCallback(
+    async (
+      genre: string,
+      query: string,
+      page = 1,
+      sort: MovieSort = MOVIE_SORT.ALL
+    ) => {
+      setLoading(true);
+      setError(null);
+      const result = await fetchMoviesCatalog({ genre, query, page, sort });
+      setMovies(result.movies);
+      setHasMore(result.hasMore);
+      setError(result.error);
+      setLoading(false);
+    },
+    []
+  );
+
+  const syncUrl = useCallback((genre: string, page: number) => {
+    const nextUrl = buildMoviesRouteUrl(genre, page);
+    window.history.replaceState(null, "", nextUrl);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const search =
+      typeof window !== "undefined" ? window.location.search : "";
+    const { genre, sort, page } = parseMoviesUrlParams(search);
+
+    const initialize = async () => {
+      await Promise.resolve();
+      if (cancelled) return;
+      setActiveGenre(genre);
+      setActiveSort(sort);
+      setCurrentPage(page);
+
+      const result = await fetchMoviesCatalog({
+        genre,
+        query: "",
+        page,
+        sort,
+      });
+      if (cancelled) return;
+      setMovies(result.movies);
+      setHasMore(result.hasMore);
+      setError(result.error);
+      setLoading(false);
+    };
+
+    void initialize();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleSelectGenre = useCallback(
+    (genre: MovieGenre) => {
+      setActiveGenre(genre);
+      setSubmittedQuery("");
+      setActiveSort(MOVIE_SORT.ALL);
+      setSearchInput("");
+      setCurrentPage(1);
+      syncUrl(genre, 1);
+      void loadMovies(genre, "", 1, MOVIE_SORT.ALL);
+    },
+    [loadMovies, syncUrl]
+  );
+
+  const handleSortChange = useCallback(
+    (sort: MovieSort) => {
+      setActiveSort(sort);
+      setCurrentPage(1);
+      if (sort !== MOVIE_SORT.FAVORITES) {
+        void loadMovies(activeGenre, "", 1, sort);
+      }
+    },
+    [activeGenre, loadMovies]
+  );
+
+  const submitSearch = useCallback(() => {
+    const trimmed = searchInput.trim();
+    setSubmittedQuery(trimmed);
+    setActiveSort(MOVIE_SORT.ALL);
+    setCurrentPage(1);
+    if (!trimmed) {
+      syncUrl(activeGenre, 1);
+      void loadMovies(activeGenre, "", 1);
+      return;
+    }
+    syncUrl(DEFAULT_MOVIE_GENRE, 1);
+    void loadMovies(DEFAULT_MOVIE_GENRE, trimmed, 1);
+  }, [activeGenre, loadMovies, searchInput, syncUrl]);
+
+  const handleSearchSubmit = useCallback(
+    (e: FormEvent) => {
+      e.preventDefault();
+      submitSearch();
+    },
+    [submitSearch]
+  );
+
+  const handleClearSearch = useCallback(() => {
+    setSearchInput("");
+    setSubmittedQuery("");
+    setCurrentPage(1);
+    syncUrl(activeGenre, 1);
+    void loadMovies(activeGenre, "", 1);
+  }, [activeGenre, loadMovies, syncUrl]);
+
+  const handlePageChange = useCallback(
+    (page: number) => {
+      setCurrentPage(page);
+      if (!submittedQuery) {
+        syncUrl(activeGenre, page);
+      }
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      void loadMovies(
+        submittedQuery ? DEFAULT_MOVIE_GENRE : activeGenre,
+        submittedQuery,
+        page,
+        activeSort
+      );
+    },
+    [activeGenre, activeSort, loadMovies, submittedQuery, syncUrl]
+  );
+
+  const handleSelectTab = useCallback(
+    (tab: NavTab) => {
+      router.push(NAV_TAB_ROUTES[tab]);
+    },
+    [router]
+  );
+
+  const handleOpenMovie = useCallback(
+    (movie: Movie) => {
+      cacheMoviePreservingTorrents(movie);
+      router.push(`${MOVIE_DETAIL_ROUTE_PREFIX}${movie.id}`);
+    },
+    [router]
+  );
+
+  const handleSuggestionSelect = useCallback(
+    (movie: Movie) => {
+      cacheMoviePreservingTorrents(movie);
+      router.push(`${MOVIE_DETAIL_ROUTE_PREFIX}${movie.id}`);
+    },
+    [router]
+  );
+
+  const handlePrefetchMovie = useCallback((movie: Movie) => {
+    prefetchMovieDetail(movie);
+  }, []);
+
+  const handleBackHome = useCallback(() => {
+    router.push(NAV_TAB_ROUTES.home);
+  }, [router]);
+
+  const visibleMovies = useMemo(
+    () => sortAndFilterMovies(movies, activeSort, myList),
+    [movies, activeSort, myList]
+  );
+
+  const emptyMessage = useMemo(
+    () => getEmptyMoviesMessage(submittedQuery, activeGenre),
+    [submittedQuery, activeGenre]
+  );
+
+  return {
+    activeGenre,
+    activeSort,
+    searchInput,
+    submittedQuery,
+    currentPage,
+    hasMore,
+    moviesCount: movies.length,
+    visibleMovies,
+    myListCount: myList.length,
+    loading,
+    error,
+    emptyMessage,
+    isInMyList,
+    toggleMyList,
+    setSearchInput,
+    handleSelectGenre,
+    handleSortChange,
+    handleSearchSubmit,
+    submitSearch,
+    handleClearSearch,
+    handlePageChange,
+    handleSelectTab,
+    handleOpenMovie,
+    handleSuggestionSelect,
+    handlePrefetchMovie,
+    handleBackHome,
+  };
+}

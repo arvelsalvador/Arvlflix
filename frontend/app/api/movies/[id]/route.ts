@@ -13,7 +13,81 @@ import {
 } from "@/lib/cinemeta";
 import type { Movie, Torrent } from "@/types/movie";
 
-const FALLBACK_TIMEOUT_MS = 3200;
+const YTS_TIMEOUT_MS = 2200;
+const FALLBACK_TIMEOUT_MS = 2200;
+const NYAA_TIMEOUT_MS = 1800;
+const SUGGESTIONS_TIMEOUT_MS = 1800;
+
+interface CachedMoviePayload {
+  movie: Movie;
+  suggestions: Movie[];
+}
+
+interface CacheEntry {
+  payload: CachedMoviePayload;
+  expiresAt: number;
+}
+
+const CACHE_TTL_WITH_TORRENTS_MS = 5 * 60 * 1000;
+const CACHE_TTL_EMPTY_TORRENTS_MS = 60 * 1000;
+const MAX_CACHE_ENTRIES = 200;
+const MOVIE_DETAIL_CACHE = new Map<string, CacheEntry>();
+const IN_FLIGHT_REQUESTS = new Map<string, Promise<CachedMoviePayload | null>>();
+
+function getCachedPayload(key: string): CachedMoviePayload | null {
+  const entry = MOVIE_DETAIL_CACHE.get(key);
+  if (!entry) return null;
+  if (Date.now() >= entry.expiresAt) {
+    MOVIE_DETAIL_CACHE.delete(key);
+    return null;
+  }
+  return entry.payload;
+}
+
+function setCachedPayload(key: string, payload: CachedMoviePayload): void {
+  if (MOVIE_DETAIL_CACHE.size >= MAX_CACHE_ENTRIES && !MOVIE_DETAIL_CACHE.has(key)) {
+    const oldestKey = MOVIE_DETAIL_CACHE.keys().next().value;
+    if (oldestKey !== undefined) {
+      MOVIE_DETAIL_CACHE.delete(oldestKey);
+    }
+  }
+  const hasTorrents = (payload.movie.torrents?.length ?? 0) > 0;
+  const ttl = hasTorrents
+    ? CACHE_TTL_WITH_TORRENTS_MS
+    : CACHE_TTL_EMPTY_TORRENTS_MS;
+  MOVIE_DETAIL_CACHE.set(key, {
+    payload,
+    expiresAt: Date.now() + ttl,
+  });
+}
+
+async function runWithCacheAndDedupe(
+  cacheKey: string,
+  loader: () => Promise<CachedMoviePayload | null>
+): Promise<CachedMoviePayload | null> {
+  const cached = getCachedPayload(cacheKey);
+  if (cached) return cached;
+
+  const existing = IN_FLIGHT_REQUESTS.get(cacheKey);
+  if (existing) return existing;
+
+  const promise = (async () => {
+    const result = await loader();
+    if (result) {
+      setCachedPayload(cacheKey, result);
+    }
+    return result;
+  })();
+
+  IN_FLIGHT_REQUESTS.set(cacheKey, promise);
+  try {
+    return await promise;
+  } finally {
+    if (IN_FLIGHT_REQUESTS.get(cacheKey) === promise) {
+      IN_FLIGHT_REQUESTS.delete(cacheKey);
+    }
+  }
+}
 
 function mergeUniqueTorrents(...lists: (Torrent[] | undefined)[]): Torrent[] {
   const seen = new Set<string>();
@@ -38,90 +112,105 @@ function withTimeout<T>(promise: Promise<T>, fallback: T, ms = FALLBACK_TIMEOUT_
 }
 
 async function handleImdbMovieRequest(imdbCode: string, numericId: number) {
-  // Fetch Cinemeta metadata, optional YTS match by IMDb code, and Pirate Bay torrents in parallel
-  const [cinemetaMovie, ytsMatches, tpbByImdb] = await Promise.all([
-    fetchCinemetaMovieDetails(imdbCode).catch(() => null),
-    withTimeout(
-      fetchYtsMovies({ query_term: imdbCode, limit: 1 }),
-      [] as Movie[],
-      2800
-    ),
-    withTimeout(
-      fetchPirateBayMovieTorrents({ imdbCode, limit: 5 }),
-      [] as Torrent[],
-      FALLBACK_TIMEOUT_MS
-    ),
-  ]);
+  const payload = await runWithCacheAndDedupe(`imdb:${imdbCode}`, async () => {
+    // Stage 1: Fetch Cinemeta metadata, optional YTS match by IMDb code, and Pirate Bay torrents in parallel
+    const [cinemetaMovie, ytsMatches, tpbByImdb] = await Promise.all([
+      fetchCinemetaMovieDetails(imdbCode).catch(() => null),
+      withTimeout(
+        fetchYtsMovies({ query_term: imdbCode, limit: 1 }),
+        [] as Movie[],
+        YTS_TIMEOUT_MS
+      ),
+      withTimeout(
+        fetchPirateBayMovieTorrents({ imdbCode, limit: 5 }),
+        [] as Torrent[],
+        FALLBACK_TIMEOUT_MS
+      ),
+    ]);
 
-  const ytsMovie = ytsMatches.find(
-    (m) => (m.imdb_code || "").toLowerCase() === imdbCode.toLowerCase()
-  );
+    const ytsMovie = ytsMatches.find(
+      (m) => (m.imdb_code || "").toLowerCase() === imdbCode.toLowerCase()
+    );
 
-  if (!cinemetaMovie && !ytsMovie) {
+    if (!cinemetaMovie && !ytsMovie) {
+      return null;
+    }
+
+    const baseMovie: Movie = cinemetaMovie
+      ? {
+          ...cinemetaMovie,
+          id: numericId,
+          // Enrich with YTS fields when YTS actually had the movie
+          yt_trailer_code:
+            cinemetaMovie.yt_trailer_code || ytsMovie?.yt_trailer_code,
+          rating: cinemetaMovie.rating || ytsMovie?.rating || 0,
+          runtime: cinemetaMovie.runtime || ytsMovie?.runtime,
+          large_screenshot_image1: ytsMovie?.large_screenshot_image1,
+          large_screenshot_image2: ytsMovie?.large_screenshot_image2,
+          large_screenshot_image3: ytsMovie?.large_screenshot_image3,
+        }
+      : {
+          ...ytsMovie!,
+          id: numericId,
+        };
+
+    const title = baseMovie.title_english || baseMovie.title || "";
+    const year = baseMovie.year;
+
+    const primaryAndTpb = mergeUniqueTorrents(ytsMovie?.torrents, tpbByImdb);
+    const wellSeededCount = primaryAndTpb.filter((t) => (t.seeds ?? 0) >= 10).length;
+
+    // Stage 2: Run title-based TPB fallback, Nyaa fallback, and suggestions in parallel
+    const [tpbTitleTorrents, nyaaTorrents, suggestions] = await Promise.all([
+      primaryAndTpb.length === 0 && title
+        ? withTimeout(
+            fetchPirateBayMovieTorrents({ title, year, limit: 5 }),
+            [] as Torrent[],
+            FALLBACK_TIMEOUT_MS
+          )
+        : Promise.resolve([] as Torrent[]),
+      wellSeededCount >= 2 || !title
+        ? Promise.resolve([] as Torrent[])
+        : withTimeout(
+            fetchNyaaMovieFallbackTorrents(title, year),
+            [] as Torrent[],
+            NYAA_TIMEOUT_MS
+          ),
+      withTimeout(
+        ytsMovie?.id
+          ? fetchYtsMovieSuggestions(ytsMovie.id).catch(() => [])
+          : baseMovie.genres?.[0]
+            ? fetchYtsMovies({
+                genre: baseMovie.genres[0],
+                sort_by: "rating",
+                order_by: "desc",
+                limit: 6,
+              }).catch(() => [])
+            : Promise.resolve([] as Movie[]),
+        [] as Movie[],
+        SUGGESTIONS_TIMEOUT_MS
+      ),
+    ]);
+
+    const mergedTorrents = mergeUniqueTorrents(
+      primaryAndTpb,
+      tpbTitleTorrents,
+      nyaaTorrents
+    );
+
+    return {
+      movie: { ...baseMovie, torrents: mergedTorrents },
+      suggestions: suggestions
+        .filter((s) => (s.imdb_code || "").toLowerCase() !== imdbCode.toLowerCase())
+        .slice(0, 4),
+    };
+  });
+
+  if (!payload) {
     return NextResponse.json({ error: "Movie not found." }, { status: 404 });
   }
 
-  const baseMovie: Movie = cinemetaMovie
-    ? {
-        ...cinemetaMovie,
-        id: numericId,
-        // Enrich with YTS fields when YTS actually had the movie
-        yt_trailer_code:
-          cinemetaMovie.yt_trailer_code || ytsMovie?.yt_trailer_code,
-        rating: cinemetaMovie.rating || ytsMovie?.rating || 0,
-        runtime: cinemetaMovie.runtime || ytsMovie?.runtime,
-        large_screenshot_image1: ytsMovie?.large_screenshot_image1,
-        large_screenshot_image2: ytsMovie?.large_screenshot_image2,
-        large_screenshot_image3: ytsMovie?.large_screenshot_image3,
-      }
-    : {
-        ...ytsMovie!,
-        id: numericId,
-      };
-
-  const title = baseMovie.title_english || baseMovie.title || "";
-  const year = baseMovie.year;
-
-  let tpbTorrents = tpbByImdb;
-  if (tpbTorrents.length === 0 && title) {
-    tpbTorrents = await withTimeout(
-      fetchPirateBayMovieTorrents({ title, year, limit: 5 }),
-      [] as Torrent[],
-      FALLBACK_TIMEOUT_MS
-    );
-  }
-
-  const primaryAndTpb = mergeUniqueTorrents(ytsMovie?.torrents, tpbTorrents);
-  const wellSeededCount = primaryAndTpb.filter((t) => (t.seeds ?? 0) >= 10).length;
-
-  const [nyaaTorrents, suggestions] = await Promise.all([
-    wellSeededCount >= 2 || !title
-      ? Promise.resolve([] as Torrent[])
-      : withTimeout(
-          fetchNyaaMovieFallbackTorrents(title, year),
-          [] as Torrent[],
-          2500
-        ),
-    ytsMovie?.id
-      ? fetchYtsMovieSuggestions(ytsMovie.id).catch(() => [])
-      : baseMovie.genres?.[0]
-        ? fetchYtsMovies({
-            genre: baseMovie.genres[0],
-            sort_by: "rating",
-            order_by: "desc",
-            limit: 6,
-          }).catch(() => [])
-        : Promise.resolve([] as Movie[]),
-  ]);
-
-  const mergedTorrents = mergeUniqueTorrents(primaryAndTpb, nyaaTorrents);
-
-  return NextResponse.json({
-    movie: { ...baseMovie, torrents: mergedTorrents },
-    suggestions: suggestions
-      .filter((s) => (s.imdb_code || "").toLowerCase() !== imdbCode.toLowerCase())
-      .slice(0, 4),
-  });
+  return NextResponse.json(payload);
 }
 
 export async function GET(
@@ -152,56 +241,68 @@ export async function GET(
   }
 
   try {
-    const [movie, suggestions] = await Promise.all([
-      fetchYtsMovieDetails(movieId),
-      fetchYtsMovieSuggestions(movieId).catch(() => []),
-    ]);
+    const payload = await runWithCacheAndDedupe(`yts:${movieId}`, async () => {
+      const [movie, suggestions] = await Promise.all([
+        fetchYtsMovieDetails(movieId),
+        withTimeout(
+          fetchYtsMovieSuggestions(movieId).catch(() => []),
+          [] as Movie[],
+          SUGGESTIONS_TIMEOUT_MS
+        ),
+      ]);
 
-    if (!movie) {
+      if (!movie) {
+        return null;
+      }
+
+      const existingTorrents = movie.torrents ?? [];
+      const wellSeededCount = existingTorrents.filter(
+        (t) => (t.seeds ?? 0) >= 10
+      ).length;
+
+      // Option 2: When YTS has few or no well-seeded streams, query Pirate Bay + Nyaa
+      // in parallel with a tight timeout cap so movie pages still open fast
+      const [tpbFallback, nyaaFallback] =
+        wellSeededCount >= 2
+          ? [[] as Torrent[], [] as Torrent[]]
+          : await Promise.all([
+              withTimeout(
+                fetchPirateBayMovieTorrents({
+                  imdbCode: movie.imdb_code,
+                  title: movie.title_english || movie.title || "",
+                  year: movie.year,
+                  limit: 4,
+                }),
+                [] as Torrent[],
+                FALLBACK_TIMEOUT_MS
+              ),
+              withTimeout(
+                fetchNyaaMovieFallbackTorrents(
+                  movie.title_english || movie.title || "",
+                  movie.year
+                ),
+                [] as Torrent[],
+                NYAA_TIMEOUT_MS
+              ),
+            ]);
+
+      const mergedTorrents = mergeUniqueTorrents(
+        existingTorrents,
+        tpbFallback,
+        nyaaFallback
+      );
+
+      return {
+        movie: { ...movie, torrents: mergedTorrents },
+        suggestions,
+      };
+    });
+
+    if (!payload) {
       return NextResponse.json({ error: "Movie not found." }, { status: 404 });
     }
 
-    const existingTorrents = movie.torrents ?? [];
-    const wellSeededCount = existingTorrents.filter(
-      (t) => (t.seeds ?? 0) >= 10
-    ).length;
-
-    // Option 2: When YTS has few or no well-seeded streams, query Pirate Bay + Nyaa
-    // in parallel with a tight timeout cap so movie pages still open fast
-    const [tpbFallback, nyaaFallback] =
-      wellSeededCount >= 2
-        ? [[] as Torrent[], [] as Torrent[]]
-        : await Promise.all([
-            withTimeout(
-              fetchPirateBayMovieTorrents({
-                imdbCode: movie.imdb_code,
-                title: movie.title_english || movie.title || "",
-                year: movie.year,
-                limit: 4,
-              }),
-              [] as Torrent[],
-              FALLBACK_TIMEOUT_MS
-            ),
-            withTimeout(
-              fetchNyaaMovieFallbackTorrents(
-                movie.title_english || movie.title || "",
-                movie.year
-              ),
-              [] as Torrent[],
-              2500
-            ),
-          ]);
-
-    const mergedTorrents = mergeUniqueTorrents(
-      existingTorrents,
-      tpbFallback,
-      nyaaFallback
-    );
-
-    return NextResponse.json({
-      movie: { ...movie, torrents: mergedTorrents },
-      suggestions,
-    });
+    return NextResponse.json(payload);
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Failed to load movie details.";
