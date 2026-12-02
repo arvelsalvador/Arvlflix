@@ -1,8 +1,7 @@
-import { Router, type NextFunction, type Request, type Response } from 'express';
-import {
-  createProxyMiddleware,
-  responseInterceptor,
-} from 'http-proxy-middleware';
+import crypto from 'node:crypto';
+import { Readable } from 'node:stream';
+import type { ReadableStream as NodeWebReadableStream } from 'node:stream/web';
+import { Router, type Request, type Response } from 'express';
 import { sportsStore } from './store.js';
 
 export interface HlsChannelConfig {
@@ -14,6 +13,10 @@ export interface HlsChannelConfig {
   masterUrl: string;
   referer?: string;
 }
+
+const UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36';
+const ASSET_SIGNING_SECRET = crypto.randomBytes(32);
 
 /**
  * Server-side stream registry.
@@ -57,17 +60,67 @@ export const HLS_STREAMS: Record<string, HlsChannelConfig> = {
   },
 };
 
+function signAssetUrl(streamId: string, assetUrl: string): string {
+  return crypto
+    .createHmac('sha256', ASSET_SIGNING_SECRET)
+    .update(`${streamId}|${assetUrl}`)
+    .digest('base64url');
+}
+
+function verifyAssetSignature(streamId: string, assetUrl: string, sig: string): boolean {
+  if (!sig) return false;
+  const expected = signAssetUrl(streamId, assetUrl);
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expected);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+function isBlockedHost(hostname: string): boolean {
+  const h = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (
+    h === 'localhost' ||
+    h === '0.0.0.0' ||
+    h === '::1' ||
+    h.endsWith('.local') ||
+    h.endsWith('.internal')
+  ) {
+    return true;
+  }
+  // Block private IPv4 ranges (127.0.0.0/8, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16)
+  const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(h);
+  if (ipv4) {
+    const [a, b] = [Number(ipv4[1]), Number(ipv4[2])];
+    if (
+      a === 0 ||
+      a === 10 ||
+      a === 127 ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168)
+    ) {
+      return true;
+    }
+  }
+  // Block IPv6 link-local / unique-local
+  if (h.startsWith('fe80:') || h.startsWith('fc') || h.startsWith('fd')) {
+    return true;
+  }
+  return false;
+}
+
 function rewritePlaylistUrls(
   playlist: string,
   baseUpstreamUrl: string,
-  proxyBasePath: string
+  proxyBasePath: string,
+  streamId: string
 ): string {
   const resolveAndWrap = (rawUri: string): string => {
     const trimmed = rawUri.trim();
     if (!trimmed) return rawUri;
     try {
       const absolute = new URL(trimmed, baseUpstreamUrl).toString();
-      return `${proxyBasePath}/asset?url=${encodeURIComponent(absolute)}`;
+      const sig = signAssetUrl(streamId, absolute);
+      return `${proxyBasePath}/asset?url=${encodeURIComponent(absolute)}&sig=${encodeURIComponent(sig)}`;
     } catch {
       return rawUri;
     }
@@ -132,12 +185,90 @@ function resolveMirrorTarget(
   return null;
 }
 
-function handleMasterProxy(
+async function proxyUpstreamUrl(
   req: Request,
   res: Response,
-  next: NextFunction,
+  upstreamUrl: string,
+  streamId: string,
+  proxyBasePath: string,
+  referer?: string
+): Promise<void> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 20_000);
+  const onClose = () => controller.abort();
+  req.on('close', onClose);
+
+  try {
+    const headers: Record<string, string> = { 'User-Agent': UA };
+    if (referer) headers.Referer = referer;
+    if (typeof req.headers.range === 'string') {
+      headers.Range = req.headers.range;
+    }
+
+    const upstream = await fetch(upstreamUrl, {
+      headers,
+      redirect: 'follow',
+      signal: controller.signal,
+    });
+
+    res.setHeader('Access-Control-Allow-Origin', '*');
+
+    const contentType = upstream.headers.get('content-type') ?? undefined;
+    const finalUrl = upstream.url || upstreamUrl;
+
+    if (!upstream.ok) {
+      await upstream.body?.cancel().catch(() => {});
+      res.status(upstream.status).end();
+      return;
+    }
+
+    if (isM3u8Response(contentType, finalUrl)) {
+      const playlist = await upstream.text();
+      const rewritten = rewritePlaylistUrls(playlist, finalUrl, proxyBasePath, streamId);
+      res.setHeader('Content-Type', 'application/vnd.apple.mpegurl');
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      res.status(upstream.status).send(rewritten);
+      return;
+    }
+
+    if (contentType) res.setHeader('Content-Type', contentType);
+    const contentLength = upstream.headers.get('content-length');
+    if (contentLength) res.setHeader('Content-Length', contentLength);
+    const contentRange = upstream.headers.get('content-range');
+    if (contentRange) res.setHeader('Content-Range', contentRange);
+    const acceptRanges = upstream.headers.get('accept-ranges');
+    if (acceptRanges) res.setHeader('Accept-Ranges', acceptRanges);
+
+    res.status(upstream.status);
+
+    if (!upstream.body) {
+      res.end();
+      return;
+    }
+
+    const nodeStream = Readable.fromWeb(upstream.body as unknown as NodeWebReadableStream);
+    nodeStream.on('error', () => {
+      if (!res.writableEnded) res.end();
+    });
+    res.on('close', () => nodeStream.destroy());
+    nodeStream.pipe(res);
+  } catch (err) {
+    if (!req.destroyed && !res.headersSent) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error(`[hls-proxy] upstream error for ${streamId}:`, msg);
+      res.status(502).json({ error: 'Failed to load upstream HLS resource' });
+    }
+  } finally {
+    clearTimeout(timeout);
+    req.off('close', onClose);
+  }
+}
+
+async function handleMasterProxy(
+  req: Request,
+  res: Response,
   routePrefix: '/proxy' | '/api/proxy'
-): void {
+): Promise<void> {
   const streamId = String(req.params.streamId || req.params.mirrorId || '').trim();
   const stream = resolveMirrorTarget(streamId);
   if (!stream) {
@@ -148,66 +279,32 @@ function handleMasterProxy(
   let parsedMaster: URL;
   try {
     parsedMaster = new URL(stream.masterUrl);
+    if (
+      (parsedMaster.protocol !== 'http:' && parsedMaster.protocol !== 'https:') ||
+      isBlockedHost(parsedMaster.hostname)
+    ) {
+      throw new Error('Blocked upstream host');
+    }
   } catch {
     res.status(500).json({ error: 'Invalid upstream stream URL' });
     return;
   }
 
-  const proxy = createProxyMiddleware({
-    target: parsedMaster.origin,
-    changeOrigin: true,
-    selfHandleResponse: true,
-    pathRewrite: () => `${parsedMaster.pathname}${parsedMaster.search}`,
-    headers: {
-      'User-Agent':
-        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36',
-      ...(stream.referer ? { Referer: stream.referer } : {}),
-    },
-    on: {
-      proxyRes: responseInterceptor(async (responseBuffer, proxyRes, _req, resOut) => {
-        resOut.setHeader('Access-Control-Allow-Origin', '*');
-        resOut.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-
-        const status = proxyRes.statusCode ?? 502;
-        if (status >= 400) {
-          return responseBuffer;
-        }
-
-        const contentType = Array.isArray(proxyRes.headers['content-type'])
-          ? proxyRes.headers['content-type'][0]
-          : proxyRes.headers['content-type'];
-
-        if (isM3u8Response(contentType, stream.masterUrl)) {
-          resOut.setHeader('Content-Type', 'application/vnd.apple.mpegurl');
-          return rewritePlaylistUrls(
-            responseBuffer.toString('utf8'),
-            stream.masterUrl,
-            `${routePrefix}/${encodeURIComponent(streamId)}`
-          );
-        }
-
-        return responseBuffer;
-      }),
-      error: (err, _req, resOut) => {
-        console.error(`[hls-proxy] master error for ${streamId}:`, err.message);
-        if ('headersSent' in resOut && !resOut.headersSent) {
-          (resOut as Response)
-            .status(502)
-            .json({ error: 'Failed to load upstream HLS manifest' });
-        }
-      },
-    },
-  });
-
-  proxy(req, res, next);
+  await proxyUpstreamUrl(
+    req,
+    res,
+    parsedMaster.toString(),
+    streamId,
+    `${routePrefix}/${encodeURIComponent(streamId)}`,
+    stream.referer
+  );
 }
 
-function handleAssetProxy(
+async function handleAssetProxy(
   req: Request,
   res: Response,
-  next: NextFunction,
   routePrefix: '/proxy' | '/api/proxy'
-): void {
+): Promise<void> {
   const streamId = String(req.params.streamId || req.params.mirrorId || '').trim();
   const stream = resolveMirrorTarget(streamId);
   if (!stream) {
@@ -216,81 +313,49 @@ function handleAssetProxy(
   }
 
   const rawUrl = typeof req.query.url === 'string' ? req.query.url : '';
+  const sig = typeof req.query.sig === 'string' ? req.query.sig : '';
+
+  if (!verifyAssetSignature(streamId, rawUrl, sig)) {
+    res.status(403).json({ error: 'Invalid asset signature' });
+    return;
+  }
+
   let parsedAsset: URL;
   try {
     parsedAsset = new URL(rawUrl);
-    if (parsedAsset.protocol !== 'http:' && parsedAsset.protocol !== 'https:') {
-      throw new Error('Unsupported protocol');
+    if (
+      (parsedAsset.protocol !== 'http:' && parsedAsset.protocol !== 'https:') ||
+      isBlockedHost(parsedAsset.hostname)
+    ) {
+      throw new Error('Unsupported or blocked asset url');
     }
   } catch {
     res.status(400).json({ error: 'Invalid asset url' });
     return;
   }
 
-  const isNestedPlaylist = parsedAsset.pathname.toLowerCase().endsWith('.m3u8');
-
-  const proxy = createProxyMiddleware({
-    target: parsedAsset.origin,
-    changeOrigin: true,
-    selfHandleResponse: isNestedPlaylist,
-    pathRewrite: () => `${parsedAsset.pathname}${parsedAsset.search}`,
-    headers: {
-      'User-Agent':
-        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36',
-      ...(stream.referer ? { Referer: stream.referer } : {}),
-    },
-    on: isNestedPlaylist
-      ? {
-          proxyRes: responseInterceptor(async (responseBuffer, proxyRes, _req, resOut) => {
-            resOut.setHeader('Access-Control-Allow-Origin', '*');
-            resOut.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-            if ((proxyRes.statusCode ?? 502) >= 400) return responseBuffer;
-            resOut.setHeader('Content-Type', 'application/vnd.apple.mpegurl');
-            return rewritePlaylistUrls(
-              responseBuffer.toString('utf8'),
-              parsedAsset.toString(),
-              `${routePrefix}/${encodeURIComponent(streamId)}`
-            );
-          }),
-          error: (err, _req, resOut) => {
-            console.error(`[hls-proxy] variant error for ${streamId}:`, err.message);
-            if ('headersSent' in resOut && !resOut.headersSent) {
-              (resOut as Response)
-                .status(502)
-                .json({ error: 'Failed to load upstream HLS variant' });
-            }
-          },
-        }
-      : {
-          proxyRes: (proxyRes) => {
-            proxyRes.headers['access-control-allow-origin'] = '*';
-          },
-          error: (err, _req, resOut) => {
-            console.error(`[hls-proxy] segment error for ${streamId}:`, err.message);
-            if ('headersSent' in resOut && !resOut.headersSent) {
-              (resOut as Response)
-                .status(502)
-                .json({ error: 'Failed to proxy media segment' });
-            }
-          },
-        },
-  });
-
-  proxy(req, res, next);
+  await proxyUpstreamUrl(
+    req,
+    res,
+    parsedAsset.toString(),
+    streamId,
+    `${routePrefix}/${encodeURIComponent(streamId)}`,
+    stream.referer
+  );
 }
 
 /** Master playlist proxy: GET /proxy/:streamId and GET /api/proxy/:mirrorId */
-hlsProxyRouter.get('/proxy/:streamId', (req, res, next) =>
-  handleMasterProxy(req, res, next, '/proxy')
-);
-hlsProxyRouter.get('/api/proxy/:mirrorId', (req, res, next) =>
-  handleMasterProxy(req, res, next, '/api/proxy')
-);
+hlsProxyRouter.get('/proxy/:streamId', (req, res) => {
+  void handleMasterProxy(req, res, '/proxy');
+});
+hlsProxyRouter.get('/api/proxy/:mirrorId', (req, res) => {
+  void handleMasterProxy(req, res, '/api/proxy');
+});
 
 /** Nested variant playlist & media segment proxy */
-hlsProxyRouter.get('/proxy/:streamId/asset', (req, res, next) =>
-  handleAssetProxy(req, res, next, '/proxy')
-);
-hlsProxyRouter.get('/api/proxy/:mirrorId/asset', (req, res, next) =>
-  handleAssetProxy(req, res, next, '/api/proxy')
-);
+hlsProxyRouter.get('/proxy/:streamId/asset', (req, res) => {
+  void handleAssetProxy(req, res, '/proxy');
+});
+hlsProxyRouter.get('/api/proxy/:mirrorId/asset', (req, res) => {
+  void handleAssetProxy(req, res, '/api/proxy');
+});

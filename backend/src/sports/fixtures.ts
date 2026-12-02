@@ -140,8 +140,12 @@ export async function fetchEventHighlights(
       return aRecap - bRecap;
     });
 
+    const now = Date.now();
+    for (const [k, v] of highlightsCache.entries()) {
+      if (now >= v.expiresAt) highlightsCache.delete(k);
+    }
     highlightsCache.set(cacheKey, {
-      expiresAt: Date.now() + 10 * 60 * 1000,
+      expiresAt: now + 10 * 60 * 1000,
       clips,
     });
     return clips;
@@ -151,74 +155,81 @@ export async function fetchEventHighlights(
 }
 
 export async function pullFixtures(): Promise<number> {
-  let upserted = 0;
-
+  const tasks: Array<{ date: string; league: string; espnPath: string }> = [];
   for (const offsetDays of [-1, 0, 1]) {
     const date = new Date(Date.now() + offsetDays * 864e5)
       .toISOString()
       .slice(0, 10)
       .replace(/-/g, '');
-
     for (const [league, espnPath] of Object.entries(ESPN_LEAGUE_PATHS)) {
+      tasks.push({ date, league, espnPath });
+    }
+  }
+
+  const responses = await Promise.all(
+    tasks.map(async ({ date, league, espnPath }) => {
       const res = await fetch(
         `https://site.api.espn.com/apis/site/v2/sports/${espnPath}/scoreboard?dates=${date}`,
         { signal: AbortSignal.timeout(12_000) }
       ).catch(() => null);
-
-      if (!res?.ok) continue;
-
-      let json: { events?: EspnEvent[] };
+      if (!res?.ok) return null;
       try {
-        json = (await res.json()) as { events?: EspnEvent[] };
+        const json = (await res.json()) as { events?: EspnEvent[] };
+        return { date, league, events: json.events ?? [] };
       } catch {
-        continue;
+        return null;
       }
+    })
+  );
 
-      for (const e of json.events ?? []) {
-        const competitions = e.competitions ?? [];
-        const compsToProcess =
-          league === 'ufc' ? competitions.slice(0, 5) : competitions.slice(0, 1);
+  let upserted = 0;
+  for (const batch of responses) {
+    if (!batch) continue;
+    const { date, league, events } = batch;
+    for (const e of events) {
+      const competitions = e.competitions ?? [];
+      const compsToProcess =
+        league === 'ufc' ? competitions.slice(0, 5) : competitions.slice(0, 1);
 
-        for (const c of compsToProcess) {
-          const competitors = c.competitors ?? [];
-          const home =
-            competitors.find((x) => x.homeAway === 'home') ?? competitors[0];
-          const away =
-            competitors.find((x) => x.homeAway === 'away') ?? competitors[1];
+      for (const c of compsToProcess) {
+        const competitors = c.competitors ?? [];
+        const home =
+          competitors.find((x) => x.homeAway === 'home') ?? competitors[0];
+        const away =
+          competitors.find((x) => x.homeAway === 'away') ?? competitors[1];
 
-          const homeName = home?.team?.displayName || home?.athlete?.displayName;
-          const awayName = away?.team?.displayName || away?.athlete?.displayName;
-          if (!homeName || !awayName) continue;
+        const homeName = home?.team?.displayName || home?.athlete?.displayName;
+        const awayName = away?.team?.displayName || away?.athlete?.displayName;
+        if (!homeName || !awayName) continue;
 
-          const homeAbbr =
-            home?.team?.abbreviation ||
-            home?.athlete?.shortName ||
-            homeName.split(/\s+/).pop() ||
-            homeName;
-          const awayAbbr =
-            away?.team?.abbreviation ||
-            away?.athlete?.shortName ||
-            awayName.split(/\s+/).pop() ||
-            awayName;
+        const homeAbbr =
+          home?.team?.abbreviation ||
+          home?.athlete?.shortName ||
+          homeName.split(/\s+/).pop() ||
+          homeName;
+        const awayAbbr =
+          away?.team?.abbreviation ||
+          away?.athlete?.shortName ||
+          awayName.split(/\s+/).pop() ||
+          awayName;
 
-          const eventSlug = `${league}-${slugify(homeAbbr)}-${slugify(awayAbbr)}-${date}`;
-          sportsStore.upsertEvent({
-            slug: eventSlug,
-            league,
-            home: homeName,
-            away: awayName,
-            home_abbr: homeAbbr,
-            away_abbr: awayAbbr,
-            home_logo: home?.team?.logo || home?.athlete?.flag?.href || null,
-            away_logo: away?.team?.logo || away?.athlete?.flag?.href || null,
-            home_score: home?.score ?? null,
-            away_score: away?.score ?? null,
-            starts_at: c.date || e.date || new Date().toISOString(),
-            status: c.status?.type?.state ?? 'pre',
-            espn_id: e.id ?? null,
-          });
-          upserted += 1;
-        }
+        const eventSlug = `${league}-${slugify(homeAbbr)}-${slugify(awayAbbr)}-${date}`;
+        sportsStore.upsertEvent({
+          slug: eventSlug,
+          league,
+          home: homeName,
+          away: awayName,
+          home_abbr: homeAbbr,
+          away_abbr: awayAbbr,
+          home_logo: home?.team?.logo || home?.athlete?.flag?.href || null,
+          away_logo: away?.team?.logo || away?.athlete?.flag?.href || null,
+          home_score: home?.score ?? null,
+          away_score: away?.score ?? null,
+          starts_at: c.date || e.date || new Date().toISOString(),
+          status: c.status?.type?.state ?? 'pre',
+          espn_id: e.id ?? null,
+        });
+        upserted += 1;
       }
     }
   }

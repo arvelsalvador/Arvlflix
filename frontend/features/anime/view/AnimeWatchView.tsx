@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Navbar, { type NavTab } from "@/components/Navbar";
 import ResolutionPickerModal, {
   EMBED_RESOLUTION_OPTIONS,
@@ -14,6 +14,11 @@ import SubtitleControls from "@/components/SubtitleControls";
 import TrailerButton from "@/components/TrailerButton";
 import RelatedTitles from "@/components/RelatedTitles";
 import { useMyList } from "@/lib/myList";
+import { upsertContinueWatching } from "@/lib/continueWatching";
+import {
+  createAnimeContinueWatchingEntry,
+  selectAnimeEpisodeForResume,
+} from "@/lib/continueWatchingRoutes";
 import { useSubtitles } from "@/lib/useSubtitles";
 import type { SubtitleTrack } from "@/lib/subtitles";
 import { formatSpeed } from "@/lib/torrent";
@@ -58,6 +63,8 @@ function readCachedAnime(animeId: string): AnimeShow | null {
 
 export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const resumeEpisode = searchParams.get("episode");
   const { myList } = useMyList();
 
   const [anime, setAnime] = useState<AnimeShow | null>(() =>
@@ -118,6 +125,21 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
   const autoPlayedEpRef = useRef<string | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
+  const saveContinueWatching = useCallback(
+    (currentTime: number, duration: number) => {
+      if (!anime) return;
+      upsertContinueWatching(
+        createAnimeContinueWatchingEntry(
+          anime,
+          selectedEpisode,
+          currentTime,
+          duration
+        )
+      );
+    },
+    [anime, selectedEpisode]
+  );
+
   const {
     allSubtitles,
     selectedSubtitleId,
@@ -168,11 +190,13 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
         setEpisodes(eps);
         setAllTorrents(torrents);
 
-        const firstPlayable =
-          eps.find((e) => e.torrents.length > 0) ?? eps[0] ?? null;
-        setSelectedEpisode(firstPlayable);
+        const selectedResumeEpisode = selectAnimeEpisodeForResume(
+          eps,
+          resumeEpisode
+        );
+        setSelectedEpisode(selectedResumeEpisode);
         setSelectedTorrent(
-          firstPlayable?.torrents[0] ?? torrents[0] ?? null
+          selectedResumeEpisode?.torrents[0] ?? torrents[0] ?? null
         );
       } catch {
         if (active) setDetailsError("Network error while loading episodes.");
@@ -192,7 +216,24 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
       active = false;
       abortControllerRef.current?.abort();
     };
-  }, [animeId]);
+  }, [animeId, resumeEpisode]);
+
+  useEffect(() => {
+    if (!embedUrl || !anime) return;
+
+    const saveEmbedProgress = () => saveContinueWatching(0, 0);
+    saveEmbedProgress();
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") saveEmbedProgress();
+    };
+
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      saveEmbedProgress();
+    };
+  }, [anime, embedUrl, saveContinueWatching]);
 
   // Pre-warm the selected anime release in the background when in torrent mode
   useEffect(() => {
@@ -794,7 +835,11 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                       }}
                       onCanPlay={() => setVideoBuffering(false)}
                       onCanPlayThrough={() => setVideoBuffering(false)}
-                      onPlaying={() => setVideoBuffering(false)}
+                      onPlaying={(e) => {
+                        setVideoBuffering(false);
+                        const video = e.currentTarget;
+                        saveContinueWatching(video.currentTime, video.duration);
+                      }}
                       onSeeked={(e) => {
                         if (e.currentTarget.readyState >= 2) {
                           setVideoBuffering(false);
@@ -805,6 +850,15 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                         if (!v.paused && v.readyState >= 3) {
                           setVideoBuffering(false);
                         }
+                        if (
+                          !Number.isFinite(v.currentTime) ||
+                          !Number.isFinite(v.duration) ||
+                          v.duration <= 0 ||
+                          Math.floor(v.currentTime) % 5 !== 0
+                        ) {
+                          return;
+                        }
+                        saveContinueWatching(v.currentTime, v.duration);
                       }}
                       onError={() => setVideoBuffering(false)}
                       className={`h-full w-full bg-black object-contain sub-size-${subtitleSize}`}

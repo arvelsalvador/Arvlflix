@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -33,9 +34,30 @@ interface ClipProbe {
 
 const HIGHLIGHTS_CACHE_DIR = path.join(os.tmpdir(), 'arvlflix-highlights');
 const MAX_CLIPS_TO_MERGE = 12;
+const MAX_CACHED_MERGES = 12;
+const CACHE_MAX_AGE_MS = 6 * 60 * 60 * 1000;
 
-const completedCache = new Map<string, MergedHighlightsResult>();
+const completedCache = new Map<string, MergedHighlightsResult & { cachedAt: number }>();
 const inFlight = new Map<string, Promise<MergedHighlightsResult>>();
+
+function pruneMergedCache(): void {
+  const now = Date.now();
+  for (const [slug, entry] of completedCache.entries()) {
+    if (now - entry.cachedAt > CACHE_MAX_AGE_MS) {
+      completedCache.delete(slug);
+      void fs.promises.rm(entry.filePath, { force: true }).catch(() => {});
+    }
+  }
+  while (completedCache.size > MAX_CACHED_MERGES) {
+    const oldestKey = completedCache.keys().next().value;
+    if (!oldestKey) break;
+    const entry = completedCache.get(oldestKey);
+    completedCache.delete(oldestKey);
+    if (entry) {
+      void fs.promises.rm(entry.filePath, { force: true }).catch(() => {});
+    }
+  }
+}
 
 function safeSlug(slug: string): string {
   return slug.replace(/[^a-z0-9_-]/gi, '_').slice(0, 100) || 'highlights';
@@ -153,10 +175,11 @@ async function buildMergedHighlights(
 ): Promise<MergedHighlightsResult> {
   await fs.promises.mkdir(HIGHLIGHTS_CACHE_DIR, { recursive: true });
   const baseName = safeSlug(slug);
-  const finalPath = path.join(HIGHLIGHTS_CACHE_DIR, `${baseName}.mp4`);
+  const keyHash = crypto.createHash('sha1').update(clipKey).digest('hex').slice(0, 10);
+  const finalPath = path.join(HIGHLIGHTS_CACHE_DIR, `${baseName}-${keyHash}.mp4`);
   const tmpOutputPath = path.join(
     HIGHLIGHTS_CACHE_DIR,
-    `${baseName}.${Date.now()}.tmp.mp4`
+    `${baseName}-${keyHash}.${Date.now()}.tmp.mp4`
   );
   const workDir = path.join(
     HIGHLIGHTS_CACHE_DIR,
@@ -302,6 +325,11 @@ async function buildMergedHighlights(
 
     await fs.promises.rename(tmpOutputPath, finalPath);
 
+    const prevEntry = completedCache.get(slug);
+    if (prevEntry && prevEntry.filePath !== finalPath) {
+      void fs.promises.rm(prevEntry.filePath, { force: true }).catch(() => {});
+    }
+
     const result: MergedHighlightsResult = {
       filePath: finalPath,
       totalDuration: Math.round(cursor * 10) / 10,
@@ -309,7 +337,8 @@ async function buildMergedHighlights(
       clipCount: downloaded.length,
       clipKey,
     };
-    completedCache.set(slug, result);
+    completedCache.set(slug, { ...result, cachedAt: Date.now() });
+    pruneMergedCache();
     return result;
   } finally {
     await fs.promises.rm(workDir, { recursive: true, force: true }).catch(() => {});
@@ -346,7 +375,14 @@ export function streamMergedFile(
   res: Response,
   filePath: string
 ): void {
-  const stat = fs.statSync(filePath);
+  let stat: fs.Stats;
+  try {
+    stat = fs.statSync(filePath);
+  } catch {
+    res.sendStatus(404);
+    return;
+  }
+
   const fileSize = stat.size;
   const range = req.headers.range;
 
@@ -354,14 +390,41 @@ export function streamMergedFile(
   res.setHeader('Accept-Ranges', 'bytes');
   res.setHeader('Cache-Control', 'public, max-age=3600');
 
+  const pipeFileStream = (opts?: { start?: number; end?: number }) => {
+    const stream = fs.createReadStream(filePath, opts);
+    stream.on('error', (err) => {
+      if (!req.destroyed && !res.destroyed) {
+        console.error('[sports:highlights] read stream error:', err.message);
+        if (!res.headersSent) res.sendStatus(500);
+        else res.end();
+      }
+    });
+    req.on('close', () => stream.destroy());
+    stream.pipe(res);
+  };
+
   if (range) {
-    const match = /bytes=(\d*)-(\d*)/.exec(range);
-    if (!match) {
+    const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+    if (!match || (!match[1] && !match[2])) {
       res.status(416).setHeader('Content-Range', `bytes */${fileSize}`).end();
       return;
     }
-    const start = match[1] ? Number.parseInt(match[1], 10) : 0;
-    const end = match[2] ? Math.min(Number.parseInt(match[2], 10), fileSize - 1) : fileSize - 1;
+
+    let start: number;
+    let end: number;
+    if (!match[1] && match[2]) {
+      const suffixLength = Number.parseInt(match[2], 10);
+      if (Number.isNaN(suffixLength) || suffixLength <= 0) {
+        res.status(416).setHeader('Content-Range', `bytes */${fileSize}`).end();
+        return;
+      }
+      start = Math.max(0, fileSize - suffixLength);
+      end = fileSize - 1;
+    } else {
+      start = Number.parseInt(match[1], 10);
+      end = match[2] ? Math.min(Number.parseInt(match[2], 10), fileSize - 1) : fileSize - 1;
+    }
+
     if (Number.isNaN(start) || Number.isNaN(end) || start > end || start >= fileSize) {
       res.status(416).setHeader('Content-Range', `bytes */${fileSize}`).end();
       return;
@@ -369,11 +432,11 @@ export function streamMergedFile(
     res.status(206);
     res.setHeader('Content-Range', `bytes ${start}-${end}/${fileSize}`);
     res.setHeader('Content-Length', String(end - start + 1));
-    fs.createReadStream(filePath, { start, end }).pipe(res);
+    pipeFileStream({ start, end });
     return;
   }
 
   res.status(200);
   res.setHeader('Content-Length', String(fileSize));
-  fs.createReadStream(filePath).pipe(res);
+  pipeFileStream();
 }

@@ -61,9 +61,12 @@ class SportsStore {
   private candidatesByKey = new Map<string, SportsSourceCandidateRow>();
   private sourcesById = new Map<number, SportsSourceRow>();
   private saveTimer: NodeJS.Timeout | null = null;
+  private saveInFlight = false;
+  private savePending = false;
 
   constructor() {
     this.load();
+    this.pruneStaleData();
   }
 
   private load(): void {
@@ -93,26 +96,54 @@ class SportsStore {
     }
   }
 
+  private buildPayload(): PersistedData {
+    return {
+      nextEventId: this.nextEventId,
+      nextCandidateId: this.nextCandidateId,
+      nextSourceId: this.nextSourceId,
+      events: [...this.eventsBySlug.values()],
+      candidates: [...this.candidatesByKey.values()],
+      sources: [...this.sourcesById.values()],
+    };
+  }
+
   private scheduleSave(): void {
     if (this.saveTimer) return;
     this.saveTimer = setTimeout(() => {
       this.saveTimer = null;
-      this.saveNow();
-    }, 300);
+      void this.saveAsync();
+    }, 500);
+  }
+
+  private async saveAsync(): Promise<void> {
+    if (this.saveInFlight) {
+      this.savePending = true;
+      return;
+    }
+    this.saveInFlight = true;
+    try {
+      await fs.promises.mkdir(path.dirname(DATA_FILE), { recursive: true });
+      const data = JSON.stringify(this.buildPayload());
+      await fs.promises.writeFile(DATA_FILE, data, 'utf8');
+    } catch (err) {
+      console.warn('[sports:store] Failed to persist store:', err);
+    } finally {
+      this.saveInFlight = false;
+      if (this.savePending) {
+        this.savePending = false;
+        void this.saveAsync();
+      }
+    }
   }
 
   public saveNow(): void {
+    if (this.saveTimer) {
+      clearTimeout(this.saveTimer);
+      this.saveTimer = null;
+    }
     try {
       fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
-      const payload: PersistedData = {
-        nextEventId: this.nextEventId,
-        nextCandidateId: this.nextCandidateId,
-        nextSourceId: this.nextSourceId,
-        events: [...this.eventsBySlug.values()],
-        candidates: [...this.candidatesByKey.values()],
-        sources: [...this.sourcesById.values()],
-      };
-      fs.writeFileSync(DATA_FILE, JSON.stringify(payload, null, 2), 'utf8');
+      fs.writeFileSync(DATA_FILE, JSON.stringify(this.buildPayload()), 'utf8');
     } catch (err) {
       console.warn('[sports:store] Failed to persist store:', err);
     }
@@ -158,6 +189,14 @@ class SportsStore {
       return true;
     });
 
+    // Precompute active mirror counts once to avoid O(N^2 * M) scans inside .sort()
+    const mirrorCountBySlug = new Map<string, number>();
+    for (const s of this.sourcesById.values()) {
+      if (s.health > 0 && s.embed_url) {
+        mirrorCountBySlug.set(s.event_slug, (mirrorCountBySlug.get(s.event_slug) ?? 0) + 1);
+      }
+    }
+
     return all.sort((a, b) => {
       const aLive = a.status === 'in' ? 0 : a.status === 'pre' ? 1 : 2;
       const bLive = b.status === 'in' ? 0 : b.status === 'pre' ? 1 : 2;
@@ -168,8 +207,8 @@ class SportsStore {
       }
 
       if (a.status === 'in' && b.status === 'in') {
-        const aMirrors = this.getSourcesForEvent(a.slug).length;
-        const bMirrors = this.getSourcesForEvent(b.slug).length;
+        const aMirrors = mirrorCountBySlug.get(a.slug) ?? 0;
+        const bMirrors = mirrorCountBySlug.get(b.slug) ?? 0;
         if ((aMirrors > 0) !== (bMirrors > 0)) return bMirrors - aMirrors;
       }
 
@@ -301,6 +340,60 @@ class SportsStore {
     this.scheduleSave();
   }
 
+  public hasActiveSourceForCandidate(
+    eventSlug: string,
+    provider: string,
+    sourceId: string
+  ): boolean {
+    for (const s of this.sourcesById.values()) {
+      if (
+        s.event_slug === eventSlug &&
+        s.provider === provider &&
+        s.source_id === sourceId &&
+        s.health > 0 &&
+        Boolean(s.embed_url)
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  public pruneStaleData(): number {
+    const now = Date.now();
+    const eventCutoff = now - 72 * 60 * 60 * 1000;
+    const candidateCutoff = now - 24 * 60 * 60 * 1000;
+    let removed = 0;
+
+    for (const [slug, ev] of this.eventsBySlug.entries()) {
+      if (ev.status === 'post') {
+        const ts = Date.parse(ev.starts_at);
+        if (!Number.isNaN(ts) && ts < eventCutoff) {
+          this.eventsBySlug.delete(slug);
+          removed += 1;
+        }
+      }
+    }
+
+    for (const [key, c] of this.candidatesByKey.entries()) {
+      const ts = Date.parse(c.seen_at);
+      if (!Number.isNaN(ts) && ts < candidateCutoff) {
+        this.candidatesByKey.delete(key);
+        removed += 1;
+      }
+    }
+
+    for (const [id, s] of this.sourcesById.entries()) {
+      if (!s.manual && !this.eventsBySlug.has(s.event_slug)) {
+        this.sourcesById.delete(id);
+        removed += 1;
+      }
+    }
+
+    if (removed > 0) this.scheduleSave();
+    return removed;
+  }
+
   public pruneDeadSources(): number {
     let removed = 0;
     for (const [id, s] of this.sourcesById.entries()) {
@@ -309,6 +402,7 @@ class SportsStore {
         removed += 1;
       }
     }
+    removed += this.pruneStaleData();
     if (removed > 0) this.scheduleSave();
     return removed;
   }

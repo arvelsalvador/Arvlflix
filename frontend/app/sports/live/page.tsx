@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import LivePlayer from "@/components/LivePlayer";
 import SportsNavbar from "@/components/SportsNavbar";
@@ -13,7 +13,7 @@ interface Channel {
   language: string;
 }
 
-const CHANNELS: Channel[] = [
+const FALLBACK_CHANNELS: Channel[] = [
   { id: "nba-home-hd", name: "NBA Home", league: "NBA", quality: "HD", language: "EN" },
   { id: "nba-home-sd", name: "Home Feed", league: "NBA", quality: "SD", language: "EN" },
   { id: "sports-hd-1", name: "HD Server", league: "NBA", quality: "HD", language: "EN" },
@@ -21,9 +21,29 @@ const CHANNELS: Channel[] = [
 ];
 
 export default function LiveSportsProxyPage() {
-  const [selectedId, setSelectedId] = useState<string>(CHANNELS[0].id);
+  const [channels, setChannels] = useState<Channel[]>(FALLBACK_CHANNELS);
+  const [selectedId, setSelectedId] = useState<string>(FALLBACK_CHANNELS[0].id);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/proxy/streams", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: unknown) => {
+        if (cancelled || !Array.isArray(data) || data.length === 0) return;
+        const loaded = data as Channel[];
+        setChannels(loaded);
+        setSelectedId((prev) =>
+          loaded.some((c) => c.id === prev) ? prev : loaded[0].id
+        );
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const activeChannel =
-    CHANNELS.find((c) => c.id === selectedId) ?? CHANNELS[0];
+    channels.find((c) => c.id === selectedId) ?? channels[0];
 
   return (
     <div className="flex min-h-screen flex-col bg-transparent text-white">
@@ -74,7 +94,7 @@ export default function LiveSportsProxyPage() {
             {activeChannel.league} Servers
           </p>
           <div className="flex flex-wrap gap-2.5">
-            {CHANNELS.map((channel) => {
+            {channels.map((channel) => {
               const isActive = channel.id === selectedId;
               return (
                 <button

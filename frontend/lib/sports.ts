@@ -16,6 +16,15 @@ export interface SportsHighlight {
   mp4Url: string;
 }
 
+export interface SportsYoutubeHighlight {
+  videoId: string;
+  title: string;
+  channel: string;
+  duration: string | null;
+  thumbnail: string;
+  published: string | null;
+}
+
 export interface SportsEvent {
   id: string | number;
   slug: string;
@@ -33,6 +42,7 @@ export interface SportsEvent {
   mirrors: number | SportsMirror[];
   streams?: SportsMirror[];
   highlights?: SportsHighlight[];
+  youtube_highlights?: SportsYoutubeHighlight[];
   title?: string;
   venue?: string;
 }

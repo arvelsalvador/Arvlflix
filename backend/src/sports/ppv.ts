@@ -17,21 +17,31 @@ interface PpvCategoryBlock {
   streams?: PpvStreamItem[];
 }
 
+const HOSTS_CACHE_TTL_MS = 10 * 60 * 1000;
+let hostsCache: { expiresAt: number; list: string[] } | null = null;
+
 async function hosts(): Promise<string[]> {
+  if (hostsCache && Date.now() < hostsCache.expiresAt) {
+    return hostsCache.list;
+  }
   const r = await fetch('https://api.ppv.st/api/ping', {
     headers: { 'User-Agent': UA, Accept: 'application/json' },
     signal: AbortSignal.timeout(10_000),
   }).catch(() => null);
-  if (!r?.ok) return ['https://api.ppv.st'];
-  try {
-    const { domains = [] } = (await r.json()) as { domains?: string[] };
-    const list = domains.map((d) =>
-      d.startsWith('http') ? d.replace(/\/$/, '') : `https://${d}`
-    );
-    return list.length > 0 ? list : ['https://api.ppv.st'];
-  } catch {
-    return ['https://api.ppv.st'];
+  let list = ['https://api.ppv.st'];
+  if (r?.ok) {
+    try {
+      const { domains = [] } = (await r.json()) as { domains?: string[] };
+      const parsed = domains.map((d) =>
+        d.startsWith('http') ? d.replace(/\/$/, '') : `https://${d}`
+      );
+      if (parsed.length > 0) list = parsed;
+    } catch {
+      // keep default host
+    }
   }
+  hostsCache = { expiresAt: Date.now() + HOSTS_CACHE_TTL_MS, list };
+  return list;
 }
 
 function tryParseJson(text: string): unknown | null {

@@ -2,29 +2,20 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import { usePathname } from "next/navigation";
 import LivePlayer from "@/components/LivePlayer";
-import type { SportsHighlight, SportsMirror } from "@/lib/sports";
-
-interface MergedHighlightChapter {
-  id: string;
-  headline: string;
-  startSeconds: number;
-  duration: number;
-  thumbnail: string | null;
-}
-
-interface MergedHighlightsPayload {
-  url: string;
-  totalDuration: number;
-  clipCount: number;
-  chapters: MergedHighlightChapter[];
-}
+import type {
+  SportsHighlight,
+  SportsMirror,
+  SportsYoutubeHighlight,
+} from "@/lib/sports";
 
 interface SportsPlayerProps {
   slug: string;
   title: string;
   mirrors: SportsMirror[];
   highlights?: SportsHighlight[];
+  youtubeHighlights?: SportsYoutubeHighlight[];
   status: string; // 'in' | 'pre' | 'post'
   startsAt: string;
 }
@@ -50,27 +41,41 @@ function formatDuration(seconds: number | null): string {
   return `${mins}:${secs.toString().padStart(2, "0")}`;
 }
 
+function stopVideoElement(video: HTMLVideoElement | null): void {
+  if (!video) return;
+  try {
+    video.pause();
+    video.muted = true;
+    video.removeAttribute("src");
+    video.load();
+  } catch {
+    // ignore media teardown errors
+  }
+}
+
 export default function SportsPlayer({
   slug,
   title,
   mirrors,
   highlights = [],
+  youtubeHighlights = [],
   status,
   startsAt,
 }: SportsPlayerProps) {
+  const pathname = usePathname();
   const [activeMirrorIndex, setActiveMirrorIndex] = useState(0);
+  const [activeYoutubeIndex, setActiveYoutubeIndex] = useState(0);
   const [activeClipIndex, setActiveClipIndex] = useState(0);
+  const [highlightSource, setHighlightSource] = useState<"youtube" | "espn">(
+    youtubeHighlights.length > 0 ? "youtube" : "espn"
+  );
+  const [autoPlayNext, setAutoPlayNext] = useState(false);
   const [playerEngine, setPlayerEngine] = useState<"jw" | "clappr">("jw");
   const [forceLoad, setForceLoad] = useState(false);
   const [nowMs, setNowMs] = useState<number | null>(null);
-  const [mergedStatus, setMergedStatus] = useState<
-    "idle" | "loading" | "ready" | "error"
-  >("idle");
-  const [mergedData, setMergedData] = useState<MergedHighlightsPayload | null>(
-    null
-  );
-  const [activeChapterIndex, setActiveChapterIndex] = useState(0);
-  const mergedVideoRef = useRef<HTMLVideoElement | null>(null);
+  const highlightVideoRef = useRef<HTMLVideoElement | null>(null);
+
+  const isOnThisMatchPage = pathname === `/sports/${slug}`;
 
   useEffect(() => {
     setNowMs(Date.now());
@@ -78,40 +83,50 @@ export default function SportsPlayer({
     return () => window.clearInterval(timer);
   }, []);
 
+  // Always stop video playback on unmount, Next.js Activity hide, pagehide, or route change
+  useEffect(() => {
+    if (!isOnThisMatchPage) {
+      stopVideoElement(highlightVideoRef.current);
+      return;
+    }
+
+    const handlePageHide = () => {
+      stopVideoElement(highlightVideoRef.current);
+    };
+
+    window.addEventListener("pagehide", handlePageHide);
+    window.addEventListener("popstate", handlePageHide);
+
+    return () => {
+      window.removeEventListener("pagehide", handlePageHide);
+      window.removeEventListener("popstate", handlePageHide);
+      stopVideoElement(highlightVideoRef.current);
+    };
+  }, [isOnThisMatchPage, slug, activeClipIndex]);
+
   const currentMirror = mirrors[activeMirrorIndex];
+  const currentYoutube = youtubeHighlights[activeYoutubeIndex];
   const currentClip = highlights[activeClipIndex];
   const isLive = status === "in";
   const isEnded = status === "post";
+  const effectiveHighlightSource =
+    highlightSource === "youtube" && youtubeHighlights.length > 0
+      ? "youtube"
+      : highlights.length > 0
+        ? "espn"
+        : youtubeHighlights.length > 0
+          ? "youtube"
+          : null;
 
-  // Request backend to merge all highlight plays into 1 full-game highlight video
+  // Auto-play the next highlight clip when advancing from a finished clip or clicking a play card
   useEffect(() => {
-    if (!isEnded || highlights.length === 0 || !slug) return;
-    let cancelled = false;
-    setMergedStatus("loading");
-    setMergedData(null);
-    setActiveChapterIndex(0);
+    if (!autoPlayNext || !isOnThisMatchPage) return;
+    const video = highlightVideoRef.current;
+    if (!video) return;
+    video.muted = false;
+    void video.play().catch(() => {});
+  }, [activeClipIndex, autoPlayNext, isOnThisMatchPage]);
 
-    fetch(`/api/sports/events/${encodeURIComponent(slug)}/highlights/merged`, {
-      cache: "no-store",
-    })
-      .then(async (res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return (await res.json()) as MergedHighlightsPayload;
-      })
-      .then((payload) => {
-        if (cancelled) return;
-        setMergedData(payload);
-        setMergedStatus("ready");
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setMergedStatus("error");
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [isEnded, highlights.length, slug]);
   const startMs = Date.parse(startsAt);
   const msUntilStart =
     nowMs !== null && !Number.isNaN(startMs) ? startMs - nowMs : null;
@@ -131,131 +146,95 @@ export default function SportsPlayer({
       })
     : null;
 
-  // Finished game with full-game merged highlight reel
-  if (isEnded && highlights.length > 0) {
-    if (mergedStatus === "loading" || mergedStatus === "idle") {
-      return (
-        <div className="space-y-4">
-          <div className="flex aspect-video w-full flex-col items-center justify-center rounded-xl border border-white/10 bg-[#0b1b33]/55 p-6 text-center backdrop-blur-sm">
-            <div className="size-9 animate-spin rounded-full border-2 border-white/20 border-t-accent" />
-            <p className="mt-4 text-base font-semibold text-white">
-              Preparing Full Game Highlights
+  // Finished game: prefer instant YouTube Full Game Highlights, with ESPN clips as secondary option
+  if (isEnded && effectiveHighlightSource === "youtube" && currentYoutube) {
+    return (
+      <div className="space-y-4">
+        <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-white/10 bg-black">
+          {isOnThisMatchPage && (
+            <iframe
+              key={currentYoutube.videoId}
+              src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(currentYoutube.videoId)}?rel=0&modestbranding=1`}
+              title={currentYoutube.title}
+              className="h-full w-full border-0"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allowFullScreen
+              referrerPolicy="strict-origin-when-cross-origin"
+            />
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-red-600/20 px-2.5 py-0.5 text-[11px] font-semibold text-red-300 uppercase">
+                YouTube Full Highlights
+              </span>
+              <span className="text-xs text-zinc-400">
+                {currentYoutube.channel}
+                {currentYoutube.duration ? ` · ${currentYoutube.duration}` : ""}
+              </span>
+            </div>
+            <p className="mt-1.5 text-sm font-semibold text-white">
+              {currentYoutube.title}
             </p>
-            <p className="mt-1 max-w-md text-sm text-zinc-400">
-              Merging {highlights.length}{" "}
-              {highlights.length === 1 ? "play" : "plays"} into 1 continuous
-              highlight video...
-            </p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {highlights.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setHighlightSource("espn")}
+                className="cursor-pointer rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-medium text-zinc-200 transition hover:border-accent/60 hover:bg-accent/15 hover:text-white"
+              >
+                ESPN Play Clips ({highlights.length})
+              </button>
+            )}
+            <a
+              href={`https://www.youtube.com/watch?v=${encodeURIComponent(currentYoutube.videoId)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded-full border border-white/15 px-3 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-white/30 hover:text-white"
+            >
+              Watch on YouTube ↗
+            </a>
           </div>
         </div>
-      );
-    }
 
-    if (mergedStatus === "ready" && mergedData) {
-      const activeChapter =
-        mergedData.chapters[activeChapterIndex] ?? mergedData.chapters[0];
-
-      const handleTimeUpdate = () => {
-        const video = mergedVideoRef.current;
-        if (!video || mergedData.chapters.length === 0) return;
-        const t = video.currentTime;
-        let idx = 0;
-        for (let i = 0; i < mergedData.chapters.length; i++) {
-          if (t >= mergedData.chapters[i].startSeconds - 0.25) {
-            idx = i;
-          } else {
-            break;
-          }
-        }
-        setActiveChapterIndex(idx);
-      };
-
-      const seekToChapter = (idx: number, startSeconds: number) => {
-        setActiveChapterIndex(idx);
-        const video = mergedVideoRef.current;
-        if (!video) return;
-        video.currentTime = startSeconds;
-        void video.play().catch(() => {});
-      };
-
-      return (
-        <div className="space-y-4">
-          <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-white/10 bg-black">
-            <video
-              ref={mergedVideoRef}
-              key={mergedData.url}
-              src={mergedData.url}
-              poster={
-                mergedData.chapters[0]?.thumbnail ||
-                highlights[0]?.thumbnail ||
-                undefined
-              }
-              controls
-              playsInline
-              preload="metadata"
-              onTimeUpdate={handleTimeUpdate}
-              className="h-full w-full bg-black object-contain"
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-accent/15 px-2.5 py-0.5 text-[11px] font-semibold text-blue-300 uppercase">
-                  Full Game Highlights
-                </span>
-                <span className="text-xs text-zinc-400">
-                  {mergedData.clipCount}{" "}
-                  {mergedData.clipCount === 1 ? "play" : "plays"} merged into 1
-                  video
-                </span>
-              </div>
-              {activeChapter && (
-                <p className="mt-1.5 text-sm font-semibold text-white">
-                  {activeChapter.headline}
-                </p>
-              )}
-            </div>
-            {mergedData.totalDuration > 0 && (
-              <span className="text-xs font-medium text-zinc-400">
-                Total {formatDuration(mergedData.totalDuration)}
-              </span>
-            )}
-          </div>
-
-          {mergedData.chapters.length > 1 && (
-            <div className="space-y-2 pt-1">
-              <p className="text-xs font-semibold tracking-wider text-zinc-400 uppercase">
-                Plays Included ({mergedData.chapters.length})
-              </p>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {mergedData.chapters.map((chapter, idx) => {
-                  const isSelected = idx === activeChapterIndex;
-                  return (
-                    <button
-                      key={`${chapter.id}-${idx}`}
-                      type="button"
-                      onClick={() => seekToChapter(idx, chapter.startSeconds)}
-                      className={`group flex cursor-pointer items-center gap-3 rounded-lg border p-2 text-left transition backdrop-blur-sm ${
-                        isSelected
-                          ? "border-accent bg-accent/15"
-                          : "border-white/10 bg-[#0b1b33]/45 hover:border-white/25"
-                      }`}
-                    >
-                      <div className="relative h-14 w-24 shrink-0 overflow-hidden rounded bg-black">
-                        {chapter.thumbnail && (
-                          <Image
-                            src={chapter.thumbnail}
-                            alt=""
-                            fill
-                            unoptimized
-                            className="object-cover"
-                          />
-                        )}
+        {youtubeHighlights.length > 1 && (
+          <div className="space-y-2 pt-1">
+            <p className="text-xs font-semibold tracking-wider text-zinc-400 uppercase">
+              More Highlight Videos ({youtubeHighlights.length})
+            </p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {youtubeHighlights.map((video, idx) => {
+                const isSelected = idx === activeYoutubeIndex;
+                return (
+                  <button
+                    key={video.videoId}
+                    type="button"
+                    onClick={() => setActiveYoutubeIndex(idx)}
+                    className={`group flex cursor-pointer items-center gap-3 rounded-lg border p-2 text-left transition backdrop-blur-sm ${
+                      isSelected
+                        ? "border-accent bg-accent/15"
+                        : "border-white/10 bg-[#0b1b33]/45 hover:border-white/25"
+                    }`}
+                  >
+                    <div className="relative h-14 w-24 shrink-0 overflow-hidden rounded bg-black">
+                      <Image
+                        src={video.thumbnail}
+                        alt=""
+                        fill
+                        unoptimized
+                        className="object-cover"
+                      />
+                      {video.duration ? (
                         <span className="absolute right-1 bottom-1 rounded bg-black/80 px-1 py-0.5 text-[10px] font-semibold text-white">
-                          {formatDuration(chapter.startSeconds) || "0:00"}
+                          {video.duration}
                         </span>
-                      </div>
+                      ) : null}
+                    </div>
+                    <div className="min-w-0">
                       <p
                         className={`line-clamp-2 text-xs font-medium ${
                           isSelected
@@ -263,64 +242,98 @@ export default function SportsPlayer({
                             : "text-zinc-300 group-hover:text-white"
                         }`}
                       >
-                        {chapter.headline}
+                        {video.title}
                       </p>
-                    </button>
-                  );
-                })}
-              </div>
+                      <p className="mt-0.5 truncate text-[11px] text-zinc-400">
+                        {video.channel}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
-          )}
-        </div>
-      );
-    }
+          </div>
+        )}
+      </div>
+    );
+  }
 
-    // Fallback if ffmpeg merge failed: auto-advancing seamless playlist
-    if (currentClip) {
-      return (
-        <div className="space-y-4">
-          <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-white/10 bg-black">
+  // Finished game: play ESPN highlight clips directly for instant loading (no FFmpeg merge wait)
+  if (isEnded && highlights.length > 0 && currentClip) {
+    return (
+      <div className="space-y-4">
+        <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-white/10 bg-black">
+          {isOnThisMatchPage && (
             <video
+              ref={highlightVideoRef}
               key={currentClip.mp4Url}
               src={currentClip.mp4Url}
               poster={currentClip.thumbnail || undefined}
               controls
               playsInline
-              preload="metadata"
+              preload="auto"
               onEnded={() => {
                 if (activeClipIndex < highlights.length - 1) {
+                  setAutoPlayNext(true);
                   setActiveClipIndex((prev) => prev + 1);
                 }
               }}
               className="h-full w-full bg-black object-contain"
             />
-          </div>
+          )}
+        </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-accent/15 px-2.5 py-0.5 text-[11px] font-semibold text-blue-300 uppercase">
-                Full Game Highlights
+                ESPN Play Clips
               </span>
-              <p className="mt-1 text-sm font-semibold text-white">
-                {currentClip.headline}
-              </p>
-            </div>
-            {currentClip.duration ? (
               <span className="text-xs text-zinc-400">
+                Clip {activeClipIndex + 1} of {highlights.length}
+              </span>
+            </div>
+            <p className="mt-1.5 text-sm font-semibold text-white">
+              {currentClip.headline}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            {youtubeHighlights.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  stopVideoElement(highlightVideoRef.current);
+                  setHighlightSource("youtube");
+                }}
+                className="cursor-pointer rounded-full border border-red-500/30 bg-red-600/15 px-3 py-1 text-[11px] font-medium text-red-200 transition hover:border-red-400 hover:bg-red-600/25 hover:text-white"
+              >
+                YouTube Full Highlights ({youtubeHighlights.length})
+              </button>
+            )}
+            {currentClip.duration ? (
+              <span className="text-xs font-medium text-zinc-400">
                 {formatDuration(currentClip.duration)}
               </span>
             ) : null}
           </div>
+        </div>
 
-          {highlights.length > 1 && (
-            <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2 lg:grid-cols-3">
+        {highlights.length > 1 && (
+          <div className="space-y-2 pt-1">
+            <p className="text-xs font-semibold tracking-wider text-zinc-400 uppercase">
+              Plays Included ({highlights.length})
+            </p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {highlights.map((clip, idx) => {
                 const isSelected = idx === activeClipIndex;
                 return (
                   <button
                     key={clip.id}
                     type="button"
-                    onClick={() => setActiveClipIndex(idx)}
+                    onClick={() => {
+                      setAutoPlayNext(true);
+                      setActiveClipIndex(idx);
+                    }}
                     className={`group flex cursor-pointer items-center gap-3 rounded-lg border p-2 text-left transition backdrop-blur-sm ${
                       isSelected
                         ? "border-accent bg-accent/15"
@@ -356,10 +369,10 @@ export default function SportsPlayer({
                 );
               })}
             </div>
-          )}
-        </div>
-      );
-    }
+          </div>
+        )}
+      </div>
+    );
   }
 
   // Finished game with no highlights available yet
@@ -444,7 +457,7 @@ export default function SportsPlayer({
 
   return (
     <div className="space-y-4">
-      {isProxiedHls && currentMirror.id !== undefined ? (
+      {isOnThisMatchPage && isProxiedHls && currentMirror.id !== undefined ? (
         <LivePlayer
           streamId={String(currentMirror.id)}
           title={currentMirror.label || currentMirror.name || title}
@@ -453,15 +466,17 @@ export default function SportsPlayer({
         />
       ) : (
         <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-white/10 bg-black">
-          <iframe
-            key={iframeSrc}
-            src={iframeSrc}
-            title={`${title} — ${currentMirror.label || currentMirror.name || `Mirror ${activeMirrorIndex + 1}`}`}
-            className="h-full w-full border-0"
-            allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-            allowFullScreen
-            referrerPolicy="origin"
-          />
+          {isOnThisMatchPage && (
+            <iframe
+              key={iframeSrc}
+              src={iframeSrc}
+              title={`${title} — ${currentMirror.label || currentMirror.name || `Mirror ${activeMirrorIndex + 1}`}`}
+              className="h-full w-full border-0"
+              allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+              allowFullScreen
+              referrerPolicy="origin"
+            />
+          )}
         </div>
       )}
 

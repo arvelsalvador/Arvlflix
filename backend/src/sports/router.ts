@@ -9,6 +9,7 @@ import { matchAll, matchOne } from './matcher.js';
 import { pullOnDemandCatalogue } from './ondemand.js';
 import { pullCatalogue } from './ppv.js';
 import { sportsStore } from './store.js';
+import { fetchYoutubeHighlights } from './youtubeHighlights.js';
 
 export const sportsRouter = Router();
 
@@ -19,6 +20,11 @@ const rateBuckets = new Map<string, { count: number; resetAt: number }>();
 function rateLimitSources(req: Request, res: Response, next: NextFunction): void {
   const key = req.ip || req.socket.remoteAddress || 'unknown';
   const now = Date.now();
+  if (rateBuckets.size > 200) {
+    for (const [k, b] of rateBuckets.entries()) {
+      if (now >= b.resetAt) rateBuckets.delete(k);
+    }
+  }
   const bucket = rateBuckets.get(key);
   if (!bucket || now >= bucket.resetAt) {
     rateBuckets.set(key, { count: 1, resetAt: now + RATE_WINDOW_MS });
@@ -33,9 +39,35 @@ function rateLimitSources(req: Request, res: Response, next: NextFunction): void
   next();
 }
 
+function mapMirror(s: ReturnType<typeof sportsStore.getSourcesForEvent>[number]) {
+  const isHls = /\.m3u8(\?|$)/i.test(s.embed_url);
+  return {
+    id: s.id,
+    provider: s.provider,
+    label: s.label,
+    url: isHls ? `/api/proxy/${s.id}` : s.embed_url,
+    embed_url: isHls ? `/api/proxy/${s.id}` : s.embed_url,
+    is_hls: isHls,
+    health: s.health,
+    manual: s.manual,
+  };
+}
+
+function isLoopbackIp(ip?: string): boolean {
+  if (!ip) return false;
+  return ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
+}
+
 function checkIngestKey(req: Request, res: Response): boolean {
   const expected = process.env.INGEST_KEY?.trim();
-  if (!expected) return true;
+  if (!expected) {
+    // Without INGEST_KEY configured, only allow localhost calls
+    if (!isLoopbackIp(req.ip || req.socket.remoteAddress)) {
+      res.status(403).json({ error: 'Internal endpoints require INGEST_KEY or localhost access' });
+      return false;
+    }
+    return true;
+  }
   const provided = req.header('x-ingest-key')?.trim();
   if (provided !== expected) {
     res.status(401).json({ error: 'Invalid x-ingest-key' });
@@ -67,29 +99,19 @@ sportsRouter.get('/api/sports/events/:slug', async (req: Request, res: Response)
     sources = sportsStore.getSourcesForEvent(event.slug, 16);
   }
 
-  const highlights =
+  const [highlights, youtubeHighlights] =
     event.status === 'post'
-      ? await fetchEventHighlights(event.league, event.espn_id)
-      : [];
-
-  const mapMirror = (s: ReturnType<typeof sportsStore.getSourcesForEvent>[number]) => {
-    const isHls = /\.m3u8(\?|$)/i.test(s.embed_url);
-    return {
-      id: s.id,
-      provider: s.provider,
-      label: s.label,
-      url: isHls ? `/api/proxy/${s.id}` : s.embed_url,
-      embed_url: isHls ? `/api/proxy/${s.id}` : s.embed_url,
-      is_hls: isHls,
-      health: s.health,
-      manual: s.manual,
-    };
-  };
+      ? await Promise.all([
+          fetchEventHighlights(event.league, event.espn_id),
+          fetchYoutubeHighlights(event),
+        ])
+      : [[], []];
 
   res.set('Cache-Control', 'public, max-age=30');
   res.json({
     ...event,
     highlights,
+    youtube_highlights: youtubeHighlights,
     mirrors: sources.map(mapMirror),
   });
 });
@@ -172,16 +194,7 @@ sportsRouter.get(
     }
 
     res.set('Cache-Control', 'public, max-age=30');
-    res.json(
-      sources.map((s) => ({
-        id: s.id,
-        provider: s.provider,
-        label: s.label,
-        embed_url: s.embed_url,
-        url: s.embed_url,
-        manual: s.manual,
-      }))
-    );
+    res.json(sources.map(mapMirror));
   }
 );
 

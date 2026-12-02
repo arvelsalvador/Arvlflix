@@ -116,6 +116,7 @@ async function SportsEventDetail({
           title={title}
           mirrors={mirrors}
           highlights={event.highlights ?? []}
+          youtubeHighlights={event.youtube_highlights ?? []}
           status={event.status}
           startsAt={event.starts_at}
         />

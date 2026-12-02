@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Navbar, { type NavTab } from "@/components/Navbar";
 import ResolutionPickerModal, {
   EMBED_RESOLUTION_OPTIONS,
@@ -14,6 +14,11 @@ import SubtitleControls from "@/components/SubtitleControls";
 import TrailerButton from "@/components/TrailerButton";
 import RelatedTitles from "@/components/RelatedTitles";
 import { useMyList } from "@/lib/myList";
+import { upsertContinueWatching } from "@/lib/continueWatching";
+import {
+  createSeriesContinueWatchingEntry,
+  selectSeriesEpisodeForResume,
+} from "@/lib/continueWatchingRoutes";
 import { useSubtitles } from "@/lib/useSubtitles";
 import { formatSpeed } from "@/lib/torrent";
 import { formatBytes, scoreSeriesTorrent } from "@/lib/series";
@@ -60,6 +65,9 @@ function readCachedSeries(seriesId: string): SeriesShow | null {
 
 export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const resumeSeason = searchParams.get("season");
+  const resumeEpisode = searchParams.get("episode");
   const { myList } = useMyList();
 
   const [show, setShow] = useState<SeriesShow | null>(() =>
@@ -121,6 +129,21 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
   const prefetchedKeyRef = useRef<string | null>(null);
   const autoPlayedEpRef = useRef<string | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  const saveContinueWatching = useCallback(
+    (currentTime: number, duration: number) => {
+      if (!show || !selectedEpisode) return;
+      upsertContinueWatching(
+        createSeriesContinueWatchingEntry(
+          show,
+          selectedEpisode,
+          currentTime,
+          duration
+        )
+      );
+    },
+    [selectedEpisode, show]
+  );
 
   const {
     allSubtitles,
@@ -229,12 +252,15 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
         setEpisodes(eps);
         setSeasons(seas);
 
-        // Default to the first episode that has a playable torrent, or episode 1
-        const firstPlayable = eps.find((e) => e.torrents.length > 0) ?? eps[0] ?? null;
-        if (firstPlayable) {
-          setSelectedSeason(firstPlayable.season);
-          setSelectedEpisode(firstPlayable);
-          setSelectedTorrent(firstPlayable.torrents[0] ?? null);
+        const selectedResumeEpisode = selectSeriesEpisodeForResume(
+          eps,
+          resumeSeason,
+          resumeEpisode
+        );
+        if (selectedResumeEpisode) {
+          setSelectedSeason(selectedResumeEpisode.season);
+          setSelectedEpisode(selectedResumeEpisode);
+          setSelectedTorrent(selectedResumeEpisode.torrents[0] ?? null);
         } else if (seas.length > 0) {
           setSelectedSeason(seas[0]);
         }
@@ -256,7 +282,24 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
       active = false;
       abortControllerRef.current?.abort();
     };
-  }, [seriesId]);
+  }, [resumeEpisode, resumeSeason, seriesId]);
+
+  useEffect(() => {
+    if (!embedUrl || !show || !selectedEpisode) return;
+
+    const saveEmbedProgress = () => saveContinueWatching(0, 0);
+    saveEmbedProgress();
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") saveEmbedProgress();
+    };
+
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      saveEmbedProgress();
+    };
+  }, [embedUrl, saveContinueWatching, selectedEpisode, show]);
 
   // Torrent sources are looked up per-episode when none or only low-seed sources came with the details.
   useEffect(() => {
@@ -907,7 +950,11 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
                       }}
                       onCanPlay={() => setVideoBuffering(false)}
                       onCanPlayThrough={() => setVideoBuffering(false)}
-                      onPlaying={() => setVideoBuffering(false)}
+                      onPlaying={(e) => {
+                        setVideoBuffering(false);
+                        const video = e.currentTarget;
+                        saveContinueWatching(video.currentTime, video.duration);
+                      }}
                       onSeeked={(e) => {
                         if (e.currentTarget.readyState >= 2) {
                           setVideoBuffering(false);
@@ -918,6 +965,15 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
                         if (!v.paused && v.readyState >= 3) {
                           setVideoBuffering(false);
                         }
+                        if (
+                          !Number.isFinite(v.currentTime) ||
+                          !Number.isFinite(v.duration) ||
+                          v.duration <= 0 ||
+                          Math.floor(v.currentTime) % 5 !== 0
+                        ) {
+                          return;
+                        }
+                        saveContinueWatching(v.currentTime, v.duration);
                       }}
                       onError={() => setVideoBuffering(false)}
                       className={`h-full w-full bg-black object-contain sub-size-${subtitleSize}`}

@@ -13,14 +13,14 @@ export interface LivePlayerProps {
 type PlayerStatus = "idle" | "loading" | "playing" | "error";
 
 const DEFAULT_PROXY_BASE = (
-  process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:3001"
+  process.env.NEXT_PUBLIC_BACKEND_URL || ""
 ).replace(/\/$/, "");
 
 export default function LivePlayer({
   streamId,
   title,
   proxyBaseUrl = DEFAULT_PROXY_BASE,
-  proxyPathPrefix = "/proxy",
+  proxyPathPrefix = "/api/proxy",
 }: LivePlayerProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const hlsRef = useRef<Hls | null>(null);

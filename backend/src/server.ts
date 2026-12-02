@@ -208,6 +208,8 @@ function listTorrentSubtitles(torrent: Torrent, targetVideo?: TorrentFile): Torr
     : '';
   const targetEpTag = targetVideo ? extractSeasonEpisodeTag(targetVideo.path || targetVideo.name) : null;
 
+  const hasMultipleVideos =
+    torrent.files.filter((f) => VIDEO_EXTENSIONS.test(f.name)).length > 1;
   const allSubs: Array<TorrentSubtitleInfo & { matchesTarget: boolean }> = [];
   torrent.files.forEach((file, index) => {
     if (!SUBTITLE_EXTENSIONS.test(file.name)) return;
@@ -221,7 +223,7 @@ function listTorrentSubtitles(torrent: Torrent, targetVideo?: TorrentFile): Torr
       matchesTarget =
         subEpTag.episode === targetEpTag.episode &&
         (targetEpTag.season === null || subEpTag.season === null || subEpTag.season === targetEpTag.season);
-    } else if (targetStem && torrent.files.filter((f) => VIDEO_EXTENSIONS.test(f.name)).length > 1) {
+    } else if (targetStem && hasMultipleVideos) {
       matchesTarget = subBaseLower.startsWith(targetStem) || targetStem.startsWith(subBaseLower);
     }
 
@@ -1132,75 +1134,114 @@ function parseNonNegativeInt(val: unknown): number | undefined {
   return typeof val === 'number' && Number.isInteger(val) && val >= 0 ? val : undefined;
 }
 
+const prepareInFlight = new Map<string, Promise<{ torrent: Torrent; file: TorrentFile }>>();
+
 /**
  * Shared helper to prepare/pre-warm a torrent and prioritize its opening bytes.
+ * Deduplicates concurrent /api/prefetch + /api/stream calls for the same target.
  */
 async function prepareTorrentStream(
   magnetLink?: string,
   torrentUrl?: string,
   lookupOpts?: EpisodeLookupOpts
 ): Promise<{ torrent: Torrent; file: TorrentFile }> {
-  let addedHere = false;
-  let torrent: Torrent | null = null;
+  const { infoHash: magnetHash, trackers: magnetTrackers } = parseMagnetInfo(magnetLink);
+  const inflightKey = [
+    magnetHash || torrentUrl || magnetLink || '',
+    lookupOpts?.seasonNumber ?? '',
+    lookupOpts?.episodeNumber ?? '',
+    lookupOpts?.fileIndex ?? '',
+  ].join('|');
 
-  try {
-    const { infoHash: magnetHash, trackers: magnetTrackers } = parseMagnetInfo(magnetLink);
-    if (magnetHash) {
-      torrent = await client.get(magnetHash);
-    } else if (magnetLink) {
-      torrent = await client.get(magnetLink);
-    }
+  const existingJob = prepareInFlight.get(inflightKey);
+  if (existingJob) return existingJob;
 
-    // Stop & delete temp files of other active torrents so all bandwidth and disk space stay clean
-    for (const active of [...client.torrents]) {
-      if (active !== torrent) {
-        removeTorrentAndFiles(active);
+  const job = (async (): Promise<{ torrent: Torrent; file: TorrentFile }> => {
+    let addedHere = false;
+    let torrent: Torrent | null = null;
+
+    try {
+      if (magnetHash) {
+        torrent = await client.get(magnetHash);
+      } else if (magnetLink) {
+        torrent = await client.get(magnetLink);
       }
-    }
 
-    if (!torrent) {
-      addedHere = true;
-      fs.mkdirSync(STREAM_CACHE_DIR, { recursive: true });
+      if (!torrent) {
+        fs.mkdirSync(STREAM_CACHE_DIR, { recursive: true });
 
-      // Prefer downloading the .torrent file directly (or from itorrents cache) for <1s metadata
-      let torrentBuffer = torrentUrl ? await fetchTorrentBuffer(torrentUrl) : null;
-      if (!torrentBuffer && magnetHash) {
-        torrentBuffer = await fetchTorrentBuffer(
-          `https://itorrents.org/torrent/${magnetHash.toUpperCase()}.torrent`,
-          2500
-        );
+        // Prefer downloading the .torrent file directly (or from itorrents cache) for <1s metadata
+        let torrentBuffer = torrentUrl ? await fetchTorrentBuffer(torrentUrl) : null;
+        if (!torrentBuffer && magnetHash) {
+          torrentBuffer = await fetchTorrentBuffer(
+            `https://itorrents.org/torrent/${magnetHash.toUpperCase()}.torrent`,
+            2500
+          );
+        }
+
+        // Re-check in case another request added the same torrent while we awaited the fetch
+        if (magnetHash) {
+          torrent = await client.get(magnetHash);
+        } else if (magnetLink) {
+          torrent = await client.get(magnetLink);
+        }
+
+        if (!torrent) {
+          const source: string | Buffer | undefined = torrentBuffer ?? magnetLink;
+          if (!source) {
+            throw new Error('Failed to fetch .torrent file and no magnet link provided');
+          }
+
+          // Stop & delete temp files of other active torrents so all bandwidth and disk space stay clean
+          for (const active of [...client.torrents]) {
+            removeTorrentAndFiles(active);
+          }
+
+          addedHere = true;
+          const mergedTrackers = Array.from(new Set([...magnetTrackers, ...DEFAULT_TRACKERS]));
+          torrent = client.add(source, {
+            announce: mergedTrackers,
+            path: STREAM_CACHE_DIR,
+            storeCacheSlots: 64,
+            uploads: 4,
+            strategy: 'sequential',
+          });
+        }
+      } else {
+        // Stop & delete temp files of other active torrents
+        for (const active of [...client.torrents]) {
+          if (active !== torrent) {
+            removeTorrentAndFiles(active);
+          }
+        }
       }
-      const mergedTrackers = Array.from(new Set([...magnetTrackers, ...DEFAULT_TRACKERS]));
-      const source: string | Buffer = torrentBuffer ?? (magnetLink as string);
-      torrent = client.add(source, {
-        announce: mergedTrackers,
-        path: STREAM_CACHE_DIR,
-        storeCacheSlots: 64,
-        uploads: 4,
-        strategy: 'sequential',
-      });
-    }
 
-    await waitForTorrentReady(torrent, 20000);
-    touchTorrentActivity(torrent.infoHash);
+      await waitForTorrentReady(torrent, 20000);
+      touchTorrentActivity(torrent.infoHash);
 
-    const prevSelected = selectedFileByHash.get(torrent.infoHash);
-    const file = getVideoFile(torrent, lookupOpts);
-    if (!file) {
-      throw new Error('No playable file found in torrent');
-    }
+      const prevSelected = selectedFileByHash.get(torrent.infoHash);
+      const file = getVideoFile(torrent, lookupOpts);
+      if (!file) {
+        throw new Error('No playable file found in torrent');
+      }
 
-    selectedFileByHash.set(torrent.infoHash, file);
-    if (prevSelected !== file) {
-      prioritizeVideoForStreaming(torrent, file);
+      selectedFileByHash.set(torrent.infoHash, file);
+      if (prevSelected !== file) {
+        prioritizeVideoForStreaming(torrent, file);
+      }
+      return { torrent, file };
+    } catch (err) {
+      if (addedHere && torrent && !torrent.ready) {
+        removeTorrentAndFiles(torrent);
+      }
+      throw err;
     }
-    return { torrent, file };
-  } catch (err) {
-    if (addedHere && torrent && !torrent.ready) {
-      removeTorrentAndFiles(torrent);
-    }
-    throw err;
-  }
+  })().finally(() => {
+    prepareInFlight.delete(inflightKey);
+  });
+
+  prepareInFlight.set(inflightKey, job);
+  return job;
 }
 
 // API: Pre-warm a torrent in the background when the user opens a watch page
@@ -1275,7 +1316,8 @@ app.post('/api/stream', async (req: Request<unknown, unknown, StreamRequestBody>
       `Media probe: ${file.name} [video=${probe.videoCodec ?? 'unknown'}, audio=${probe.audioCodec ?? 'unknown'}#${probe.audioStreamIndex}${audioTranscoded ? ' -> transcoding audio to stereo AAC' : ''}]`
     );
 
-    const streamUrl = `http://localhost:${PORT}/api/video/${torrent.infoHash}`;
+    const host = req.get('host') || `localhost:${PORT}`;
+    const streamUrl = `${req.protocol}://${host}/api/video/${torrent.infoHash}`;
 
     return res.json({
       streamUrl,

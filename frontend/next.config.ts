@@ -5,7 +5,7 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   experimental: {
-    proxyTimeout: 60_000,
+    proxyTimeout: 180_000,
   },
   turbopack: {
     rules: {
