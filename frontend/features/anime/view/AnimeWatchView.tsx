@@ -503,7 +503,7 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
 
   const handleSelectNavTab = (tab: NavTab) => {
     if (tab === "home") router.push("/");
-    else if (tab === "movies" || tab === "series" || tab === "anime")
+    else if (tab === "movies" || tab === "series" || tab === "anime" || tab === "sports")
       router.push(`/${tab}`);
     else router.push(`/?tab=${tab}`);
   };

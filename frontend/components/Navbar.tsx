@@ -3,9 +3,11 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import logoMark from "@/public/icons/logo-mark.png";
+import NavLinks from "@/components/nav-links";
+import SavedListOverlay from "@/components/SavedListOverlay";
 import SearchCommandOverlay from "@/components/SearchCommandOverlay";
 
-export type NavTab = "home" | "movies" | "series" | "anime" | "mylist";
+export type NavTab = "home" | "movies" | "series" | "anime" | "sports";
 
 interface NavbarProps {
   activeTab: NavTab;
@@ -19,7 +21,7 @@ const NAV_ITEMS: { id: NavTab; label: string }[] = [
   { id: "movies", label: "Movies" },
   { id: "series", label: "Series" },
   { id: "anime", label: "Anime" },
-  { id: "mylist", label: "My List" },
+  { id: "sports", label: "Sports" },
 ];
 
 export default function Navbar({
@@ -28,6 +30,7 @@ export default function Navbar({
   onSelectTab,
 }: NavbarProps) {
   const [searchOpen, setSearchOpen] = useState(false);
+  const [savedListOpen, setSavedListOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
@@ -60,10 +63,7 @@ export default function Navbar({
       }`}
     >
       <div className="w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20">
-      <nav
-        aria-label="Primary"
-        className="flex items-center justify-between h-16 sm:h-[68px]"
-      >
+      <div className="flex items-center justify-between h-16 sm:h-[68px]">
         {/* Left: Brand lockup */}
         <button
           type="button"
@@ -85,36 +85,7 @@ export default function Navbar({
         </button>
 
         {/* Center: Minimal text navigation with bottom active bar */}
-        <div className="hidden md:flex items-center h-full gap-7 lg:gap-10">
-          {NAV_ITEMS.map((item) => {
-            const isActive = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onSelectTab(item.id)}
-                className={`relative h-full inline-flex items-center gap-1.5 px-1 text-sm transition-colors duration-200 cursor-pointer focus:outline-none focus-visible:text-white ${
-                  isActive
-                    ? "text-white font-semibold"
-                    : "text-slate-200/85 hover:text-white font-medium"
-                }`}
-              >
-                <span>{item.label}</span>
-                {item.id === "mylist" && myListCount > 0 && (
-                  <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-[#2F6BFF]/25 text-[10px] font-bold text-[#9AB8FF]">
-                    {myListCount}
-                  </span>
-                )}
-                {isActive && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-x-0 -bottom-[1px] h-[2.5px] rounded-full bg-[#2F6BFF] shadow-[0_0_12px_rgba(47,107,255,0.8)]"
-                  />
-                )}
-              </button>
-            );
-          })}
-        </div>
+        <NavLinks activeTab={activeTab} onSelectTab={onSelectTab} />
 
         {/* Right: Minimal icons */}
         <div className="flex items-center gap-4 sm:gap-5">
@@ -141,9 +112,9 @@ export default function Navbar({
 
           <button
             type="button"
-            onClick={() => onSelectTab("mylist")}
-            aria-label="My List"
-            title="My List"
+            onClick={() => setSavedListOpen(true)}
+            aria-label="Saved Movies"
+            title="Saved Movies"
             className="relative p-1.5 text-slate-200 hover:text-white transition-colors duration-200 cursor-pointer"
           >
             <svg
@@ -158,11 +129,13 @@ export default function Navbar({
               <path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
             </svg>
             {myListCount > 0 && (
-              <span className="absolute top-1 right-1 h-1.5 w-1.5 rounded-full bg-[#2F6BFF]" />
+              <span className="absolute -top-0.5 -right-1 inline-flex items-center justify-center min-w-[16px] h-[16px] px-1 rounded-full bg-[#2F6BFF] text-[9px] font-bold text-white">
+                {myListCount}
+              </span>
             )}
           </button>
         </div>
-      </nav>
+      </div>
       </div>
     </header>
     {/* Spacer reserving height for the fixed header */}
@@ -211,15 +184,15 @@ export default function Navbar({
                     <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
                   </svg>
                 )}
-                {item.id === "mylist" && (
+                {item.id === "sports" && (
                   <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+                    <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+                    <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+                    <path d="M4 22h16" />
+                    <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+                    <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+                    <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
                   </svg>
-                )}
-                {item.id === "mylist" && myListCount > 0 && (
-                  <span className="absolute -top-1.5 -right-2.5 inline-flex items-center justify-center min-w-[16px] h-[16px] px-1 rounded-full bg-[#2F6BFF] text-[9px] font-bold text-white">
-                    {myListCount}
-                  </span>
                 )}
               </span>
               <span className="text-[10px] font-semibold tracking-tight">
@@ -234,6 +207,10 @@ export default function Navbar({
     <SearchCommandOverlay
       isOpen={searchOpen}
       onClose={() => setSearchOpen(false)}
+    />
+    <SavedListOverlay
+      isOpen={savedListOpen}
+      onClose={() => setSavedListOpen(false)}
     />
     </>
   );

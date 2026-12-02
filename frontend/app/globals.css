@@ -5,6 +5,12 @@
   --font-mono: var(--font-geist-mono);
 }
 
+@theme {
+  --color-ink: #05080f;
+  --color-ink-2: #0b1b33;
+  --color-accent: #3b82f6;
+}
+
 html {
   scroll-behavior: smooth;
   background-color: #050b1f;

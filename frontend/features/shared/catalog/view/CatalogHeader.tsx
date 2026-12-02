@@ -35,10 +35,10 @@ export default function CatalogHeader<TItem>({
   return (
     <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
       <div>
-        <h1 className="font-[family-name:var(--font-poppins)] text-[30px] font-extrabold leading-none tracking-[-0.04em] text-white sm:text-[38px]">
+        <h1 className="font-[family-name:var(--font-poppins)] text-5xl font-black leading-none tracking-tight text-white sm:text-6xl">
           {submittedQuery ? searchTitle : title}
         </h1>
-        <p className="mt-2 text-[13px] text-slate-400 sm:text-sm">
+        <p className="mt-3 text-sm text-slate-400">
           {submittedQuery ? `Results matching "${submittedQuery}"` : subtitle}
         </p>
       </div>

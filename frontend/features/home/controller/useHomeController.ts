@@ -184,8 +184,8 @@ export function useHomeController() {
         router.replace("/series");
       } else if (tabParam === "anime") {
         router.replace("/anime");
-      } else if (tabParam === "mylist") {
-        setActiveTab("mylist");
+      } else if (tabParam === "sports") {
+        router.replace("/sports");
       }
       if (focusSearch === "1") searchInputRef.current?.focus();
     }, 0);
@@ -195,7 +195,7 @@ export function useHomeController() {
 
   const handleSelectTab = useCallback(
     (tab: NavTab) => {
-      if (tab === "movies" || tab === "series" || tab === "anime") {
+      if (tab === "movies" || tab === "series" || tab === "anime" || tab === "sports") {
         router.push(`/${tab}`);
         return;
       }

@@ -7,6 +7,9 @@ import { Transform } from 'node:stream';
 import express, { type Request, type Response } from 'express';
 import cors from 'cors';
 import WebTorrent, { type Torrent, type TorrentFile } from 'webtorrent';
+import { hlsProxyRouter } from './sports/hlsProxy.js';
+import { sportsRouter } from './sports/router.js';
+import { startSportsScheduler } from './sports/scheduler.js';
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3001;
@@ -801,6 +804,8 @@ client.on('error', (err: Error) => {
 
 app.use(cors());
 app.use(express.json());
+app.use(sportsRouter);
+app.use(hlsProxyRouter);
 
 interface SeasonEpisodeTag {
   season: number | null;
@@ -1594,6 +1599,8 @@ app.get('/api/video/:infoHash', async (req: Request<{ infoHash: string }>, res: 
   }
 });
 
+const stopSportsScheduler = startSportsScheduler();
+
 const server = app.listen(PORT, () => {
   console.log(`ArvlFlix Backend running on http://localhost:${PORT}`);
 });
@@ -1601,6 +1608,7 @@ const server = app.listen(PORT, () => {
 function shutdown(): void {
   console.log('Shutting down ArvlFlix backend & cleaning temp stream cache...');
   clearInterval(idleTimer);
+  stopSportsScheduler();
   server.close(() => {
     for (const active of [...client.torrents]) {
       removeTorrentAndFiles(active);

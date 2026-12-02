@@ -1,0 +1,230 @@
+import { sportsStore } from './store.js';
+
+export const ESPN_LEAGUE_PATHS: Record<string, string> = {
+  nba: 'basketball/nba',
+  nfl: 'football/nfl',
+  nhl: 'hockey/nhl',
+};
+
+const slugify = (s: string): string =>
+  s
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+
+interface EspnCompetitor {
+  homeAway?: string;
+  score?: string;
+  team?: {
+    abbreviation?: string;
+    displayName?: string;
+    logo?: string;
+  };
+  athlete?: {
+    shortName?: string;
+    displayName?: string;
+    flag?: { href?: string };
+  };
+}
+
+interface EspnCompetition {
+  date?: string;
+  competitors?: EspnCompetitor[];
+  status?: {
+    type?: {
+      state?: string;
+    };
+  };
+}
+
+interface EspnEvent {
+  id?: string;
+  date?: string;
+  competitions?: EspnCompetition[];
+}
+
+export interface EspnHighlightClip {
+  id: string;
+  headline: string;
+  duration: number | null;
+  thumbnail: string | null;
+  mp4Url: string;
+}
+
+interface EspnSummaryVideo {
+  id?: string | number;
+  headline?: string;
+  duration?: number;
+  thumbnail?: string;
+  links?: {
+    source?: {
+      href?: string;
+      HD?: { href?: string };
+      full?: { href?: string };
+      mezzanine?: { href?: string };
+      flash?: { href?: string };
+    };
+  };
+}
+
+const highlightsCache = new Map<
+  string,
+  { expiresAt: number; clips: EspnHighlightClip[] }
+>();
+
+export async function fetchEventHighlights(
+  league: string,
+  espnId?: string | null
+): Promise<EspnHighlightClip[]> {
+  if (!espnId) return [];
+  const espnPath = ESPN_LEAGUE_PATHS[league.toLowerCase()];
+  if (!espnPath) return [];
+
+  const cacheKey = `${league}:${espnId}`;
+  const cached = highlightsCache.get(cacheKey);
+  if (cached && Date.now() < cached.expiresAt) {
+    return cached.clips;
+  }
+
+  const res = await fetch(
+    `https://site.api.espn.com/apis/site/v2/sports/${espnPath}/summary?event=${encodeURIComponent(espnId)}`,
+    { signal: AbortSignal.timeout(12_000) }
+  ).catch(() => null);
+
+  if (!res?.ok) return [];
+
+  try {
+    const data = (await res.json()) as {
+      videos?: EspnSummaryVideo[];
+      article?: { video?: EspnSummaryVideo[] };
+    };
+    const rawVideos: EspnSummaryVideo[] = [
+      ...(data.article?.video ?? []),
+      ...(data.videos ?? []),
+    ];
+
+    const seenIds = new Set<string>();
+    const seenUrls = new Set<string>();
+    const clips: EspnHighlightClip[] = [];
+
+    for (const v of rawVideos) {
+      const src = v.links?.source;
+      const mp4Url =
+        src?.HD?.href ||
+        src?.full?.href ||
+        src?.href ||
+        src?.mezzanine?.href ||
+        src?.flash?.href;
+      if (!mp4Url || !v.headline) continue;
+
+      const id = String(v.id ?? clips.length + 1);
+      if (seenIds.has(id) || seenUrls.has(mp4Url)) continue;
+      seenIds.add(id);
+      seenUrls.add(mp4Url);
+
+      clips.push({
+        id,
+        headline: v.headline,
+        duration: typeof v.duration === 'number' ? v.duration : null,
+        thumbnail: v.thumbnail ?? null,
+        mp4Url,
+      });
+    }
+
+    // Put full-game highlight recap first, then all individual plays
+    const isGameRecap = (headline: string) =>
+      /\b(game highlights|full highlights|game recap)\b/i.test(headline);
+    clips.sort((a, b) => {
+      const aRecap = isGameRecap(a.headline) ? 0 : 1;
+      const bRecap = isGameRecap(b.headline) ? 0 : 1;
+      return aRecap - bRecap;
+    });
+
+    highlightsCache.set(cacheKey, {
+      expiresAt: Date.now() + 10 * 60 * 1000,
+      clips,
+    });
+    return clips;
+  } catch {
+    return [];
+  }
+}
+
+export async function pullFixtures(): Promise<number> {
+  let upserted = 0;
+
+  for (const offsetDays of [-1, 0, 1]) {
+    const date = new Date(Date.now() + offsetDays * 864e5)
+      .toISOString()
+      .slice(0, 10)
+      .replace(/-/g, '');
+
+    for (const [league, espnPath] of Object.entries(ESPN_LEAGUE_PATHS)) {
+      const res = await fetch(
+        `https://site.api.espn.com/apis/site/v2/sports/${espnPath}/scoreboard?dates=${date}`,
+        { signal: AbortSignal.timeout(12_000) }
+      ).catch(() => null);
+
+      if (!res?.ok) continue;
+
+      let json: { events?: EspnEvent[] };
+      try {
+        json = (await res.json()) as { events?: EspnEvent[] };
+      } catch {
+        continue;
+      }
+
+      for (const e of json.events ?? []) {
+        const competitions = e.competitions ?? [];
+        const compsToProcess =
+          league === 'ufc' ? competitions.slice(0, 5) : competitions.slice(0, 1);
+
+        for (const c of compsToProcess) {
+          const competitors = c.competitors ?? [];
+          const home =
+            competitors.find((x) => x.homeAway === 'home') ?? competitors[0];
+          const away =
+            competitors.find((x) => x.homeAway === 'away') ?? competitors[1];
+
+          const homeName = home?.team?.displayName || home?.athlete?.displayName;
+          const awayName = away?.team?.displayName || away?.athlete?.displayName;
+          if (!homeName || !awayName) continue;
+
+          const homeAbbr =
+            home?.team?.abbreviation ||
+            home?.athlete?.shortName ||
+            homeName.split(/\s+/).pop() ||
+            homeName;
+          const awayAbbr =
+            away?.team?.abbreviation ||
+            away?.athlete?.shortName ||
+            awayName.split(/\s+/).pop() ||
+            awayName;
+
+          const eventSlug = `${league}-${slugify(homeAbbr)}-${slugify(awayAbbr)}-${date}`;
+          sportsStore.upsertEvent({
+            slug: eventSlug,
+            league,
+            home: homeName,
+            away: awayName,
+            home_abbr: homeAbbr,
+            away_abbr: awayAbbr,
+            home_logo: home?.team?.logo || home?.athlete?.flag?.href || null,
+            away_logo: away?.team?.logo || away?.athlete?.flag?.href || null,
+            home_score: home?.score ?? null,
+            away_score: away?.score ?? null,
+            starts_at: c.date || e.date || new Date().toISOString(),
+            status: c.status?.type?.state ?? 'pre',
+            espn_id: e.id ?? null,
+          });
+          upserted += 1;
+        }
+      }
+    }
+  }
+
+  console.log(
+    `[sports:fixtures] synced ${upserted} events (total in store: ${sportsStore.getCounts().events})`
+  );
+  return upserted;
+}

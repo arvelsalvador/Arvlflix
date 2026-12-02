@@ -3,6 +3,7 @@
 import { ViewTransition } from "react";
 import Navbar from "@/components/Navbar";
 import HeroSection from "@/components/HeroSection";
+import LiveSportsIndicator from "@/components/LiveSportsIndicator";
 import ContinueWatchingRow from "@/components/ContinueWatchingRow";
 import TopTenRow from "@/components/TopTenRow";
 import TrendingBento from "@/components/TrendingBento";
@@ -154,28 +155,9 @@ export default function HomeView({ controller }: HomeViewProps) {
               onOpenAnime={handleOpenAnime}
               onBackHome={resetToHome}
             />
-          ) : activeTab === "mylist" ? (
-            <MovieGrid
-              title="My List"
-              subtitle={
-                myList.length > 0
-                  ? `${myList.length} saved movie${myList.length === 1 ? "" : "s"}`
-                  : "Bookmark movies to watch later"
-              }
-              movies={myList}
-              loading={false}
-              error={null}
-              emptyMessage="Your list is empty. Click the bookmark icon on any movie card to save it here."
-              playingMovieId={null}
-              streamLoading={false}
-              showBackHome
-              isInMyList={isInMyList}
-              onPlay={handleOpenMovie}
-              onToggleMyList={toggleMyList}
-              onBackHome={resetToHome}
-            />
           ) : (
             <>
+              <LiveSportsIndicator />
               {homeError && (
                 <div className="w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20 pb-6">
                   <div className="rounded-2xl bg-red-500/10 border border-red-500/25 px-5 py-4 text-sm text-red-300">
@@ -233,7 +215,7 @@ export default function HomeView({ controller }: HomeViewProps) {
             </span>
           </div>
           <div className="flex items-center gap-5 text-xs text-slate-400">
-            {(["home", "movies", "series", "anime", "mylist"] as const).map(
+            {(["home", "movies", "series", "anime", "sports"] as const).map(
               (tab) => (
                 <button
                   key={tab}
@@ -241,9 +223,7 @@ export default function HomeView({ controller }: HomeViewProps) {
                   onClick={() => handleSelectTab(tab)}
                   className="hover:text-white transition-colors cursor-pointer"
                 >
-                  {tab === "mylist"
-                    ? "My List"
-                    : tab.charAt(0).toUpperCase() + tab.slice(1)}
+                  {tab.charAt(0).toUpperCase() + tab.slice(1)}
                 </button>
               )
             )}

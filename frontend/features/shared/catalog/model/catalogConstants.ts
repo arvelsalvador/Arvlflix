@@ -37,7 +37,7 @@ export const NAV_TAB_ROUTES = {
   movies: "/movies",
   series: "/series",
   anime: "/anime",
-  mylist: "/?tab=mylist",
+  sports: "/sports",
 } as const;
 
 /** Fallback poster gradients used only when a cover image is missing or fails to load. */

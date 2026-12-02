@@ -42,6 +42,14 @@ const nextConfig: NextConfig = {
         source: "/api/torrent-subtitles/:path*",
         destination: `${backendUrl}/api/torrent-subtitles/:path*`,
       },
+      {
+        source: "/api/proxy/:path*",
+        destination: `${backendUrl}/api/proxy/:path*`,
+      },
+      {
+        source: "/api/sports/:path*",
+        destination: `${backendUrl}/api/sports/:path*`,
+      },
     ];
   },
 };

@@ -15,11 +15,11 @@ export default function CatalogPageHeader({
   return (
     <div className="flex flex-wrap items-start justify-between gap-4 mb-5">
       <div>
-        <h2 className="font-[family-name:var(--font-poppins)] text-[30px] font-extrabold leading-none tracking-[-0.04em] text-white sm:text-[38px]">
+        <h2 className="font-[family-name:var(--font-poppins)] text-5xl font-black leading-none tracking-tight text-white sm:text-6xl">
           {title}
         </h2>
         {subtitle && (
-          <p className="mt-2 text-[13px] text-slate-400 sm:text-sm">
+          <p className="mt-3 text-sm text-slate-400">
             {subtitle}
           </p>
         )}
