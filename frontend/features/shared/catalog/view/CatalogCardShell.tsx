@@ -63,6 +63,7 @@ export default function CatalogCardShell({
 
   return (
     <article
+      data-tv-card=""
       tabIndex={0}
       onClick={onSelect}
       onMouseEnter={onMouseEnter}

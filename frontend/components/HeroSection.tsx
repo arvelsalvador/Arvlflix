@@ -152,7 +152,7 @@ export default function HeroSection({
   };
 
   return (
-    <section className="relative w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20 pt-4 pb-2 sm:pt-5 lg:pt-3 lg:pb-4 overflow-x-clip">
+    <section className="tv-hero relative w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20 pt-4 pb-2 sm:pt-5 lg:pt-3 lg:pb-4 overflow-x-clip">
       <div className="relative flex flex-col lg:flex-row lg:items-center min-h-[300px] lg:min-h-[340px]">
         {/* Left copy + search + genre pills (stacked & centered on mobile, left-aligned on desktop) */}
         <div className="relative z-30 w-full lg:w-[54%] max-w-2xl mx-auto lg:mx-0 flex flex-col items-center text-center lg:items-start lg:text-left py-3 sm:py-4 lg:pt-6 lg:pb-4">
@@ -163,7 +163,7 @@ export default function HeroSection({
             </span>
           </div>
 
-          <h1 className="font-[family-name:var(--font-poppins)] text-[52px] sm:text-[64px] md:text-[76px] lg:text-[92px] xl:text-[96px] font-bold tracking-[-0.03em] leading-[1.02] select-none">
+          <h1 className="tv-hero-title font-[family-name:var(--font-poppins)] text-[52px] sm:text-[64px] md:text-[76px] lg:text-[92px] xl:text-[96px] font-bold tracking-[-0.03em] leading-[1.02] select-none">
             <span className="text-white">Arvl</span>
             <span className="bg-gradient-to-r from-[#4F8BFF] via-[#6B9EFF] to-[#93B8FF] bg-clip-text text-transparent">
               Flix

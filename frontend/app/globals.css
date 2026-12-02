@@ -528,3 +528,32 @@ video.sub-size-xl:-webkit-full-screen::cue {
     animation: none;
   }
 }
+
+/* Crisp keyboard / TV remote focus ring (works cleanly on desktop & TV without changing layout sizes) */
+[data-tv-focusable]:focus-visible {
+  outline: 2px solid #9dbdff;
+  outline-offset: 3px;
+  box-shadow:
+    0 0 0 4px rgb(47 107 255 / 26%),
+    0 0 18px rgb(75 126 255 / 45%);
+  scroll-margin-block: 6rem;
+  z-index: 30;
+}
+
+/* 10-foot TV enhancements — only applied on actual Smart TV browsers (never normal desktop monitors) */
+html[data-tv-mode="true"] {
+  font-size: 106.25%;
+}
+
+html[data-tv-mode="true"] [data-tv-focusable]:focus-visible {
+  outline: 3px solid #9dbdff;
+  outline-offset: 4px;
+  box-shadow:
+    0 0 0 6px rgb(47 107 255 / 30%),
+    0 0 24px rgb(75 126 255 / 60%);
+  scroll-margin-block: 7rem;
+}
+
+html[data-tv-mode="true"] [data-tv-card]:focus-visible {
+  transform: scale(1.03);
+}

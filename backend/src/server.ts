@@ -7,15 +7,18 @@ import { Transform } from 'node:stream';
 import express, { type Request, type Response } from 'express';
 import cors from 'cors';
 import WebTorrent, { type Torrent, type TorrentFile } from 'webtorrent';
+import { isSafePublicHttpUrl } from './netSafety.js';
 import { hlsProxyRouter } from './sports/hlsProxy.js';
 import { sportsRouter } from './sports/router.js';
 import { startSportsScheduler } from './sports/scheduler.js';
 
 const app = express();
+app.set('trust proxy', 1);
 const PORT = Number(process.env.PORT) || 3001;
 const STREAM_CACHE_DIR = path.join(os.tmpdir(), 'arvlflix-streams');
 const IDLE_CLEANUP_MS = 15 * 60 * 1000; // Remove idle streams after 15 minutes of inactivity
 const IDLE_CHECK_INTERVAL_MS = 60 * 1000;
+const MAX_ACTIVE_TORRENTS = Math.max(1, Number(process.env.MAX_ACTIVE_TORRENTS) || 6);
 
 // Clear any leftover temp files from a previous unexpected exit
 function clearStreamCacheDir(): void {
@@ -40,6 +43,7 @@ const client = new WebTorrent({
 });
 
 const lastActivityByHash = new Map<string, number>();
+const activeStreamsByHash = new Map<string, number>();
 const selectedFileByHash = new Map<string, TorrentFile>();
 const activePriorityRangeByHash = new Map<string, { start: number; end: number }>();
 
@@ -116,9 +120,70 @@ function touchTorrentActivity(infoHash: string): void {
   lastActivityByHash.set(infoHash, Date.now());
 }
 
+function trackActiveStream(infoHash: string, res: Response): () => void {
+  activeStreamsByHash.set(infoHash, (activeStreamsByHash.get(infoHash) ?? 0) + 1);
+  let released = false;
+  const release = () => {
+    if (released) return;
+    released = true;
+    const next = (activeStreamsByHash.get(infoHash) ?? 1) - 1;
+    if (next <= 0) {
+      activeStreamsByHash.delete(infoHash);
+    } else {
+      activeStreamsByHash.set(infoHash, next);
+    }
+    touchTorrentActivity(infoHash);
+  };
+  res.once('close', release);
+  res.once('finish', release);
+  return release;
+}
+
+/**
+ * Evict least-recently-used torrents when the active pool reaches MAX_ACTIVE_TORRENTS.
+ * Idle torrents (0 active video connections) are always evicted before active streams.
+ * Returns false if eviction is needed but blocked (e.g. a background prefetch when all slots are actively watched).
+ */
+function ensureTorrentCapacity(excludeHash?: string, allowEvictActive = true): boolean {
+  const activeList = [...client.torrents];
+  if (activeList.length < MAX_ACTIVE_TORRENTS) {
+    return true;
+  }
+
+  const candidates = activeList
+    .filter((t) => !t.destroyed && t.infoHash !== excludeHash)
+    .sort((a, b) => {
+      const aViewers = activeStreamsByHash.get(a.infoHash) ?? 0;
+      const bViewers = activeStreamsByHash.get(b.infoHash) ?? 0;
+      if ((aViewers > 0) !== (bViewers > 0)) {
+        return aViewers - bViewers; // Idle (0 viewers) evicted first
+      }
+      const aLast = lastActivityByHash.get(a.infoHash) ?? 0;
+      const bLast = lastActivityByHash.get(b.infoHash) ?? 0;
+      return aLast - bLast; // Oldest activity evicted first
+    });
+
+  let remainingToEvict = activeList.length - MAX_ACTIVE_TORRENTS + 1;
+  for (const candidate of candidates) {
+    if (remainingToEvict <= 0) break;
+    const viewers = activeStreamsByHash.get(candidate.infoHash) ?? 0;
+    if (viewers > 0 && !allowEvictActive) {
+      return false;
+    }
+    console.log(
+      `Evicting LRU torrent ${candidate.infoHash} (viewers=${viewers}) to stay within limit (${MAX_ACTIVE_TORRENTS})`
+    );
+    removeTorrentAndFiles(candidate);
+    remainingToEvict -= 1;
+  }
+
+  return remainingToEvict <= 0;
+}
+
 function removeTorrentAndFiles(torrent: Torrent): void {
   if (!torrent || torrent.destroyed) return;
   lastActivityByHash.delete(torrent.infoHash);
+  activeStreamsByHash.delete(torrent.infoHash);
   selectedFileByHash.delete(torrent.infoHash);
   activePriorityRangeByHash.delete(torrent.infoHash);
   clearProbeCacheForHash(torrent.infoHash);
@@ -141,10 +206,14 @@ function removeTorrentAndFiles(torrent: Torrent): void {
   }
 }
 
-// Periodically clean up torrents if the browser tab was closed
+// Periodically clean up idle torrents (never evict a torrent with active viewers)
 const idleTimer = setInterval(() => {
   const now = Date.now();
   for (const active of [...client.torrents]) {
+    if ((activeStreamsByHash.get(active.infoHash) ?? 0) > 0) {
+      touchTorrentActivity(active.infoHash);
+      continue;
+    }
     const lastActive = lastActivityByHash.get(active.infoHash) ?? now;
     if (now - lastActive > IDLE_CLEANUP_MS) {
       console.log(`Cleaning up idle torrent: ${active.infoHash}`);
@@ -804,8 +873,50 @@ client.on('error', (err: Error) => {
   console.error('WebTorrent client error:', err.message);
 });
 
-app.use(cors());
-app.use(express.json());
+const ALLOWED_CORS_ORIGINS = (process.env.CORS_ORIGINS || '')
+  .split(',')
+  .map((o) => o.trim().replace(/\/$/, ''))
+  .filter(Boolean);
+
+function resolveAllowedCorsOrigin(origin?: string): string | null {
+  if (ALLOWED_CORS_ORIGINS.length === 0) return '*';
+  if (!origin) return null;
+  const normalized = origin.replace(/\/$/, '');
+  return ALLOWED_CORS_ORIGINS.includes(normalized) ? origin : null;
+}
+
+function getVideoCorsHeaders(req: Request): Record<string, string> {
+  const allowed = resolveAllowedCorsOrigin(req.headers.origin);
+  const headers: Record<string, string> = {
+    'Access-Control-Expose-Headers': 'Content-Length, Content-Range, Accept-Ranges',
+  };
+  if (allowed) {
+    headers['Access-Control-Allow-Origin'] = allowed;
+    if (allowed !== '*') {
+      headers['Vary'] = 'Origin';
+    }
+  }
+  return headers;
+}
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (ALLOWED_CORS_ORIGINS.length === 0 || !origin) {
+        callback(null, true);
+        return;
+      }
+      const normalized = origin.replace(/\/$/, '');
+      if (ALLOWED_CORS_ORIGINS.includes(normalized)) {
+        callback(null, true);
+        return;
+      }
+      callback(null, false);
+    },
+    exposedHeaders: ['Content-Length', 'Content-Range', 'Accept-Ranges'],
+  })
+);
+app.use(express.json({ limit: '1mb' }));
 app.use(sportsRouter);
 app.use(hlsProxyRouter);
 
@@ -951,16 +1062,21 @@ function getVideoFile(torrent: Torrent, opts?: EpisodeLookupOpts): TorrentFile |
  * Download a .torrent file directly into a Buffer so WebTorrent gets full metadata instantly.
  * Verifies the payload starts with a bencoded dictionary ('d') so HTML error pages fall back cleanly to magnetLink.
  */
+const MAX_TORRENT_FILE_BYTES = 10 * 1024 * 1024; // 10 MB safety cap for .torrent downloads
+
 async function fetchTorrentBuffer(torrentUrl: string, timeoutMs = 6000): Promise<Buffer | null> {
-  if (!/^https?:\/\//i.test(torrentUrl)) return null;
+  if (!isSafePublicHttpUrl(torrentUrl)) return null;
   try {
     const res = await fetch(torrentUrl, {
       headers: { 'User-Agent': 'ArvlFlix/1.0' },
       signal: AbortSignal.timeout(timeoutMs),
     });
     if (!res.ok) return null;
+    if (res.url && !isSafePublicHttpUrl(res.url)) return null;
+    const contentLength = Number(res.headers.get('content-length') || 0);
+    if (contentLength > MAX_TORRENT_FILE_BYTES) return null;
     const arrayBuf = await res.arrayBuffer();
-    if (arrayBuf.byteLength < 50) return null;
+    if (arrayBuf.byteLength < 50 || arrayBuf.byteLength > MAX_TORRENT_FILE_BYTES) return null;
     const buf = Buffer.from(arrayBuf);
     // Valid .torrent files are bencoded dictionaries starting with ASCII 'd' (0x64)
     if (buf[0] !== 0x64) return null;
@@ -1084,7 +1200,16 @@ function waitForTorrentReady(torrent: Torrent, timeoutMs = 45000): Promise<Torre
 
 // Health check
 app.get('/api/health', (_req: Request, res: Response) => {
-  res.json({ status: 'ok', activeTorrents: client.torrents.length });
+  let activeViewers = 0;
+  for (const count of activeStreamsByHash.values()) {
+    activeViewers += count;
+  }
+  res.json({
+    status: 'ok',
+    activeTorrents: client.torrents.length,
+    maxActiveTorrents: MAX_ACTIVE_TORRENTS,
+    activeViewers,
+  });
 });
 
 // Live download stats for a torrent (reports active file progress for multi-episode packs)
@@ -1143,8 +1268,10 @@ const prepareInFlight = new Map<string, Promise<{ torrent: Torrent; file: Torren
 async function prepareTorrentStream(
   magnetLink?: string,
   torrentUrl?: string,
-  lookupOpts?: EpisodeLookupOpts
+  lookupOpts?: EpisodeLookupOpts,
+  options?: { isPrefetch?: boolean }
 ): Promise<{ torrent: Torrent; file: TorrentFile }> {
+  const isPrefetch = Boolean(options?.isPrefetch);
   const { infoHash: magnetHash, trackers: magnetTrackers } = parseMagnetInfo(magnetLink);
   const inflightKey = [
     magnetHash || torrentUrl || magnetLink || '',
@@ -1192,9 +1319,11 @@ async function prepareTorrentStream(
             throw new Error('Failed to fetch .torrent file and no magnet link provided');
           }
 
-          // Stop & delete temp files of other active torrents so all bandwidth and disk space stay clean
-          for (const active of [...client.torrents]) {
-            removeTorrentAndFiles(active);
+          // Evict least-recently-used idle torrents only when we hit MAX_ACTIVE_TORRENTS.
+          // Background prefetches never evict actively watched streams.
+          const hasSlot = ensureTorrentCapacity(undefined, !isPrefetch);
+          if (!hasSlot) {
+            throw new Error('Server stream slots are busy; skipping background prefetch');
           }
 
           addedHere = true;
@@ -1206,13 +1335,6 @@ async function prepareTorrentStream(
             uploads: 4,
             strategy: 'sequential',
           });
-        }
-      } else {
-        // Stop & delete temp files of other active torrents
-        for (const active of [...client.torrents]) {
-          if (active !== torrent) {
-            removeTorrentAndFiles(active);
-          }
         }
       }
 
@@ -1265,7 +1387,8 @@ app.post('/api/prefetch', async (req: Request<unknown, unknown, StreamRequestBod
     const { torrent, file } = await prepareTorrentStream(
       typeof magnetLink === 'string' ? magnetLink : undefined,
       typeof torrentUrl === 'string' ? torrentUrl : undefined,
-      lookupOpts
+      lookupOpts,
+      { isPrefetch: true }
     );
     console.log(`Pre-warmed: ${file.name} (${torrent.numPeers} peers)`);
     return res.json({
@@ -1316,8 +1439,7 @@ app.post('/api/stream', async (req: Request<unknown, unknown, StreamRequestBody>
       `Media probe: ${file.name} [video=${probe.videoCodec ?? 'unknown'}, audio=${probe.audioCodec ?? 'unknown'}#${probe.audioStreamIndex}${audioTranscoded ? ' -> transcoding audio to stereo AAC' : ''}]`
     );
 
-    const host = req.get('host') || `localhost:${PORT}`;
-    const streamUrl = `${req.protocol}://${host}/api/video/${torrent.infoHash}`;
+    const streamUrl = `/api/video/${torrent.infoHash}`;
 
     return res.json({
       streamUrl,
@@ -1413,7 +1535,7 @@ app.get('/api/video/:infoHash', async (req: Request<{ infoHash: string }>, res: 
 
       if (req.method === 'HEAD') {
         res.writeHead(200, {
-          'Access-Control-Allow-Origin': '*',
+          ...getVideoCorsHeaders(req),
           'Accept-Ranges': 'none',
           'Content-Type': outContentType,
           'Cache-Control': 'no-store',
@@ -1464,8 +1586,10 @@ app.get('/api/video/:infoHash', async (req: Request<{ infoHash: string }>, res: 
         'pipe:1',
       ];
 
+      trackActiveStream(torrent.infoHash, res);
+
       res.writeHead(200, {
-        'Access-Control-Allow-Origin': '*',
+        ...getVideoCorsHeaders(req),
         'Accept-Ranges': 'none',
         'Content-Type': outContentType,
         'Cache-Control': 'no-store',
@@ -1526,7 +1650,7 @@ app.get('/api/video/:infoHash', async (req: Request<{ infoHash: string }>, res: 
 
   if (req.method === 'HEAD') {
     res.writeHead(200, {
-      'Access-Control-Allow-Origin': '*',
+      ...getVideoCorsHeaders(req),
       'Accept-Ranges': 'bytes',
       'Content-Length': fileSize,
       'Content-Type': contentType,
@@ -1581,9 +1705,12 @@ app.get('/api/video/:infoHash', async (req: Request<{ infoHash: string }>, res: 
     );
 
     const chunkSize = requestedEnd - start + 1;
+    if (!isRawRequest) {
+      trackActiveStream(torrent.infoHash, res);
+    }
 
     res.writeHead(206, {
-      'Access-Control-Allow-Origin': '*',
+      ...getVideoCorsHeaders(req),
       'Content-Range': `bytes ${start}-${requestedEnd}/${fileSize}`,
       'Accept-Ranges': 'bytes',
       'Content-Length': chunkSize,
@@ -1611,9 +1738,12 @@ app.get('/api/video/:infoHash', async (req: Request<{ infoHash: string }>, res: 
     stream.pipe(res);
   } else {
     selectSequentialLookahead(torrent, file, 0);
+    if (!isRawRequest) {
+      trackActiveStream(torrent.infoHash, res);
+    }
 
     res.writeHead(200, {
-      'Access-Control-Allow-Origin': '*',
+      ...getVideoCorsHeaders(req),
       'Accept-Ranges': 'bytes',
       'Content-Length': fileSize,
       'Content-Type': contentType,

@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { Readable } from 'node:stream';
 import type { ReadableStream as NodeWebReadableStream } from 'node:stream/web';
 import { Router, type Request, type Response } from 'express';
+import { isBlockedHost } from '../netSafety.js';
 import { sportsStore } from './store.js';
 
 export interface HlsChannelConfig {
@@ -73,39 +74,6 @@ function verifyAssetSignature(streamId: string, assetUrl: string, sig: string): 
   const a = Buffer.from(sig);
   const b = Buffer.from(expected);
   return a.length === b.length && crypto.timingSafeEqual(a, b);
-}
-
-function isBlockedHost(hostname: string): boolean {
-  const h = hostname.toLowerCase().replace(/^\[|\]$/g, '');
-  if (
-    h === 'localhost' ||
-    h === '0.0.0.0' ||
-    h === '::1' ||
-    h.endsWith('.local') ||
-    h.endsWith('.internal')
-  ) {
-    return true;
-  }
-  // Block private IPv4 ranges (127.0.0.0/8, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16)
-  const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(h);
-  if (ipv4) {
-    const [a, b] = [Number(ipv4[1]), Number(ipv4[2])];
-    if (
-      a === 0 ||
-      a === 10 ||
-      a === 127 ||
-      (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168)
-    ) {
-      return true;
-    }
-  }
-  // Block IPv6 link-local / unique-local
-  if (h.startsWith('fe80:') || h.startsWith('fc') || h.startsWith('fd')) {
-    return true;
-  }
-  return false;
 }
 
 function rewritePlaylistUrls(

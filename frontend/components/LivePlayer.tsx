@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Hls from "hls.js";
+import { resolveBackendUrl } from "@/lib/backend";
 
 export interface LivePlayerProps {
   streamId: string | null;
@@ -12,14 +13,10 @@ export interface LivePlayerProps {
 
 type PlayerStatus = "idle" | "loading" | "playing" | "error";
 
-const DEFAULT_PROXY_BASE = (
-  process.env.NEXT_PUBLIC_BACKEND_URL || ""
-).replace(/\/$/, "");
-
 export default function LivePlayer({
   streamId,
   title,
-  proxyBaseUrl = DEFAULT_PROXY_BASE,
+  proxyBaseUrl,
   proxyPathPrefix = "/api/proxy",
 }: LivePlayerProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -36,8 +33,11 @@ export default function LivePlayer({
       return;
     }
 
-    const base = proxyBaseUrl ? proxyBaseUrl.replace(/\/$/, "") : "";
-    const proxiedUrl = `${base}${proxyPathPrefix}/${encodeURIComponent(streamId)}`;
+    const proxyPath = `${proxyPathPrefix}/${encodeURIComponent(streamId)}`;
+    const proxyUrl = proxyBaseUrl
+      ? `${proxyBaseUrl.replace(/\/$/, "")}${proxyPath}`
+      : proxyPath;
+    const proxiedUrl = resolveBackendUrl(proxyUrl);
     let cancelled = false;
     let networkRetries = 0;
 
@@ -154,6 +154,7 @@ export default function LivePlayer({
         ref={videoRef}
         controls
         playsInline
+        crossOrigin="anonymous"
         muted
         aria-label={title ? `${title} live player` : "Live sports player"}
         className="h-full w-full bg-black object-contain"

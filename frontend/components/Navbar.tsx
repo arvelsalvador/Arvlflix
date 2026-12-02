@@ -56,14 +56,14 @@ export default function Navbar({
     <>
     <header
       style={{ viewTransitionName: "site-header" }}
-      className={`fixed top-0 inset-x-0 z-40 border-b transition-all duration-300 ${
+      className={`tv-navbar fixed top-0 inset-x-0 z-40 border-b transition-all duration-300 ${
         scrolled
           ? "bg-[#050814]/45 backdrop-blur-lg border-white/[0.1] shadow-[0_6px_24px_rgba(0,0,0,0.3)]"
           : "bg-[#050814]/12 backdrop-blur-sm border-white/[0.08]"
       }`}
     >
       <div className="w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20">
-      <div className="flex items-center justify-between h-16 sm:h-[68px]">
+      <div className="tv-navbar-row flex items-center justify-between h-16 sm:h-[68px]">
         {/* Left: Brand lockup */}
         <button
           type="button"
@@ -139,7 +139,7 @@ export default function Navbar({
       </div>
     </header>
     {/* Spacer reserving height for the fixed header */}
-    <div className="h-16 sm:h-[68px]" aria-hidden="true" />
+    <div className="tv-navbar-spacer h-16 sm:h-[68px]" aria-hidden="true" />
 
     {/* Mobile fixed bottom tab bar */}
     <nav

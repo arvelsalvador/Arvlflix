@@ -175,6 +175,7 @@ function SearchCommandDialog({ onClose }: { onClose: () => void }) {
     <div
       role="dialog"
       aria-modal="true"
+      data-tv-focus-scope=""
       aria-label="Quick search"
       onClick={onClose}
       className="fixed inset-0 z-50 flex items-start justify-center bg-black/70 backdrop-blur-sm px-4 pt-[10vh] sm:pt-[12vh]"

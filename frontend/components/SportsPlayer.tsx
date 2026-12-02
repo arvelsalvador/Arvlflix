@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import LivePlayer from "@/components/LivePlayer";
+import TvRemoteNavigation from "@/components/TvRemoteNavigation";
 import type {
   SportsHighlight,
   SportsMirror,
@@ -73,6 +74,7 @@ export default function SportsPlayer({
   const [playerEngine, setPlayerEngine] = useState<"jw" | "clappr">("jw");
   const [forceLoad, setForceLoad] = useState(false);
   const [nowMs, setNowMs] = useState<number | null>(null);
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const highlightVideoRef = useRef<HTMLVideoElement | null>(null);
 
   const isOnThisMatchPage = pathname === `/sports/${slug}`;
@@ -149,7 +151,8 @@ export default function SportsPlayer({
   // Finished game: prefer instant YouTube Full Game Highlights, with ESPN clips as secondary option
   if (isEnded && effectiveHighlightSource === "youtube" && currentYoutube) {
     return (
-      <div className="space-y-4">
+      <div ref={rootRef} className="space-y-4">
+        <TvRemoteNavigation rootRef={rootRef} />
         <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-white/10 bg-black">
           {isOnThisMatchPage && (
             <iframe
@@ -261,7 +264,8 @@ export default function SportsPlayer({
   // Finished game: play ESPN highlight clips directly for instant loading (no FFmpeg merge wait)
   if (isEnded && highlights.length > 0 && currentClip) {
     return (
-      <div className="space-y-4">
+      <div ref={rootRef} className="space-y-4">
+        <TvRemoteNavigation rootRef={rootRef} />
         <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-white/10 bg-black">
           {isOnThisMatchPage && (
             <video
@@ -378,7 +382,11 @@ export default function SportsPlayer({
   // Finished game with no highlights available yet
   if (isEnded) {
     return (
-      <div className="flex aspect-video w-full flex-col items-center justify-center rounded-xl border border-white/10 bg-ink-2/40 p-6 text-center">
+      <div
+        ref={rootRef}
+        className="flex aspect-video w-full flex-col items-center justify-center rounded-xl border border-white/10 bg-ink-2/40 p-6 text-center"
+      >
+        <TvRemoteNavigation rootRef={rootRef} />
         <span className="rounded-full border border-zinc-500/30 bg-zinc-500/10 px-3 py-1 text-[11px] font-semibold tracking-wider text-zinc-300 uppercase">
           Broadcast Ended
         </span>
@@ -395,7 +403,11 @@ export default function SportsPlayer({
 
   if (mirrors.length === 0 || !currentMirror) {
     return (
-      <div className="flex aspect-video w-full flex-col items-center justify-center rounded-xl border border-white/10 bg-ink-2/40 p-6 text-center">
+      <div
+        ref={rootRef}
+        className="flex aspect-video w-full flex-col items-center justify-center rounded-xl border border-white/10 bg-ink-2/40 p-6 text-center"
+      >
+        <TvRemoteNavigation rootRef={rootRef} />
         <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-semibold tracking-wider text-zinc-300 uppercase">
           {isLive ? "Now Showing" : "Not Started Yet"}
         </span>
@@ -415,7 +427,11 @@ export default function SportsPlayer({
 
   if (isTooEarly && !forceLoad) {
     return (
-      <div className="flex aspect-video w-full flex-col items-center justify-center rounded-xl border border-white/10 bg-gradient-to-br from-ink-2/70 via-ink to-ink-2/50 p-6 text-center">
+      <div
+        ref={rootRef}
+        className="flex aspect-video w-full flex-col items-center justify-center rounded-xl border border-white/10 bg-gradient-to-br from-ink-2/70 via-ink to-ink-2/50 p-6 text-center"
+      >
+        <TvRemoteNavigation rootRef={rootRef} />
         <span className="inline-flex items-center gap-2 rounded-full border border-accent/40 bg-accent/15 px-3 py-1 text-[11px] font-semibold tracking-wider text-blue-300 uppercase">
           <span className="size-1.5 rounded-full bg-accent" />
           Not Started Yet
@@ -456,7 +472,8 @@ export default function SportsPlayer({
       : currentMirror.url;
 
   return (
-    <div className="space-y-4">
+    <div ref={rootRef} className="space-y-4">
+      <TvRemoteNavigation rootRef={rootRef} />
       {isOnThisMatchPage && isProxiedHls && currentMirror.id !== undefined ? (
         <LivePlayer
           streamId={String(currentMirror.id)}

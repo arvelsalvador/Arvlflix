@@ -1,6 +1,8 @@
 "use client";
 
+import { useRef } from "react";
 import Navbar from "@/components/Navbar";
+import TvRemoteNavigation from "@/components/TvRemoteNavigation";
 import { useMoviesController } from "@/features/movies/controller/useMoviesController";
 import { MOVIE_GENRES } from "@/features/movies/model/constants";
 import MovieGridView from "@/features/movies/view/MovieGrid";
@@ -8,10 +10,15 @@ import CatalogGenreBar from "@/features/shared/catalog/view/CatalogGenreBar";
 import CatalogHeader from "@/features/shared/catalog/view/CatalogHeader";
 
 export default function MoviesPage() {
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const controller = useMoviesController();
 
   return (
-    <div className="min-h-screen bg-transparent text-white flex flex-col">
+    <div
+      ref={rootRef}
+      className="min-h-screen bg-transparent text-white flex flex-col"
+    >
+      <TvRemoteNavigation rootRef={rootRef} />
       <Navbar
         activeTab="movies"
         myListCount={controller.myListCount}

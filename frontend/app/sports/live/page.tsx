@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import LivePlayer from "@/components/LivePlayer";
 import SportsNavbar from "@/components/SportsNavbar";
+import TvRemoteNavigation from "@/components/TvRemoteNavigation";
+import { resolveBackendUrl } from "@/lib/backend";
 
 interface Channel {
   id: string;
@@ -21,12 +23,13 @@ const FALLBACK_CHANNELS: Channel[] = [
 ];
 
 export default function LiveSportsProxyPage() {
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const [channels, setChannels] = useState<Channel[]>(FALLBACK_CHANNELS);
   const [selectedId, setSelectedId] = useState<string>(FALLBACK_CHANNELS[0].id);
 
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/proxy/streams", { cache: "no-store" })
+    fetch(resolveBackendUrl("/api/proxy/streams"), { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
       .then((data: unknown) => {
         if (cancelled || !Array.isArray(data) || data.length === 0) return;
@@ -46,7 +49,11 @@ export default function LiveSportsProxyPage() {
     channels.find((c) => c.id === selectedId) ?? channels[0];
 
   return (
-    <div className="flex min-h-screen flex-col bg-transparent text-white">
+    <div
+      ref={rootRef}
+      className="flex min-h-screen flex-col bg-transparent text-white"
+    >
+      <TvRemoteNavigation rootRef={rootRef} />
       <SportsNavbar />
 
       <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-8">

@@ -36,7 +36,7 @@ if errorlevel 1 (
 popd
 
 echo Starting ArvlFlix Backend (port 3001)...
-start "ArvlFlix Backend (3001)" /D "%APP_DIR%backend" cmd /k "npm start"
+start "ArvlFlix Backend (3001)" /D "%APP_DIR%backend" cmd /k "npm run dev"
 
 echo Waiting for backend to become ready...
 powershell -NoProfile -Command "$deadline = (Get-Date).AddSeconds(30); do { try { $health = Invoke-RestMethod -Uri 'http://127.0.0.1:3001/api/health' -TimeoutSec 2; if ($health.status -eq 'ok') { exit 0 } } catch {}; Start-Sleep -Seconds 1 } while ((Get-Date) -lt $deadline); exit 1"

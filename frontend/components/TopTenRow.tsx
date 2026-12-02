@@ -137,7 +137,7 @@ export default function TopTenRow({
           : undefined;
 
   return (
-    <section className="relative mx-auto w-full max-w-[1540px] px-5 pt-7 pb-12 sm:px-8 sm:pt-9 sm:pb-14 lg:px-14 xl:px-20">
+    <section className="tv-content-section relative mx-auto w-full max-w-[1540px] px-5 pt-7 pb-12 sm:px-8 sm:pt-9 sm:pb-14 lg:px-14 xl:px-20">
       <div className="relative z-20 mb-5 flex flex-wrap items-end justify-between gap-4 sm:mb-6">
         <div>
           <h2 className="font-[family-name:var(--font-poppins)] text-[30px] font-extrabold leading-none tracking-[-0.04em] text-white sm:text-[38px]">
@@ -238,7 +238,7 @@ export default function TopTenRow({
           <div
             ref={scrollerRef}
             onScroll={updateScrollState}
-            className="no-scrollbar flex items-start gap-5 overflow-x-auto scroll-smooth pt-16 pb-10 sm:gap-6"
+            className="tv-scroll-row no-scrollbar flex items-start gap-5 overflow-x-auto scroll-smooth pt-16 pb-10 sm:gap-6"
           >
             {activeCategory === "movies"
               ? movies.slice(0, 10).map((movie, index) => {
@@ -250,7 +250,7 @@ export default function TopTenRow({
                   return (
                     <article
                       key={movie.id}
-                      className="group relative w-[216px] shrink-0 transition-transform duration-300 ease-out hover:-translate-y-1.5 sm:w-[240px]"
+                      className="tv-top-ten-card group relative w-[216px] shrink-0 transition-transform duration-300 ease-out hover:-translate-y-1.5 sm:w-[240px]"
                     >
                       {/* Uniform Poster Container */}
                       <div className="arvl-poster-hover relative aspect-[3/4] w-full overflow-hidden rounded-2xl border border-white/10 bg-[#0d142b]">
@@ -348,7 +348,7 @@ export default function TopTenRow({
                   return (
                     <article
                       key={show.id}
-                      className="group relative w-[216px] shrink-0 transition-transform duration-300 ease-out hover:-translate-y-1.5 sm:w-[240px]"
+                      className="tv-top-ten-card group relative w-[216px] shrink-0 transition-transform duration-300 ease-out hover:-translate-y-1.5 sm:w-[240px]"
                     >
                       {/* Uniform Poster Container */}
                       <div className="arvl-poster-hover relative aspect-[3/4] w-full overflow-hidden rounded-2xl border border-white/10 bg-[#0d142b]">

@@ -61,8 +61,8 @@ function isLoopbackIp(ip?: string): boolean {
 function checkIngestKey(req: Request, res: Response): boolean {
   const expected = process.env.INGEST_KEY?.trim();
   if (!expected) {
-    // Without INGEST_KEY configured, only allow localhost calls
-    if (!isLoopbackIp(req.ip || req.socket.remoteAddress)) {
+    // Without INGEST_KEY configured, only allow direct loopback TCP connections
+    if (!isLoopbackIp(req.socket.remoteAddress)) {
       res.status(403).json({ error: 'Internal endpoints require INGEST_KEY or localhost access' });
       return false;
     }

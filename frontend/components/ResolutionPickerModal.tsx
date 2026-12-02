@@ -354,6 +354,7 @@ export default function ResolutionPickerModal({
     <div
       role="dialog"
       aria-modal="true"
+      data-tv-focus-scope=""
       aria-labelledby="resolution-picker-modal-title"
       onClick={onClose}
       className="fixed inset-0 z-50 bg-black/65 backdrop-blur-[3px] flex items-center justify-center p-4 animate-[fadeIn_150ms_ease-out]"

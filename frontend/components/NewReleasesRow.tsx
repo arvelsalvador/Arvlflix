@@ -2,6 +2,7 @@
 
 import type { Movie } from "@/types/movie";
 import { pickBestTorrent } from "@/lib/torrent";
+import { shouldActivateTvCard } from "@/lib/tvNavigation";
 import PosterImage from "@/components/PosterImage";
 import Link from "next/link";
 
@@ -53,7 +54,7 @@ export default function NewReleasesRow({
   if (movies.length === 0) return null;
 
   return (
-    <section className="w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20 pt-2 pb-14 sm:pb-16">
+    <section className="tv-content-section w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20 pt-2 pb-14 sm:pb-16">
       <div className="flex items-end justify-between gap-4 mb-5">
         <div>
           <h2 className="font-[family-name:var(--font-poppins)] text-[30px] font-extrabold leading-none tracking-[-0.04em] text-white sm:text-[38px]">
@@ -68,17 +69,28 @@ export default function NewReleasesRow({
         </Link>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-x-5 gap-y-8">
+      <div className="tv-new-release-grid grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-x-5 gap-y-8">
         {movies.map((movie) => {
           const canPlay = Boolean(
             movie.imdb_code || pickBestTorrent(movie.torrents)
           );
+          const canActivate = canPlay && !streamLoading;
 
           return (
             <article
               key={movie.id}
-              onClick={() => canPlay && !streamLoading && onPlay(movie)}
-              className="group flex flex-col cursor-pointer select-none"
+              role="button"
+              tabIndex={canActivate ? 0 : -1}
+              aria-disabled={!canActivate}
+              aria-label={`Play ${movie.title_english}`}
+              onClick={() => canActivate && onPlay(movie)}
+              onKeyDown={(event) => {
+                if (shouldActivateTvCard(event.key, canActivate)) {
+                  event.preventDefault();
+                  onPlay(movie);
+                }
+              }}
+              className="tv-new-release-card group flex flex-col cursor-pointer select-none"
             >
               {/* Clean unobstructed poster */}
               <div className="arvl-poster-hover relative aspect-[2/3] w-full rounded-md overflow-hidden border border-white/[0.08] bg-[#0B0F1E] shadow-[0_10px_28px_rgba(0,0,0,0.45)]">

@@ -47,6 +47,7 @@ export function TrailerModal({
     <div
       role="dialog"
       aria-modal="true"
+      data-tv-focus-scope=""
       aria-labelledby={titleId}
       onClick={onClose}
       className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 animate-[fadeIn_150ms_ease-out]"

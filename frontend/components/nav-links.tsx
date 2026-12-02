@@ -37,6 +37,7 @@ function NavLinksList({
           <Link
             key={href}
             href={href}
+            data-tv-focusable=""
             onClick={(e) => {
               if (onSelectTab && id === "home" && pathname === "/") {
                 e.preventDefault();

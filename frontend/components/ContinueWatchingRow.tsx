@@ -30,7 +30,7 @@ export default function ContinueWatchingRow({
   if (items.length === 0) return null;
 
   return (
-    <section className="w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20 pt-2 pb-12 sm:pb-14">
+    <section className="tv-content-section w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20 pt-2 pb-12 sm:pb-14">
       <div className="flex items-end justify-between gap-4 mb-5">
         <div>
           <h2 className="font-[family-name:var(--font-poppins)] text-[30px] font-extrabold leading-none tracking-[-0.04em] text-white sm:text-[38px]">
@@ -42,7 +42,7 @@ export default function ContinueWatchingRow({
         </div>
       </div>
 
-      <div className="flex items-stretch gap-4 overflow-x-auto snap-x snap-mandatory pt-2 pb-4 scroll-smooth no-scrollbar">
+      <div className="tv-scroll-row flex items-stretch gap-4 overflow-x-auto snap-x snap-mandatory pt-2 pb-4 scroll-smooth no-scrollbar">
         {items.map((item) => {
           const thumb = item.backdrop || item.poster;
           const timeLeft = formatTimeLeft(item.currentTime, item.duration);
@@ -60,7 +60,7 @@ export default function ContinueWatchingRow({
                   router.push(item.href);
                 }
               }}
-              className="group relative shrink-0 snap-start w-[264px] sm:w-[296px] h-[154px] sm:h-[168px] rounded-md overflow-hidden bg-[#101424] border border-white/[0.1] will-change-transform shadow-[0_14px_34px_rgba(0,0,0,0.5)] hover:shadow-[0_24px_48px_rgba(0,0,0,0.8)] transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1.5 hover:scale-[1.02] cursor-pointer"
+              className="tv-continue-card group relative shrink-0 snap-start w-[264px] sm:w-[296px] h-[154px] sm:h-[168px] rounded-md overflow-hidden bg-[#101424] border border-white/[0.1] will-change-transform shadow-[0_14px_34px_rgba(0,0,0,0.5)] hover:shadow-[0_24px_48px_rgba(0,0,0,0.8)] transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1.5 hover:scale-[1.02] cursor-pointer"
             >
               {thumb && (
                 /* eslint-disable-next-line @next/next/no-img-element */

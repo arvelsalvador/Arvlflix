@@ -63,6 +63,7 @@ function SavedListDrawer({ onClose }: { onClose: () => void }) {
       className="fixed inset-0 z-50 flex justify-end"
       role="dialog"
       aria-modal="true"
+      data-tv-focus-scope=""
       aria-label="Saved movies"
     >
       {/* Backdrop */}

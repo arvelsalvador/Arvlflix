@@ -13,6 +13,7 @@ import StreamLoader from "@/components/StreamLoader";
 import RelatedTitles from "@/components/RelatedTitles";
 import SubtitleControls from "@/components/SubtitleControls";
 import TrailerButton from "@/components/TrailerButton";
+import TvRemoteNavigation from "@/components/TvRemoteNavigation";
 import { useMyList } from "@/lib/myList";
 import { upsertContinueWatching } from "@/lib/continueWatching";
 import type { SubtitleTrack } from "@/lib/subtitles";
@@ -29,6 +30,7 @@ import {
   useEmbedAvailability,
   type SourceAvailability,
 } from "@/lib/useEmbedAvailability";
+import { resolveBackendUrl } from "@/lib/backend";
 import type {
   Movie,
   MovieDetailResponse,
@@ -36,7 +38,6 @@ import type {
   Torrent,
 } from "@/types/movie";
 
-const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || "";
 const AUTOPLAY_STORAGE_KEY = "arvlflix_autoplay";
 const PREFERRED_MODE_STORAGE_KEY = "arvlflix_preferred_watch_mode";
 
@@ -148,6 +149,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
     return saved === "torrent" || saved === "embed";
   });
 
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const autoPlayedRef = useRef(false);
   const prefetchedHashRef = useRef<string | null>(null);
@@ -282,7 +284,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
     let active = true;
     const fetchStats = async () => {
       try {
-        const res = await fetch(`${BACKEND_URL}/api/status/${infoHash}`);
+        const res = await fetch(resolveBackendUrl(`/api/status/${infoHash}`));
         if (!res.ok || !active) return;
         const data = await res.json();
         if (active) {
@@ -363,7 +365,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
 
           const magnetLink = getMagnetLink(targetMovie, candidate);
           const torrentUrl = getTorrentDownloadUrl(candidate);
-          const res = await fetch(`${BACKEND_URL}/api/stream`, {
+          const res = await fetch(resolveBackendUrl("/api/stream"), {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ magnetLink, torrentUrl }),
@@ -383,11 +385,16 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
           }
 
           if (res.ok && data?.streamUrl) {
-            setStreamUrl(data.streamUrl);
+            setStreamUrl(resolveBackendUrl(data.streamUrl));
             setVideoBuffering(true);
             setInfoHash(data.infoHash ?? null);
             setTorrentSubtitles(
-              Array.isArray(data.subtitles) ? data.subtitles : [],
+              Array.isArray(data.subtitles)
+                ? data.subtitles.map((sub) => ({
+                    ...sub,
+                    url: resolveBackendUrl(sub.url),
+                  }))
+                : [],
             );
             return;
           }
@@ -395,7 +402,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
           // Non-JSON 5xx from Next.js proxy means the backend on port 3001 is down/unreachable
           if (!data && res.status >= 500) {
             setStreamError(
-              "Streaming backend on port 3001 is not running. Please launch start-app.bat.",
+              "The streaming server is temporarily unavailable. Please try again in a moment or switch to Embed mode.",
             );
             return;
           }
@@ -417,7 +424,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
           return;
         }
         setStreamError(
-          "Could not connect to streaming backend. Make sure the backend server is running on port 3001.",
+          "Could not reach the streaming server. Please check your connection and try again.",
         );
       } finally {
         if (abortControllerRef.current === controller) {
@@ -591,7 +598,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
     prefetchedHashRef.current = key;
 
     const controller = new AbortController();
-    fetch(`${BACKEND_URL}/api/prefetch`, {
+    fetch(resolveBackendUrl("/api/prefetch"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -740,7 +747,11 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
   const activeQualityLabel = selectedTorrent?.quality || "HD";
 
   return (
-    <div className="min-h-screen bg-transparent text-white flex flex-col">
+    <div
+      ref={rootRef}
+      className="min-h-screen bg-transparent text-white flex flex-col"
+    >
+      <TvRemoteNavigation rootRef={rootRef} />
       {/* Focus mode dimmed backdrop */}
       {focusMode && (
         <div
@@ -841,6 +852,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                         key={streamUrl}
                         controls
                         autoPlay
+                        playsInline
                         crossOrigin="anonymous"
                         preload="auto"
                         poster={backdropUrl || undefined}
@@ -1683,6 +1695,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
         <div
           role="dialog"
           aria-modal="true"
+          data-tv-focus-scope=""
           aria-labelledby="watch-mode-modal-title"
           onClick={() => setShowModeModal(false)}
           className="fixed inset-0 z-50 bg-black/65 backdrop-blur-[3px] flex items-center justify-center p-4 animate-[fadeIn_150ms_ease-out]"
@@ -2056,6 +2069,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
         <div
           role="dialog"
           aria-modal="true"
+          data-tv-focus-scope=""
           aria-labelledby="download-torrent-modal-title"
           onClick={() => setShowDownloadModal(false)}
           className="fixed inset-0 z-50 bg-black/65 backdrop-blur-[3px] flex items-center justify-center p-4 animate-[fadeIn_150ms_ease-out]"

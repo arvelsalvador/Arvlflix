@@ -145,6 +145,8 @@ export default function VideoPlayer({
                 key={streamUrl}
                 controls
                 autoPlay
+                playsInline
+                crossOrigin="anonymous"
                 preload="auto"
                 src={streamUrl}
                 className="w-full aspect-video bg-black rounded-xl border border-white/[0.08]"

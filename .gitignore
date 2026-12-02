@@ -16,3 +16,6 @@ build/
 # OS / IDE
 .DS_Store
 Thumbs.db
+
+# Runtime data
+backend/data/sports-store.json

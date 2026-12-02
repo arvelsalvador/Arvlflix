@@ -89,7 +89,11 @@ export default function SubtitleControls({
   };
 
   return (
-    <div ref={containerRef} className="relative">
+    <div
+      ref={containerRef}
+      data-tv-focus-scope={open ? "" : undefined}
+      className="relative"
+    >
       <input
         ref={fileInputRef}
         type="file"
@@ -144,7 +148,10 @@ export default function SubtitleControls({
       </button>
 
       {open && (
-        <div className="absolute left-0 bottom-full mb-2 z-50 w-72 sm:w-80 rounded-xl bg-[#111629] border border-white/15 shadow-[0_18px_50px_rgba(0,0,0,0.75)] overflow-hidden">
+        <div
+          data-tv-focus-scope=""
+          className="absolute left-0 bottom-full mb-2 z-50 w-72 sm:w-80 rounded-xl bg-[#111629] border border-white/15 shadow-[0_18px_50px_rgba(0,0,0,0.75)] overflow-hidden"
+        >
           {/* Header + Upload .srt */}
           <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 border-b border-white/[0.08]">
             <span className="text-xs font-semibold text-white">Subtitles</span>

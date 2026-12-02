@@ -67,7 +67,7 @@ export default function TrendingBento({
   };
 
   return (
-    <section className="w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20 pt-2 pb-12 sm:pb-14">
+    <section className="tv-content-section w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20 pt-2 pb-12 sm:pb-14">
       <div className="flex items-end justify-between gap-4 mb-5">
         <div>
           <h2 className="font-[family-name:var(--font-poppins)] text-[30px] font-extrabold leading-none tracking-[-0.04em] text-white sm:text-[38px]">
@@ -82,7 +82,7 @@ export default function TrendingBento({
       <div className="space-y-7">
         <article
           onClick={() => featuredCanPlay && !streamLoading && onPlay(featured)}
-          className="arvl-poster-hover relative min-h-[290px] sm:min-h-[330px] lg:min-h-[360px] rounded-2xl overflow-hidden border border-white/[0.1] bg-[#0B0F1E] group cursor-pointer shadow-[0_18px_50px_rgba(0,0,0,0.5)]"
+          className="tv-trending-feature arvl-poster-hover relative min-h-[290px] sm:min-h-[330px] lg:min-h-[360px] rounded-2xl overflow-hidden border border-white/[0.1] bg-[#0B0F1E] group cursor-pointer shadow-[0_18px_50px_rgba(0,0,0,0.5)]"
         >
           {/* Smooth horizontal scrolling track */}
           <div
@@ -153,7 +153,7 @@ export default function TrendingBento({
                       <p className="mb-2 text-xs font-bold uppercase tracking-[0.22em] text-blue-200">
                         Featured film
                       </p>
-                      <h3 className="text-3xl sm:text-4xl lg:text-6xl font-extrabold tracking-tight text-white drop-shadow line-clamp-2">
+                      <h3 className="text-2xl sm:text-3xl lg:text-[40px] font-extrabold leading-[1.1] tracking-tight text-white drop-shadow line-clamp-2">
                         {slideMovie.title_english}
                       </h3>
                       {slideMovie.summary && (
@@ -314,7 +314,7 @@ export default function TrendingBento({
                   <article
                     key={movie.id}
                     onClick={() => canPlay && !streamLoading && onPlay(movie)}
-                    className="arvl-poster-hover relative shrink-0 snap-start w-[264px] sm:w-[280px] lg:w-auto h-[168px] sm:h-[176px] rounded-xl overflow-hidden border border-white/[0.08] bg-[#0B0F1E] group cursor-pointer shadow-[0_14px_35px_rgba(0,0,0,0.45)]"
+                    className="tv-trending-card arvl-poster-hover relative shrink-0 snap-start w-[264px] sm:w-[280px] lg:w-auto h-[168px] sm:h-[176px] rounded-xl overflow-hidden border border-white/[0.08] bg-[#0B0F1E] group cursor-pointer shadow-[0_14px_35px_rgba(0,0,0,0.45)]"
                   >
                 {/* Sharp movie poster artwork */}
                 <PosterImage
@@ -387,7 +387,16 @@ export default function TrendingBento({
 
                 {/* Centered hover play button */}
                 {canPlay && (
-                  <span className="arvl-play-disc pointer-events-none absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 scale-90 opacity-0 transition-all duration-300 group-hover:scale-100 group-hover:opacity-100">
+                  <button
+                    type="button"
+                    aria-label={`Play ${movie.title_english}`}
+                    disabled={streamLoading}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onPlay(movie);
+                    }}
+                    className="arvl-play-disc absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 scale-90 opacity-0 transition-all duration-300 group-hover:scale-100 group-hover:opacity-100 focus-visible:scale-100 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed"
+                  >
                     {isLoadingThis ? (
                       <span className="h-4 w-4 rounded-full border-2 border-white border-t-transparent animate-spin" />
                     ) : (
@@ -395,7 +404,7 @@ export default function TrendingBento({
                         <path d="M6 3.6c0-.78.86-1.26 1.53-.86l14.08 8.4a1 1 0 0 1 0 1.72l-14.08 8.4A1 1 0 0 1 6 20.4V3.6z" />
                       </svg>
                     )}
-                  </span>
+                  </button>
                 )}
               </article>
             );

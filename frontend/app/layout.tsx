@@ -27,14 +27,22 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const SITE_URL =
+  process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ||
+  (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000");
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: "ArvlFlix",
   description:
-    "ArvlFlix — search, discover, and stream movies with Next.js and WebTorrent.",
+    "ArvlFlix — search, discover, and stream movies, series, anime, and live sports.",
   applicationName: "ArvlFlix",
 };
 
 export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
   themeColor: "#080a12",
 };
 

@@ -1,9 +1,10 @@
 "use client";
 
-import { ViewTransition } from "react";
+import { useRef, ViewTransition } from "react";
 import Navbar from "@/components/Navbar";
 import HeroSection from "@/components/HeroSection";
 import LiveSportsIndicator from "@/components/LiveSportsIndicator";
+import TvRemoteNavigation from "@/components/TvRemoteNavigation";
 import ContinueWatchingRow from "@/components/ContinueWatchingRow";
 import TopTenRow from "@/components/TopTenRow";
 import TrendingBento from "@/components/TrendingBento";
@@ -18,6 +19,7 @@ interface HomeViewProps {
 }
 
 export default function HomeView({ controller }: HomeViewProps) {
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const {
     activeTab,
     query,
@@ -62,7 +64,11 @@ export default function HomeView({ controller }: HomeViewProps) {
   } = controller;
 
   return (
-    <div className="min-h-screen bg-transparent text-white flex flex-col">
+    <div
+      ref={rootRef}
+      className="min-h-screen bg-transparent text-white flex flex-col"
+    >
+      <TvRemoteNavigation rootRef={rootRef} />
       <div className="relative">
         <Navbar
           activeTab={activeTab}

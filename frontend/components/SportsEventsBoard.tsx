@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import TvRemoteNavigation from "@/components/TvRemoteNavigation";
 import {
   SPORTS_LEAGUES,
   getMirrorCount,
@@ -399,6 +400,7 @@ export default function SportsEventsBoard({
   initialEvents,
   league,
 }: SportsEventsBoardProps) {
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const [events, setEvents] = useState<SportsEvent[]>(initialEvents);
   const [retrying, setRetrying] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -552,7 +554,8 @@ export default function SportsEventsBoard({
       : undefined;
 
   return (
-    <div className="mx-auto max-w-7xl px-6 pt-2 pb-14">
+    <div ref={rootRef} className="mx-auto max-w-7xl px-6 pt-2 pb-14">
+      <TvRemoteNavigation rootRef={rootRef} />
       {/* Page header + Search bar (matching Movies / Series / Anime) */}
       <div className="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-center">
         <div>

@@ -1,6 +1,8 @@
 "use client";
 
+import { useRef } from "react";
 import Navbar from "@/components/Navbar";
+import TvRemoteNavigation from "@/components/TvRemoteNavigation";
 import { useAnimeController } from "@/features/anime/controller/useAnimeController";
 import {
   ANIME_GENRES,
@@ -11,10 +13,15 @@ import CatalogGenreBar from "@/features/shared/catalog/view/CatalogGenreBar";
 import CatalogHeader from "@/features/shared/catalog/view/CatalogHeader";
 
 export default function AnimePage() {
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const controller = useAnimeController();
 
   return (
-    <div className="min-h-screen bg-transparent text-white flex flex-col">
+    <div
+      ref={rootRef}
+      className="min-h-screen bg-transparent text-white flex flex-col"
+    >
+      <TvRemoteNavigation rootRef={rootRef} />
       <Navbar
         activeTab="anime"
         myListCount={controller.myListCount}
