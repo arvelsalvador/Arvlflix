@@ -30,6 +30,7 @@ export function useAnimeController() {
   const [submittedQuery, setSubmittedQuery] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
+  const [totalPages, setTotalPages] = useState<number | undefined>(undefined);
   const [shows, setShows] = useState<AnimeShow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -46,6 +47,7 @@ export function useAnimeController() {
       const result = await fetchAnimeCatalog({ genre, filter, query, page });
       setShows(result.items);
       setHasMore(result.hasMore);
+      setTotalPages(result.totalPages);
       setError(result.error);
       setLoading(false);
     },
@@ -77,6 +79,7 @@ export function useAnimeController() {
       if (cancelled) return;
       setShows(result.items);
       setHasMore(result.hasMore);
+      setTotalPages(result.totalPages);
       setError(result.error);
       setLoading(false);
     };
@@ -220,6 +223,7 @@ export function useAnimeController() {
     submittedQuery,
     currentPage,
     hasMore,
+    totalPages,
     showsCount: shows.length,
     visibleShows,
     myListCount: myList.length,

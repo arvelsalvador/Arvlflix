@@ -316,8 +316,63 @@ export async function fetchCinemetaTopMovies(
 /**
  * Fetch top-rated movies from Cinemeta (IMDb-backed).
  */
-export async function fetchCinemetaTopRatedMovies(limit = 30): Promise<Movie[]> {
-  return fetchCinemetaCatalogPath("/catalog/movie/imdbRating.json", limit);
+export async function fetchCinemetaTopRatedMovies(
+  limit = 30,
+  skip = 0,
+  genre?: string
+): Promise<Movie[]> {
+  const trimmedGenre = genre?.trim();
+  const params: string[] = [];
+  if (trimmedGenre) params.push(`genre=${encodeURIComponent(trimmedGenre)}`);
+  if (skip > 0) params.push(`skip=${skip}`);
+  const path =
+    params.length > 0
+      ? `/catalog/movie/imdbRating/${params.join("&")}.json`
+      : "/catalog/movie/imdbRating.json";
+  return fetchCinemetaCatalogPath(path, limit);
+}
+
+/**
+ * Fetch a deep, deduplicated pool of movies from Cinemeta across both `top` and
+ * `imdbRating` catalogs (optionally scoped to a genre) so server-side filtering
+ * and global sorting produce full, accurately ordered pages.
+ */
+export async function fetchCinemetaMoviePool(
+  genre?: string,
+  chunksPerCatalog = 8
+): Promise<Movie[]> {
+  const CHUNK_SIZE = 50;
+  const skips = Array.from(
+    { length: Math.max(1, chunksPerCatalog) },
+    (_, index) => index * CHUNK_SIZE
+  );
+  const trimmedGenre = genre?.trim();
+
+  const requests = [
+    ...skips.map((skip) =>
+      trimmedGenre
+        ? fetchCinemetaMoviesByGenre(trimmedGenre, CHUNK_SIZE, skip)
+        : fetchCinemetaTopMovies(CHUNK_SIZE, skip)
+    ),
+    ...skips.map((skip) =>
+      fetchCinemetaTopRatedMovies(CHUNK_SIZE, skip, trimmedGenre)
+    ),
+  ];
+
+  const batches = await Promise.all(requests);
+  const seen = new Set<number>();
+  const unique: Movie[] = [];
+
+  for (const batch of batches) {
+    for (const movie of batch) {
+      if (!seen.has(movie.id)) {
+        seen.add(movie.id);
+        unique.push(movie);
+      }
+    }
+  }
+
+  return unique;
 }
 
 /**

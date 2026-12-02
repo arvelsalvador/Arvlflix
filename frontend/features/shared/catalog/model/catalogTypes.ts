@@ -14,5 +14,6 @@ export interface CatalogUrlState<TGenre extends string> {
 export interface CatalogFetchResult<TItem> {
   items: TItem[];
   hasMore: boolean;
+  totalPages?: number;
   error: string | null;
 }

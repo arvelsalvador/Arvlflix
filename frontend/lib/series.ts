@@ -127,20 +127,34 @@ function matchesSeriesGenre(showGenres: string[] | undefined, target: string): b
   return showGenres.some((g) => aliases.includes(g.toLowerCase()));
 }
 
-export type SeriesSortMode = "all" | "newest" | "popular" | "favorites";
+export type SeriesSortMode =
+  | "all"
+  | "newest"
+  | "popular"
+  | "favorites"
+  | "top_rated"
+  | "decent_rated";
 
-export async function fetchPopularSeries(
+export interface SeriesCatalogPage {
+  items: SeriesShow[];
+  hasMore: boolean;
+  totalPages: number;
+}
+
+export async function fetchPopularSeriesPage(
   limit = 24,
   genre?: string,
   page = 1,
   sort: SeriesSortMode = "all"
-): Promise<SeriesShow[]> {
+): Promise<SeriesCatalogPage> {
   const safePage = Math.max(1, Math.floor(page));
   const offset = (safePage - 1) * limit;
   const needed = offset + limit;
-  const tvmazePageCount = genre
-    ? Math.min(12, Math.max(3, Math.ceil(needed / 40) + 1))
-    : Math.min(10, Math.max(1, Math.ceil(needed / 180) + (safePage > 1 ? 1 : 0)));
+  const isFiltered =
+    Boolean(genre) || sort === "top_rated" || sort === "decent_rated";
+  const tvmazePageCount = isFiltered
+    ? 12
+    : Math.min(12, Math.max(4, Math.ceil(needed / 180) + 1));
   const pages = Array.from({ length: tvmazePageCount }, (_, i) => i);
 
   const responses = await Promise.all(
@@ -162,22 +176,43 @@ export async function fetchPopularSeries(
   }
 
   const trimmedGenre = genre?.trim();
-  return rawShows
+  const filtered = rawShows
     .filter((s) => s.image?.original || s.image?.medium)
     .filter((s) => !trimmedGenre || matchesSeriesGenre(s.genres, trimmedGenre))
+    .filter((s) => {
+      const rating = s.rating?.average ?? 0;
+      if (sort === "top_rated") return rating >= 7.5 && rating <= 10;
+      if (sort === "decent_rated") return rating > 0 && rating < 7.5;
+      return true;
+    })
     .sort((a, b) => {
       const ratingDiff = (b.rating?.average ?? 0) - (a.rating?.average ?? 0);
+      const yearDiff = (b.premiered || "").localeCompare(a.premiered || "");
       if (sort === "popular") {
         // TVMaze "weight" is its popularity index (0-100).
-        return (b.weight ?? 0) - (a.weight ?? 0) || ratingDiff;
+        return (b.weight ?? 0) - (a.weight ?? 0) || ratingDiff || a.id - b.id;
       }
       if (sort === "newest") {
-        return (b.premiered || "").localeCompare(a.premiered || "") || ratingDiff;
+        return yearDiff || ratingDiff || a.id - b.id;
       }
-      return ratingDiff;
-    })
-    .slice(offset, offset + limit)
-    .map(normalizeShow);
+      return ratingDiff || yearDiff || a.id - b.id;
+    });
+
+  return {
+    items: filtered.slice(offset, offset + limit).map(normalizeShow),
+    hasMore: filtered.length > offset + limit,
+    totalPages: Math.max(1, Math.ceil(filtered.length / limit)),
+  };
+}
+
+export async function fetchPopularSeries(
+  limit = 24,
+  genre?: string,
+  page = 1,
+  sort: SeriesSortMode = "all"
+): Promise<SeriesShow[]> {
+  const result = await fetchPopularSeriesPage(limit, genre, page, sort);
+  return result.items;
 }
 
 export async function searchSeries(query: string): Promise<SeriesShow[]> {

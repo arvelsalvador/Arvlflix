@@ -32,14 +32,14 @@ export { NAV_TAB_ROUTES };
 
 export const ANIME_API_FILTER_BY_SORT: Record<
   AnimeFilter,
-  "bypopularity" | "newest" | "favorite"
+  "bypopularity" | "newest" | "favorite" | "top_rated" | "decent_rated"
 > = {
   all: "bypopularity",
   popular: "bypopularity",
   newest: "newest",
   favorites: "favorite",
-  top_rated: "bypopularity",
-  decent_rated: "bypopularity",
+  top_rated: "top_rated",
+  decent_rated: "decent_rated",
 };
 
 export const ANIME_CACHE_KEY_PREFIX = "arvlflix_anime_";

@@ -25,6 +25,7 @@ export interface AnimeGridViewProps {
   catalogLayout?: boolean;
   currentPage?: number;
   hasMore?: boolean;
+  totalPages?: number;
   canClearFilters?: boolean;
   onPageChange?: (page: number) => void;
   onSelectFilter: (filter: AnimeFilter) => void;
@@ -45,6 +46,7 @@ export default function AnimeGridView({
   catalogLayout = false,
   currentPage,
   hasMore = false,
+  totalPages,
   canClearFilters,
   onPageChange,
   onSelectFilter,
@@ -63,8 +65,8 @@ export default function AnimeGridView({
 
   const countText =
     !loading && totalCount > 0
-      ? activeFilter === ANIME_FILTER.ALL
-        ? `${totalCount} title${totalCount === 1 ? "" : "s"}`
+      ? activeFilter === ANIME_FILTER.ALL || visibleShows.length === totalCount
+        ? `${visibleShows.length} title${visibleShows.length === 1 ? "" : "s"}`
         : `${visibleShows.length} of ${totalCount} titles`
       : undefined;
 
@@ -159,6 +161,7 @@ export default function AnimeGridView({
         <Pagination
           currentPage={currentPage}
           hasMore={hasMore}
+          totalPages={totalPages}
           loading={loading}
           onPageChange={onPageChange}
           className="my-5"
@@ -174,6 +177,7 @@ export default function AnimeGridView({
         <Pagination
           currentPage={currentPage}
           hasMore={hasMore}
+          totalPages={totalPages}
           loading={loading}
           onPageChange={onPageChange}
           className="mt-10"

@@ -25,6 +25,7 @@ export interface SeriesGridViewProps {
   catalogLayout?: boolean;
   currentPage?: number;
   hasMore?: boolean;
+  totalPages?: number;
   canClearFilters?: boolean;
   onSortChange: (sort: SeriesSort) => void;
   onClearFilters?: () => void;
@@ -45,6 +46,7 @@ export default function SeriesGridView({
   catalogLayout = false,
   currentPage,
   hasMore = false,
+  totalPages,
   canClearFilters,
   onSortChange,
   onClearFilters,
@@ -62,8 +64,8 @@ export default function SeriesGridView({
     visibleShows.length > 0;
 
   const countText =
-    activeSort === SERIES_SORT.ALL
-      ? `${totalCount} title${totalCount === 1 ? "" : "s"}`
+    activeSort === SERIES_SORT.ALL || visibleShows.length === totalCount
+      ? `${visibleShows.length} title${visibleShows.length === 1 ? "" : "s"}`
       : `${visibleShows.length} of ${totalCount} titles`;
 
   let heading = "Popular TV Series";
@@ -154,6 +156,7 @@ export default function SeriesGridView({
         <Pagination
           currentPage={currentPage}
           hasMore={hasMore}
+          totalPages={totalPages}
           loading={loading}
           onPageChange={onPageChange}
           className="my-5"
@@ -169,6 +172,7 @@ export default function SeriesGridView({
         <Pagination
           currentPage={currentPage}
           hasMore={hasMore}
+          totalPages={totalPages}
           loading={loading}
           onPageChange={onPageChange}
           className="mt-10"

@@ -3,6 +3,7 @@
 interface PaginationProps {
   currentPage: number;
   hasMore: boolean;
+  totalPages?: number;
   loading?: boolean;
   onPageChange: (page: number) => void;
   className?: string;
@@ -13,29 +14,46 @@ const WINDOW_SIZE = 5;
 export default function Pagination({
   currentPage,
   hasMore,
+  totalPages,
   loading = false,
   onPageChange,
   className = "",
 }: PaginationProps) {
   const safePage = Math.max(1, currentPage);
+  const knownTotalPages =
+    typeof totalPages === "number" && Number.isFinite(totalPages) && totalPages >= 1
+      ? Math.floor(totalPages)
+      : undefined;
 
-  // Build a 5-page window: 1..5 on pages 1-3, then sliding around currentPage
+  const effectiveHasMore =
+    knownTotalPages !== undefined ? safePage < knownTotalPages : hasMore;
+
+  // Hide pagination when there is only 1 page (or on page 1 with no further pages)
+  if (
+    (knownTotalPages !== undefined && knownTotalPages <= 1) ||
+    (safePage === 1 && !effectiveHasMore)
+  ) {
+    return null;
+  }
+
+  // Build up to a 5-page window, clamped to knownTotalPages or currentPage when on the last page
   let startPage = Math.max(1, safePage - 2);
   let endPage = startPage + WINDOW_SIZE - 1;
 
-  if (!hasMore) {
+  if (knownTotalPages !== undefined) {
+    endPage = Math.min(endPage, knownTotalPages);
+    startPage = Math.max(1, endPage - WINDOW_SIZE + 1);
+  } else if (!effectiveHasMore) {
     endPage = safePage;
     startPage = Math.max(1, endPage - WINDOW_SIZE + 1);
   }
 
+  const showEllipsis =
+    knownTotalPages !== undefined ? endPage < knownTotalPages : effectiveHasMore;
+
   const pages: number[] = [];
   for (let p = startPage; p <= endPage; p++) {
     pages.push(p);
-  }
-
-  // Hide pagination when on page 1 with no further pages
-  if (safePage === 1 && !hasMore) {
-    return null;
   }
 
   const handleSelect = (page: number) => {
@@ -92,36 +110,36 @@ export default function Pagination({
           );
         })}
 
-        {hasMore && (
-          <>
-            <span
-              aria-hidden="true"
-              className="px-1.5 text-sm font-medium text-slate-500 select-none"
-            >
-              ...
-            </span>
+        {showEllipsis && (
+          <span
+            aria-hidden="true"
+            className="px-1.5 text-sm font-medium text-slate-500 select-none"
+          >
+            ...
+          </span>
+        )}
 
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => handleSelect(safePage + 1)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.05] px-3.5 text-sm font-medium text-slate-200 transition hover:border-white/15 hover:bg-white/[0.11] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6f96ff] disabled:cursor-not-allowed disabled:opacity-45"
+        {effectiveHasMore && (
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => handleSelect(safePage + 1)}
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.05] px-3.5 text-sm font-medium text-slate-200 transition hover:border-white/15 hover:bg-white/[0.11] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6f96ff] disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            Next
+            <svg
+              className="h-3.5 w-3.5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.25"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
             >
-              Next
-              <svg
-                className="h-3.5 w-3.5"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.25"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="m9 18 6-6-6-6" />
-              </svg>
-            </button>
-          </>
+              <path d="m9 18 6-6-6-6" />
+            </svg>
+          </button>
         )}
       </div>
     </nav>

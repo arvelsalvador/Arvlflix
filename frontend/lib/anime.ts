@@ -174,19 +174,40 @@ async function queryAniList<T>(
   return payload.data as T;
 }
 
-export async function fetchPopularAnime(
+export type AnimeApiFilter =
+  | "bypopularity"
+  | "airing"
+  | "favorite"
+  | "newest"
+  | "top_rated"
+  | "decent_rated";
+
+export interface AnimeCatalogPage {
+  items: AnimeShow[];
+  hasMore: boolean;
+  totalPages?: number;
+}
+
+interface AniListPageInfo {
+  hasNextPage?: boolean | null;
+  lastPage?: number | null;
+}
+
+export async function fetchPopularAnimePage(
   limit = 25,
-  filter: "bypopularity" | "airing" | "favorite" | "newest" = "bypopularity",
+  filter: AnimeApiFilter = "bypopularity",
   genre?: string,
   page = 1
-): Promise<AnimeShow[]> {
+): Promise<AnimeCatalogPage> {
   const perPage = Math.min(Math.max(limit, 1), 50);
   const safePage = Math.max(1, Math.floor(page));
 
   const sort =
     filter === "airing"
       ? ["TRENDING_DESC", "POPULARITY_DESC"]
-      : filter === "favorite"
+      : filter === "favorite" ||
+          filter === "top_rated" ||
+          filter === "decent_rated"
         ? ["SCORE_DESC", "POPULARITY_DESC"]
         : filter === "newest"
           ? ["START_DATE_DESC", "POPULARITY_DESC"]
@@ -194,46 +215,80 @@ export async function fetchPopularAnime(
 
   const statusFilter = filter === "airing" ? "RELEASING" : undefined;
   const genreFilter = genre?.trim() || undefined;
+  const scoreGreater =
+    filter === "top_rated" ? 75 : filter === "decent_rated" ? 1 : undefined;
+  const scoreLesser = filter === "decent_rated" ? 75 : undefined;
 
   const query = `
-    query ($page: Int, $perPage: Int, $sort: [MediaSort], $status: MediaStatus, $statusNot: MediaStatus, $genre: String) {
+    query ($page: Int, $perPage: Int, $sort: [MediaSort], $status: MediaStatus, $statusNot: MediaStatus, $genre: String, $scoreGreater: Int, $scoreLesser: Int) {
       Page(page: $page, perPage: $perPage) {
-        media(type: ANIME, isAdult: false, sort: $sort, status: $status, status_not: $statusNot, genre: $genre) {
+        pageInfo {
+          hasNextPage
+          lastPage
+        }
+        media(type: ANIME, isAdult: false, sort: $sort, status: $status, status_not: $statusNot, genre: $genre, averageScore_greater: $scoreGreater, averageScore_lesser: $scoreLesser) {
           ${MEDIA_CARD_FIELDS}
         }
       }
     }
   `;
 
-  const data = await queryAniList<{ Page?: { media?: AniListMedia[] } }>(
-    query,
-    {
-      page: safePage,
-      perPage,
-      sort,
-      status: statusFilter,
-      statusNot: filter === "newest" ? "NOT_YET_RELEASED" : undefined,
-      genre: genreFilter,
-    }
-  );
+  const data = await queryAniList<{
+    Page?: { pageInfo?: AniListPageInfo; media?: AniListMedia[] };
+  }>(query, {
+    page: safePage,
+    perPage,
+    sort,
+    status: statusFilter,
+    statusNot: filter === "newest" ? "NOT_YET_RELEASED" : undefined,
+    genre: genreFilter,
+    scoreGreater,
+    scoreLesser,
+  });
 
   const list = data?.Page?.media ?? [];
-  return list.map(normalizeAniList);
+  const pageInfo = data?.Page?.pageInfo;
+  const hasMore = Boolean(pageInfo?.hasNextPage) && list.length > 0;
+  const totalPages = !hasMore
+    ? Math.max(1, list.length > 0 ? safePage : Math.min(safePage, pageInfo?.lastPage ?? safePage))
+    : undefined;
+
+  return {
+    items: list.map(normalizeAniList),
+    hasMore,
+    totalPages,
+  };
 }
 
-export async function searchAnime(
+export async function fetchPopularAnime(
+  limit = 25,
+  filter: AnimeApiFilter = "bypopularity",
+  genre?: string,
+  page = 1
+): Promise<AnimeShow[]> {
+  const result = await fetchPopularAnimePage(limit, filter, genre, page);
+  return result.items;
+}
+
+export async function searchAnimePage(
   queryText: string,
   limit = 25,
   page = 1
-): Promise<AnimeShow[]> {
+): Promise<AnimeCatalogPage> {
   const trimmed = queryText.trim();
-  if (!trimmed) return fetchPopularAnime(limit, "bypopularity", undefined, page);
+  if (!trimmed) {
+    return fetchPopularAnimePage(limit, "bypopularity", undefined, page);
+  }
 
   const perPage = Math.min(Math.max(limit, 1), 50);
   const safePage = Math.max(1, Math.floor(page));
   const query = `
     query ($search: String, $page: Int, $perPage: Int) {
       Page(page: $page, perPage: $perPage) {
+        pageInfo {
+          hasNextPage
+          lastPage
+        }
         media(type: ANIME, isAdult: false, search: $search, sort: [SEARCH_MATCH, POPULARITY_DESC]) {
           ${MEDIA_CARD_FIELDS}
         }
@@ -241,17 +296,33 @@ export async function searchAnime(
     }
   `;
 
-  const data = await queryAniList<{ Page?: { media?: AniListMedia[] } }>(
-    query,
-    {
-      search: trimmed,
-      page: safePage,
-      perPage,
-    }
-  );
+  const data = await queryAniList<{
+    Page?: { pageInfo?: AniListPageInfo; media?: AniListMedia[] };
+  }>(query, {
+    search: trimmed,
+    page: safePage,
+    perPage,
+  });
 
   const list = data?.Page?.media ?? [];
-  return list.map(normalizeAniList);
+  const pageInfo = data?.Page?.pageInfo;
+  const hasMore = Boolean(pageInfo?.hasNextPage) && list.length > 0;
+  const totalPages = !hasMore ? Math.max(1, safePage) : undefined;
+
+  return {
+    items: list.map(normalizeAniList),
+    hasMore,
+    totalPages,
+  };
+}
+
+export async function searchAnime(
+  queryText: string,
+  limit = 25,
+  page = 1
+): Promise<AnimeShow[]> {
+  const result = await searchAnimePage(queryText, limit, page);
+  return result.items;
 }
 
 function buildAnimeSearchQueries(

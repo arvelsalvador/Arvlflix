@@ -61,6 +61,7 @@ export default function MoviesPage() {
             catalogLayout
             currentPage={controller.currentPage}
             hasMore={controller.hasMore}
+            totalPages={controller.totalPages}
             onPageChange={controller.handlePageChange}
             isInMyList={controller.isInMyList}
             onPlay={controller.handleOpenMovie}

@@ -35,13 +35,13 @@ export { NAV_TAB_ROUTES };
 
 export const MOVIE_API_CATEGORY_BY_SORT: Record<
   Exclude<MovieSort, "favorites">,
-  "all" | "latest" | "popular"
+  "all" | "latest" | "popular" | "top_rated" | "decent_rated"
 > = {
   all: "all",
   newest: "latest",
   popular: "popular",
-  top_rated: "all",
-  decent_rated: "all",
+  top_rated: "top_rated",
+  decent_rated: "decent_rated",
 };
 
 export const MOVIE_CACHE_KEY_PREFIX = "arvlflix_movie_";

@@ -23,10 +23,24 @@ export async function fetchSeriesCatalog(
     const threshold = params.query
       ? SERIES_HAS_MORE_THRESHOLD.SEARCH
       : SERIES_HAS_MORE_THRESHOLD.CATALOG;
+    const hasMoreHeader = res.headers.get("X-Has-More");
+    const totalPagesHeader = res.headers.get("X-Total-Pages");
+    const parsedTotalPages = totalPagesHeader
+      ? Number.parseInt(totalPagesHeader, 10)
+      : Number.NaN;
+    const totalPages =
+      Number.isFinite(parsedTotalPages) && parsedTotalPages >= 1
+        ? parsedTotalPages
+        : undefined;
+    const hasMore =
+      hasMoreHeader !== null
+        ? hasMoreHeader === "true"
+        : items.length >= threshold;
 
     return {
       items,
-      hasMore: items.length >= threshold,
+      hasMore,
+      totalPages,
       error: null,
     };
   } catch {

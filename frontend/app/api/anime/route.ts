@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
-import { fetchPopularAnime, searchAnime } from "@/lib/anime";
+import {
+  fetchPopularAnimePage,
+  searchAnimePage,
+  type AnimeApiFilter,
+} from "@/lib/anime";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -15,16 +19,28 @@ export async function GET(request: Request) {
   const page =
     Number.isFinite(pageParam) && pageParam >= 1 ? Math.floor(pageParam) : 1;
 
-  const filter =
-    filterParam === "airing" || filterParam === "favorite" || filterParam === "newest"
+  const filter: AnimeApiFilter =
+    filterParam === "airing" ||
+    filterParam === "favorite" ||
+    filterParam === "newest" ||
+    filterParam === "top_rated" ||
+    filterParam === "decent_rated"
       ? filterParam
       : "bypopularity";
 
   try {
-    const anime = query
-      ? await searchAnime(query, limit, page)
-      : await fetchPopularAnime(limit, filter, genre || undefined, page);
-    return NextResponse.json(anime);
+    const { items, hasMore, totalPages } = query
+      ? await searchAnimePage(query, limit, page)
+      : await fetchPopularAnimePage(limit, filter, genre || undefined, page);
+
+    const headers: Record<string, string> = {
+      "X-Has-More": hasMore ? "true" : "false",
+    };
+    if (typeof totalPages === "number" && totalPages >= 1) {
+      headers["X-Total-Pages"] = String(totalPages);
+    }
+
+    return NextResponse.json(items, { headers });
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Failed to load anime catalog.";

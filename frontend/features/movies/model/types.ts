@@ -22,5 +22,6 @@ export interface MovieCatalogQuery {
 export interface MovieCatalogResult {
   movies: Movie[];
   hasMore: boolean;
+  totalPages?: number;
   error: string | null;
 }

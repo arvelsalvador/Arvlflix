@@ -31,6 +31,7 @@ export function useSeriesController() {
   const [submittedQuery, setSubmittedQuery] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
+  const [totalPages, setTotalPages] = useState<number | undefined>(undefined);
   const [shows, setShows] = useState<SeriesShow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -47,6 +48,7 @@ export function useSeriesController() {
       const result = await fetchSeriesCatalog({ genre, query, page, sort });
       setShows(result.items);
       setHasMore(result.hasMore);
+      setTotalPages(result.totalPages);
       setError(result.error);
       setLoading(false);
     },
@@ -78,6 +80,7 @@ export function useSeriesController() {
       if (cancelled) return;
       setShows(result.items);
       setHasMore(result.hasMore);
+      setTotalPages(result.totalPages);
       setError(result.error);
       setLoading(false);
     };
@@ -221,6 +224,7 @@ export function useSeriesController() {
     submittedQuery,
     currentPage,
     hasMore,
+    totalPages,
     showsCount: shows.length,
     visibleShows,
     myListCount: myList.length,

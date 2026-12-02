@@ -26,7 +26,9 @@ export function sortAndFilterMovies(
 ): Movie[] {
   switch (sort) {
     case MOVIE_SORT.NEWEST:
-      return [...movies].sort((a, b) => b.year - a.year || b.rating - a.rating);
+      return [...movies].sort(
+        (a, b) => b.year - a.year || b.rating - a.rating || a.id - b.id
+      );
     case MOVIE_SORT.POPULAR:
       return movies;
     case MOVIE_SORT.FAVORITES:
@@ -34,11 +36,11 @@ export function sortAndFilterMovies(
     case MOVIE_SORT.TOP_RATED:
       return [...movies]
         .filter((movie) => movie.rating >= 7.5 && movie.rating <= 10)
-        .sort((a, b) => b.rating - a.rating || b.year - a.year);
+        .sort((a, b) => b.rating - a.rating || b.year - a.year || a.id - b.id);
     case MOVIE_SORT.DECENT_RATED:
       return [...movies]
         .filter((movie) => movie.rating > 0 && movie.rating < 7.5)
-        .sort((a, b) => b.rating - a.rating || b.year - a.year);
+        .sort((a, b) => b.rating - a.rating || b.year - a.year || a.id - b.id);
     default:
       return movies;
   }
@@ -77,14 +79,19 @@ export function buildMoviesApiUrl({
   if (query) {
     return `/api/search?q=${encodeURIComponent(query)}&page=${page}`;
   }
-  if (genre !== DEFAULT_MOVIE_GENRE) {
-    return `/api/movies?genre=${encodeURIComponent(genre)}&limit=${MOVIE_CATALOG_PAGE_LIMIT}&page=${page}`;
-  }
   const category =
     sort === MOVIE_SORT.FAVORITES
       ? MOVIE_API_CATEGORY_BY_SORT.all
       : MOVIE_API_CATEGORY_BY_SORT[sort];
-  return `/api/movies?category=${category}&limit=${MOVIE_CATALOG_PAGE_LIMIT}&page=${page}`;
+  const params = new URLSearchParams({
+    category,
+    limit: String(MOVIE_CATALOG_PAGE_LIMIT),
+    page: String(page),
+  });
+  if (genre !== DEFAULT_MOVIE_GENRE) {
+    params.set("genre", genre);
+  }
+  return `/api/movies?${params.toString()}`;
 }
 
 export function getEmptyMoviesMessage(

@@ -28,6 +28,7 @@ export interface MovieGridViewProps {
   catalogLayout?: boolean;
   currentPage?: number;
   hasMore?: boolean;
+  totalPages?: number;
   canClearFilters?: boolean;
   onSortChange: (sort: MovieSort) => void;
   onClearFilters?: () => void;
@@ -54,6 +55,7 @@ export default function MovieGridView({
   catalogLayout = false,
   currentPage,
   hasMore = false,
+  totalPages,
   canClearFilters,
   onSortChange,
   onClearFilters,
@@ -74,8 +76,8 @@ export default function MovieGridView({
     visibleMovies.length > 0;
 
   const countText =
-    activeSort === MOVIE_SORT.ALL
-      ? `${totalCount} title${totalCount === 1 ? "" : "s"}`
+    activeSort === MOVIE_SORT.ALL || visibleMovies.length === totalCount
+      ? `${visibleMovies.length} title${visibleMovies.length === 1 ? "" : "s"}`
       : `${visibleMovies.length} of ${totalCount} titles`;
 
   const renderContent = () => {
@@ -157,6 +159,7 @@ export default function MovieGridView({
         <Pagination
           currentPage={currentPage}
           hasMore={hasMore}
+          totalPages={totalPages}
           loading={loading}
           onPageChange={onPageChange}
           className="my-5"
@@ -172,6 +175,7 @@ export default function MovieGridView({
         <Pagination
           currentPage={currentPage}
           hasMore={hasMore}
+          totalPages={totalPages}
           loading={loading}
           onPageChange={onPageChange}
           className="mt-10"

@@ -34,6 +34,7 @@ export function useMoviesController() {
   const [submittedQuery, setSubmittedQuery] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
+  const [totalPages, setTotalPages] = useState<number | undefined>(undefined);
   const [movies, setMovies] = useState<Movie[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -50,6 +51,7 @@ export function useMoviesController() {
       const result = await fetchMoviesCatalog({ genre, query, page, sort });
       setMovies(result.movies);
       setHasMore(result.hasMore);
+      setTotalPages(result.totalPages);
       setError(result.error);
       setLoading(false);
     },
@@ -83,6 +85,7 @@ export function useMoviesController() {
       if (cancelled) return;
       setMovies(result.movies);
       setHasMore(result.hasMore);
+      setTotalPages(result.totalPages);
       setError(result.error);
       setLoading(false);
     };
@@ -228,6 +231,7 @@ export function useMoviesController() {
     submittedQuery,
     currentPage,
     hasMore,
+    totalPages,
     moviesCount: movies.length,
     visibleMovies,
     myListCount: myList.length,

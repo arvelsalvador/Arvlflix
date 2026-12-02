@@ -64,6 +64,7 @@ export default function SeriesPage() {
             catalogLayout
             currentPage={controller.currentPage}
             hasMore={controller.hasMore}
+            totalPages={controller.totalPages}
             canClearFilters={controller.hasActiveFilters}
             onSortChange={controller.handleSortChange}
             onClearFilters={controller.handleClearFilters}

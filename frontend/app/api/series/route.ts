@@ -1,13 +1,21 @@
 import { NextResponse } from "next/server";
-import { fetchPopularSeries, searchSeries } from "@/lib/series";
+import {
+  fetchPopularSeriesPage,
+  searchSeries,
+  type SeriesSortMode,
+} from "@/lib/series";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const query = searchParams.get("q")?.trim();
   const genre = searchParams.get("genre")?.trim();
   const sortParam = searchParams.get("sort");
-  const sort =
-    sortParam === "popular" || sortParam === "newest" || sortParam === "favorites"
+  const sort: SeriesSortMode =
+    sortParam === "popular" ||
+    sortParam === "newest" ||
+    sortParam === "favorites" ||
+    sortParam === "top_rated" ||
+    sortParam === "decent_rated"
       ? sortParam
       : "all";
   const limitParam = Number(searchParams.get("limit"));
@@ -23,11 +31,29 @@ export async function GET(request: Request) {
     if (query) {
       const shows = await searchSeries(query);
       const offset = (page - 1) * limit;
-      return NextResponse.json(shows.slice(offset, offset + limit));
+      const pageItems = shows.slice(offset, offset + limit);
+      const totalPages = Math.max(1, Math.ceil(shows.length / limit));
+      const hasMore = shows.length > offset + limit;
+      return NextResponse.json(pageItems, {
+        headers: {
+          "X-Has-More": hasMore ? "true" : "false",
+          "X-Total-Pages": String(totalPages),
+        },
+      });
     }
 
-    const shows = await fetchPopularSeries(limit, genre || undefined, page, sort);
-    return NextResponse.json(shows);
+    const { items, hasMore, totalPages } = await fetchPopularSeriesPage(
+      limit,
+      genre || undefined,
+      page,
+      sort
+    );
+    return NextResponse.json(items, {
+      headers: {
+        "X-Has-More": hasMore ? "true" : "false",
+        "X-Total-Pages": String(totalPages),
+      },
+    });
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Failed to load TV series.";
