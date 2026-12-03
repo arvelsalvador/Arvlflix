@@ -252,11 +252,11 @@ export default function RelatedTitles({
       ) : (
         <>
           {popularRow.length > 0 && (
-            <div className="space-y-4">
-              <h4 className="text-sm font-semibold text-slate-300">
+            <div className="space-y-3 sm:space-y-4">
+              <h4 className="text-xs sm:text-sm font-semibold text-slate-300">
                 Most Popular
               </h4>
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-x-5 gap-y-8">
+              <div className="grid grid-cols-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-x-2.5 gap-y-5 sm:gap-x-5 sm:gap-y-8">
                 {popularRow.map((item) => (
                   <RelatedCard
                     key={item.id}
@@ -270,11 +270,11 @@ export default function RelatedTitles({
           )}
 
           {latestRow.length > 0 && (
-            <div className="space-y-4">
-              <h4 className="text-sm font-semibold text-slate-300">
+            <div className="space-y-3 sm:space-y-4">
+              <h4 className="text-xs sm:text-sm font-semibold text-slate-300">
                 Latest Releases
               </h4>
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-x-5 gap-y-8">
+              <div className="grid grid-cols-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-x-2.5 gap-y-5 sm:gap-x-5 sm:gap-y-8">
                 {latestRow.map((item) => (
                   <RelatedCard
                     key={item.id}
@@ -351,12 +351,12 @@ function RelatedCard({
       </div>
 
       {/* Clean metadata below poster */}
-      <div className="mt-3">
-        <h5 className="text-[13px] sm:text-sm font-medium text-white/95 group-hover:text-white leading-snug truncate transition-colors">
+      <div className="mt-2 sm:mt-3">
+        <h5 className="text-xs sm:text-sm font-medium text-white/95 group-hover:text-white leading-snug truncate transition-colors">
           {item.title}
         </h5>
 
-        <div className="mt-1.5 flex items-center justify-between gap-2 text-xs">
+        <div className="mt-1 sm:mt-1.5 flex items-center justify-between gap-1.5 sm:gap-2 text-[11px] sm:text-xs">
           <span className="text-slate-400 tabular-nums">
             {item.year > 0 ? item.year : "—"}
           </span>

@@ -779,7 +779,7 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
         />
       </div>
 
-      <main className="relative z-20 flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-16">
+      <main className="relative z-20 flex-1 w-full max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 pt-3 sm:pt-6 pb-12 sm:pb-16">
         {loading && !anime ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div className="lg:col-span-8 xl:col-span-9 space-y-4">
@@ -1613,11 +1613,11 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
           data-tv-focus-scope=""
           aria-labelledby="anime-watch-mode-modal-title"
           onClick={() => setShowModeModal(false)}
-          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-[3px] flex items-center justify-center p-4 animate-[fadeIn_150ms_ease-out]"
+          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-[3px] flex items-center justify-center p-3 sm:p-4 animate-[fadeIn_150ms_ease-out]"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[580px] rounded-2xl bg-[#141926] border border-white/[0.08] shadow-[0_28px_90px_rgba(0,0,0,0.7)] p-6 sm:p-7 transition-all duration-200"
+            className="w-full max-w-[580px] max-h-[88dvh] overflow-y-auto rounded-2xl bg-[#141926] border border-white/[0.08] shadow-[0_28px_90px_rgba(0,0,0,0.7)] p-4 sm:p-7 transition-all duration-200"
           >
             <div className="flex items-start justify-between gap-4">
               <div>

@@ -150,7 +150,7 @@ export default function SubtitleControls({
       {open && (
         <div
           data-tv-focus-scope=""
-          className="absolute left-0 bottom-full mb-2 z-50 w-72 sm:w-80 rounded-xl bg-[#111629] border border-white/15 shadow-[0_18px_50px_rgba(0,0,0,0.75)] overflow-hidden"
+          className="fixed inset-x-3 bottom-20 z-50 max-w-full sm:inset-auto sm:absolute sm:left-0 sm:bottom-full sm:mb-2 sm:w-80 rounded-xl bg-[#111629] border border-white/15 shadow-[0_18px_50px_rgba(0,0,0,0.75)] overflow-hidden"
         >
           {/* Header + Upload .srt */}
           <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 border-b border-white/[0.08]">

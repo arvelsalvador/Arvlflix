@@ -121,35 +121,35 @@ export default function CatalogCardShell({
       </div>
 
       {/* Metadata below poster */}
-      <div className="mt-3 px-0.5">
-        <div className="flex items-start gap-2">
+      <div className="mt-1.5 sm:mt-3 px-0.5">
+        <div className="flex items-start gap-1 sm:gap-2">
           <h4
             className={clsx(
-              catalogLayout ? "text-base" : "text-sm",
+              catalogLayout ? "text-xs sm:text-base" : "text-xs sm:text-sm",
               "min-w-0 flex-1 font-bold text-white leading-snug line-clamp-2 group-hover:text-[#7AA4FF] transition-colors"
             )}
           >
             {title}
           </h4>
           {year && year > 0 ? (
-            <span className="shrink-0 pt-0.5 text-xs font-medium tabular-nums text-slate-400">
+            <span className="hidden sm:inline shrink-0 pt-0.5 text-xs font-medium tabular-nums text-slate-400">
               {year}
             </span>
           ) : null}
         </div>
 
-        <div className="mt-2">
+        <div className="mt-1 sm:mt-2">
           <div
             className={clsx(
-              "flex min-h-6 items-center gap-2",
-              catalogLayout ? "text-sm" : "text-xs"
+              "flex min-h-5 sm:min-h-6 items-center gap-1.5 sm:gap-2",
+              catalogLayout ? "text-[11px] sm:text-sm" : "text-[11px] sm:text-xs"
             )}
           >
-            <div className="flex items-center gap-2 min-w-0">
+            <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
               {genre && (
                 <span
                   className={clsx(
-                    "px-2 py-0.5 rounded-md bg-[#171D30] border border-white/[0.05] font-medium text-slate-300/90 truncate",
+                    "hidden sm:inline-block px-2 py-0.5 rounded-md bg-[#171D30] border border-white/[0.05] font-medium text-slate-300/90 truncate",
                     catalogLayout ? "text-xs" : "text-[11px]"
                   )}
                 >
@@ -157,12 +157,12 @@ export default function CatalogCardShell({
                 </span>
               )}
               {rating > 0 ? (
-                <RatingBadge rating={rating} className="shrink-0" />
+                <RatingBadge rating={rating} size="sm" className="shrink-0" />
               ) : (
                 <span
                   title="Rating not available"
                   aria-label="Rating not available"
-                  className="inline-flex shrink-0 items-center rounded-full backdrop-blur-md border border-white/10 bg-slate-900/75 px-2 py-0.5 text-[10px] font-semibold leading-none whitespace-nowrap text-slate-400"
+                  className="inline-flex shrink-0 items-center rounded-full backdrop-blur-md border border-white/10 bg-slate-900/75 px-1.5 sm:px-2 py-0.5 text-[9px] sm:text-[10px] font-semibold leading-none whitespace-nowrap text-slate-400"
                 >
                   N/A
                 </span>

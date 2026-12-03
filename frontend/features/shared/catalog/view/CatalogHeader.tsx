@@ -33,12 +33,12 @@ export default function CatalogHeader<TItem>({
   onSelectSuggestion,
 }: CatalogHeaderProps<TItem>) {
   return (
-    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+    <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 mb-3.5 sm:mb-6">
       <div>
-        <h1 className="font-[family-name:var(--font-poppins)] text-5xl font-black leading-none tracking-tight text-white sm:text-6xl">
+        <h1 className="font-[family-name:var(--font-poppins)] text-[28px] font-black leading-none tracking-tight text-white sm:text-5xl md:text-6xl">
           {submittedQuery ? searchTitle : title}
         </h1>
-        <p className="mt-3 text-sm text-slate-400">
+        <p className="mt-1.5 sm:mt-3 text-xs sm:text-sm text-slate-400">
           {submittedQuery ? `Results matching "${submittedQuery}"` : subtitle}
         </p>
       </div>
@@ -57,7 +57,7 @@ export default function CatalogHeader<TItem>({
         />
         <button
           type="submit"
-          className="h-[46px] px-5 rounded-[10px] bg-[#2F6BFF] hover:bg-[#2558DB] text-base font-semibold text-white transition cursor-pointer"
+          className="h-10 sm:h-[46px] px-3.5 sm:px-5 rounded-[10px] bg-[#2F6BFF] hover:bg-[#2558DB] text-sm sm:text-base font-semibold text-white transition cursor-pointer shrink-0"
         >
           Search
         </button>
@@ -65,7 +65,7 @@ export default function CatalogHeader<TItem>({
           <button
             type="button"
             onClick={onClearSearch}
-            className="h-[46px] px-3 rounded-[10px] bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-sm text-slate-300 transition cursor-pointer"
+            className="h-10 sm:h-[46px] px-2.5 sm:px-3 rounded-[10px] bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs sm:text-sm text-slate-300 transition cursor-pointer shrink-0"
           >
             Clear
           </button>

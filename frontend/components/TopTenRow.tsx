@@ -49,8 +49,8 @@ function RankNumber({ rank }: { rank: number }) {
       aria-hidden="true"
       className={`pointer-events-none select-none font-[family-name:var(--font-rank)] font-extrabold leading-[0.76] tabular-nums bg-gradient-to-b from-[#b8ceff] via-[#6d9bff] to-[#2f6bff] bg-clip-text text-transparent drop-shadow-[0_10px_22px_rgba(4,10,32,0.85)] transition-all duration-300 ease-out group-hover:-translate-y-1 group-hover:brightness-110 ${
         isDoubleDigit
-          ? "text-[96px] tracking-[-0.06em] sm:text-[106px]"
-          : "text-[116px] tracking-[-0.04em] sm:text-[128px]"
+          ? "text-[58px] tracking-[-0.06em] sm:text-[106px]"
+          : "text-[68px] tracking-[-0.04em] sm:text-[128px]"
       }`}
     >
       {rank}
@@ -89,6 +89,7 @@ export default function TopTenRow({
   const [activeCategory, setActiveCategory] = useState<TopTenCategory>("movies");
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
+  const [showEdgeMask, setShowEdgeMask] = useState(false);
   const scrollerRef = useRef<HTMLDivElement | null>(null);
 
   const updateScrollState = useCallback(() => {
@@ -96,12 +97,14 @@ export default function TopTenRow({
     if (!element) {
       setCanScrollLeft(false);
       setCanScrollRight(false);
+      setShowEdgeMask(false);
       return;
     }
 
     const maxScrollLeft = element.scrollWidth - element.clientWidth;
     setCanScrollLeft(element.scrollLeft > 4);
     setCanScrollRight(maxScrollLeft - element.scrollLeft > 4);
+    setShowEdgeMask(element.clientWidth >= 600);
   }, []);
 
   useEffect(() => {
@@ -127,8 +130,9 @@ export default function TopTenRow({
   const isLoading = activeCategory === "movies" ? moviesLoading : seriesLoading;
   const hasItems = activeCategory === "movies" ? movies.length > 0 : series.length > 0;
 
-  const edgeMask =
-    canScrollLeft && canScrollRight
+  const edgeMask = !showEdgeMask
+    ? undefined
+    : canScrollLeft && canScrollRight
       ? "linear-gradient(to right, transparent 0px, black 48px, black calc(100% - 72px), transparent 100%)"
       : canScrollRight
         ? "linear-gradient(to right, black 0px, black calc(100% - 72px), transparent 100%)"
@@ -137,13 +141,13 @@ export default function TopTenRow({
           : undefined;
 
   return (
-    <section className="tv-content-section relative mx-auto w-full max-w-[1540px] px-5 pt-7 pb-12 sm:px-8 sm:pt-9 sm:pb-14 lg:px-14 xl:px-20">
-      <div className="relative z-20 mb-5 flex flex-wrap items-end justify-between gap-4 sm:mb-6">
+    <section className="tv-content-section relative mx-auto w-full max-w-[1540px] px-3.5 pt-4 pb-8 sm:px-8 sm:pt-9 sm:pb-14 lg:px-14 xl:px-20">
+      <div className="relative z-20 mb-4 flex flex-wrap items-end justify-between gap-3 sm:mb-6 sm:gap-4">
         <div>
-          <h2 className="font-[family-name:var(--font-poppins)] text-[30px] font-extrabold leading-none tracking-[-0.04em] text-white sm:text-[38px]">
+          <h2 className="font-[family-name:var(--font-poppins)] text-[22px] font-extrabold leading-none tracking-[-0.04em] text-white sm:text-[38px]">
             Top 10 today
           </h2>
-          <p className="mt-2 text-[13px] text-slate-400 sm:text-sm">
+          <p className="mt-1.5 sm:mt-2 text-xs text-slate-400 sm:text-sm">
             The most watched on ArvlFlix right now.
           </p>
         </div>
@@ -152,7 +156,7 @@ export default function TopTenRow({
           <div
             role="tablist"
             aria-label="Top 10 category"
-            className="inline-flex items-center rounded-full border border-blue-300/15 bg-[#111c43]/75 p-1 backdrop-blur-md"
+            className="inline-flex items-center rounded-full border border-blue-300/15 bg-[#111c43]/75 p-0.5 sm:p-1 backdrop-blur-md"
           >
             {(["movies", "series"] as const).map((category) => (
               <button
@@ -161,7 +165,7 @@ export default function TopTenRow({
                 role="tab"
                 aria-selected={activeCategory === category}
                 onClick={() => handleSwitchCategory(category)}
-                className={`rounded-full px-4 py-2 text-xs font-semibold capitalize transition-all duration-200 sm:px-5 sm:text-[13px] ${
+                className={`rounded-full px-3 py-1.5 text-[11px] font-semibold capitalize transition-all duration-200 sm:px-5 sm:py-2 sm:text-[13px] ${
                   activeCategory === category
                     ? "bg-[#2f6bff] text-white shadow-[0_4px_18px_rgba(47,107,255,0.45)]"
                     : "text-slate-400 hover:text-white"
@@ -200,18 +204,18 @@ export default function TopTenRow({
       </div>
 
       {isLoading ? (
-        <div className="flex items-start gap-6 overflow-hidden py-3">
+        <div className="flex items-start gap-3.5 sm:gap-6 overflow-hidden py-2 sm:py-3">
           {Array.from({ length: 5 }).map((_, index) => (
-            <div key={index} className="w-[216px] shrink-0 sm:w-[240px]">
-              <div className="arvl-shimmer aspect-[3/4] w-full rounded-2xl border border-white/10" />
-              <div className="mt-4 pl-[66px] sm:pl-[74px]">
+            <div key={index} className="w-[144px] shrink-0 sm:w-[240px]">
+              <div className="arvl-shimmer aspect-[3/4] w-full rounded-xl sm:rounded-2xl border border-white/10" />
+              <div className="mt-3 sm:mt-4 pl-[40px] sm:pl-[74px]">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="h-4 w-28 rounded bg-white/10" />
-                  <div className="h-3.5 w-9 rounded bg-white/[0.07]" />
+                  <div className="h-3.5 sm:h-4 w-20 sm:w-28 rounded bg-white/10" />
+                  <div className="h-3 w-8 sm:w-9 rounded bg-white/[0.07]" />
                 </div>
-                <div className="mt-2.5 flex items-center justify-between gap-2">
-                  <div className="h-5 w-16 rounded-full bg-white/[0.07]" />
-                  <div className="h-3.5 w-14 rounded bg-white/[0.06]" />
+                <div className="mt-2 sm:mt-2.5 flex items-center justify-between gap-2">
+                  <div className="h-4 sm:h-5 w-12 sm:w-16 rounded-full bg-white/[0.07]" />
+                  <div className="h-3 w-10 sm:w-14 rounded bg-white/[0.06]" />
                 </div>
               </div>
             </div>
@@ -225,7 +229,7 @@ export default function TopTenRow({
         </div>
       ) : (
         <div
-          className="relative -mt-[52px] -mb-7"
+          className="relative -mt-4 -mb-4 sm:-mt-[52px] sm:-mb-7"
           style={
             edgeMask
               ? {
@@ -238,7 +242,7 @@ export default function TopTenRow({
           <div
             ref={scrollerRef}
             onScroll={updateScrollState}
-            className="tv-scroll-row no-scrollbar flex items-start gap-5 overflow-x-auto scroll-smooth pt-16 pb-10 sm:gap-6"
+            className="tv-scroll-row no-scrollbar flex items-start gap-3.5 overflow-x-auto scroll-smooth pt-6 pb-6 sm:gap-6 sm:pt-16 sm:pb-10"
           >
             {activeCategory === "movies"
               ? movies.slice(0, 10).map((movie, index) => {
@@ -250,10 +254,10 @@ export default function TopTenRow({
                   return (
                     <article
                       key={movie.id}
-                      className="tv-top-ten-card group relative w-[216px] shrink-0 transition-transform duration-300 ease-out hover:-translate-y-1.5 sm:w-[240px]"
+                      className="tv-top-ten-card group relative w-[144px] shrink-0 transition-transform duration-300 ease-out hover:-translate-y-1.5 sm:w-[240px]"
                     >
                       {/* Uniform Poster Container */}
-                      <div className="arvl-poster-hover relative aspect-[3/4] w-full overflow-hidden rounded-2xl border border-white/10 bg-[#0d142b]">
+                      <div className="arvl-poster-hover relative aspect-[3/4] w-full overflow-hidden rounded-xl sm:rounded-2xl border border-white/10 bg-[#0d142b]">
                         <PosterImage
                           src={movie.large_cover_image || movie.medium_cover_image || ""}
                           alt={movie.title_english}
@@ -269,7 +273,7 @@ export default function TopTenRow({
                           disabled={!canPlay || streamLoading}
                           onClick={() => onPlayMovie(movie)}
                           aria-label={`Play ${movie.title_english}`}
-                          className="absolute inset-0 z-10 cursor-pointer rounded-2xl focus-visible:outline-none disabled:cursor-default"
+                          className="absolute inset-0 z-10 cursor-pointer rounded-xl sm:rounded-2xl focus-visible:outline-none disabled:cursor-default"
                         >
                           <span className="sr-only">Play {movie.title_english}</span>
                         </button>
@@ -279,7 +283,7 @@ export default function TopTenRow({
                           type="button"
                           onClick={() => onToggleMyList(movie)}
                           aria-label={saved ? "Remove from My List" : "Add to My List"}
-                          className={`absolute right-3 top-3 z-20 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border backdrop-blur-md transition-all duration-200 hover:scale-105 ${
+                          className={`absolute right-2 top-2 sm:right-3 sm:top-3 z-20 flex h-7 w-7 sm:h-9 sm:w-9 cursor-pointer items-center justify-center rounded-full border backdrop-blur-md transition-all duration-200 hover:scale-105 ${
                             saved
                               ? "border-blue-300/60 bg-[#2f6bff] text-white shadow-[0_4px_14px_rgba(47,107,255,0.5)]"
                               : "border-white/15 bg-[#0a1024]/65 text-white/90 hover:border-white/30 hover:bg-[#0a1024]/90"
@@ -305,34 +309,34 @@ export default function TopTenRow({
                       </div>
 
                       {/* Rank + Metadata Row */}
-                      <div className="relative mt-3.5 min-h-[64px]">
-                        <div className="absolute -left-1.5 -top-[42px] z-20 sm:-top-[46px]">
+                      <div className="relative mt-2.5 sm:mt-3.5 min-h-[48px] sm:min-h-[64px]">
+                        <div className="absolute -left-1 -top-[24px] z-20 sm:-left-1.5 sm:-top-[46px]">
                           <RankNumber rank={rank} />
                         </div>
 
                         <div
                           className={
                             rank >= 10
-                              ? "pl-[78px] sm:pl-[86px]"
-                              : "pl-[62px] sm:pl-[68px]"
+                              ? "pl-[48px] sm:pl-[86px]"
+                              : "pl-[38px] sm:pl-[68px]"
                           }
                         >
-                          <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-start justify-between gap-1.5 sm:gap-2">
                             <h3
                               title={movie.title_english}
-                              className="min-w-0 flex-1 line-clamp-2 font-[family-name:var(--font-poppins)] text-[15px] font-bold leading-[1.28] tracking-[-0.015em] text-white transition-colors duration-200 group-hover:text-blue-200 sm:text-[16px]"
+                              className="min-w-0 flex-1 line-clamp-2 font-[family-name:var(--font-poppins)] text-[12.5px] font-bold leading-[1.25] tracking-[-0.015em] text-white transition-colors duration-200 group-hover:text-blue-200 sm:text-[16px]"
                             >
                               {movie.title_english}
                             </h3>
                             {movie.year > 0 && (
-                              <span className="shrink-0 pt-[2px] text-[12px] font-medium leading-[1.28] tabular-nums text-slate-400/90 sm:pt-[3px]">
+                              <span className="hidden sm:inline shrink-0 pt-[3px] text-[12px] font-medium leading-[1.28] tabular-nums text-slate-400/90">
                                 {movie.year}
                               </span>
                             )}
                           </div>
 
-                          <div className="mt-2 flex items-center justify-between gap-2">
-                            <span className="min-w-0 truncate rounded-full border border-[#3b6cff]/35 bg-[#13224d]/85 px-2.5 py-0.5 text-[11px] font-medium text-blue-100/95">
+                          <div className="mt-1 sm:mt-2 flex items-center justify-between gap-1.5 sm:gap-2">
+                            <span className="min-w-0 truncate rounded-full border border-[#3b6cff]/35 bg-[#13224d]/85 px-2 py-0.5 text-[10px] sm:px-2.5 sm:text-[11px] font-medium text-blue-100/95">
                               {movie.genres?.[0] || "Movie"}
                             </span>
                             <Rating rating={movie.rating} />
@@ -348,10 +352,10 @@ export default function TopTenRow({
                   return (
                     <article
                       key={show.id}
-                      className="tv-top-ten-card group relative w-[216px] shrink-0 transition-transform duration-300 ease-out hover:-translate-y-1.5 sm:w-[240px]"
+                      className="tv-top-ten-card group relative w-[144px] shrink-0 transition-transform duration-300 ease-out hover:-translate-y-1.5 sm:w-[240px]"
                     >
                       {/* Uniform Poster Container */}
-                      <div className="arvl-poster-hover relative aspect-[3/4] w-full overflow-hidden rounded-2xl border border-white/10 bg-[#0d142b]">
+                      <div className="arvl-poster-hover relative aspect-[3/4] w-full overflow-hidden rounded-xl sm:rounded-2xl border border-white/10 bg-[#0d142b]">
                         {show.poster ? (
                           <PosterImage
                             src={show.poster}
@@ -359,7 +363,7 @@ export default function TopTenRow({
                             className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.06]"
                           />
                         ) : (
-                          <div className="flex h-full w-full items-center justify-center bg-[#161b30] px-5 text-center text-sm text-slate-400">
+                          <div className="flex h-full w-full items-center justify-center bg-[#161b30] px-4 text-center text-xs sm:text-sm text-slate-400">
                             {show.name}
                           </div>
                         )}
@@ -370,12 +374,12 @@ export default function TopTenRow({
                           type="button"
                           onClick={() => onOpenSeries(show)}
                           aria-label={`Open ${show.name}`}
-                          className="absolute inset-0 z-10 cursor-pointer rounded-2xl focus-visible:outline-none"
+                          className="absolute inset-0 z-10 cursor-pointer rounded-xl sm:rounded-2xl focus-visible:outline-none"
                         >
                           <span className="sr-only">Open {show.name}</span>
                         </button>
 
-                        <span className="pointer-events-none absolute right-3 top-3 z-20 rounded-full border border-white/15 bg-[#0a1024]/65 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-white/95 backdrop-blur-md">
+                        <span className="pointer-events-none absolute right-2 top-2 sm:right-3 sm:top-3 z-20 rounded-full border border-white/15 bg-[#0a1024]/65 px-2 py-0.5 sm:px-2.5 sm:py-1 text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider text-white/95 backdrop-blur-md">
                           TV
                         </span>
 
@@ -386,34 +390,34 @@ export default function TopTenRow({
                       </div>
 
                       {/* Rank + Metadata Row */}
-                      <div className="relative mt-3.5 min-h-[64px]">
-                        <div className="absolute -left-1.5 -top-[42px] z-20 sm:-top-[46px]">
+                      <div className="relative mt-2.5 sm:mt-3.5 min-h-[48px] sm:min-h-[64px]">
+                        <div className="absolute -left-1 -top-[24px] z-20 sm:-left-1.5 sm:-top-[46px]">
                           <RankNumber rank={rank} />
                         </div>
 
                         <div
                           className={
                             rank >= 10
-                              ? "pl-[78px] sm:pl-[86px]"
-                              : "pl-[62px] sm:pl-[68px]"
+                              ? "pl-[48px] sm:pl-[86px]"
+                              : "pl-[38px] sm:pl-[68px]"
                           }
                         >
-                          <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-start justify-between gap-1.5 sm:gap-2">
                             <h3
                               title={show.name}
-                              className="min-w-0 flex-1 line-clamp-2 font-[family-name:var(--font-poppins)] text-[15px] font-bold leading-[1.28] tracking-[-0.015em] text-white transition-colors duration-200 group-hover:text-blue-200 sm:text-[16px]"
+                              className="min-w-0 flex-1 line-clamp-2 font-[family-name:var(--font-poppins)] text-[12.5px] font-bold leading-[1.25] tracking-[-0.015em] text-white transition-colors duration-200 group-hover:text-blue-200 sm:text-[16px]"
                             >
                               {show.name}
                             </h3>
                             {show.year > 0 && (
-                              <span className="shrink-0 pt-[2px] text-[12px] font-medium leading-[1.28] tabular-nums text-slate-400/90 sm:pt-[3px]">
+                              <span className="hidden sm:inline shrink-0 pt-[3px] text-[12px] font-medium leading-[1.28] tabular-nums text-slate-400/90">
                                 {show.year}
                               </span>
                             )}
                           </div>
 
-                          <div className="mt-2 flex items-center justify-between gap-2">
-                            <span className="min-w-0 truncate rounded-full border border-[#3b6cff]/35 bg-[#13224d]/85 px-2.5 py-0.5 text-[11px] font-medium text-blue-100/95">
+                          <div className="mt-1 sm:mt-2 flex items-center justify-between gap-1.5 sm:gap-2">
+                            <span className="min-w-0 truncate rounded-full border border-[#3b6cff]/35 bg-[#13224d]/85 px-2 py-0.5 text-[10px] sm:px-2.5 sm:text-[11px] font-medium text-blue-100/95">
                               {show.genres?.[0] || "Series"}
                             </span>
                             <Rating rating={show.rating} />

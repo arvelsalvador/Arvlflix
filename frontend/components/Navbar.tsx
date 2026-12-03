@@ -62,13 +62,13 @@ export default function Navbar({
           : "bg-[#050814]/12 backdrop-blur-sm border-white/[0.08]"
       }`}
     >
-      <div className="w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20">
-      <div className="tv-navbar-row flex items-center justify-between h-16 sm:h-[68px]">
+      <div className="w-full max-w-[1540px] mx-auto px-3.5 sm:px-8 lg:px-14 xl:px-20">
+      <div className="tv-navbar-row flex items-center justify-between h-14 sm:h-[68px]">
         {/* Left: Brand lockup */}
         <button
           type="button"
           onClick={() => onSelectTab("home")}
-          className="flex items-center gap-3 cursor-pointer group focus:outline-none"
+          className="flex items-center gap-2 sm:gap-3 cursor-pointer group focus:outline-none"
         >
           <Image
             src={logoMark}
@@ -76,9 +76,9 @@ export default function Navbar({
             width={36}
             height={36}
             priority
-            className="h-8 w-8 sm:h-9 sm:w-9 object-contain transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
+            className="h-7 w-7 sm:h-9 sm:w-9 object-contain transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
           />
-          <span className="font-[family-name:var(--font-poppins)] text-xl sm:text-2xl font-bold tracking-tight">
+          <span className="font-[family-name:var(--font-poppins)] text-lg sm:text-2xl font-bold tracking-tight">
             <span className="text-white">Arvl</span>
             <span className="bg-gradient-to-r from-[#4F8BFF] to-[#7BA6FF] bg-clip-text text-transparent">Flix</span>
           </span>
@@ -88,7 +88,7 @@ export default function Navbar({
         <NavLinks activeTab={activeTab} onSelectTab={onSelectTab} />
 
         {/* Right: Minimal icons */}
-        <div className="flex items-center gap-4 sm:gap-5">
+        <div className="flex items-center gap-2.5 sm:gap-5">
           <button
             type="button"
             onClick={() => setSearchOpen(true)}
@@ -139,13 +139,13 @@ export default function Navbar({
       </div>
     </header>
     {/* Spacer reserving height for the fixed header */}
-    <div className="tv-navbar-spacer h-16 sm:h-[68px]" aria-hidden="true" />
+    <div className="tv-navbar-spacer h-14 sm:h-[68px]" aria-hidden="true" />
 
     {/* Mobile fixed bottom tab bar */}
     <nav
       aria-label="Mobile navigation"
       style={{ viewTransitionName: "site-bottom-nav" }}
-      className="fixed bottom-0 inset-x-0 z-40 md:hidden bg-[#0A0F20]/95 backdrop-blur-xl border-t border-white/[0.1] px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-10px_30px_rgba(0,0,0,0.65)]"
+      className="fixed bottom-0 inset-x-0 z-40 md:hidden bg-[#0A0F20]/95 backdrop-blur-xl border-t border-white/[0.1] px-1.5 pt-1 pb-[max(0.375rem,env(safe-area-inset-bottom))] shadow-[0_-10px_30px_rgba(0,0,0,0.65)]"
     >
       <div className="grid grid-cols-5 items-center max-w-md mx-auto">
         {NAV_ITEMS.map((item) => {
@@ -156,7 +156,7 @@ export default function Navbar({
               type="button"
               onClick={() => onSelectTab(item.id)}
               aria-current={isActive ? "page" : undefined}
-              className={`relative flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl transition cursor-pointer ${
+              className={`relative flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl transition cursor-pointer ${
                 isActive ? "text-[#4F8BFF]" : "text-slate-400 hover:text-slate-200"
               }`}
             >

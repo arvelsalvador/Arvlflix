@@ -771,9 +771,9 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
         />
       </div>
 
-      <main className="relative z-20 flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-16">
+      <main className="relative z-20 flex-1 w-full max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 pt-3 sm:pt-5 pb-12 sm:pb-16">
         {/* Back / Return button */}
-        <div className="mb-4 flex items-center">
+        <div className="mb-3 sm:mb-4 flex items-center">
           <button
             type="button"
             onClick={() => {
@@ -783,7 +783,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                 router.push("/movies");
               }
             }}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] text-xs sm:text-sm font-semibold text-slate-200 hover:text-white backdrop-blur-md transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 sm:gap-2 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] text-xs sm:text-sm font-semibold text-slate-200 hover:text-white backdrop-blur-md transition cursor-pointer"
           >
             <svg
               className="h-4 w-4"
@@ -958,7 +958,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                       <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-black/30" />
 
                       {/* Center Play / Loading / Error state */}
-                      <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center">
+                      <div className="absolute inset-0 flex flex-col items-center justify-center p-3 sm:p-6 text-center">
                         {streamLoading ? (
                           <StreamLoader
                             label={streamStatusText}
@@ -1698,11 +1698,11 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
           data-tv-focus-scope=""
           aria-labelledby="watch-mode-modal-title"
           onClick={() => setShowModeModal(false)}
-          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-[3px] flex items-center justify-center p-4 animate-[fadeIn_150ms_ease-out]"
+          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-[3px] flex items-center justify-center p-3 sm:p-4 animate-[fadeIn_150ms_ease-out]"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[580px] rounded-2xl bg-[#141926] border border-white/[0.08] shadow-[0_28px_90px_rgba(0,0,0,0.7)] p-6 sm:p-7 transition-all duration-200"
+            className="w-full max-w-[580px] max-h-[88dvh] overflow-y-auto rounded-2xl bg-[#141926] border border-white/[0.08] shadow-[0_28px_90px_rgba(0,0,0,0.7)] p-4 sm:p-7 transition-all duration-200"
           >
             <div className="flex items-start justify-between gap-4">
               <div>
@@ -2072,11 +2072,11 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
           data-tv-focus-scope=""
           aria-labelledby="download-torrent-modal-title"
           onClick={() => setShowDownloadModal(false)}
-          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-[3px] flex items-center justify-center p-4 animate-[fadeIn_150ms_ease-out]"
+          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-[3px] flex items-center justify-center p-3 sm:p-4 animate-[fadeIn_150ms_ease-out]"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[560px] max-h-[85vh] flex flex-col rounded-2xl bg-[#141926] border border-white/[0.08] shadow-[0_28px_90px_rgba(0,0,0,0.7)] p-6 transition-all duration-200"
+            className="w-full max-w-[560px] max-h-[88dvh] sm:max-h-[85vh] flex flex-col rounded-2xl bg-[#141926] border border-white/[0.08] shadow-[0_28px_90px_rgba(0,0,0,0.7)] p-4 sm:p-6 transition-all duration-200"
           >
             <div className="flex items-start justify-between gap-4">
               <div>

@@ -177,9 +177,9 @@ function TeamEmblem({
   const gradient = getTeamGradient(name);
 
   return (
-    <div className="flex flex-col items-center text-center">
+    <div className="flex flex-col items-center text-center min-w-0">
       {logo && !imgFailed ? (
-        <div className="relative flex size-16 items-center justify-center">
+        <div className="relative flex size-12 sm:size-16 items-center justify-center">
           <Image
             src={logo}
             alt={name}
@@ -187,25 +187,25 @@ function TeamEmblem({
             height={64}
             unoptimized
             onError={() => setImgFailed(true)}
-            className="size-16 object-contain drop-shadow-[0_4px_12px_rgba(0,0,0,0.5)] transition-transform duration-300 ease-out group-hover:scale-105"
+            className="size-12 sm:size-16 object-contain drop-shadow-[0_4px_12px_rgba(0,0,0,0.5)] transition-transform duration-300 ease-out group-hover:scale-105"
           />
         </div>
       ) : (
         <div
-          className={`relative flex size-16 items-center justify-center rounded-full border border-white/15 bg-gradient-to-br ${gradient} shadow-[inset_0_1px_1px_rgba(255,255,255,0.22),0_8px_20px_rgba(0,0,0,0.45)]`}
+          className={`relative flex size-12 sm:size-16 items-center justify-center rounded-full border border-white/15 bg-gradient-to-br ${gradient} shadow-[inset_0_1px_1px_rgba(255,255,255,0.22),0_8px_20px_rgba(0,0,0,0.45)]`}
         >
-          <span className="text-sm font-extrabold tracking-wide text-white">
+          <span className="text-xs sm:text-sm font-extrabold tracking-wide text-white">
             {shortCode}
           </span>
         </div>
       )}
-      <div className="mt-2.5 min-h-[34px] max-w-full px-0.5">
+      <div className="mt-2 sm:mt-2.5 min-h-[30px] sm:min-h-[34px] max-w-full px-0.5">
         {city && (
-          <p className="truncate text-[11px] leading-tight text-slate-400">
+          <p className="truncate text-[10px] sm:text-[11px] leading-tight text-slate-400">
             {city}
           </p>
         )}
-        <p className="truncate text-[13px] font-bold leading-snug text-white transition-colors group-hover:text-[#7AA4FF]">
+        <p className="truncate text-xs sm:text-[13px] font-bold leading-snug text-white transition-colors group-hover:text-[#7AA4FF]">
           {nickname}
         </p>
       </div>
@@ -222,7 +222,7 @@ function SportsEventCard({ event: e }: { event: SportsEvent }) {
   return (
     <Link
       href={`/sports/${e.slug}`}
-      className="arvl-poster-hover group flex flex-col justify-between overflow-hidden rounded-2xl border border-white/[0.09] bg-[#0a152e]/75 p-4 backdrop-blur-md hover:bg-[#0d1c3d]/85"
+      className="arvl-poster-hover group flex flex-col justify-between overflow-hidden rounded-xl sm:rounded-2xl border border-white/[0.09] bg-[#0a152e]/75 p-3 sm:p-4 backdrop-blur-md hover:bg-[#0d1c3d]/85"
     >
       {/* Top Row: League pill + Time / Status */}
       <div className="flex items-center justify-between gap-2">
@@ -261,9 +261,9 @@ function SportsEventCard({ event: e }: { event: SportsEvent }) {
       </div>
 
       {/* Center Matchup Emblems */}
-      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 py-5">
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 py-3 sm:py-5">
         <TeamEmblem name={e.home} abbr={e.home_abbr} logo={e.home_logo} />
-        <span className="pb-7 text-[11px] font-bold tracking-widest text-slate-500 uppercase">
+        <span className="pb-6 sm:pb-7 text-[10px] sm:text-[11px] font-bold tracking-widest text-slate-500 uppercase">
           VS
         </span>
         <TeamEmblem name={e.away} abbr={e.away_abbr} logo={e.away_logo} />
@@ -360,7 +360,7 @@ function SectionLeagueFilterBar({
   ];
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="no-scrollbar flex flex-nowrap sm:flex-wrap items-center gap-1.5 sm:gap-2 overflow-x-auto sm:overflow-visible">
       {options.map((opt) => {
         const isActive = value === opt.id;
         return (
@@ -368,7 +368,7 @@ function SectionLeagueFilterBar({
             key={opt.id}
             type="button"
             onClick={() => onChange(opt.id)}
-            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-semibold transition ${
+            className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-1 text-xs font-semibold transition ${
               isActive
                 ? "bg-[#4F8BFF] text-white shadow-[0_0_16px_rgba(79,139,255,0.4)]"
                 : "border border-white/12 bg-[#0b1630]/55 text-slate-300 backdrop-blur-sm hover:border-white/25 hover:text-white"
@@ -554,15 +554,15 @@ export default function SportsEventsBoard({
       : undefined;
 
   return (
-    <div ref={rootRef} className="mx-auto max-w-7xl px-6 pt-2 pb-14">
+    <div ref={rootRef} className="mx-auto max-w-7xl px-3.5 sm:px-6 pt-2 pb-10 sm:pb-14">
       <TvRemoteNavigation rootRef={rootRef} />
       {/* Page header + Search bar (matching Movies / Series / Anime) */}
-      <div className="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-center">
+      <div className="mb-4 sm:mb-6 flex flex-col justify-between gap-3 sm:gap-4 md:flex-row md:items-center">
         <div>
-          <h1 className="font-[family-name:var(--font-poppins)] text-5xl font-black leading-none tracking-tight text-white sm:text-6xl">
+          <h1 className="font-[family-name:var(--font-poppins)] text-[28px] font-black leading-none tracking-tight text-white sm:text-5xl md:text-6xl">
             Live <span className="text-[#4F8BFF]">Sports</span>
           </h1>
-          <p className="mt-3 text-sm text-slate-400">
+          <p className="mt-1.5 sm:mt-3 text-xs sm:text-sm text-slate-400">
             {trimmedSearch
               ? `Results matching "${searchQuery.trim()}"`
               : "NBA, NFL and NHL. Free mirrors, no sign-up."}
@@ -579,11 +579,11 @@ export default function SportsEventsBoard({
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search sports..."
             aria-label="Search live sports"
-            className="h-[46px] w-full min-w-0 rounded-[10px] border border-white/[0.08] bg-white/[0.06] px-4 text-base text-white placeholder:text-slate-500 focus:border-[#2F6BFF]/70 focus:outline-none"
+            className="h-10 sm:h-[46px] w-full min-w-0 rounded-[10px] border border-white/[0.08] bg-white/[0.06] px-3 sm:px-4 text-sm sm:text-base text-white placeholder:text-slate-500 focus:border-[#2F6BFF]/70 focus:outline-none"
           />
           <button
             type="submit"
-            className="h-[46px] shrink-0 cursor-pointer rounded-[10px] bg-[#2F6BFF] px-5 text-base font-semibold text-white transition hover:bg-[#2558DB]"
+            className="h-10 sm:h-[46px] shrink-0 cursor-pointer rounded-[10px] bg-[#2F6BFF] px-3.5 sm:px-5 text-sm sm:text-base font-semibold text-white transition hover:bg-[#2558DB]"
           >
             Search
           </button>
@@ -591,7 +591,7 @@ export default function SportsEventsBoard({
             <button
               type="button"
               onClick={() => setSearchQuery("")}
-              className="h-[46px] shrink-0 cursor-pointer rounded-[10px] border border-white/10 bg-white/[0.06] px-3 text-sm text-slate-300 transition hover:bg-white/[0.12]"
+              className="h-10 sm:h-[46px] shrink-0 cursor-pointer rounded-[10px] border border-white/10 bg-white/[0.06] px-2.5 sm:px-3 text-xs sm:text-sm text-slate-300 transition hover:bg-white/[0.12]"
             >
               Clear
             </button>
@@ -600,10 +600,10 @@ export default function SportsEventsBoard({
       </div>
 
       {/* League filter pills */}
-      <div className="flex gap-2.5 overflow-x-auto pb-1">
+      <div className="no-scrollbar flex gap-2 sm:gap-2.5 overflow-x-auto pb-1">
         <Link
           href="/sports"
-          className={`shrink-0 rounded-full px-5 py-1.5 text-sm font-medium transition ${
+          className={`shrink-0 rounded-full px-3.5 sm:px-5 py-1.5 text-xs sm:text-sm font-medium transition ${
             !activeLeague
               ? "bg-[#4F8BFF] text-white shadow-[0_0_20px_rgba(79,139,255,0.45)]"
               : "border border-white/12 bg-[#0b1630]/55 text-slate-300 backdrop-blur-sm hover:border-white/25 hover:text-white"
@@ -615,7 +615,7 @@ export default function SportsEventsBoard({
           <Link
             key={l.id}
             href={`/sports?league=${l.id}`}
-            className={`shrink-0 rounded-full px-5 py-1.5 text-sm font-medium transition ${
+            className={`shrink-0 rounded-full px-3.5 sm:px-5 py-1.5 text-xs sm:text-sm font-medium transition ${
               activeLeague === l.id
                 ? "bg-[#4F8BFF] text-white shadow-[0_0_20px_rgba(79,139,255,0.45)]"
                 : "border border-white/12 bg-[#0b1630]/55 text-slate-300 backdrop-blur-sm hover:border-white/25 hover:text-white"

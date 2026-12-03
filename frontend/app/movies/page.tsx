@@ -25,10 +25,10 @@ export default function MoviesPage() {
         onSelectTab={controller.handleSelectTab}
       />
 
-      <main className="relative z-20 flex-1 pt-4 sm:pt-5">
-        <div className="w-full max-w-[1460px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20">
+      <main className="relative z-20 flex-1 pt-2.5 sm:pt-5">
+        <div className="w-full max-w-[1460px] mx-auto px-3.5 sm:px-8 lg:px-14 xl:px-20">
           {/* Catalog heading, search, and genre filter */}
-          <section className="w-full pb-5">
+          <section className="w-full pb-3 sm:pb-5">
             <CatalogHeader
               title="Movies"
               searchTitle="Search Movies"

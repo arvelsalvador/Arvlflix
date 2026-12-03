@@ -24,20 +24,20 @@ export default function CatalogSortBar({
 }: CatalogSortBarProps) {
   return (
     <div
-      className={`flex flex-wrap items-center justify-between gap-3 ${
+      className={`flex flex-wrap items-center justify-between gap-2 sm:gap-3 ${
         catalogLayout
-          ? "min-h-[64px] py-3 mb-2 border-t border-b border-white/[0.07]"
-          : "mb-7"
+          ? "min-h-0 sm:min-h-[64px] py-2 sm:py-3 mb-2 border-t border-b border-white/[0.07]"
+          : "mb-5 sm:mb-7"
       }`}
     >
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
         <div
           role="tablist"
           aria-label={ariaLabel}
-          className="flex flex-wrap items-center gap-2"
+          className="flex flex-wrap items-center gap-1.5 sm:gap-2"
         >
           {catalogLayout && (
-            <span className="mr-1 text-sm text-slate-500">Sort by:</span>
+            <span className="hidden sm:inline mr-1 text-sm text-slate-500">Sort by:</span>
           )}
           {CATALOG_FILTER_OPTIONS.map((option) => {
             const active = activeSort === option.id;
@@ -49,7 +49,7 @@ export default function CatalogSortBar({
                 aria-selected={active}
                 onClick={() => onSortChange(option.id)}
                 className={`${
-                  catalogLayout ? "px-4 py-2 text-sm" : "px-3.5 py-1.5 text-xs"
+                  catalogLayout ? "px-3 py-1.5 text-xs sm:px-4 sm:py-2 sm:text-sm" : "px-3 py-1 text-[11px] sm:px-3.5 sm:py-1.5 sm:text-xs"
                 } rounded-full transition cursor-pointer ${
                   active
                     ? "bg-white text-[#0B0E17] font-semibold shadow-[0_4px_14px_rgba(255,255,255,0.16)]"
@@ -66,22 +66,22 @@ export default function CatalogSortBar({
           <>
             <span
               aria-hidden="true"
-              className="mx-1.5 h-6 w-px bg-white/15"
+              className="hidden sm:inline mx-1.5 h-6 w-px bg-white/15"
             />
             <button
               type="button"
               onClick={onClearFilters}
               disabled={!canClear}
               className={`${
-                catalogLayout ? "px-4 py-2 text-sm" : "px-3.5 py-1.5 text-xs"
-              } inline-flex items-center gap-2 rounded-full border font-semibold transition ${
+                catalogLayout ? "px-3 py-1.5 text-xs sm:px-4 sm:py-2 sm:text-sm" : "px-3 py-1 text-[11px] sm:px-3.5 sm:py-1.5 sm:text-xs"
+              } inline-flex items-center gap-1.5 sm:gap-2 rounded-full border font-semibold transition ${
                 canClear
                   ? "border-white/30 bg-[#0d142a]/80 text-red-400 hover:bg-[#162040] hover:border-white/45 hover:text-red-300 cursor-pointer"
                   : "border-white/15 bg-[#0d142a]/40 text-red-400/45 cursor-not-allowed"
               }`}
             >
               <svg
-                className="h-4 w-4"
+                className="h-3.5 w-3.5 sm:h-4 sm:w-4"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -93,7 +93,7 @@ export default function CatalogSortBar({
                 <path d="M21 12a9 9 0 1 1-2.64-6.36" />
                 <path d="M21 3v6h-6" />
               </svg>
-              <span>Clear Filters</span>
+              <span>Clear</span>
             </button>
           </>
         )}
@@ -102,7 +102,7 @@ export default function CatalogSortBar({
       {countText && (
         <span
           className={`${
-            catalogLayout ? "text-sm" : "text-xs"
+            catalogLayout ? "text-xs sm:text-sm" : "text-[11px] sm:text-xs"
           } text-slate-500 tabular-nums`}
         >
           {countText}

@@ -29,14 +29,14 @@ export default function TrendingBento({
 
   if (loading) {
     return (
-      <section className="w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20 pt-2 pb-10">
-        <h2 className="mb-5 font-[family-name:var(--font-poppins)] text-[30px] font-extrabold leading-none tracking-[-0.04em] text-white sm:text-[38px]">
+      <section className="w-full max-w-[1540px] mx-auto px-3.5 sm:px-8 lg:px-14 xl:px-20 pt-2 pb-8 sm:pb-10">
+        <h2 className="mb-3.5 sm:mb-5 font-[family-name:var(--font-poppins)] text-[22px] font-extrabold leading-none tracking-[-0.04em] text-white sm:text-[38px]">
           Trending this week
         </h2>
-        <div className="relative min-h-[300px] sm:min-h-[380px] lg:min-h-[430px] rounded-2xl overflow-hidden arvl-shimmer border border-white/[0.08]">
-            <div className="absolute inset-x-5 bottom-5 space-y-2">
-              <div className="h-7 w-2/3 rounded bg-white/[0.12]" />
-              <div className="h-4 w-1/3 rounded bg-white/[0.08]" />
+        <div className="relative min-h-[240px] sm:min-h-[380px] lg:min-h-[430px] rounded-2xl overflow-hidden arvl-shimmer border border-white/[0.08]">
+            <div className="absolute inset-x-4 sm:inset-x-5 bottom-4 sm:bottom-5 space-y-2">
+              <div className="h-6 sm:h-7 w-2/3 rounded bg-white/[0.12]" />
+              <div className="h-3.5 sm:h-4 w-1/3 rounded bg-white/[0.08]" />
             </div>
         </div>
       </section>
@@ -67,22 +67,22 @@ export default function TrendingBento({
   };
 
   return (
-    <section className="tv-content-section w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20 pt-2 pb-12 sm:pb-14">
-      <div className="flex items-end justify-between gap-4 mb-5">
+    <section className="tv-content-section w-full max-w-[1540px] mx-auto px-3.5 sm:px-8 lg:px-14 xl:px-20 pt-2 pb-8 sm:pb-14">
+      <div className="flex items-end justify-between gap-4 mb-3.5 sm:mb-5">
         <div>
-          <h2 className="font-[family-name:var(--font-poppins)] text-[30px] font-extrabold leading-none tracking-[-0.04em] text-white sm:text-[38px]">
+          <h2 className="font-[family-name:var(--font-poppins)] text-[22px] font-extrabold leading-none tracking-[-0.04em] text-white sm:text-[38px]">
             Trending this week
           </h2>
-          <p className="mt-2 text-[13px] text-slate-400 sm:text-sm">
+          <p className="mt-1.5 sm:mt-2 text-xs text-slate-400 sm:text-sm">
             Spotlight picks gaining momentum across ArvlFlix.
           </p>
         </div>
       </div>
 
-      <div className="space-y-7">
+      <div className="space-y-5 sm:space-y-7">
         <article
           onClick={() => featuredCanPlay && !streamLoading && onPlay(featured)}
-          className="tv-trending-feature arvl-poster-hover relative min-h-[290px] sm:min-h-[330px] lg:min-h-[360px] rounded-2xl overflow-hidden border border-white/[0.1] bg-[#0B0F1E] group cursor-pointer shadow-[0_18px_50px_rgba(0,0,0,0.5)]"
+          className="tv-trending-feature arvl-poster-hover relative min-h-[240px] sm:min-h-[330px] lg:min-h-[360px] rounded-xl sm:rounded-2xl overflow-hidden border border-white/[0.1] bg-[#0B0F1E] group cursor-pointer shadow-[0_18px_50px_rgba(0,0,0,0.5)]"
         >
           {/* Smooth horizontal scrolling track */}
           <div
@@ -109,7 +109,7 @@ export default function TrendingBento({
                 <div
                   key={slideMovie.id}
                   aria-hidden={!isActive}
-                  className="relative min-h-[290px] sm:min-h-[330px] lg:min-h-[360px] w-full shrink-0 overflow-hidden"
+                  className="relative min-h-[240px] sm:min-h-[330px] lg:min-h-[360px] w-full shrink-0 overflow-hidden"
                 >
                   {/* Wide cinematic backdrop */}
                   <div className="absolute inset-0">
@@ -148,12 +148,12 @@ export default function TrendingBento({
                   <div className="absolute inset-0 bg-gradient-to-t from-[#050b1f]/70 via-transparent to-[#050b1f]/15" />
 
                   {/* Bottom info + Play CTA */}
-                  <div className="absolute inset-x-0 bottom-0 z-10 px-5 pt-5 pb-8 sm:px-7 sm:pt-7 sm:pb-10 lg:px-10 lg:pt-10 lg:pb-14 flex items-end justify-between gap-4">
+                  <div className="absolute inset-x-0 bottom-0 z-10 px-4 pt-4 pb-10 sm:px-7 sm:pt-7 sm:pb-10 lg:px-10 lg:pt-10 lg:pb-14 flex items-end justify-between gap-4">
                     <div className="min-w-0 max-w-2xl">
-                      <p className="mb-2 text-xs font-bold uppercase tracking-[0.22em] text-blue-200">
+                      <p className="mb-1 sm:mb-2 text-[10px] sm:text-xs font-bold uppercase tracking-[0.2em] sm:tracking-[0.22em] text-blue-200">
                         Featured film
                       </p>
-                      <h3 className="text-2xl sm:text-3xl lg:text-[40px] font-extrabold leading-[1.1] tracking-tight text-white drop-shadow line-clamp-2">
+                      <h3 className="text-xl sm:text-3xl lg:text-[40px] font-extrabold leading-[1.1] tracking-tight text-white drop-shadow line-clamp-2">
                         {slideMovie.title_english}
                       </h3>
                       {slideMovie.summary && (
@@ -161,13 +161,13 @@ export default function TrendingBento({
                           {slideMovie.summary}
                         </p>
                       )}
-                      <div className="mt-3 flex flex-wrap items-center gap-2.5 text-xs sm:text-sm text-slate-200/90 font-medium">
+                      <div className="mt-2 sm:mt-3 flex flex-wrap items-center gap-2 sm:gap-2.5 text-[11px] sm:text-sm text-slate-200/90 font-medium">
                         <span>{slideMeta}</span>
                         {slideMovie.rating > 0 && (
                           <RatingBadge rating={slideMovie.rating} size="sm" />
                         )}
                       </div>
-                      <div className="mt-5 flex flex-wrap items-center gap-3">
+                      <div className="mt-3.5 sm:mt-5 flex flex-wrap items-center gap-2 sm:gap-3">
                         {slideCanPlay && (
                           <button
                             type="button"
@@ -177,12 +177,12 @@ export default function TrendingBento({
                               e.stopPropagation();
                               onPlay(slideMovie);
                             }}
-                            className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#07122d] shadow-lg shadow-black/25 transition hover:bg-blue-50 disabled:opacity-60"
+                            className="inline-flex items-center gap-1.5 sm:gap-2 rounded-full bg-white px-4 py-2 sm:px-5 sm:py-2.5 text-xs sm:text-sm font-bold text-[#07122d] shadow-lg shadow-black/25 transition hover:bg-blue-50 disabled:opacity-60"
                           >
                             {slideLoading ? (
-                              <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#173c91] border-t-transparent" />
+                              <span className="h-3.5 w-3.5 sm:h-4 sm:w-4 animate-spin rounded-full border-2 border-[#173c91] border-t-transparent" />
                             ) : (
-                              <svg className="h-4 w-4 fill-current" viewBox="0 0 24 24">
+                              <svg className="h-3.5 w-3.5 sm:h-4 sm:w-4 fill-current" viewBox="0 0 24 24">
                                 <path d="M8 5v14l11-7z" />
                               </svg>
                             )}
@@ -196,10 +196,10 @@ export default function TrendingBento({
                             e.stopPropagation();
                             onToggleMyList(slideMovie);
                           }}
-                          className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-[#0b1530]/75 px-5 py-2.5 text-sm font-semibold text-white backdrop-blur-md transition hover:bg-[#172b55]/90"
+                          className="inline-flex items-center gap-1.5 sm:gap-2 rounded-full border border-white/20 bg-[#0b1530]/75 px-4 py-2 sm:px-5 sm:py-2.5 text-xs sm:text-sm font-semibold text-white backdrop-blur-md transition hover:bg-[#172b55]/90"
                         >
                           <svg
-                            className="h-4 w-4"
+                            className="h-3.5 w-3.5 sm:h-4 sm:w-4"
                             viewBox="0 0 24 24"
                             fill={slideSaved ? "currentColor" : "none"}
                             stroke="currentColor"
@@ -219,7 +219,7 @@ export default function TrendingBento({
 
           {/* Banner pagination selects which trending movie is featured. */}
           {slideCount > 1 && (
-            <div className="absolute bottom-5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 sm:bottom-7" aria-label="Trending movie slides">
+            <div className="absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 sm:bottom-7" aria-label="Trending movie slides">
               {featuredSlides.map((movie, index) => (
                 <button
                   key={movie.id}
@@ -294,15 +294,15 @@ export default function TrendingBento({
         </article>
 
         <div>
-          <div className="relative z-20 mb-4 flex items-center justify-between gap-4">
-            <h3 className="font-[family-name:var(--font-poppins)] text-[18px] font-bold leading-none tracking-[-0.03em] text-white sm:text-[22px]">
+          <div className="relative z-20 mb-3 sm:mb-4 flex items-center justify-between gap-4">
+            <h3 className="font-[family-name:var(--font-poppins)] text-base font-bold leading-none tracking-[-0.03em] text-white sm:text-[22px]">
               Trending picks
             </h3>
-            <span className="text-xs text-slate-400">Trending picks</span>
+            <span className="text-[11px] sm:text-xs text-slate-400">Trending picks</span>
           </div>
           {/* Horizontal movie cards (5-up grid on desktop, scrollable on smaller screens) */}
-          <div className="-mx-5 -mt-12 -mb-7 lg:mx-0 lg:mt-0 lg:mb-0">
-            <div className="no-scrollbar flex snap-x snap-mandatory gap-3.5 overflow-x-auto px-5 pt-16 pb-10 lg:grid lg:grid-cols-5 lg:gap-4 lg:overflow-visible lg:p-0">
+          <div className="-mx-3.5 sm:-mx-5 sm:-mt-12 sm:-mb-7 lg:mx-0 lg:mt-0 lg:mb-0">
+            <div className="no-scrollbar flex snap-x snap-mandatory gap-3 sm:gap-3.5 overflow-x-auto px-3.5 py-2 sm:px-5 sm:pt-16 sm:pb-10 lg:grid lg:grid-cols-5 lg:gap-4 lg:overflow-visible lg:p-0">
               {supporting.slice(0, 5).map((movie) => {
                 const canPlay = Boolean(
                   movie.imdb_code || pickBestTorrent(movie.torrents)
@@ -314,7 +314,7 @@ export default function TrendingBento({
                   <article
                     key={movie.id}
                     onClick={() => canPlay && !streamLoading && onPlay(movie)}
-                    className="tv-trending-card arvl-poster-hover relative shrink-0 snap-start w-[264px] sm:w-[280px] lg:w-auto h-[168px] sm:h-[176px] rounded-xl overflow-hidden border border-white/[0.08] bg-[#0B0F1E] group cursor-pointer shadow-[0_14px_35px_rgba(0,0,0,0.45)]"
+                    className="tv-trending-card arvl-poster-hover relative shrink-0 snap-start w-[196px] sm:w-[280px] lg:w-auto h-[122px] sm:h-[176px] rounded-xl overflow-hidden border border-white/[0.08] bg-[#0B0F1E] group cursor-pointer shadow-[0_14px_35px_rgba(0,0,0,0.45)]"
                   >
                 {/* Sharp movie poster artwork */}
                 <PosterImage

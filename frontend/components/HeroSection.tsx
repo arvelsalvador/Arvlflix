@@ -152,35 +152,37 @@ export default function HeroSection({
   };
 
   return (
-    <section className="tv-hero relative w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20 pt-4 pb-2 sm:pt-5 lg:pt-3 lg:pb-4 overflow-x-clip">
-      <div className="relative flex flex-col lg:flex-row lg:items-center min-h-[300px] lg:min-h-[340px]">
-        {/* Left copy + search + genre pills (stacked & centered on mobile, left-aligned on desktop) */}
-        <div className="relative z-30 w-full lg:w-[54%] max-w-2xl mx-auto lg:mx-0 flex flex-col items-center text-center lg:items-start lg:text-left py-3 sm:py-4 lg:pt-6 lg:pb-4">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.05] border border-white/[0.09] backdrop-blur-md mb-3">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#4F8BFF] shadow-[0_0_8px_#4F8BFF]" />
-            <span className="text-xs font-semibold uppercase tracking-[0.2em] text-[#A8C5FF]">
-              Welcome to
-            </span>
+    <section className="tv-hero relative w-full max-w-[1540px] mx-auto px-3.5 sm:px-8 lg:px-14 xl:px-20 pt-2 pb-1 sm:pt-5 lg:pt-3 lg:pb-4 overflow-x-clip">
+      <div className="relative flex flex-col lg:flex-row lg:items-center min-h-0 lg:min-h-[340px]">
+        {/* Left copy + search + value strip (left-aligned beside portrait on mobile & desktop) */}
+        <div className="relative z-30 w-full lg:w-[54%] max-w-2xl mx-auto lg:mx-0 flex flex-col items-start text-left py-2 sm:py-4 lg:pt-6 lg:pb-4">
+          <div className="w-full pr-[38vw] sm:pr-[32vw] lg:pr-0">
+            <div className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-white/[0.05] border border-white/[0.09] backdrop-blur-md mb-2 sm:mb-3">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#4F8BFF] shadow-[0_0_8px_#4F8BFF]" />
+              <span className="text-[10px] sm:text-xs font-semibold uppercase tracking-[0.18em] sm:tracking-[0.2em] text-[#A8C5FF]">
+                Welcome to
+              </span>
+            </div>
+
+            <h1 className="tv-hero-title font-[family-name:var(--font-poppins)] text-[38px] sm:text-[64px] md:text-[76px] lg:text-[92px] xl:text-[96px] font-bold tracking-[-0.03em] leading-[1.02] select-none">
+              <span className="text-white">Arvl</span>
+              <span className="bg-gradient-to-r from-[#4F8BFF] via-[#6B9EFF] to-[#93B8FF] bg-clip-text text-transparent">
+                Flix
+              </span>
+            </h1>
           </div>
 
-          <h1 className="tv-hero-title font-[family-name:var(--font-poppins)] text-[52px] sm:text-[64px] md:text-[76px] lg:text-[92px] xl:text-[96px] font-bold tracking-[-0.03em] leading-[1.02] select-none">
-            <span className="text-white">Arvl</span>
-            <span className="bg-gradient-to-r from-[#4F8BFF] via-[#6B9EFF] to-[#93B8FF] bg-clip-text text-transparent">
-              Flix
-            </span>
-          </h1>
-
           {/* Integrated Glass Pill Search Bar + Live Suggestions Dropdown */}
-          <div ref={searchBoxRef} className="relative mt-7 w-full max-w-[600px]">
+          <div ref={searchBoxRef} className="relative mt-4 sm:mt-7 w-full max-w-[600px]">
             <form
               onSubmit={(e) => {
                 setDropdownOpen(false);
                 onSearchSubmit(e);
               }}
-              className="flex items-center w-full rounded-full bg-[#0A0F20]/80 backdrop-blur-2xl border border-white/[0.12] p-1.5 pl-4.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_18px_45px_rgba(0,0,0,0.5)] focus-within:border-[#4F8BFF]/70 focus-within:ring-2 focus-within:ring-[#2F6BFF]/25 transition-all duration-200"
+              className="flex items-center w-full rounded-full bg-[#0A0F20]/80 backdrop-blur-2xl border border-white/[0.12] p-1 sm:p-1.5 pl-3.5 sm:pl-4.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_18px_45px_rgba(0,0,0,0.5)] focus-within:border-[#4F8BFF]/70 focus-within:ring-2 focus-within:ring-[#2F6BFF]/25 transition-all duration-200"
             >
               <svg
-                className="h-4 w-4 text-slate-400 shrink-0 mr-2.5"
+                className="h-4 w-4 text-slate-400 shrink-0 mr-2 sm:mr-2.5"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -211,13 +213,13 @@ export default function HeroSection({
                 aria-expanded={showDropdown}
                 aria-controls="home-movie-suggestions"
                 aria-autocomplete="list"
-                className="flex-1 min-w-0 bg-transparent text-[15px] text-white placeholder:text-slate-400 outline-none focus:outline-none pr-2"
+                className="flex-1 min-w-0 bg-transparent text-sm sm:text-[15px] text-white placeholder:text-slate-400 outline-none focus:outline-none pr-2"
               />
 
               <button
                 type="submit"
                 disabled={loading}
-                className="px-5 sm:px-6 py-2 sm:py-2.5 rounded-full bg-[#2F6BFF] hover:bg-[#3B76FF] active:scale-[0.97] text-white text-xs sm:text-sm font-semibold shadow-[0_6px_22px_rgba(47,107,255,0.45)] transition-all duration-200 disabled:opacity-60 cursor-pointer shrink-0"
+                className="px-4 sm:px-6 py-1.5 sm:py-2.5 rounded-full bg-[#2F6BFF] hover:bg-[#3B76FF] active:scale-[0.97] text-white text-xs sm:text-sm font-semibold shadow-[0_6px_22px_rgba(47,107,255,0.45)] transition-all duration-200 disabled:opacity-60 cursor-pointer shrink-0"
               >
                 {loading ? "Searching..." : "Search"}
               </button>
@@ -294,20 +296,18 @@ export default function HeroSection({
           </div>
 
           {/* Value strip: free, ad-free, no account */}
-          <div className="mt-4 w-full max-w-[600px]">
-            <div className="flex flex-col sm:grid sm:grid-cols-3 items-stretch rounded-2xl sm:rounded-full border border-white/[0.08] bg-white/[0.03] px-1 py-1.5 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
+          <div className="mt-3 sm:mt-4 w-full max-w-[600px]">
+            <div className="grid grid-cols-3 items-stretch rounded-full border border-white/[0.08] bg-white/[0.03] px-1 py-1 sm:py-1.5 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
               {TRUST_POINTS.map((point, index) => (
                 <div
                   key={point.label}
-                  className={`flex items-center justify-start sm:justify-center gap-2 px-3 py-2 sm:py-1.5 ${
-                    index > 0
-                      ? "border-t sm:border-t-0 sm:border-l border-white/[0.08]"
-                      : ""
+                  className={`flex items-center justify-center gap-1.5 sm:gap-2 px-1.5 sm:px-3 py-1 sm:py-1.5 ${
+                    index > 0 ? "border-l border-white/[0.08]" : ""
                   }`}
                 >
-                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#2F6BFF]/15 text-[#9AB8FF] ring-1 ring-inset ring-[#4F8BFF]/20">
+                  <span className="grid h-5 w-5 sm:h-6 sm:w-6 shrink-0 place-items-center rounded-full bg-[#2F6BFF]/15 text-[#9AB8FF] ring-1 ring-inset ring-[#4F8BFF]/20">
                     <svg
-                      className="h-3.5 w-3.5"
+                      className="h-3 w-3 sm:h-3.5 sm:w-3.5"
                       viewBox="0 0 24 24"
                       fill="none"
                       stroke="currentColor"
@@ -320,31 +320,31 @@ export default function HeroSection({
                     </svg>
                   </span>
                   <span className="flex min-w-0 flex-col leading-tight">
-                    <span className="text-[12.5px] font-semibold text-white">
+                    <span className="truncate text-[11px] sm:text-[12.5px] font-semibold text-white">
                       {point.label}
                     </span>
-                    <span className="text-[10.5px] font-medium text-slate-400">
+                    <span className="hidden sm:inline text-[10.5px] font-medium text-slate-400">
                       {point.hint}
                     </span>
                   </span>
                 </div>
               ))}
             </div>
-            <p className="mt-2.5 text-center lg:text-left text-[11.5px] font-medium tracking-wide text-slate-500">
+            <p className="mt-2 sm:mt-2.5 text-left text-[11px] sm:text-[11.5px] font-medium tracking-wide text-slate-500">
               Sit back, relax — the movies are on us.
             </p>
           </div>
         </div>
 
-        {/* Right portrait sized compactly and inset from the right edge so it sits balanced */}
-        <div className="relative z-10 lg:absolute lg:right-0 lg:top-0 lg:w-[50%] flex justify-center lg:justify-end items-start mt-6 lg:mt-0 lg:pr-24 xl:pr-32 pointer-events-none select-none">
+        {/* Right portrait: stays in the background next to the title and scales down fluidly on mobile */}
+        <div className="absolute right-0 -top-2 sm:top-0 lg:right-0 lg:top-0 z-10 w-[44vw] sm:w-[40vw] lg:w-[50%] flex justify-end items-start lg:pr-24 xl:pr-32 pointer-events-none select-none">
           {/* Vibrant blue halo behind portrait */}
           <div
             aria-hidden="true"
-            className="absolute right-[38%] top-[12%] w-[260px] h-[260px] sm:w-[330px] sm:h-[330px] rounded-full bg-[#2563EB]/60 blur-[100px]"
+            className="absolute right-[10%] sm:right-[22%] lg:right-[38%] top-[8%] lg:top-[12%] w-[140px] h-[140px] sm:w-[240px] sm:h-[240px] lg:w-[330px] lg:h-[330px] rounded-full bg-[#2563EB]/55 blur-[70px] sm:blur-[100px]"
           />
 
-          <div className="relative z-10 w-[240px] sm:w-[320px] md:w-[380px] lg:w-[520px] xl:w-[560px] pointer-events-none">
+          <div className="relative z-10 w-[clamp(132px,40vw,210px)] sm:w-[clamp(220px,36vw,320px)] md:w-[360px] lg:w-[520px] xl:w-[560px] pointer-events-none">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={HERO_IMAGE_SRC}
@@ -356,7 +356,7 @@ export default function HeroSection({
                 WebkitMaskImage:
                   "linear-gradient(to bottom, #000 0%, #000 32%, rgba(0,0,0,0.85) 40%, rgba(0,0,0,0.55) 48%, rgba(0,0,0,0.25) 56%, rgba(0,0,0,0.08) 63%, transparent 70%)",
               }}
-              className="w-full h-auto max-w-none -mt-4 sm:-mt-6 lg:-mt-8 pointer-events-none drop-shadow-[0_24px_45px_rgba(0,0,0,0.65)]"
+              className="w-full h-auto max-w-none -mt-2 sm:-mt-6 lg:-mt-8 pointer-events-none drop-shadow-[0_24px_45px_rgba(0,0,0,0.65)]"
             />
           </div>
 

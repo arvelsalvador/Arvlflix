@@ -178,14 +178,14 @@ function SearchCommandDialog({ onClose }: { onClose: () => void }) {
       data-tv-focus-scope=""
       aria-label="Quick search"
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/70 backdrop-blur-sm px-4 pt-[10vh] sm:pt-[12vh]"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/70 backdrop-blur-sm px-3 pt-4 sm:px-4 sm:pt-[12vh]"
     >
       <div
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-xl rounded-2xl bg-[#0D1224]/95 border border-white/[0.12] shadow-[0_24px_70px_rgba(0,0,0,0.75)] overflow-hidden"
       >
         {/* Search Input Row */}
-        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-white/[0.08]">
+        <div className="flex items-center gap-2.5 sm:gap-3 px-3.5 py-3 sm:px-4 sm:py-3.5 border-b border-white/[0.08]">
           <svg
             className="h-4 w-4 shrink-0 text-[#4F8BFF]"
             viewBox="0 0 24 24"
@@ -241,7 +241,7 @@ function SearchCommandDialog({ onClose }: { onClose: () => void }) {
         </div>
 
         {/* Live Suggestions Body */}
-        <div className="max-h-[60vh] overflow-y-auto p-2">
+        <div className="max-h-[65dvh] sm:max-h-[60vh] overflow-y-auto p-1.5 sm:p-2">
           {query.trim().length < 2 ? (
             <div className="px-3 py-8 text-center">
               <p className="text-sm text-slate-300 font-medium">
@@ -331,7 +331,7 @@ function SearchCommandDialog({ onClose }: { onClose: () => void }) {
         </div>
 
         {/* Footer keyboard hints */}
-        <div className="flex items-center justify-between px-4 py-2.5 border-t border-white/[0.07] bg-white/[0.02] text-[11px] text-slate-500">
+        <div className="hidden sm:flex items-center justify-between px-4 py-2.5 border-t border-white/[0.07] bg-white/[0.02] text-[11px] text-slate-500">
           <div className="flex items-center gap-3">
             <span>
               <kbd className="px-1.5 py-0.5 rounded bg-white/[0.07] text-slate-300 font-sans text-[10px]">

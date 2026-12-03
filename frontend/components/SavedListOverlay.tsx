@@ -76,10 +76,10 @@ function SavedListDrawer({ onClose }: { onClose: () => void }) {
 
       {/* Slide-over drawer */}
       <div className="relative z-10 flex h-full w-full max-w-md flex-col border-l border-white/10 bg-[#080d1e]/95 text-white shadow-2xl backdrop-blur-xl">
-        <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
-          <div className="flex items-center gap-2.5">
+        <div className="flex items-center justify-between border-b border-white/10 px-4 py-3 sm:px-5 sm:py-4">
+          <div className="flex items-center gap-2 sm:gap-2.5">
             <svg
-              className="h-5 w-5 text-[#4F8BFF]"
+              className="h-4 w-4 sm:h-5 sm:w-5 text-[#4F8BFF]"
               viewBox="0 0 24 24"
               fill="currentColor"
               stroke="currentColor"
@@ -89,10 +89,10 @@ function SavedListDrawer({ onClose }: { onClose: () => void }) {
             >
               <path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
             </svg>
-            <h2 className="font-[family-name:var(--font-poppins)] text-lg font-bold tracking-tight text-white">
+            <h2 className="font-[family-name:var(--font-poppins)] text-base sm:text-lg font-bold tracking-tight text-white">
               Saved Movies
             </h2>
-            <span className="rounded-full bg-[#2F6BFF]/20 px-2 py-0.5 text-xs font-semibold text-[#9AB8FF]">
+            <span className="rounded-full bg-[#2F6BFF]/20 px-2 py-0.5 text-[11px] sm:text-xs font-semibold text-[#9AB8FF]">
               {myList.length}
             </span>
           </div>

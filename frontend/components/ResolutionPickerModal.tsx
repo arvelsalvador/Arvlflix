@@ -357,11 +357,11 @@ export default function ResolutionPickerModal({
       data-tv-focus-scope=""
       aria-labelledby="resolution-picker-modal-title"
       onClick={onClose}
-      className="fixed inset-0 z-50 bg-black/65 backdrop-blur-[3px] flex items-center justify-center p-4 animate-[fadeIn_150ms_ease-out]"
+      className="fixed inset-0 z-50 bg-black/65 backdrop-blur-[3px] flex items-center justify-center p-3 sm:p-4 animate-[fadeIn_150ms_ease-out]"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[620px] max-h-[90vh] flex flex-col rounded-2xl bg-[#141926] border border-white/[0.08] shadow-[0_28px_90px_rgba(0,0,0,0.7)] p-6 sm:p-7 transition-all duration-200"
+        className="w-full max-w-[620px] max-h-[88dvh] sm:max-h-[90vh] flex flex-col rounded-2xl bg-[#141926] border border-white/[0.08] shadow-[0_28px_90px_rgba(0,0,0,0.7)] p-4 sm:p-7 transition-all duration-200"
       >
         {/* Top Navigation Row: Back + Mode Pill + Close */}
         <div className="flex items-center justify-between gap-3">
@@ -422,14 +422,14 @@ export default function ResolutionPickerModal({
         </div>
 
         {/* Title & Subtitle */}
-        <div className="mt-4">
+        <div className="mt-3 sm:mt-4">
           <h2
             id="resolution-picker-modal-title"
-            className="text-xl sm:text-[22px] font-bold text-white tracking-tight"
+            className="text-lg sm:text-[22px] font-bold text-white tracking-tight"
           >
             Choose your resolution
           </h2>
-          <p className="mt-1.5 text-[13px] leading-relaxed text-slate-400">
+          <p className="mt-1 sm:mt-1.5 text-xs sm:text-[13px] leading-relaxed text-slate-400">
             Pick a quality for{" "}
             <span className="text-white font-semibold">{title}</span> based on
             your internet speed.
@@ -437,7 +437,7 @@ export default function ResolutionPickerModal({
         </div>
 
         {/* Resolution Cards */}
-        <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3.5 overflow-y-auto pr-0.5">
+        <div className="mt-3.5 sm:mt-5 grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3.5 overflow-y-auto pr-0.5">
           {options.map((opt, idx) => {
             const isRecommended = opt.id === "720p";
             return (
@@ -445,7 +445,7 @@ export default function ResolutionPickerModal({
                 key={opt.id}
                 type="button"
                 onClick={() => onSelect(opt)}
-                className={`group flex flex-col text-left rounded-2xl p-4 sm:p-5 border transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 ${
+                className={`group flex flex-col text-left rounded-xl sm:rounded-2xl p-3 sm:p-5 border transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 ${
                   isRecommended
                     ? "bg-[#182235] hover:bg-[#1C283E] border-emerald-400/45 shadow-[0_0_24px_rgba(16,185,129,0.12)]"
                     : "bg-[#171C2B] hover:bg-[#1D2438] border-white/[0.08]"
@@ -453,25 +453,25 @@ export default function ResolutionPickerModal({
               >
                 <div className="w-full flex items-start justify-between gap-2">
                   <span
-                    className={`h-10 w-10 rounded-xl border flex items-center justify-center ${ICON_BOX_CLASSES[opt.badgeTone]}`}
+                    className={`h-8 w-8 sm:h-10 sm:w-10 rounded-lg sm:rounded-xl border flex items-center justify-center ${ICON_BOX_CLASSES[opt.badgeTone]}`}
                   >
                     <ResolutionIcon id={opt.id} />
                   </span>
                   <span
-                    className={`inline-flex items-center px-2.5 py-1 rounded-full border text-[11px] font-semibold ${BADGE_CLASSES[opt.badgeTone]}`}
+                    className={`inline-flex items-center px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full border text-[10px] sm:text-[11px] font-semibold ${BADGE_CLASSES[opt.badgeTone]}`}
                   >
                     {opt.badge}
                   </span>
                 </div>
 
-                <div className="mt-3.5 text-base font-bold text-white">
+                <div className="mt-2.5 sm:mt-3.5 text-sm sm:text-base font-bold text-white">
                   {opt.label}
                 </div>
-                <p className="mt-1.5 text-xs leading-relaxed text-slate-400 group-hover:text-slate-300">
+                <p className="mt-1 sm:mt-1.5 text-[11px] sm:text-xs leading-relaxed text-slate-400 group-hover:text-slate-300">
                   {opt.description}
                 </p>
 
-                <div className="mt-auto pt-4 w-full flex flex-wrap items-center justify-between gap-2">
+                <div className="mt-auto pt-3 sm:pt-4 w-full flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white/[0.06] border border-white/[0.06] text-[11px] font-medium text-slate-200">
                       <SpeedBars id={opt.id} tone={opt.badgeTone} />

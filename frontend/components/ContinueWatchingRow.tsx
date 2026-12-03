@@ -30,19 +30,19 @@ export default function ContinueWatchingRow({
   if (items.length === 0) return null;
 
   return (
-    <section className="tv-content-section w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20 pt-2 pb-12 sm:pb-14">
-      <div className="flex items-end justify-between gap-4 mb-5">
+    <section className="tv-content-section w-full max-w-[1540px] mx-auto px-3.5 sm:px-8 lg:px-14 xl:px-20 pt-2 pb-8 sm:pb-14">
+      <div className="flex items-end justify-between gap-4 mb-3.5 sm:mb-5">
         <div>
-          <h2 className="font-[family-name:var(--font-poppins)] text-[30px] font-extrabold leading-none tracking-[-0.04em] text-white sm:text-[38px]">
+          <h2 className="font-[family-name:var(--font-poppins)] text-[22px] font-extrabold leading-none tracking-[-0.04em] text-white sm:text-[38px]">
             Continue Watching
           </h2>
-          <p className="mt-2 text-[13px] text-slate-400 sm:text-sm">
+          <p className="mt-1.5 sm:mt-2 text-xs text-slate-400 sm:text-sm">
             Pick up right where you left off.
           </p>
         </div>
       </div>
 
-      <div className="tv-scroll-row flex items-stretch gap-4 overflow-x-auto snap-x snap-mandatory pt-2 pb-4 scroll-smooth no-scrollbar">
+      <div className="tv-scroll-row flex items-stretch gap-3 sm:gap-4 overflow-x-auto snap-x snap-mandatory pt-1.5 pb-3 sm:pt-2 sm:pb-4 scroll-smooth no-scrollbar">
         {items.map((item) => {
           const thumb = item.backdrop || item.poster;
           const timeLeft = formatTimeLeft(item.currentTime, item.duration);
@@ -60,7 +60,7 @@ export default function ContinueWatchingRow({
                   router.push(item.href);
                 }
               }}
-              className="tv-continue-card group relative shrink-0 snap-start w-[264px] sm:w-[296px] h-[154px] sm:h-[168px] rounded-md overflow-hidden bg-[#101424] border border-white/[0.1] will-change-transform shadow-[0_14px_34px_rgba(0,0,0,0.5)] hover:shadow-[0_24px_48px_rgba(0,0,0,0.8)] transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1.5 hover:scale-[1.02] cursor-pointer"
+              className="tv-continue-card group relative shrink-0 snap-start w-[205px] sm:w-[296px] h-[122px] sm:h-[168px] rounded-md overflow-hidden bg-[#101424] border border-white/[0.1] will-change-transform shadow-[0_14px_34px_rgba(0,0,0,0.5)] hover:shadow-[0_24px_48px_rgba(0,0,0,0.8)] transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1.5 hover:scale-[1.02] cursor-pointer"
             >
               {thumb && (
                 /* eslint-disable-next-line @next/next/no-img-element */
@@ -92,7 +92,7 @@ export default function ContinueWatchingRow({
                   }}
                   aria-label={`Remove ${item.title} from Continue Watching`}
                   title="Remove from Continue Watching"
-                  className="h-6 w-6 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-slate-200 hover:bg-black/85 hover:text-white flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 transition cursor-pointer"
+                  className="h-6 w-6 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-slate-200 hover:bg-black/85 hover:text-white flex items-center justify-center opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 transition cursor-pointer"
                 >
                   <svg
                     className="h-3 w-3"
