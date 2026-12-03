@@ -14,6 +14,10 @@ import SubtitleControls from "@/components/SubtitleControls";
 import TrailerButton from "@/components/TrailerButton";
 import RelatedTitles from "@/components/RelatedTitles";
 import TvRemoteNavigation from "@/components/TvRemoteNavigation";
+import EmbedShieldNotice, {
+  EMBED_SANDBOX,
+  usePopupShield,
+} from "@/components/EmbedShieldNotice";
 import { useMyList } from "@/lib/myList";
 import { upsertContinueWatching } from "@/lib/continueWatching";
 import {
@@ -91,7 +95,8 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
   const selectedEpNumRef = useRef<number | null>(null);
 
   // Streaming state
-  const [playerMode, setPlayerMode] = useState<"embed" | "torrent">("embed");
+  const [playerMode, setPlayerMode] = useState<"embed" | "torrent">("torrent");
+  const { popupShield, togglePopupShield } = usePopupShield();
   const [embedUrl, setEmbedUrl] = useState<string | null>(null);
   const [selectedServerOverride, setSelectedServerOverride] = useState<
     number | null
@@ -816,12 +821,13 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
               <div className="relative aspect-video w-full rounded-2xl overflow-hidden bg-black border border-white/[0.1] shadow-[0_24px_70px_rgba(0,0,0,0.75)]">
                 {embedUrl ? (
                   <iframe
-                    key={embedUrl}
+                    key={`${embedUrl}-${popupShield ? "shield" : "open"}`}
                     src={embedUrl}
                     title={anime.title}
                     className="absolute top-0 left-0 h-full w-full border-0 bg-black"
                     allowFullScreen
                     allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+                    sandbox={popupShield ? EMBED_SANDBOX : undefined}
                     scrolling="no"
                   />
                 ) : streamUrl ? (
@@ -1139,55 +1145,20 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                 </div>
               )}
 
+              {embedUrl && (
+                <EmbedShieldNotice
+                  popupShield={popupShield}
+                  onTogglePopupShield={togglePopupShield}
+                  adFreeAlternative="Torrent"
+                />
+              )}
+
               {/* Utility & Quality Bar (matches Movie & Series watch views) */}
               <div className="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl bg-[#101424]/85 border border-white/[0.08] px-4 py-3">
                 <div className="flex flex-col gap-2.5 flex-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                    {/* Player Source Toggle: Embed vs Torrent */}
+                    {/* Player Source Toggle: Torrent (ad-free) vs Embed */}
                     <div className="inline-flex items-center rounded-lg bg-white/[0.05] p-0.5 border border-white/[0.08]">
-                      <button
-                        type="button"
-                        disabled={embedAvailability !== "available"}
-                        aria-busy={embedAvailability === "loading"}
-                        title={
-                          embedAvailability === "loading"
-                            ? "Checking embed sources..."
-                            : embedAvailability === "unavailable"
-                              ? "Embed is not available for this anime"
-                              : undefined
-                        }
-                        onClick={() => {
-                          setPlayerMode("embed");
-                          setStreamError(null);
-                          if (streamUrl || embedUrl) {
-                            void startEmbed(selectedEpisode);
-                          }
-                        }}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition ${
-                          embedAvailability !== "available"
-                            ? embedAvailability === "loading"
-                              ? "text-slate-300 cursor-wait"
-                              : "text-slate-500 cursor-not-allowed"
-                            : effectivePlayerMode === "embed"
-                              ? "bg-[#2F6BFF] text-white shadow-[0_0_12px_rgba(47,107,255,0.4)] cursor-pointer"
-                              : "text-slate-300 hover:text-white cursor-pointer"
-                        }`}
-                      >
-                        {embedAvailability === "loading" && (
-                          <span className="h-2.5 w-2.5 rounded-full border-[1.5px] border-emerald-300 border-t-transparent animate-spin" />
-                        )}
-                        <span>Embed</span>
-                        {embedAvailability === "loading" && (
-                          <span className="text-[10px] font-medium text-emerald-300/80">
-                            Loading
-                          </span>
-                        )}
-                        {embedAvailability === "unavailable" && (
-                          <span className="text-[10px] font-medium text-red-300/90">
-                            Not available
-                          </span>
-                        )}
-                      </button>
                       <button
                         type="button"
                         disabled={torrentAvailability !== "available"}
@@ -1197,7 +1168,7 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                             ? "Checking torrent sources..."
                             : torrentAvailability === "unavailable"
                               ? "Torrent is not available for this anime"
-                              : undefined
+                              : "Ad-free direct torrent stream"
                         }
                         onClick={() => {
                           setPlayerMode("torrent");
@@ -1227,6 +1198,49 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                           </span>
                         )}
                         {torrentAvailability === "unavailable" && (
+                          <span className="text-[10px] font-medium text-red-300/90">
+                            Not available
+                          </span>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={embedAvailability !== "available"}
+                        aria-busy={embedAvailability === "loading"}
+                        title={
+                          embedAvailability === "loading"
+                            ? "Checking embed sources..."
+                            : embedAvailability === "unavailable"
+                              ? "Embed is not available for this anime"
+                              : "External embed server (sometimes shows ads)"
+                        }
+                        onClick={() => {
+                          setPlayerMode("embed");
+                          setStreamError(null);
+                          if (streamUrl || embedUrl) {
+                            void startEmbed(selectedEpisode);
+                          }
+                        }}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition ${
+                          embedAvailability !== "available"
+                            ? embedAvailability === "loading"
+                              ? "text-slate-300 cursor-wait"
+                              : "text-slate-500 cursor-not-allowed"
+                            : effectivePlayerMode === "embed"
+                              ? "bg-[#2F6BFF] text-white shadow-[0_0_12px_rgba(47,107,255,0.4)] cursor-pointer"
+                              : "text-slate-300 hover:text-white cursor-pointer"
+                        }`}
+                      >
+                        {embedAvailability === "loading" && (
+                          <span className="h-2.5 w-2.5 rounded-full border-[1.5px] border-emerald-300 border-t-transparent animate-spin" />
+                        )}
+                        <span>Embed</span>
+                        {embedAvailability === "loading" && (
+                          <span className="text-[10px] font-medium text-emerald-300/80">
+                            Loading
+                          </span>
+                        )}
+                        {embedAvailability === "unavailable" && (
                           <span className="text-[10px] font-medium text-red-300/90">
                             Not available
                           </span>
@@ -1764,7 +1778,7 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                   }`}
                 >
                   {torrentAvailability === "available"
-                    ? "Full HD and up. Takes a little longer to buffer before playback starts."
+                    ? "Ad-free, full HD and up. Takes a little longer to buffer before playback starts."
                     : torrentAvailability === "loading"
                       ? "Please wait — loading available torrent sources for this anime."
                       : "No torrent sources are currently available for this anime."}
@@ -1773,6 +1787,9 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                 <div className="mt-auto pt-5 flex flex-wrap items-center gap-2">
                   {torrentAvailability === "available" ? (
                     <>
+                      <span className="px-2.5 py-1 rounded-md bg-emerald-500/15 border border-emerald-400/25 text-[11px] font-medium text-emerald-300">
+                        Ad-free
+                      </span>
                       <span className="px-2.5 py-1 rounded-md bg-white/[0.06] border border-white/[0.06] text-[11px] font-medium text-slate-300">
                         1080p+
                       </span>
@@ -1866,7 +1883,7 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                   }`}
                 >
                   {embedAvailability === "available"
-                    ? "Starts right away at standard quality. Best for a quick look or slow connections."
+                    ? "Starts right away via external servers. Sometimes shows provider ads."
                     : embedAvailability === "loading"
                       ? "Please wait — checking available embed servers for this anime."
                       : "No embed sources are currently available for this anime."}
@@ -1880,6 +1897,9 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                       </span>
                       <span className="px-2.5 py-1 rounded-md bg-white/[0.06] border border-white/[0.06] text-[11px] font-medium text-slate-300">
                         Starts instantly
+                      </span>
+                      <span className="px-2.5 py-1 rounded-md bg-amber-500/10 border border-amber-400/25 text-[11px] font-medium text-amber-200">
+                        May have ads
                       </span>
                     </>
                   ) : embedAvailability === "loading" ? (

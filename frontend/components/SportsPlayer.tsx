@@ -1,10 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import LivePlayer from "@/components/LivePlayer";
 import TvRemoteNavigation from "@/components/TvRemoteNavigation";
+import EmbedShieldNotice, {
+  EMBED_SANDBOX,
+  usePopupShield,
+} from "@/components/EmbedShieldNotice";
 import type {
   SportsHighlight,
   SportsMirror,
@@ -54,6 +58,14 @@ function stopVideoElement(video: HTMLVideoElement | null): void {
   }
 }
 
+function isHlsMirror(mirror: SportsMirror): boolean {
+  return (
+    Boolean(mirror.is_hls) ||
+    mirror.url.startsWith("/api/proxy/") ||
+    /\.m3u8(\?|$)/i.test(mirror.url)
+  );
+}
+
 export default function SportsPlayer({
   slug,
   title,
@@ -74,8 +86,18 @@ export default function SportsPlayer({
   const [playerEngine, setPlayerEngine] = useState<"jw" | "clappr">("jw");
   const [forceLoad, setForceLoad] = useState(false);
   const [nowMs, setNowMs] = useState<number | null>(null);
+  const { popupShield, togglePopupShield } = usePopupShield();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const highlightVideoRef = useRef<HTMLVideoElement | null>(null);
+
+  // Prioritize ad-free proxied HLS mirrors ahead of external iframe embeds
+  const sortedMirrors = useMemo(() => {
+    return [...mirrors].sort((a, b) => {
+      const aHls = isHlsMirror(a) && a.id !== undefined ? 1 : 0;
+      const bHls = isHlsMirror(b) && b.id !== undefined ? 1 : 0;
+      return bHls - aHls;
+    });
+  }, [mirrors]);
 
   const isOnThisMatchPage = pathname === `/sports/${slug}`;
 
@@ -106,7 +128,7 @@ export default function SportsPlayer({
     };
   }, [isOnThisMatchPage, slug, activeClipIndex]);
 
-  const currentMirror = mirrors[activeMirrorIndex];
+  const currentMirror = sortedMirrors[activeMirrorIndex];
   const currentYoutube = youtubeHighlights[activeYoutubeIndex];
   const currentClip = highlights[activeClipIndex];
   const isLive = status === "in";
@@ -461,10 +483,7 @@ export default function SportsPlayer({
     );
   }
 
-  const isProxiedHls =
-    Boolean(currentMirror.is_hls) ||
-    currentMirror.url.startsWith("/api/proxy/") ||
-    /\.m3u8(\?|$)/i.test(currentMirror.url);
+  const isProxiedHls = isHlsMirror(currentMirror);
 
   const iframeSrc =
     playerEngine === "clappr"
@@ -482,25 +501,33 @@ export default function SportsPlayer({
           proxyPathPrefix="/api/proxy"
         />
       ) : (
-        <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-white/10 bg-black">
-          {isOnThisMatchPage && (
-            <iframe
-              key={iframeSrc}
-              src={iframeSrc}
-              title={`${title} — ${currentMirror.label || currentMirror.name || `Mirror ${activeMirrorIndex + 1}`}`}
-              className="h-full w-full border-0"
-              allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-              allowFullScreen
-              referrerPolicy="origin"
-            />
-          )}
+        <div>
+          <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-white/10 bg-black">
+            {isOnThisMatchPage && (
+              <iframe
+                key={`${iframeSrc}-${popupShield ? "shield" : "open"}`}
+                src={iframeSrc}
+                title={`${title} — ${currentMirror.label || currentMirror.name || `Mirror ${activeMirrorIndex + 1}`}`}
+                className="h-full w-full border-0"
+                allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+                sandbox={popupShield ? EMBED_SANDBOX : undefined}
+                allowFullScreen
+                referrerPolicy="origin"
+              />
+            )}
+          </div>
+          <EmbedShieldNotice
+            popupShield={popupShield}
+            onTogglePopupShield={togglePopupShield}
+            adFreeAlternative="an HLS mirror (when available)"
+          />
         </div>
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-medium text-zinc-400">Mirrors:</span>
-          {mirrors.map((mirror, idx) => {
+          {sortedMirrors.map((mirror, idx) => {
             const label =
               mirror.label || mirror.name || `Mirror ${idx + 1}`;
             const isActive = idx === activeMirrorIndex;

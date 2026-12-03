@@ -13,8 +13,8 @@ export const TRUST_POINTS = [
     icon: <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" />,
   },
   {
-    label: "Zero ads",
-    hint: "nothing interrupts",
+    label: "No site ads",
+    hint: "ad-free torrents",
     icon: (
       <>
         <circle cx="12" cy="12" r="10" />
