@@ -141,7 +141,7 @@ export default function TopTenRow({
           : undefined;
 
   return (
-    <section className="tv-content-section relative mx-auto w-full max-w-[1540px] px-3.5 pt-4 pb-8 sm:px-8 sm:pt-9 sm:pb-14 lg:px-14 xl:px-20">
+    <section className="tv-content-section relative mx-auto w-full max-w-[1540px] px-4 pt-3 pb-10 sm:px-8 sm:pt-9 sm:pb-14 lg:px-14 xl:px-20">
       <div className="relative z-20 mb-4 flex flex-wrap items-end justify-between gap-3 sm:mb-6 sm:gap-4">
         <div>
           <h2 className="font-[family-name:var(--font-poppins)] text-[22px] font-extrabold leading-none tracking-[-0.04em] text-white sm:text-[38px]">

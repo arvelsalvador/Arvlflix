@@ -152,19 +152,19 @@ export default function HeroSection({
   };
 
   return (
-    <section className="tv-hero relative w-full max-w-[1540px] mx-auto px-3.5 sm:px-8 lg:px-14 xl:px-20 pt-2 pb-1 sm:pt-5 lg:pt-3 lg:pb-4 overflow-x-clip">
+    <section className="tv-hero relative w-full max-w-[1540px] mx-auto px-4 sm:px-8 lg:px-14 xl:px-20 pt-5 pb-3 sm:pt-5 lg:pt-3 lg:pb-4 overflow-x-clip">
       <div className="relative flex flex-col lg:flex-row lg:items-center min-h-0 lg:min-h-[340px]">
         {/* Left copy + search + value strip (left-aligned beside portrait on mobile & desktop) */}
-        <div className="relative z-30 w-full lg:w-[54%] max-w-2xl mx-auto lg:mx-0 flex flex-col items-start text-left py-2 sm:py-4 lg:pt-6 lg:pb-4">
-          <div className="w-full pr-[38vw] sm:pr-[32vw] lg:pr-0">
-            <div className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-white/[0.05] border border-white/[0.09] backdrop-blur-md mb-2 sm:mb-3">
+        <div className="relative z-30 w-full lg:w-[54%] max-w-2xl mx-auto lg:mx-0 flex flex-col items-start text-left py-1 sm:py-4 lg:pt-6 lg:pb-4">
+          <div className="w-full min-h-[108px] sm:min-h-[150px] lg:min-h-0 flex flex-col justify-center items-start pr-[36vw] sm:pr-[32vw] lg:pr-0">
+            <div className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 rounded-full bg-white/[0.05] border border-white/[0.09] backdrop-blur-md mb-2.5 sm:mb-3">
               <span className="h-1.5 w-1.5 rounded-full bg-[#4F8BFF] shadow-[0_0_8px_#4F8BFF]" />
               <span className="text-[10px] sm:text-xs font-semibold uppercase tracking-[0.18em] sm:tracking-[0.2em] text-[#A8C5FF]">
                 Welcome to
               </span>
             </div>
 
-            <h1 className="tv-hero-title font-[family-name:var(--font-poppins)] text-[38px] sm:text-[64px] md:text-[76px] lg:text-[92px] xl:text-[96px] font-bold tracking-[-0.03em] leading-[1.02] select-none">
+            <h1 className="tv-hero-title font-[family-name:var(--font-poppins)] text-[40px] sm:text-[64px] md:text-[76px] lg:text-[92px] xl:text-[96px] font-bold tracking-[-0.03em] leading-[1.02] select-none">
               <span className="text-white">Arvl</span>
               <span className="bg-gradient-to-r from-[#4F8BFF] via-[#6B9EFF] to-[#93B8FF] bg-clip-text text-transparent">
                 Flix
@@ -173,7 +173,7 @@ export default function HeroSection({
           </div>
 
           {/* Integrated Glass Pill Search Bar + Live Suggestions Dropdown */}
-          <div ref={searchBoxRef} className="relative mt-4 sm:mt-7 w-full max-w-[600px]">
+          <div ref={searchBoxRef} className="relative mt-5 sm:mt-7 w-full max-w-[600px]">
             <form
               onSubmit={(e) => {
                 setDropdownOpen(false);
@@ -296,8 +296,8 @@ export default function HeroSection({
           </div>
 
           {/* Value strip: free, ad-free, no account */}
-          <div className="mt-3 sm:mt-4 w-full max-w-[600px]">
-            <div className="grid grid-cols-3 items-stretch rounded-full border border-white/[0.08] bg-white/[0.03] px-1 py-1 sm:py-1.5 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
+          <div className="mt-3.5 sm:mt-4 w-full max-w-[600px]">
+            <div className="grid grid-cols-3 items-stretch rounded-full border border-white/[0.08] bg-white/[0.03] px-1 py-1.5 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
               {TRUST_POINTS.map((point, index) => (
                 <div
                   key={point.label}
@@ -330,21 +330,21 @@ export default function HeroSection({
                 </div>
               ))}
             </div>
-            <p className="mt-2 sm:mt-2.5 text-left text-[11px] sm:text-[11.5px] font-medium tracking-wide text-slate-500">
+            <p className="mt-3 sm:mt-2.5 text-center lg:text-left text-[11px] sm:text-[11.5px] font-medium tracking-wide text-slate-500">
               Sit back, relax — the movies are on us.
             </p>
           </div>
         </div>
 
         {/* Right portrait: stays in the background next to the title and scales down fluidly on mobile */}
-        <div className="absolute right-0 -top-2 sm:top-0 lg:right-0 lg:top-0 z-10 w-[44vw] sm:w-[40vw] lg:w-[50%] flex justify-end items-start lg:pr-24 xl:pr-32 pointer-events-none select-none">
+        <div className="absolute right-1 top-0 sm:right-2 sm:top-0 lg:right-0 lg:top-0 z-10 w-[38vw] sm:w-[38vw] lg:w-[50%] flex justify-end items-start lg:pr-24 xl:pr-32 pointer-events-none select-none">
           {/* Vibrant blue halo behind portrait */}
           <div
             aria-hidden="true"
-            className="absolute right-[10%] sm:right-[22%] lg:right-[38%] top-[8%] lg:top-[12%] w-[140px] h-[140px] sm:w-[240px] sm:h-[240px] lg:w-[330px] lg:h-[330px] rounded-full bg-[#2563EB]/55 blur-[70px] sm:blur-[100px]"
+            className="absolute right-[8%] sm:right-[22%] lg:right-[38%] top-[6%] lg:top-[12%] w-[125px] h-[125px] sm:w-[240px] sm:h-[240px] lg:w-[330px] lg:h-[330px] rounded-full bg-[#2563EB]/55 blur-[65px] sm:blur-[100px]"
           />
 
-          <div className="relative z-10 w-[clamp(132px,40vw,210px)] sm:w-[clamp(220px,36vw,320px)] md:w-[360px] lg:w-[520px] xl:w-[560px] pointer-events-none">
+          <div className="relative z-10 w-[clamp(118px,33vw,168px)] sm:w-[clamp(210px,34vw,300px)] md:w-[340px] lg:w-[520px] xl:w-[560px] pointer-events-none">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={HERO_IMAGE_SRC}
@@ -356,7 +356,7 @@ export default function HeroSection({
                 WebkitMaskImage:
                   "linear-gradient(to bottom, #000 0%, #000 32%, rgba(0,0,0,0.85) 40%, rgba(0,0,0,0.55) 48%, rgba(0,0,0,0.25) 56%, rgba(0,0,0,0.08) 63%, transparent 70%)",
               }}
-              className="w-full h-auto max-w-none -mt-2 sm:-mt-6 lg:-mt-8 pointer-events-none drop-shadow-[0_24px_45px_rgba(0,0,0,0.65)]"
+              className="w-full h-auto max-w-none -mt-1 sm:-mt-6 lg:-mt-8 pointer-events-none drop-shadow-[0_24px_45px_rgba(0,0,0,0.65)]"
             />
           </div>
 
