@@ -387,6 +387,49 @@ video.sub-size-xl:-webkit-full-screen::cue {
   font-size: clamp(2.4rem, 4vw, 4.4rem);
 }
 
+/* Force true edge-to-edge fullscreen for video & embed iframes on mobile browsers/PWAs */
+video:fullscreen,
+video:-webkit-full-screen,
+iframe:fullscreen,
+iframe:-webkit-full-screen {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: #000 !important;
+  object-fit: contain !important;
+  z-index: 2147483647 !important;
+}
+
+video:fullscreen::backdrop,
+video:-webkit-full-screen::backdrop,
+iframe:fullscreen::backdrop,
+iframe:-webkit-full-screen::backdrop,
+::backdrop {
+  background: #000 !important;
+}
+
+html[data-fullscreen="true"],
+html:has(:fullscreen),
+html:has(:-webkit-full-screen) {
+  background-color: #000 !important;
+  overflow: hidden !important;
+}
+
+html[data-fullscreen="true"] body,
+html:has(:fullscreen) body,
+html:has(:-webkit-full-screen) body {
+  overflow: hidden !important;
+  padding-bottom: 0 !important;
+  background-color: #000 !important;
+}
+
 /* ------------------------------------------------------------------ */
 /* Cinematic page swaps (native View Transitions)                     */
 /* ------------------------------------------------------------------ */

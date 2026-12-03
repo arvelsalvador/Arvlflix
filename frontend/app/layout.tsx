@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Barlow_Condensed, Geist, Geist_Mono, Poppins } from "next/font/google";
 import SmokeBackground from "@/components/SmokeBackground";
 import SplashScreen from "@/components/SplashScreen";
+import FullscreenGuard from "@/components/FullscreenGuard";
 import "./globals.css";
 
 // Brand wordmark font (matches the ArvlFlix logo)
@@ -61,6 +62,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col bg-transparent text-white selection:bg-[#2f6bff]/40 selection:text-white">
         <SplashScreen />
         <SmokeBackground />
+        <FullscreenGuard />
         {children}
       </body>
     </html>
