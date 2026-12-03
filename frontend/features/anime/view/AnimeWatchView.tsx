@@ -33,6 +33,7 @@ import {
   type SourceAvailability,
 } from "@/lib/useEmbedAvailability";
 import { resolveBackendUrl } from "@/lib/backend";
+import { LOW_END_STATS_POLL_MS, useLowEndMode } from "@/lib/lowEndMode";
 import type { StreamStats } from "@/types/movie";
 import type {
   AnimeDetailResponse,
@@ -74,6 +75,7 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
   const searchParams = useSearchParams();
   const resumeEpisode = searchParams.get("episode");
   const { myList } = useMyList();
+  const { lowEndMode } = useLowEndMode();
 
   const [anime, setAnime] = useState<AnimeShow | null>(() =>
     readCachedAnime(animeId)
@@ -305,12 +307,12 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
     };
 
     fetchStats();
-    const interval = setInterval(fetchStats, 2000);
+    const interval = setInterval(fetchStats, lowEndMode ? LOW_END_STATS_POLL_MS : 2000);
     return () => {
       active = false;
       clearInterval(interval);
     };
-  }, [infoHash]);
+  }, [infoHash, lowEndMode]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -839,6 +841,7 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                   <EnhancedVideoPlayer
                     videoRef={videoRef}
                     src={streamUrl}
+                    downloadProgress={streamStats?.progress ?? 0}
                     poster={backdropUrl || undefined}
                     title={selectedEpisode && anime.type.toLowerCase() !== "movie" ? `${anime.title} · Ep ${selectedEpisode.number}` : anime.title}
                     subtitleSizeClass={`sub-size-${subtitleSize}`}

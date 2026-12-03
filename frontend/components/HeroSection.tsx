@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, RefObject, useEffect, useRef, useState } from "react";
+import { FormEvent, memo, RefObject, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Movie } from "@/types/movie";
 import RatingBadge from "@/components/RatingBadge";
@@ -44,7 +44,7 @@ interface HeroSectionProps {
   onSearchSubmit: (e: FormEvent) => void;
 }
 
-export default function HeroSection({
+function HeroSection({
   query,
   loading,
   searchInputRef,
@@ -385,3 +385,5 @@ export default function HeroSection({
     </section>
   );
 }
+
+export default memo(HeroSection);

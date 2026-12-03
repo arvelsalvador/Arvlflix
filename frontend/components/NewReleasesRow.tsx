@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import type { Movie } from "@/types/movie";
 import { pickBestTorrent } from "@/lib/torrent";
 import { shouldActivateTvCard } from "@/lib/tvNavigation";
@@ -16,7 +17,7 @@ interface NewReleasesRowProps {
   onToggleMyList: (movie: Movie) => void;
 }
 
-export default function NewReleasesRow({
+function NewReleasesRow({
   movies,
   loading,
   streamLoading,
@@ -148,3 +149,5 @@ export default function NewReleasesRow({
     </section>
   );
 }
+
+export default memo(NewReleasesRow);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import type { Movie } from "@/types/movie";
 import type { SeriesShow } from "@/types/series";
 import { pickBestTorrent } from "@/lib/torrent";
@@ -74,7 +74,7 @@ function Rating({ rating }: { rating: number }) {
   );
 }
 
-export default function TopTenRow({
+function TopTenRow({
   movies,
   series,
   moviesLoading,
@@ -433,3 +433,5 @@ export default function TopTenRow({
     </section>
   );
 }
+
+export default memo(TopTenRow);

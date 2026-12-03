@@ -146,6 +146,7 @@ export default function VideoPlayer({
                 <EnhancedVideoPlayer
                   src={streamUrl}
                   title={currentMovie?.title_english || "Video Stream"}
+                  downloadProgress={streamStats?.progress ?? 0}
                 />
               </div>
 

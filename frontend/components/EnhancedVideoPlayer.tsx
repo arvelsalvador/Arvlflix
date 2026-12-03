@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  memo,
   useEffect,
   useRef,
   useState,
@@ -8,6 +9,21 @@ import {
   type RefObject,
   type SyntheticEvent,
 } from "react";
+import { resolveBackendUrl } from "@/lib/backend";
+import {
+  LOW_END_TIME_UPDATE_THROTTLE_MS,
+  useLowEndMode,
+} from "@/lib/lowEndMode";
+
+/** Minimum torrent download progress (0-1) required before auto-starting playback */
+export const MIN_PLAYBACK_BUFFER_RATIO = 0.15;
+/** Fallback duration (ms) for temporary buffer boost UI state */
+export const BUFFER_BOOST_FALLBACK_MS = 60_000;
+
+function extractInfoHashFromSrc(src: string): string | null {
+  const match = /\/api\/video\/([a-f0-9]{40})/i.exec(src);
+  return match ? match[1] : null;
+}
 
 export type VideoAspectMode = "fit" | "stretch" | "crop";
 
@@ -52,13 +68,15 @@ export interface EnhancedVideoPlayerProps {
   onSeeked?: (e: SyntheticEvent<HTMLVideoElement>) => void;
   onTimeUpdate?: (e: SyntheticEvent<HTMLVideoElement>) => void;
   onError?: (e: SyntheticEvent<HTMLVideoElement>) => void;
+  /** Optional torrent download progress (0-1); delays auto-play until MIN_PLAYBACK_BUFFER_RATIO */
+  downloadProgress?: number | null;
   /** Subtitle <track> elements */
   children?: ReactNode;
   /** Optional buffering overlay rendered inside the player container */
   overlay?: ReactNode;
 }
 
-export default function EnhancedVideoPlayer({
+function EnhancedVideoPlayer({
   videoRef: externalVideoRef,
   src,
   poster,
@@ -76,6 +94,7 @@ export default function EnhancedVideoPlayer({
   onSeeked,
   onTimeUpdate,
   onError,
+  downloadProgress,
   children,
   overlay,
 }: EnhancedVideoPlayerProps) {
@@ -96,13 +115,29 @@ export default function EnhancedVideoPlayer({
   const [isLocked, setIsLocked] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(true);
   const [toastText, setToastText] = useState<string | null>(null);
+  const [bufferGatePassed, setBufferGatePassed] = useState(
+    () =>
+      downloadProgress === undefined ||
+      (typeof downloadProgress === "number" &&
+        downloadProgress >= MIN_PLAYBACK_BUFFER_RATIO)
+  );
+  const [isBufferBoosted, setIsBufferBoosted] = useState(false);
+  const [isBoostingRequest, setIsBoostingRequest] = useState(false);
 
   const hideTimerRef = useRef<number | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const boostTimerRef = useRef<number | null>(null);
   const userPausedRef = useRef(false);
+  const lastTimeUpdateRef = useRef(0);
+  const { lowEndMode } = useLowEndMode();
+
+  const streamInfoHash = extractInfoHashFromSrc(src);
+  const isPlaybackReady = downloadProgress === undefined || bufferGatePassed;
+  const isPreBuffering =
+    downloadProgress !== undefined && !bufferGatePassed && autoPlay;
 
   const attemptAutoPlay = (v: HTMLVideoElement | null) => {
-    if (!v || !autoPlay || userPausedRef.current) return;
+    if (!v || !autoPlay || !isPlaybackReady || userPausedRef.current) return;
     const playPromise = v.play();
     if (!playPromise || typeof playPromise.catch !== "function") return;
     playPromise.catch((err: unknown) => {
@@ -173,9 +208,32 @@ export default function EnhancedVideoPlayer({
 
   useEffect(() => {
     userPausedRef.current = false;
+    setIsBufferBoosted(false);
+    if (boostTimerRef.current) {
+      window.clearTimeout(boostTimerRef.current);
+      boostTimerRef.current = null;
+    }
+    const alreadyReady =
+      downloadProgress === undefined ||
+      (typeof downloadProgress === "number" &&
+        downloadProgress >= MIN_PLAYBACK_BUFFER_RATIO);
+    setBufferGatePassed(alreadyReady);
+  }, [src]);
+
+  useEffect(() => {
+    if (
+      !bufferGatePassed &&
+      typeof downloadProgress === "number" &&
+      downloadProgress >= MIN_PLAYBACK_BUFFER_RATIO
+    ) {
+      setBufferGatePassed(true);
+    }
+  }, [downloadProgress, bufferGatePassed]);
+
+  useEffect(() => {
     const v = videoRef.current;
     if (!v || !src) return;
-    if (autoPlay) {
+    if (autoPlay && isPlaybackReady && !userPausedRef.current) {
       const playPromise = v.play();
       if (playPromise && typeof playPromise.catch === "function") {
         playPromise.catch((err: unknown) => {
@@ -189,14 +247,14 @@ export default function EnhancedVideoPlayer({
         });
       }
     }
-  }, [src, autoPlay, videoRef]);
+  }, [src, autoPlay, isPlaybackReady, videoRef]);
 
   useEffect(() => {
-    if (!isPseudoFullscreen && !cssRotated) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const active = isPseudoFullscreen || cssRotated;
+    if (!active) return;
+    document.documentElement.dataset.arvlPlayerFullscreen = "true";
     return () => {
-      document.body.style.overflow = prevOverflow;
+      delete document.documentElement.dataset.arvlPlayerFullscreen;
     };
   }, [isPseudoFullscreen, cssRotated]);
 
@@ -204,14 +262,57 @@ export default function EnhancedVideoPlayer({
     return () => {
       if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+      if (boostTimerRef.current) window.clearTimeout(boostTimerRef.current);
     };
   }, []);
+
+  const handleBoostBuffer = async () => {
+    if (!streamInfoHash || isBoostingRequest) return;
+    setIsBoostingRequest(true);
+    try {
+      const res = await fetch(
+        resolveBackendUrl(`/api/boost-buffer/${streamInfoHash}`),
+        { method: "POST" }
+      );
+      if (!res.ok) {
+        showToast("Buffer boost unavailable");
+        return;
+      }
+      const data = (await res.json()) as {
+        lookaheadBytes?: number;
+        durationMs?: number;
+      };
+      const durationMs = data.durationMs ?? BUFFER_BOOST_FALLBACK_MS;
+      const mb = data.lookaheadBytes
+        ? Math.round(data.lookaheadBytes / (1024 * 1024))
+        : null;
+      setIsBufferBoosted(true);
+      if (boostTimerRef.current) window.clearTimeout(boostTimerRef.current);
+      boostTimerRef.current = window.setTimeout(() => {
+        setIsBufferBoosted(false);
+        boostTimerRef.current = null;
+      }, durationMs);
+      showToast(
+        mb
+          ? `Buffer boosted (${mb} MB for ${Math.round(durationMs / 1000)}s)`
+          : "Buffer boosted"
+      );
+    } catch {
+      showToast("Buffer boost failed");
+    } finally {
+      setIsBoostingRequest(false);
+      revealControls();
+    }
+  };
 
   const togglePlay = () => {
     const v = videoRef.current;
     if (!v) return;
     if (v.paused) {
       userPausedRef.current = false;
+      if (!bufferGatePassed) {
+        setBufferGatePassed(true);
+      }
       if (v.readyState === 0 && v.networkState === 0) {
         v.load();
       }
@@ -354,6 +455,7 @@ export default function EnhancedVideoPlayer({
   return (
     <div
       ref={containerRef}
+      data-arvl-fullscreen-player={isPseudoFullscreen || cssRotated ? "true" : undefined}
       onMouseMove={() => {
         if (!controlsVisible) revealControls();
         else scheduleHideControls();
@@ -367,9 +469,9 @@ export default function EnhancedVideoPlayer({
       }}
       className={`group/player relative bg-black select-none overflow-hidden ${
         cssRotated
-          ? "fixed left-1/2 top-1/2 z-[150] h-[100dvw] w-[100dvh] -translate-x-1/2 -translate-y-1/2 rotate-90 rounded-none"
+          ? "fixed left-1/2 top-1/2 z-[9999] h-[100dvw] w-[100dvh] -translate-x-1/2 -translate-y-1/2 rotate-90 rounded-none"
           : isPseudoFullscreen
-            ? "fixed inset-0 z-[150] h-[100dvh] w-[100dvw] rounded-none"
+            ? "fixed inset-0 z-[9999] h-[100dvh] w-[100dvw] rounded-none"
             : isFullscreen
               ? "h-full w-full rounded-none"
               : `h-full w-full ${className}`
@@ -378,7 +480,7 @@ export default function EnhancedVideoPlayer({
       <video
         ref={videoRef}
         key={src}
-        autoPlay={autoPlay}
+        autoPlay={autoPlay && isPlaybackReady}
         playsInline
         crossOrigin="anonymous"
         preload="auto"
@@ -416,6 +518,13 @@ export default function EnhancedVideoPlayer({
         }}
         onSeeked={onSeeked}
         onTimeUpdate={(e) => {
+          if (lowEndMode) {
+            const now = performance.now();
+            if (now - lastTimeUpdateRef.current < LOW_END_TIME_UPDATE_THROTTLE_MS) {
+              return;
+            }
+            lastTimeUpdateRef.current = now;
+          }
           const v = e.currentTarget;
           setCurrentTime(v.currentTime);
           if (Number.isFinite(v.duration) && v.duration > 0) {
@@ -434,6 +543,18 @@ export default function EnhancedVideoPlayer({
 
       {/* Optional buffering loader overlay */}
       {overlay}
+
+      {/* Pre-buffer threshold notice while waiting for MIN_PLAYBACK_BUFFER_RATIO */}
+      {isPreBuffering && !overlay && (
+        <div className="pointer-events-none absolute inset-x-0 top-0 bottom-14 z-20 flex items-center justify-center bg-black/35 p-3">
+          <div className="flex items-center gap-2.5 rounded-full border border-[#2F6BFF]/40 bg-[#0B0F1E]/85 px-4 py-2 text-xs font-semibold text-white backdrop-blur-md shadow-lg">
+            <span className="h-3.5 w-3.5 rounded-full border-2 border-[#4F8BFF] border-t-transparent animate-spin shrink-0" />
+            <span className="tabular-nums">
+              Pre-buffering {Math.min(100, Math.max(0, (downloadProgress ?? 0) * 100)).toFixed(1)}% / {Math.round(MIN_PLAYBACK_BUFFER_RATIO * 100)}% before playback...
+            </span>
+          </div>
+        </div>
+      )}
 
       {/* Brief status toast (Fit / Stretch / Crop / ±10s / Lock / Landscape) */}
       {toastText && (
@@ -499,6 +620,27 @@ export default function EnhancedVideoPlayer({
             </p>
 
             <div className="flex items-center gap-1.5 shrink-0">
+              {/* Boost Buffer button (temporarily expands backend lookahead window) */}
+              {streamInfoHash && (
+                <button
+                  type="button"
+                  onClick={handleBoostBuffer}
+                  disabled={isBoostingRequest}
+                  title="Temporarily increase lookahead buffer for smoother playback"
+                  aria-label="Boost buffer"
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold backdrop-blur-md transition cursor-pointer disabled:opacity-60 ${
+                    isBufferBoosted
+                      ? "border-[#4F8BFF]/70 bg-[#2F6BFF]/35 text-white"
+                      : "border-white/15 bg-black/60 text-white hover:bg-white/20"
+                  }`}
+                >
+                  <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+                  </svg>
+                  <span>{isBufferBoosted ? "Boosted" : "Boost buffer"}</span>
+                </button>
+              )}
+
               {/* Screen Size / Aspect Mode button */}
               <button
                 type="button"
@@ -696,3 +838,5 @@ export default function EnhancedVideoPlayer({
     </div>
   );
 }
+
+export default memo(EnhancedVideoPlayer);

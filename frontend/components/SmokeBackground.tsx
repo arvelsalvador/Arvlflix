@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useLowEndMode } from "@/lib/lowEndMode";
 
 const WRAPPER_BASE_STYLE: CSSProperties = {
   position: "fixed",
@@ -35,8 +36,10 @@ const OVERLAY_STYLE: CSSProperties = {
 
 export default function SmokeBackground() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const { lowEndMode } = useLowEndMode();
   // Start with static fallback so mobile phones never mount/download the <video> on first paint.
   const [useStaticFallback, setUseStaticFallback] = useState(true);
+  const effectiveStaticFallback = lowEndMode || useStaticFallback;
 
   // Detect reduced-motion and mobile (<= 768px) in JS
   useEffect(() => {
@@ -62,7 +65,7 @@ export default function SmokeBackground() {
 
   // Manage muted attribute, autoplay, and tab visibility pause/resume
   useEffect(() => {
-    if (useStaticFallback) return;
+    if (effectiveStaticFallback) return;
 
     const video = videoRef.current;
     if (!video) return;
@@ -95,15 +98,15 @@ export default function SmokeBackground() {
     return () => {
       document.removeEventListener("visibilitychange", syncPlayback);
     };
-  }, [useStaticFallback]);
+  }, [effectiveStaticFallback]);
 
   return (
     <div
       className="smoke"
       aria-hidden="true"
-      style={useStaticFallback ? STATIC_FALLBACK_STYLE : WRAPPER_BASE_STYLE}
+      style={effectiveStaticFallback ? STATIC_FALLBACK_STYLE : WRAPPER_BASE_STYLE}
     >
-      {!useStaticFallback && (
+      {!effectiveStaticFallback && (
         <video
           ref={videoRef}
           autoPlay

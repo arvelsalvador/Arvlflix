@@ -97,6 +97,10 @@ const nextConfig: NextConfig = {
         destination: `${backendUrl}/api/status/:path*`,
       },
       {
+        source: "/api/boost-buffer/:path*",
+        destination: `${backendUrl}/api/boost-buffer/:path*`,
+      },
+      {
         source: "/api/torrent-subtitles/:path*",
         destination: `${backendUrl}/api/torrent-subtitles/:path*`,
       },

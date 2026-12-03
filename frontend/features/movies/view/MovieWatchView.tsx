@@ -36,6 +36,7 @@ import {
   type SourceAvailability,
 } from "@/lib/useEmbedAvailability";
 import { resolveBackendUrl } from "@/lib/backend";
+import { LOW_END_STATS_POLL_MS, useLowEndMode } from "@/lib/lowEndMode";
 import type {
   Movie,
   MovieDetailResponse,
@@ -105,6 +106,7 @@ function formatLanguage(code?: string): string {
 export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
   const router = useRouter();
   const { myList, isInMyList, toggleMyList } = useMyList();
+  const { lowEndMode } = useLowEndMode();
 
   const [movie, setMovie] = useState<Movie | null>(() =>
     readCachedMovie(movieId),
@@ -306,12 +308,12 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
     };
 
     fetchStats();
-    const interval = setInterval(fetchStats, 2000);
+    const interval = setInterval(fetchStats, lowEndMode ? LOW_END_STATS_POLL_MS : 2000);
     return () => {
       active = false;
       clearInterval(interval);
     };
-  }, [infoHash]);
+  }, [infoHash, lowEndMode]);
 
   // Escape key exits Focus mode, Watch Mode modal, or Download modal
   useEffect(() => {
@@ -856,6 +858,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                     <EnhancedVideoPlayer
                       videoRef={videoRef}
                       src={streamUrl}
+                      downloadProgress={streamStats?.progress ?? 0}
                       poster={backdropUrl || undefined}
                       title={movie.title_english || movie.title}
                       subtitleSizeClass={`sub-size-${subtitleSize}`}

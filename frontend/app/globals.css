@@ -575,3 +575,53 @@ html[data-tv-mode="true"] [data-tv-focusable]:focus-visible {
 html[data-tv-mode="true"] [data-tv-card]:focus-visible {
   transform: scale(1.03);
 }
+
+/* True edge-to-edge in-app landscape fullscreen on phones without clipping or navbar overlap */
+html[data-arvl-player-fullscreen="true"],
+html[data-arvl-player-fullscreen="true"] body {
+  overflow: hidden !important;
+}
+
+html[data-arvl-player-fullscreen="true"] *:has([data-arvl-fullscreen-player="true"]) {
+  overflow: visible !important;
+  transform: none !important;
+  filter: none !important;
+  backdrop-filter: none !important;
+  contain: none !important;
+  z-index: auto !important;
+}
+
+html[data-arvl-player-fullscreen="true"] header,
+html[data-arvl-player-fullscreen="true"] nav {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+/* Low End Devices mode: only active when user toggles it ON */
+html[data-low-end-mode="true"] {
+  scroll-behavior: auto !important;
+}
+
+html[data-low-end-mode="true"] *,
+html[data-low-end-mode="true"] *::before,
+html[data-low-end-mode="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html[data-low-end-mode="true"] [class*="blur-"] {
+  filter: none !important;
+}
+
+html[data-low-end-mode="true"] .arvl-poster-hover::after {
+  display: none !important;
+}
+
+html[data-low-end-mode="true"] .arvl-poster-hover:hover,
+html[data-low-end-mode="true"] .group:hover .arvl-poster-hover {
+  transform: none !important;
+  box-shadow: none !important;
+}

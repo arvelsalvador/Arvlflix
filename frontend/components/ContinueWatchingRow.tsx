@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import { useRouter } from "next/navigation";
 import type { ContinueWatchingItem } from "@/lib/continueWatching";
 import RatingBadge from "@/components/RatingBadge";
@@ -21,7 +22,7 @@ function formatTimeLeft(currentTime: number, duration: number): string | null {
   return `${Math.max(1, mins)}m left`;
 }
 
-export default function ContinueWatchingRow({
+function ContinueWatchingRow({
   items,
   onRemove,
 }: ContinueWatchingRowProps) {
@@ -143,3 +144,5 @@ export default function ContinueWatchingRow({
     </section>
   );
 }
+
+export default memo(ContinueWatchingRow);

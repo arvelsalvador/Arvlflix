@@ -18,6 +18,9 @@ export function formatRuntime(minutes?: number): string {
   return `${hours}h ${String(mins).padStart(2, "0")}m`;
 }
 
+/** Prefer MP4 / H.264 / AAC sources when ranking torrents for streaming */
+export const PREFER_MP4_H264_AAC = true;
+
 function isDirectTorrentUrl(torrent: Torrent): boolean {
   return Boolean(torrent.url && /^https?:\/\//i.test(torrent.url));
 }
@@ -25,6 +28,27 @@ function isDirectTorrentUrl(torrent: Torrent): boolean {
 function isFallbackProvider(torrent: Torrent): boolean {
   const type = (torrent.type || "").toLowerCase();
   return type === "tpb" || type === "piratebay" || type === "nyaa";
+}
+
+function getPreferredMediaFormatScore(torrent: Torrent): number {
+  const text = `${torrent.title || ""} ${torrent.url || ""}`;
+  let score = 0;
+
+  // YTS / primary direct .torrent releases are consistently MP4 + H.264 + AAC
+  if (!isFallbackProvider(torrent) && isDirectTorrentUrl(torrent)) {
+    score += 3;
+  }
+
+  if (/\.(mp4|m4v)\b|\bmp4\b/i.test(text)) score += 3;
+  else if (/\.mkv\b|\bmkv\b/i.test(text)) score -= 1;
+
+  if (/\b(x264|h\.?264|avc)\b/i.test(text)) score += 2;
+  else if (/\b(x265|h\.?265|hevc|av1)\b/i.test(text)) score -= 1;
+
+  if (/\b(aac|aac2\.0|aac\s*2\.0|aac5\.1)\b/i.test(text)) score += 2;
+  else if (/\b(ac-?3|e-?ac-?3|ddp|dts|truehd|atmos)\b/i.test(text)) score -= 1;
+
+  return score;
 }
 
 /**
@@ -62,16 +86,33 @@ export function rankTorrentsForStreaming(torrents?: Torrent[]): Torrent[] {
     }
   }
 
-  // Sort primary (YTS) by highest seeds, preferring 720p first for fast startup
-  primaryWellSeeded.sort((a, b) => (b.seeds ?? 0) - (a.seeds ?? 0));
+  // Sort primary (YTS) by preferred format (MP4/H.264/AAC) then highest seeds, preferring 720p first for fast startup
+  primaryWellSeeded.sort((a, b) => {
+    if (PREFER_MP4_H264_AAC) {
+      const fmtDiff = getPreferredMediaFormatScore(b) - getPreferredMediaFormatScore(a);
+      if (fmtDiff !== 0) return fmtDiff;
+    }
+    return (b.seeds ?? 0) - (a.seeds ?? 0);
+  });
   const fastPrimary720p = primaryWellSeeded.find((t) => t.quality === "720p");
   const orderedPrimary = fastPrimary720p
     ? [fastPrimary720p, ...primaryWellSeeded.filter((t) => t !== fastPrimary720p)]
     : primaryWellSeeded;
 
-  // Keep fallback torrents in their provider-scored order (TPB already scores H.264/MP4/VIP above x265/DTS),
-  // only nudging a well-seeded TPB/Nyaa ahead of dead/0-seed ones.
-  lowSeeded.sort((a, b) => (b.seeds ?? 0) - (a.seeds ?? 0));
+  // Prefer MP4/H.264/AAC among fallback torrents while preserving provider order on ties
+  if (PREFER_MP4_H264_AAC) {
+    fallbackWellSeeded.sort(
+      (a, b) => getPreferredMediaFormatScore(b) - getPreferredMediaFormatScore(a)
+    );
+  }
+
+  lowSeeded.sort((a, b) => {
+    if (PREFER_MP4_H264_AAC) {
+      const fmtDiff = getPreferredMediaFormatScore(b) - getPreferredMediaFormatScore(a);
+      if (fmtDiff !== 0) return fmtDiff;
+    }
+    return (b.seeds ?? 0) - (a.seeds ?? 0);
+  });
 
   return [...orderedPrimary, ...fallbackWellSeeded, ...lowSeeded];
 }

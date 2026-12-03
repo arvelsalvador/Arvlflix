@@ -21,8 +21,7 @@ export default function CatalogGenreBar<TGenre extends string>({
     <ScrollableFilterRow
       role="tablist"
       ariaLabel={ariaLabel}
-      className="-mx-3.5 sm:mx-0"
-      innerClassName="flex flex-nowrap items-center gap-1.5 px-3.5 py-0.5 sm:px-0 sm:py-0 sm:flex-wrap sm:overflow-visible sm:gap-2.5"
+      innerClassName="flex flex-nowrap items-center gap-1.5 py-0.5 sm:py-0 sm:flex-wrap sm:overflow-visible sm:gap-2.5"
     >
       {genres.map((genre) => {
         const active = !isSearchActive && activeGenre === genre;

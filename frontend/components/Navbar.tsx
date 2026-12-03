@@ -8,6 +8,7 @@ import logoMark from "@/public/icons/logo-mark.png";
 import NavLinks from "@/components/nav-links";
 import SavedListOverlay from "@/components/SavedListOverlay";
 import SearchCommandOverlay from "@/components/SearchCommandOverlay";
+import { useLowEndMode } from "@/lib/lowEndMode";
 
 export type NavTab = "home" | "movies" | "series" | "anime" | "sports";
 
@@ -35,6 +36,7 @@ export default function Navbar({
   const [searchOpen, setSearchOpen] = useState(false);
   const [savedListOpen, setSavedListOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const { lowEndMode, toggleLowEndMode } = useLowEndMode();
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -91,7 +93,39 @@ export default function Navbar({
         <NavLinks activeTab={activeTab} onSelectTab={onSelectTab} />
 
         {/* Right: Minimal icons */}
-        <div className="flex items-center gap-2.5 sm:gap-5">
+        <div className="flex items-center gap-2 sm:gap-4">
+          <button
+            type="button"
+            onClick={toggleLowEndMode}
+            aria-pressed={lowEndMode}
+            aria-label="Toggle Low end devices mode"
+            title={
+              lowEndMode
+                ? "Low end devices mode: ON (animations, blur, and polling reduced)"
+                : "Low end devices mode: OFF (click to reduce animations, blur, and polling)"
+            }
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors duration-200 cursor-pointer ${
+              lowEndMode
+                ? "border-[#4F8BFF]/70 bg-[#2F6BFF]/30 text-white"
+                : "border-white/15 bg-white/[0.05] text-slate-300 hover:bg-white/[0.12] hover:text-white"
+            }`}
+          >
+            <svg
+              className="h-3.5 w-3.5 shrink-0"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" />
+            </svg>
+            <span className="hidden sm:inline">Low end devices</span>
+            <span className="sm:hidden">Low end</span>
+          </button>
+
           <button
             type="button"
             onClick={() => setSearchOpen(true)}

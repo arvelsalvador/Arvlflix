@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { memo, useRef, useState } from "react";
 import type { Movie } from "@/types/movie";
 import { formatRuntime, pickBestTorrent } from "@/lib/torrent";
 import RatingBadge from "@/components/RatingBadge";
@@ -16,7 +16,7 @@ interface TrendingBentoProps {
   onToggleMyList: (movie: Movie) => void;
 }
 
-export default function TrendingBento({
+function TrendingBento({
   movies,
   loading,
   playingMovieId,
@@ -504,3 +504,5 @@ export default function TrendingBento({
     </section>
   );
 }
+
+export default memo(TrendingBento);

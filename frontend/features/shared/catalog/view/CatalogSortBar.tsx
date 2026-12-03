@@ -32,6 +32,7 @@ export default function CatalogSortBar({
       }`}
     >
       <ScrollableFilterRow
+        className="w-full sm:w-auto"
         innerClassName="flex flex-nowrap sm:flex-wrap items-center gap-1.5 sm:gap-2 sm:overflow-visible"
       >
         <div

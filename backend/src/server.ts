@@ -16,9 +16,17 @@ const app = express();
 app.set('trust proxy', 1);
 const PORT = Number(process.env.PORT) || 3001;
 const STREAM_CACHE_DIR = path.join(os.tmpdir(), 'arvlflix-streams');
-const IDLE_CLEANUP_MS = 15 * 60 * 1000; // Remove idle streams after 15 minutes of inactivity
+const DEFAULT_IDLE_CLEANUP_MS = 45 * 60 * 1000; // Remove idle streams after 45 minutes of inactivity
+const IDLE_CLEANUP_MS = Math.max(
+  60 * 1000,
+  Number(process.env.IDLE_CLEANUP_MS) || DEFAULT_IDLE_CLEANUP_MS
+);
 const IDLE_CHECK_INTERVAL_MS = 60 * 1000;
-const MAX_ACTIVE_TORRENTS = Math.max(1, Number(process.env.MAX_ACTIVE_TORRENTS) || 6);
+const DEFAULT_MAX_ACTIVE_TORRENTS = 12;
+const MAX_ACTIVE_TORRENTS = Math.max(
+  1,
+  Number(process.env.MAX_ACTIVE_TORRENTS) || DEFAULT_MAX_ACTIVE_TORRENTS
+);
 
 // Clear any leftover temp files from a previous unexpected exit
 function clearStreamCacheDir(): void {
@@ -46,6 +54,7 @@ const lastActivityByHash = new Map<string, number>();
 const activeStreamsByHash = new Map<string, number>();
 const selectedFileByHash = new Map<string, TorrentFile>();
 const activePriorityRangeByHash = new Map<string, { start: number; end: number }>();
+const boostedUntilByHash = new Map<string, number>();
 
 interface MediaProbeResult {
   audioCodec: string | null;
@@ -94,6 +103,16 @@ const UNSUPPORTED_AUDIO_FILENAME_RE =
 
 const mediaProbeCache = new Map<string, MediaProbeResult>();
 const mediaProbeInFlight = new Map<string, Promise<MediaProbeResult>>();
+const mkvRemuxFailedKeys = new Set<string>();
+const ENABLE_MKV_MP4_REMUX = process.env.ENABLE_MKV_MP4_REMUX !== 'false';
+const MKV_REMUX_START_TIMEOUT_MS = Math.max(
+  2_000,
+  Number(process.env.MKV_REMUX_START_TIMEOUT_MS) || 10_000
+);
+const PREFER_MP4_FILES = process.env.PREFER_MP4_FILES !== 'false';
+const MKV_EXTENSION_RE = /\.mkv$/i;
+const MP4_REMUX_UNSAFE_VIDEO_CODECS = new Set(['vp8', 'vp9']);
+const MP4_REMUX_UNSAFE_AUDIO_CODECS = new Set(['vorbis']);
 
 function checkBinaryAvailable(bin: string): Promise<boolean> {
   return new Promise((resolve) => {
@@ -114,6 +133,25 @@ function clearProbeCacheForHash(infoHash: string): void {
   for (const key of mediaProbeInFlight.keys()) {
     if (key.startsWith(prefix)) mediaProbeInFlight.delete(key);
   }
+  for (const key of mkvRemuxFailedKeys) {
+    if (key.startsWith(prefix)) mkvRemuxFailedKeys.delete(key);
+  }
+}
+
+function shouldRemuxMkvToMp4(
+  infoHash: string,
+  file: TorrentFile,
+  probe: MediaProbeResult,
+  hasFfmpeg: boolean
+): boolean {
+  if (!ENABLE_MKV_MP4_REMUX || !hasFfmpeg || probe.needsAudioTranscode) {
+    return false;
+  }
+  if (!MKV_EXTENSION_RE.test(file.name)) return false;
+  if (mkvRemuxFailedKeys.has(`${infoHash}:${file.path}`)) return false;
+  if (probe.videoCodec && MP4_REMUX_UNSAFE_VIDEO_CODECS.has(probe.videoCodec)) return false;
+  if (probe.audioCodec && MP4_REMUX_UNSAFE_AUDIO_CODECS.has(probe.audioCodec)) return false;
+  return true;
 }
 
 function touchTorrentActivity(infoHash: string): void {
@@ -186,6 +224,7 @@ function removeTorrentAndFiles(torrent: Torrent): void {
   activeStreamsByHash.delete(torrent.infoHash);
   selectedFileByHash.delete(torrent.infoHash);
   activePriorityRangeByHash.delete(torrent.infoHash);
+  boostedUntilByHash.delete(torrent.infoHash);
   clearProbeCacheForHash(torrent.infoHash);
   try {
     const maybePromise = client.remove(torrent, { destroyStore: true }, (err) => {
@@ -228,7 +267,32 @@ const MP4_LIKE_EXTENSIONS = /\.(mp4|m4v|mov)$/i;
 const SUBTITLE_EXTENSIONS = /\.(srt|vtt)$/i;
 const MAX_SUBTITLE_BYTES = 5 * 1024 * 1024; // 5 MB safety cap for subtitle files
 const CRITICAL_WINDOW_BYTES = 4 * 1024 * 1024; // 4 MB immediate critical window at playhead/seek
-const LOOKAHEAD_BYTES = 32 * 1024 * 1024; // 32 MB high-priority window ahead of playhead
+const DEFAULT_LOOKAHEAD_MB = 96; // Default lookahead window in MB (64-128 MB target)
+const LOOKAHEAD_BYTES =
+  Math.max(32, Number(process.env.LOOKAHEAD_MB) || DEFAULT_LOOKAHEAD_MB) * 1024 * 1024;
+const DEFAULT_BOOST_LOOKAHEAD_MB = 192; // Temporary boosted lookahead window in MB
+const BOOST_LOOKAHEAD_BYTES =
+  Math.max(
+    LOOKAHEAD_BYTES / (1024 * 1024),
+    Number(process.env.BOOST_LOOKAHEAD_MB) || DEFAULT_BOOST_LOOKAHEAD_MB
+  ) *
+  1024 *
+  1024;
+const BOOST_DURATION_MS = Math.max(
+  10_000,
+  Number(process.env.BOOST_DURATION_MS) || 60 * 1000
+);
+
+function getEffectiveLookaheadBytes(infoHash: string): number {
+  const boostedUntil = boostedUntilByHash.get(infoHash);
+  if (boostedUntil && boostedUntil > Date.now()) {
+    return BOOST_LOOKAHEAD_BYTES;
+  }
+  if (boostedUntil) {
+    boostedUntilByHash.delete(infoHash);
+  }
+  return LOOKAHEAD_BYTES;
+}
 
 interface TorrentSubtitleInfo {
   id: string;
@@ -440,9 +504,10 @@ function selectSequentialLookahead(
     fileEndPiece,
     Math.floor((file.offset + criticalEndByte) / pieceLength)
   );
+  const effectiveLookaheadBytes = getEffectiveLookaheadBytes(torrent.infoHash);
   const lookaheadEnd = Math.min(
     fileEndPiece,
-    pEnd + Math.ceil(LOOKAHEAD_BYTES / pieceLength)
+    pEnd + Math.ceil(effectiveLookaheadBytes / pieceLength)
   );
 
   // If the browser or ffprobe is only probing the last ~2 MB (MP4 moov / MKV Cues),
@@ -1013,8 +1078,14 @@ function getVideoFile(torrent: Torrent, opts?: EpisodeLookupOpts): TorrentFile |
   // 1) Exact season + episode match across video files (safest for multi-season packs)
   if (typeof episodeNumber === 'number' && episodeNumber > 0 && candidates.length > 1) {
     if (typeof seasonNumber === 'number' && seasonNumber > 0) {
-      const strictMatch = candidates.find((f) => matchesRequestedEpisode(f, true));
-      if (strictMatch) return strictMatch;
+      const strictMatches = candidates.filter((f) => matchesRequestedEpisode(f, true));
+      if (strictMatches.length > 0) {
+        if (PREFER_MP4_FILES) {
+          const mp4Match = strictMatches.find((f) => MP4_LIKE_EXTENSIONS.test(f.name));
+          if (mp4Match) return mp4Match;
+        }
+        return strictMatches[0];
+      }
     }
   }
 
@@ -1050,6 +1121,15 @@ function getVideoFile(torrent: Torrent, opts?: EpisodeLookupOpts): TorrentFile |
     );
     if (episodeNumber <= sorted.length) {
       return sorted[episodeNumber - 1];
+    }
+  }
+
+  if (PREFER_MP4_FILES) {
+    const mp4Candidates = candidates.filter((f) => MP4_LIKE_EXTENSIONS.test(f.name));
+    if (mp4Candidates.length > 0) {
+      return mp4Candidates.reduce((largest, file) =>
+        file.length > largest.length ? file : largest
+      );
     }
   }
 
@@ -1138,10 +1218,10 @@ function prioritizeVideoForStreaming(torrent: Torrent, videoFile: TorrentFile): 
   // Base sequential selection across the whole episode/movie so download speed stays maxed out
   torrent.select(startPiece, endPiece, 0);
 
-  // High-priority opening window (~24 MB) + immediate critical startup (~3 MB)
+  // High-priority opening window (LOOKAHEAD_BYTES) + immediate critical startup (~3 MB)
   const lookaheadEnd = Math.min(
     endPiece,
-    startPiece + Math.max(2, Math.ceil((24 * 1024 * 1024) / pieceLength))
+    startPiece + Math.max(2, Math.ceil(getEffectiveLookaheadBytes(torrent.infoHash) / pieceLength))
   );
   const criticalHeadEnd = Math.min(
     endPiece,
@@ -1240,6 +1320,35 @@ app.get('/api/status/:infoHash', async (req: Request<{ infoHash: string }>, res:
     downloaded: fileDownloaded,
     length: fileLength,
     done: Boolean(selectedFile?.done ?? torrent.done),
+  });
+});
+
+// Temporarily boost the lookahead buffer window for an active torrent
+app.post('/api/boost-buffer/:infoHash', async (req: Request<{ infoHash: string }>, res: Response) => {
+  const torrent = await client.get(req.params.infoHash);
+  if (!torrent) {
+    return res.status(404).json({ error: 'Torrent not found' });
+  }
+
+  touchTorrentActivity(torrent.infoHash);
+  const boostedUntil = Date.now() + BOOST_DURATION_MS;
+  boostedUntilByHash.set(torrent.infoHash, boostedUntil);
+
+  const file = selectedFileByHash.get(torrent.infoHash) ?? getVideoFile(torrent);
+  if (file && torrent.pieceLength) {
+    const prevRange = activePriorityRangeByHash.get(torrent.infoHash);
+    const currentByteOffset = prevRange
+      ? Math.max(0, prevRange.start * torrent.pieceLength - file.offset)
+      : 0;
+    selectSequentialLookahead(torrent, file, currentByteOffset);
+  }
+
+  return res.json({
+    ok: true,
+    infoHash: torrent.infoHash,
+    boostedUntil,
+    lookaheadBytes: BOOST_LOOKAHEAD_BYTES,
+    durationMs: BOOST_DURATION_MS,
   });
 });
 
@@ -1434,9 +1543,10 @@ app.post('/api/stream', async (req: Request<unknown, unknown, StreamRequestBody>
     const probe = await probeTorrentMedia(torrent, file);
     const hasFfmpeg = await ffmpegAvailablePromise;
     const audioTranscoded = Boolean(probe.needsAudioTranscode && hasFfmpeg);
+    const mkvRemuxed = shouldRemuxMkvToMp4(torrent.infoHash, file, probe, hasFfmpeg);
 
     console.log(
-      `Media probe: ${file.name} [video=${probe.videoCodec ?? 'unknown'}, audio=${probe.audioCodec ?? 'unknown'}#${probe.audioStreamIndex}${audioTranscoded ? ' -> transcoding audio to stereo AAC' : ''}]`
+      `Media probe: ${file.name} [video=${probe.videoCodec ?? 'unknown'}, audio=${probe.audioCodec ?? 'unknown'}#${probe.audioStreamIndex}${audioTranscoded ? ' -> transcoding audio to stereo AAC' : mkvRemuxed ? ' -> remuxing MKV to MP4 (-c copy)' : ''}]`
     );
 
     const streamUrl = `/api/video/${torrent.infoHash}`;
@@ -1446,7 +1556,7 @@ app.post('/api/stream', async (req: Request<unknown, unknown, StreamRequestBody>
       infoHash: torrent.infoHash,
       fileName: file.name,
       fileSize: file.length,
-      mimeType: audioTranscoded ? 'video/mp4' : getVideoContentType(file),
+      mimeType: audioTranscoded || mkvRemuxed ? 'video/mp4' : getVideoContentType(file),
       audioCodec: probe.audioCodec,
       audioTranscoded,
       subtitles: listTorrentSubtitles(torrent, file),
@@ -1642,6 +1752,165 @@ app.get('/api/video/:infoHash', async (req: Request<{ infoHash: string }>, res: 
         ffmpegProc.stdout.pipe(res);
       }
       return;
+    }
+
+    if (shouldRemuxMkvToMp4(torrent.infoHash, file, probe, hasFfmpeg)) {
+      const remuxKey = `${torrent.infoHash}:${file.path}`;
+
+      if (req.method === 'HEAD') {
+        res.writeHead(200, {
+          ...getVideoCorsHeaders(req),
+          'Accept-Ranges': 'none',
+          'Content-Type': 'video/mp4',
+          'Cache-Control': 'no-store',
+        });
+        return res.end();
+      }
+
+      const rawUrl = `http://127.0.0.1:${PORT}/api/video/${torrent.infoHash}?raw=1`;
+      const ffmpegArgs: string[] = [
+        '-hide_banner',
+        '-loglevel',
+        'error',
+        '-probesize',
+        '5000000',
+        '-analyzeduration',
+        '5000000',
+        '-fflags',
+        '+genpts+discardcorrupt',
+        '-i',
+        rawUrl,
+        '-map',
+        '0:v:0',
+        '-map',
+        `0:a:${probe.audioStreamIndex}?`,
+        '-sn',
+        '-dn',
+        '-c',
+        'copy',
+        ...(probe.videoCodec === 'hevc' ? ['-tag:v', 'hvc1'] : []),
+        '-avoid_negative_ts',
+        'make_zero',
+        '-max_muxing_queue_size',
+        '1024',
+        '-movflags',
+        'frag_keyframe+empty_moov+default_base_moof',
+        '-f',
+        'mp4',
+        'pipe:1',
+      ];
+
+      const ffmpegProc = spawn('ffmpeg', ffmpegArgs, {
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+
+      const firstChunk = await new Promise<Buffer | null>((resolve) => {
+        let settled = false;
+        const finish = (chunk: Buffer | null) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(startTimer);
+          ffmpegProc.stdout.off('data', onFirstData);
+          ffmpegProc.off('error', onEarlyFail);
+          ffmpegProc.off('close', onEarlyClose);
+          req.off('close', onReqAbort);
+          resolve(chunk);
+        };
+
+        const onFirstData = (chunk: Buffer | Uint8Array) => {
+          const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+          if (buf.length > 0) {
+            ffmpegProc.stdout.pause();
+            finish(buf);
+          }
+        };
+        const onEarlyFail = (err: Error) => {
+          console.warn(`MKV remux spawn failed for ${file.name}, falling back:`, err.message);
+          finish(null);
+        };
+        const onEarlyClose = (code: number | null) => {
+          console.warn(`MKV remux exited early (code=${code}) for ${file.name}, falling back`);
+          finish(null);
+        };
+        const onReqAbort = () => finish(null);
+
+        const startTimer = setTimeout(() => {
+          console.warn(`MKV remux startup timed out for ${file.name}, falling back`);
+          finish(null);
+        }, MKV_REMUX_START_TIMEOUT_MS);
+
+        ffmpegProc.stdout.on('data', onFirstData);
+        ffmpegProc.once('error', onEarlyFail);
+        ffmpegProc.once('close', onEarlyClose);
+        req.once('close', onReqAbort);
+      });
+
+      if (req.destroyed || res.destroyed) {
+        if (!ffmpegProc.killed) ffmpegProc.kill('SIGKILL');
+        return;
+      }
+
+      if (!firstChunk) {
+        if (!ffmpegProc.killed) ffmpegProc.kill('SIGKILL');
+        mkvRemuxFailedKeys.add(remuxKey);
+      } else {
+        trackActiveStream(torrent.infoHash, res);
+
+        res.writeHead(200, {
+          ...getVideoCorsHeaders(req),
+          'Accept-Ranges': 'none',
+          'Content-Type': 'video/mp4',
+          'Cache-Control': 'no-store',
+        });
+
+        const activityPulse = setInterval(() => {
+          touchTorrentActivity(torrent.infoHash);
+        }, 30_000);
+        activityPulse.unref();
+
+        let cleanedUp = false;
+        const cleanupFfmpeg = () => {
+          if (cleanedUp) return;
+          cleanedUp = true;
+          clearInterval(activityPulse);
+          if (!ffmpegProc.killed) {
+            ffmpegProc.kill('SIGKILL');
+          }
+        };
+
+        ffmpegProc.stderr.on('data', (chunk: Buffer) => {
+          const msg = chunk.toString('utf8').trim();
+          if (msg && !req.destroyed && !res.destroyed) {
+            console.error('ffmpeg remux stderr:', msg);
+          }
+        });
+
+        ffmpegProc.on('error', (err: Error) => {
+          console.error('ffmpeg remux error:', err.message);
+          cleanupFfmpeg();
+          if (!res.writableEnded) res.end();
+        });
+
+        ffmpegProc.on('close', () => {
+          clearInterval(activityPulse);
+          if (!res.writableEnded) res.end();
+        });
+
+        req.on('close', cleanupFfmpeg);
+        res.on('close', cleanupFfmpeg);
+
+        if (probe.durationSeconds && probe.durationSeconds > 0) {
+          const patcher = createFmp4DurationPatcher(probe.durationSeconds);
+          patcher.pipe(res);
+          patcher.write(firstChunk);
+          ffmpegProc.stdout.pipe(patcher);
+        } else {
+          res.write(firstChunk);
+          ffmpegProc.stdout.pipe(res);
+        }
+        ffmpegProc.stdout.resume();
+        return;
+      }
     }
   }
 

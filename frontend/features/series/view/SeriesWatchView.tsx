@@ -33,6 +33,7 @@ import {
   type SourceAvailability,
 } from "@/lib/useEmbedAvailability";
 import { resolveBackendUrl } from "@/lib/backend";
+import { LOW_END_STATS_POLL_MS, useLowEndMode } from "@/lib/lowEndMode";
 import type { StreamStats } from "@/types/movie";
 import type {
   SeriesDetailResponse,
@@ -76,6 +77,7 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
   const resumeSeason = searchParams.get("season");
   const resumeEpisode = searchParams.get("episode");
   const { myList } = useMyList();
+  const { lowEndMode } = useLowEndMode();
 
   const [show, setShow] = useState<SeriesShow | null>(() =>
     readCachedSeries(seriesId)
@@ -470,12 +472,12 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
     };
 
     fetchStats();
-    const interval = setInterval(fetchStats, 1500);
+    const interval = setInterval(fetchStats, lowEndMode ? LOW_END_STATS_POLL_MS : 1500);
     return () => {
       active = false;
       clearInterval(interval);
     };
-  }, [infoHash]);
+  }, [infoHash, lowEndMode]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -950,6 +952,7 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
                   <EnhancedVideoPlayer
                     videoRef={videoRef}
                     src={streamUrl}
+                    downloadProgress={streamStats?.progress ?? 0}
                     poster={backdropUrl || undefined}
                     title={selectedEpisode ? `${show.name} · ${epCode}` : show.name}
                     subtitleSizeClass={`sub-size-${subtitleSize}`}
