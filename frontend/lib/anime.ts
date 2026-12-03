@@ -1,6 +1,7 @@
 import type {
   AnimeDetailResponse,
   AnimeEpisode,
+  AnimeSeasonOption,
   AnimeShow,
   AnimeTorrent,
 } from "@/types/anime";
@@ -40,6 +41,88 @@ interface AniListMedia {
   streamingEpisodes?: {
     title?: string | null;
   }[];
+  relations?: {
+    edges?: AniListRelationEdge[];
+  };
+}
+
+interface AniListRelationNode {
+  id: number;
+  type?: string | null;
+  format?: string | null;
+  episodes?: number | null;
+  seasonYear?: number | null;
+  startDate?: { year?: number | null };
+  title?: {
+    romaji?: string | null;
+    english?: string | null;
+    native?: string | null;
+  };
+  relations?: {
+    edges?: AniListRelationEdge[];
+  };
+}
+
+interface AniListRelationEdge {
+  relationType?: string | null;
+  node?: AniListRelationNode | null;
+}
+
+const SEASON_FORMATS = new Set(["TV", "TV_SHORT", "ONA", "OVA"]);
+
+function extractAnimeSeasons(raw: AniListMedia): AnimeSeasonOption[] {
+  const byId = new Map<number, AniListRelationNode>();
+
+  const currentNode: AniListRelationNode = {
+    id: raw.id,
+    type: "ANIME",
+    format: raw.format,
+    episodes: raw.episodes,
+    seasonYear: raw.seasonYear,
+    startDate: raw.startDate,
+    title: raw.title,
+    relations: raw.relations,
+  };
+  byId.set(raw.id, currentNode);
+
+  const collectEdges = (edges?: AniListRelationEdge[]) => {
+    for (const edge of edges ?? []) {
+      const relType = edge.relationType;
+      const node = edge.node;
+      if (!node?.id) continue;
+      if (relType !== "PREQUEL" && relType !== "SEQUEL") continue;
+      if (node.type && node.type !== "ANIME") continue;
+      if (node.format && !SEASON_FORMATS.has(node.format)) continue;
+      if (!byId.has(node.id)) {
+        byId.set(node.id, node);
+      }
+      if (node.relations?.edges) {
+        collectEdges(node.relations.edges);
+      }
+    }
+  };
+
+  collectEdges(raw.relations?.edges);
+
+  const sorted = Array.from(byId.values()).sort((a, b) => {
+    const yearA = a.seasonYear || a.startDate?.year || 9999;
+    const yearB = b.seasonYear || b.startDate?.year || 9999;
+    if (yearA !== yearB) return yearA - yearB;
+    return a.id - b.id;
+  });
+
+  return sorted.map((node, index) => ({
+    id: node.id,
+    seasonNumber: index + 1,
+    title:
+      node.title?.english ||
+      node.title?.romaji ||
+      node.title?.native ||
+      `Season ${index + 1}`,
+    episodesCount: node.episodes ?? null,
+    year: node.seasonYear || node.startDate?.year || 0,
+    isCurrent: node.id === raw.id,
+  }));
 }
 
 function stripHtml(html?: string | null): string {
@@ -387,6 +470,34 @@ export async function fetchAnimeDetails(
       Media(id: $id, type: ANIME) {
         ${MEDIA_CARD_FIELDS}
         streamingEpisodes { title }
+        relations {
+          edges {
+            relationType
+            node {
+              id
+              type
+              format
+              episodes
+              seasonYear
+              startDate { year }
+              title { romaji english native }
+              relations {
+                edges {
+                  relationType
+                  node {
+                    id
+                    type
+                    format
+                    episodes
+                    seasonYear
+                    startDate { year }
+                    title { romaji english native }
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     }
   `;
@@ -490,9 +601,12 @@ export async function fetchAnimeDetails(
     }
   }
 
+  const seasons = extractAnimeSeasons(raw);
+
   return {
     anime,
     episodes,
     allTorrents: allTorrents.slice(0, 20),
+    seasons,
   };
 }

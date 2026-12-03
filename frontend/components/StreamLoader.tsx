@@ -17,10 +17,73 @@ export default function StreamLoader({
   onCancel,
   overlay = false,
 }: StreamLoaderProps) {
-  const card = (
-    <div className="pointer-events-auto flex flex-col items-center gap-4 rounded-2xl bg-[#0B0F1E]/88 backdrop-blur-xl border border-[#2F6BFF]/30 px-7 py-6 max-w-md shadow-[0_20px_60px_rgba(0,0,0,0.75),0_0_40px_rgba(47,107,255,0.2)]">
+  if (overlay) {
+    return (
+      <div className="pointer-events-none absolute inset-x-0 top-0 bottom-14 z-20 flex items-center justify-center bg-black/25 p-3 transition-opacity duration-300">
+        <div className="pointer-events-auto flex items-center gap-2.5 rounded-full bg-[#0B0F1E]/85 backdrop-blur-md border border-[#2F6BFF]/35 px-3.5 py-2 max-w-[90%] shadow-[0_8px_28px_rgba(0,0,0,0.65)]">
+          {/* Compact orbital spinner */}
+          <div className="relative h-6 w-6 shrink-0 flex items-center justify-center">
+            <svg
+              className="absolute inset-0 h-full w-full animate-arvl-orbit"
+              viewBox="0 0 32 32"
+              fill="none"
+              aria-hidden="true"
+            >
+              <circle
+                cx="16"
+                cy="16"
+                r="13"
+                stroke="rgba(255,255,255,0.12)"
+                strokeWidth="2.5"
+              />
+              <circle
+                cx="16"
+                cy="16"
+                r="13"
+                stroke="#4F8BFF"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeDasharray="48 34"
+              />
+            </svg>
+            <Image
+              src={logoMark}
+              alt="ArvlFlix"
+              width={12}
+              height={12}
+              className="h-3 w-3 object-contain"
+            />
+          </div>
+
+          <div className="min-w-0 text-left leading-tight">
+            <p className="truncate text-xs font-semibold text-white">
+              {label}
+            </p>
+            {sublabel && (
+              <p className="truncate text-[10px] text-slate-300/85 tabular-nums">
+                {sublabel}
+              </p>
+            )}
+          </div>
+
+          {onCancel && (
+            <button
+              type="button"
+              onClick={onCancel}
+              className="ml-1 shrink-0 px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[10px] font-semibold text-white transition cursor-pointer"
+            >
+              Cancel
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="pointer-events-auto flex flex-col items-center gap-3 sm:gap-4 rounded-2xl bg-[#0B0F1E]/88 backdrop-blur-xl border border-[#2F6BFF]/30 px-5 py-4 sm:px-7 sm:py-6 max-w-xs sm:max-w-md shadow-[0_20px_60px_rgba(0,0,0,0.75),0_0_40px_rgba(47,107,255,0.2)]">
       {/* Branded Orbital Logo Loader */}
-      <div className="relative h-20 w-20 flex items-center justify-center">
+      <div className="relative h-14 w-14 sm:h-18 sm:w-18 flex items-center justify-center">
         {/* Breathing ambient blue aura */}
         <div
           aria-hidden="true"
@@ -67,7 +130,7 @@ export default function StreamLoader({
 
         {/* Inner counter-rotating subtle accent ring */}
         <svg
-          className="absolute inset-2 h-16 w-16 animate-arvl-orbit-reverse"
+          className="absolute inset-1.5 sm:inset-2 h-11 w-11 sm:h-14 sm:w-14 animate-arvl-orbit-reverse"
           viewBox="0 0 64 64"
           fill="none"
           aria-hidden="true"
@@ -85,13 +148,13 @@ export default function StreamLoader({
         </svg>
 
         {/* Center ArvlFlix brand mark */}
-        <div className="relative z-10 h-10 w-10 rounded-xl bg-[#10162B]/90 border border-white/10 flex items-center justify-center shadow-[0_0_20px_rgba(47,107,255,0.35)]">
+        <div className="relative z-10 h-8 w-8 sm:h-9 sm:w-9 rounded-lg sm:rounded-xl bg-[#10162B]/90 border border-white/10 flex items-center justify-center shadow-[0_0_20px_rgba(47,107,255,0.35)]">
           <Image
             src={logoMark}
             alt="ArvlFlix"
-            width={24}
-            height={24}
-            className="h-6 w-6 object-contain"
+            width={20}
+            height={20}
+            className="h-4 w-4 sm:h-5 sm:w-5 object-contain"
           />
         </div>
       </div>
@@ -101,7 +164,7 @@ export default function StreamLoader({
         <div className="flex items-center gap-2">
           <span
             aria-hidden="true"
-            className="inline-flex items-end gap-[3px] h-3.5"
+            className="inline-flex items-end gap-[3px] h-3"
           >
             <span
               className="w-[3px] h-full rounded-full bg-[#60A5FA] animate-arvl-bar"
@@ -120,13 +183,13 @@ export default function StreamLoader({
               style={{ animationDelay: "450ms" }}
             />
           </span>
-          <p className="text-sm sm:text-base font-semibold text-white">
+          <p className="text-xs sm:text-sm font-semibold text-white">
             {label}
           </p>
         </div>
 
         {sublabel && (
-          <p className="text-xs text-slate-400 mt-1.5 tabular-nums">
+          <p className="text-[11px] sm:text-xs text-slate-400 mt-1 tabular-nums">
             {sublabel}
           </p>
         )}
@@ -136,21 +199,11 @@ export default function StreamLoader({
         <button
           type="button"
           onClick={onCancel}
-          className="px-4 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/10 text-xs font-semibold text-white transition cursor-pointer"
+          className="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/10 text-xs font-semibold text-white transition cursor-pointer"
         >
           Cancel
         </button>
       )}
     </div>
   );
-
-  if (overlay) {
-    return (
-      <div className="pointer-events-none absolute inset-x-0 top-0 bottom-14 z-20 flex items-center justify-center bg-black/45 backdrop-blur-[2px] p-4 transition-opacity duration-300">
-        {card}
-      </div>
-    );
-  }
-
-  return card;
 }

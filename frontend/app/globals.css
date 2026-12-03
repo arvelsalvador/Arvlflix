@@ -203,6 +203,15 @@ textarea:focus-visible,
   animation: arvl-bar-wave 1.05s ease-in-out infinite;
 }
 
+@keyframes arvl-splash-bar {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
 /* Animated blue smoke background keyframes (transform-only for GPU compositing) */
 @keyframes arvl-smoke-drift-1 {
   0% {

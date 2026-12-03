@@ -10,6 +10,7 @@ import ResolutionPickerModal, {
   type ResolutionOption,
 } from "@/components/ResolutionPickerModal";
 import StreamLoader from "@/components/StreamLoader";
+import EnhancedVideoPlayer from "@/components/EnhancedVideoPlayer";
 import SubtitleControls from "@/components/SubtitleControls";
 import TrailerButton from "@/components/TrailerButton";
 import RelatedTitles from "@/components/RelatedTitles";
@@ -36,6 +37,7 @@ import type { StreamStats } from "@/types/movie";
 import type {
   AnimeDetailResponse,
   AnimeEpisode,
+  AnimeSeasonOption,
   AnimeShow,
   AnimeTorrent,
 } from "@/types/anime";
@@ -77,6 +79,7 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
     readCachedAnime(animeId)
   );
   const [episodes, setEpisodes] = useState<AnimeEpisode[]>([]);
+  const [seasons, setSeasons] = useState<AnimeSeasonOption[]>([]);
   const [allTorrents, setAllTorrents] = useState<AnimeTorrent[]>([]);
   const [selectedEpisode, setSelectedEpisode] = useState<AnimeEpisode | null>(
     null
@@ -194,8 +197,10 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
         setAnime(data.anime);
         const eps = Array.isArray(data.episodes) ? data.episodes : [];
         const torrents = Array.isArray(data.allTorrents) ? data.allTorrents : [];
+        const seas = Array.isArray(data.seasons) ? data.seasons : [];
         setEpisodes(eps);
         setAllTorrents(torrents);
+        setSeasons(seas);
 
         const selectedResumeEpisode = selectAnimeEpisodeForResume(
           eps,
@@ -831,79 +836,74 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                     scrolling="no"
                   />
                 ) : streamUrl ? (
-                  <>
-                    <video
-                      ref={videoRef}
-                      key={streamUrl}
-                      controls
-                      autoPlay
-                      playsInline
-                      crossOrigin="anonymous"
-                      preload="auto"
-                      poster={backdropUrl || undefined}
-                      src={streamUrl}
-                      onLoadedMetadata={enableActiveTextTrack}
-                      onLoadStart={() => setVideoBuffering(true)}
-                      onWaiting={() => setVideoBuffering(true)}
-                      onStalled={(e) => {
-                        const v = e.currentTarget;
-                        if (!v.paused && v.readyState < 3) {
-                          setVideoBuffering(true);
-                        }
-                      }}
-                      onCanPlay={() => setVideoBuffering(false)}
-                      onCanPlayThrough={() => setVideoBuffering(false)}
-                      onPlaying={(e) => {
+                  <EnhancedVideoPlayer
+                    videoRef={videoRef}
+                    src={streamUrl}
+                    poster={backdropUrl || undefined}
+                    title={selectedEpisode && anime.type.toLowerCase() !== "movie" ? `${anime.title} · Ep ${selectedEpisode.number}` : anime.title}
+                    subtitleSizeClass={`sub-size-${subtitleSize}`}
+                    onLoadedMetadata={enableActiveTextTrack}
+                    onLoadStart={() => setVideoBuffering(true)}
+                    onWaiting={() => setVideoBuffering(true)}
+                    onStalled={(e) => {
+                      const v = e.currentTarget;
+                      if (!v.paused && v.readyState < 3) {
+                        setVideoBuffering(true);
+                      }
+                    }}
+                    onCanPlay={() => setVideoBuffering(false)}
+                    onCanPlayThrough={() => setVideoBuffering(false)}
+                    onPlaying={(e) => {
+                      setVideoBuffering(false);
+                      const video = e.currentTarget;
+                      saveContinueWatching(video.currentTime, video.duration);
+                    }}
+                    onSeeked={(e) => {
+                      if (e.currentTarget.readyState >= 2) {
                         setVideoBuffering(false);
-                        const video = e.currentTarget;
-                        saveContinueWatching(video.currentTime, video.duration);
-                      }}
-                      onSeeked={(e) => {
-                        if (e.currentTarget.readyState >= 2) {
-                          setVideoBuffering(false);
-                        }
-                      }}
-                      onTimeUpdate={(e) => {
-                        const v = e.currentTarget;
-                        if (!v.paused && v.readyState >= 3) {
-                          setVideoBuffering(false);
-                        }
-                        if (
-                          !Number.isFinite(v.currentTime) ||
-                          !Number.isFinite(v.duration) ||
-                          v.duration <= 0 ||
-                          Math.floor(v.currentTime) % 5 !== 0
-                        ) {
-                          return;
-                        }
-                        saveContinueWatching(v.currentTime, v.duration);
-                      }}
-                      onError={() => setVideoBuffering(false)}
-                      className={`h-full w-full bg-black object-contain sub-size-${subtitleSize}`}
-                    >
-                      {activeVttUrl && activeSubtitleTrack && (
-                        <track
-                          key={activeVttUrl}
-                          kind="subtitles"
-                          src={activeVttUrl}
-                          srcLang={activeSubtitleTrack.lang}
-                          label={activeSubtitleTrack.label}
-                          default
+                      }
+                    }}
+                    onTimeUpdate={(e) => {
+                      const v = e.currentTarget;
+                      if (!v.paused && v.readyState >= 3) {
+                        setVideoBuffering(false);
+                      }
+                      if (
+                        !Number.isFinite(v.currentTime) ||
+                        !Number.isFinite(v.duration) ||
+                        v.duration <= 0 ||
+                        Math.floor(v.currentTime) % 5 !== 0
+                      ) {
+                        return;
+                      }
+                      saveContinueWatching(v.currentTime, v.duration);
+                    }}
+                    onError={() => setVideoBuffering(false)}
+                    overlay={
+                      videoBuffering ? (
+                        <StreamLoader
+                          overlay
+                          label={`Buffering ${epLabel}...`}
+                          sublabel={
+                            streamStats
+                              ? `${formatSpeed(streamStats.downloadSpeed)} · ${streamStats.numPeers} peer${streamStats.numPeers === 1 ? "" : "s"} · ${progressPct.toFixed(1)}% buffered`
+                              : selectedTorrent?.quality || undefined
+                          }
                         />
-                      )}
-                    </video>
-                    {videoBuffering && (
-                      <StreamLoader
-                        overlay
-                        label={`Buffering ${epLabel}...`}
-                        sublabel={
-                          streamStats
-                            ? `${formatSpeed(streamStats.downloadSpeed)} · ${streamStats.numPeers} peer${streamStats.numPeers === 1 ? "" : "s"} · ${progressPct.toFixed(1)}% buffered`
-                            : selectedTorrent?.quality || undefined
-                        }
+                      ) : null
+                    }
+                  >
+                    {activeVttUrl && activeSubtitleTrack && (
+                      <track
+                        key={activeVttUrl}
+                        kind="subtitles"
+                        src={activeVttUrl}
+                        srcLang={activeSubtitleTrack.lang}
+                        label={activeSubtitleTrack.label}
+                        default
                       />
                     )}
-                  </>
+                  </EnhancedVideoPlayer>
                 ) : (
                   <>
                     {backdropUrl && (
@@ -1412,13 +1412,128 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                 />
               </div>
 
-              {/* Episodes Selector */}
+              {/* Seasons & Episodes Selector */}
               {episodes.length > 0 && anime.type.toLowerCase() !== "movie" && (
-                <section className="mt-6 rounded-2xl bg-[#111524] border border-white/[0.08] p-5">
-                  <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-                    <h2 className="text-base sm:text-lg font-bold text-white">
+                <section className="mt-6 rounded-2xl bg-[#111524] border border-white/[0.08] p-4 sm:p-5">
+                  {/* Clear Season Selection Header */}
+                  {(() => {
+                    const effectiveSeasons: AnimeSeasonOption[] =
+                      seasons.length > 0
+                        ? seasons
+                        : [
+                            {
+                              id: anime.id,
+                              seasonNumber: 1,
+                              title: anime.title,
+                              episodesCount: episodes.length,
+                              year: anime.year,
+                              isCurrent: true,
+                            },
+                          ];
+                    const currentSeason =
+                      effectiveSeasons.find((s) => s.isCurrent) ?? effectiveSeasons[0];
+
+                    return (
+                      <div className="flex flex-col gap-3 pb-4 mb-4 border-b border-white/[0.08]">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span className="shrink-0 inline-flex items-center gap-1.5 rounded-lg bg-[#2F6BFF]/15 border border-[#4F8BFF]/30 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[#9AB8FF]">
+                              Seasons
+                            </span>
+                            <h2 className="text-base sm:text-lg font-bold text-white truncate">
+                              Season {currentSeason.seasonNumber}
+                            </h2>
+                            <span className="shrink-0 text-xs text-slate-400">
+                              · {episodes.length}{" "}
+                              {episodes.length === 1 ? "Episode" : "Episodes"}
+                            </span>
+                          </div>
+
+                          <div className="relative">
+                            <label htmlFor="anime-season-select" className="sr-only">
+                              Select season
+                            </label>
+                            <select
+                              id="anime-season-select"
+                              value={currentSeason.id}
+                              onChange={(e) => {
+                                const nextId = Number(e.target.value);
+                                if (nextId && nextId !== anime.id) {
+                                  router.push(`/anime/${nextId}`);
+                                }
+                              }}
+                              className="appearance-none rounded-xl border border-[#4F8BFF]/35 bg-[#161D35] pl-3.5 pr-9 py-1.5 text-xs sm:text-sm font-semibold text-white outline-none focus:border-[#4F8BFF] cursor-pointer max-w-[220px] truncate"
+                            >
+                              {effectiveSeasons.map((s) => (
+                                <option key={s.id} value={s.id} className="bg-[#0B0F1E] text-white">
+                                  Season {s.seasonNumber}
+                                  {s.episodesCount ? ` (${s.episodesCount} eps)` : ""}
+                                  {s.year ? ` · ${s.year}` : ""}
+                                </option>
+                              ))}
+                            </select>
+                            <svg
+                              className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#9AB8FF]"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              aria-hidden="true"
+                            >
+                              <path d="m6 9 6 6 6-6" />
+                            </svg>
+                          </div>
+                        </div>
+
+                        <div
+                          role="tablist"
+                          aria-label="Select anime season"
+                          className="no-scrollbar flex flex-nowrap items-center gap-2 overflow-x-auto pb-0.5"
+                        >
+                          {effectiveSeasons.map((s) => {
+                            const active = s.id === currentSeason.id;
+                            return (
+                              <button
+                                key={s.id}
+                                type="button"
+                                role="tab"
+                                aria-selected={active}
+                                title={s.title}
+                                onClick={() => {
+                                  if (!active) router.push(`/anime/${s.id}`);
+                                }}
+                                className={`shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                                  active
+                                    ? "bg-[#2F6BFF] border-[#5B8EFF] text-white shadow-[0_0_16px_rgba(47,107,255,0.4)]"
+                                    : "bg-white/[0.04] border-white/[0.08] text-slate-300 hover:bg-white/[0.1] hover:text-white"
+                                }`}
+                              >
+                                <span>Season {s.seasonNumber}</span>
+                                {s.episodesCount && (
+                                  <span
+                                    className={`rounded-full px-1.5 py-0.2 text-[10px] ${
+                                      active
+                                        ? "bg-white/20 text-white"
+                                        : "bg-white/[0.08] text-slate-400"
+                                    }`}
+                                  >
+                                    {s.episodesCount}
+                                  </span>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
                       Episodes
-                    </h2>
+                    </h3>
                     <span className="text-xs text-slate-400">
                       {episodes.filter((e) => e.torrents.length > 0).length} of{" "}
                       {episodes.length} matched on Nyaa.si

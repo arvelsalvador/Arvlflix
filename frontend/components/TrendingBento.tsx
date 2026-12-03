@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Movie } from "@/types/movie";
 import { formatRuntime, pickBestTorrent } from "@/lib/torrent";
 import RatingBadge from "@/components/RatingBadge";
@@ -26,6 +26,10 @@ export default function TrendingBento({
   onToggleMyList,
 }: TrendingBentoProps) {
   const [activeSlide, setActiveSlide] = useState(0);
+  const [dragOffsetPx, setDragOffsetPx] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+  const swipeStartRef = useRef<{ x: number; y: number; locked: "x" | "y" | null } | null>(null);
+  const suppressClickRef = useRef(false);
 
   if (loading) {
     return (
@@ -66,6 +70,55 @@ export default function TrendingBento({
     setActiveSlide((prev) => Math.min(slideCount - 1, prev + 1));
   };
 
+  const handleSwipeStart = (clientX: number, clientY: number) => {
+    if (slideCount <= 1) return;
+    swipeStartRef.current = { x: clientX, y: clientY, locked: null };
+    suppressClickRef.current = false;
+    setDragOffsetPx(0);
+  };
+
+  const handleSwipeMove = (clientX: number, clientY: number) => {
+    const start = swipeStartRef.current;
+    if (!start) return;
+    const dx = clientX - start.x;
+    const dy = clientY - start.y;
+
+    if (!start.locked) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      start.locked = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+    }
+
+    if (start.locked !== "x") return;
+
+    setIsDragging(true);
+    suppressClickRef.current = true;
+
+    // Add gentle edge resistance on first/last slide
+    const atEdge = (safeActiveSlide === 0 && dx > 0) || (safeActiveSlide === slideCount - 1 && dx < 0);
+    setDragOffsetPx(atEdge ? dx * 0.28 : dx);
+  };
+
+  const handleSwipeEnd = () => {
+    const start = swipeStartRef.current;
+    swipeStartRef.current = null;
+    if (!start) return;
+
+    const threshold = 45;
+    if (start.locked === "x") {
+      if (dragOffsetPx <= -threshold && canGoNext) {
+        goToNextSlide();
+      } else if (dragOffsetPx >= threshold && canGoPrev) {
+        goToPrevSlide();
+      }
+      window.setTimeout(() => {
+        suppressClickRef.current = false;
+      }, 120);
+    }
+
+    setIsDragging(false);
+    setDragOffsetPx(0);
+  };
+
   return (
     <section className="tv-content-section w-full max-w-[1540px] mx-auto px-3.5 sm:px-8 lg:px-14 xl:px-20 pt-2 pb-8 sm:pb-14">
       <div className="flex items-end justify-between gap-4 mb-3.5 sm:mb-5">
@@ -81,13 +134,48 @@ export default function TrendingBento({
 
       <div className="space-y-5 sm:space-y-7">
         <article
-          onClick={() => featuredCanPlay && !streamLoading && onPlay(featured)}
-          className="tv-trending-feature arvl-poster-hover relative min-h-[240px] sm:min-h-[330px] lg:min-h-[360px] rounded-xl sm:rounded-2xl overflow-hidden border border-white/[0.1] bg-[#0B0F1E] group cursor-pointer shadow-[0_18px_50px_rgba(0,0,0,0.5)]"
+          onClick={() => {
+            if (suppressClickRef.current) return;
+            if (featuredCanPlay && !streamLoading) onPlay(featured);
+          }}
+          onTouchStart={(e) => {
+            const touch = e.touches[0];
+            if (touch) handleSwipeStart(touch.clientX, touch.clientY);
+          }}
+          onTouchMove={(e) => {
+            const touch = e.touches[0];
+            if (touch) handleSwipeMove(touch.clientX, touch.clientY);
+          }}
+          onTouchEnd={handleSwipeEnd}
+          onTouchCancel={handleSwipeEnd}
+          onPointerDown={(e) => {
+            if (e.pointerType === "touch" || e.button !== 0) return;
+            handleSwipeStart(e.clientX, e.clientY);
+          }}
+          onPointerMove={(e) => {
+            if (e.pointerType === "touch") return;
+            handleSwipeMove(e.clientX, e.clientY);
+          }}
+          onPointerUp={(e) => {
+            if (e.pointerType === "touch") return;
+            handleSwipeEnd();
+          }}
+          onPointerCancel={(e) => {
+            if (e.pointerType === "touch") return;
+            handleSwipeEnd();
+          }}
+          className="tv-trending-feature arvl-poster-hover relative min-h-[240px] sm:min-h-[330px] lg:min-h-[360px] rounded-xl sm:rounded-2xl overflow-hidden border border-white/[0.1] bg-[#0B0F1E] group cursor-pointer select-none touch-pan-y shadow-[0_18px_50px_rgba(0,0,0,0.5)]"
         >
           {/* Smooth horizontal scrolling track */}
           <div
-            className="flex h-full w-full transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none will-change-transform"
-            style={{ transform: `translate3d(-${safeActiveSlide * 100}%, 0, 0)` }}
+            className={`flex h-full w-full will-change-transform ${
+              isDragging
+                ? "transition-none"
+                : "transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+            }`}
+            style={{
+              transform: `translate3d(calc(-${safeActiveSlide * 100}% + ${dragOffsetPx}px), 0, 0)`,
+            }}
           >
             {featuredSlides.map((slideMovie, index) => {
               const slideCanPlay = Boolean(

@@ -404,11 +404,15 @@ export default function SportsEventsBoard({
   const [events, setEvents] = useState<SportsEvent[]>(initialEvents);
   const [retrying, setRetrying] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [activeSection, setActiveSection] = useState<
+    "all" | "live" | "upcoming" | "finished"
+  >("all");
   const [nextLiveFilter, setNextLiveFilter] = useState<string>("all");
   const [finishedFilter, setFinishedFilter] = useState<string>("all");
 
   useEffect(() => {
     setEvents(initialEvents);
+    setActiveSection("all");
     setNextLiveFilter("all");
     setFinishedFilter("all");
   }, [initialEvents, league]);
@@ -626,6 +630,82 @@ export default function SportsEventsBoard({
         ))}
       </div>
 
+      {/* Sticky Section Switcher: jump straight to Live, Next Live, or Recently Finished Highlights without scrolling */}
+      {events.length > 0 && totalMatched > 0 && (
+        <div className="sticky top-[56px] sm:top-[64px] z-20 -mx-3.5 mt-4 px-3.5 sm:mx-0 sm:px-0 py-2.5 bg-[#050b1f]/85 backdrop-blur-md border-y border-white/[0.07]">
+          <div
+            role="tablist"
+            aria-label="Filter sports by game status"
+            className="no-scrollbar flex flex-nowrap items-center gap-2 overflow-x-auto"
+          >
+            {(
+              [
+                {
+                  id: "all",
+                  label: "All",
+                  count: totalMatched,
+                  dotClass: "bg-white/60",
+                  pulse: false,
+                },
+                {
+                  id: "live",
+                  label: "Live Now",
+                  count: liveCount,
+                  dotClass: "bg-red-500",
+                  pulse: liveCount > 0,
+                },
+                {
+                  id: "upcoming",
+                  label: "Next Live",
+                  count: upcomingCount,
+                  dotClass: "bg-[#4F8BFF]",
+                  pulse: false,
+                },
+                {
+                  id: "finished",
+                  label: "Highlights",
+                  count: endedCount,
+                  dotClass: "bg-emerald-400",
+                  pulse: false,
+                },
+              ] as const
+            ).map((tab) => {
+              const isSelected = activeSection === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  onClick={() => setActiveSection(tab.id)}
+                  className={`shrink-0 inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold border transition cursor-pointer ${
+                    isSelected
+                      ? "bg-[#2F6BFF] border-[#5B8EFF] text-white shadow-[0_0_18px_rgba(47,107,255,0.45)]"
+                      : "bg-[#0a152e]/85 border-white/10 text-slate-300 hover:border-white/25 hover:text-white"
+                  }`}
+                >
+                  <span
+                    className={`size-2 rounded-full ${tab.dotClass} ${
+                      tab.pulse ? "animate-pulse" : ""
+                    }`}
+                  />
+                  <span>{tab.label}</span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+                      isSelected
+                        ? "bg-white/20 text-white"
+                        : "bg-white/[0.08] text-slate-400"
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {events.length === 0 ? (
         <div className="mt-12 rounded-2xl border border-white/10 bg-[#0a152e]/65 py-20 text-center backdrop-blur-md">
           <p className="text-lg font-semibold text-white">
@@ -653,8 +733,9 @@ export default function SportsEventsBoard({
           </button>
         </div>
       ) : (
-        <div className="mt-8 space-y-10">
+        <div className="mt-6 space-y-10">
           {/* 1. Now showing (Live Today), organized by sport */}
+          {(activeSection === "all" || activeSection === "live") && (
           <section>
             <div className="flex flex-wrap items-center gap-3">
               <span className="size-2.5 rounded-full bg-red-500 shadow-[0_0_10px_rgba(239,68,68,0.85)]" />
@@ -685,9 +766,10 @@ export default function SportsEventsBoard({
               </div>
             )}
           </section>
+          )}
 
           {/* 2. Next live (Upcoming), date inline next to title + inner league filter bar */}
-          {upcomingCount > 0 && (
+          {(activeSection === "all" || activeSection === "upcoming") && upcomingCount > 0 && (
             <section id="next-live-section" className="scroll-mt-24">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-3">
@@ -756,7 +838,7 @@ export default function SportsEventsBoard({
           )}
 
           {/* 3. Recently finished, organized by sport + inner league filter bar */}
-          {endedCount > 0 && (
+          {(activeSection === "all" || activeSection === "finished") && endedCount > 0 && (
             <section>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-3">
@@ -795,6 +877,18 @@ export default function SportsEventsBoard({
                 </div>
               )}
             </section>
+          )}
+
+          {activeSection === "upcoming" && upcomingCount === 0 && (
+            <div className="rounded-2xl border border-white/10 bg-[#09142b]/55 px-5 py-8 text-center text-sm text-slate-400">
+              No upcoming games scheduled right now.
+            </div>
+          )}
+
+          {activeSection === "finished" && endedCount === 0 && (
+            <div className="rounded-2xl border border-white/10 bg-[#09142b]/55 px-5 py-8 text-center text-sm text-slate-400">
+              No recently finished highlights available right now.
+            </div>
           )}
         </div>
       )}

@@ -45,8 +45,18 @@ export interface AnimeShow {
   url?: string;
 }
 
+export interface AnimeSeasonOption {
+  id: number;
+  seasonNumber: number;
+  title: string;
+  episodesCount: number | null;
+  year: number;
+  isCurrent: boolean;
+}
+
 export interface AnimeDetailResponse {
   anime: AnimeShow;
   episodes: AnimeEpisode[];
   allTorrents: AnimeTorrent[];
+  seasons?: AnimeSeasonOption[];
 }

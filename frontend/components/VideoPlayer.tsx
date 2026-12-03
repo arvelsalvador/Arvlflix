@@ -5,6 +5,7 @@ import { RefObject } from "react";
 import logoMark from "@/public/icons/logo-mark.png";
 import type { Movie, StreamStats, Torrent } from "@/types/movie";
 import { formatRuntime, formatSpeed } from "@/lib/torrent";
+import EnhancedVideoPlayer from "@/components/EnhancedVideoPlayer";
 
 interface VideoPlayerProps {
   playerRef: RefObject<HTMLDivElement | null>;
@@ -141,16 +142,12 @@ export default function VideoPlayer({
 
           {streamUrl && (
             <div className="max-w-5xl mx-auto">
-              <video
-                key={streamUrl}
-                controls
-                autoPlay
-                playsInline
-                crossOrigin="anonymous"
-                preload="auto"
-                src={streamUrl}
-                className="w-full aspect-video bg-black rounded-xl border border-white/[0.08]"
-              />
+              <div className="w-full aspect-video rounded-xl overflow-hidden border border-white/[0.08] bg-black">
+                <EnhancedVideoPlayer
+                  src={streamUrl}
+                  title={currentMovie?.title_english || "Video Stream"}
+                />
+              </div>
 
               {streamStats && (
                 <div className="mt-3 space-y-2">

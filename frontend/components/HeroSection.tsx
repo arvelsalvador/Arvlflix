@@ -157,7 +157,7 @@ export default function HeroSection({
       <div className="relative flex flex-col lg:flex-row lg:items-center min-h-0 lg:min-h-[340px]">
         {/* Left copy + search + value strip (left-aligned beside portrait on mobile & desktop) */}
         <div className="relative z-30 w-full lg:w-[54%] max-w-2xl mx-auto lg:mx-0 flex flex-col items-start text-left py-1 sm:py-4 lg:pt-6 lg:pb-4">
-          <div className="w-full min-h-[108px] sm:min-h-[150px] lg:min-h-0 flex flex-col justify-center items-start pr-[36vw] sm:pr-[32vw] lg:pr-0">
+          <div className="w-full min-h-[136px] sm:min-h-[176px] lg:min-h-0 flex flex-col justify-center items-start pr-[30vw] sm:pr-[28vw] lg:pr-0">
             <div className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 rounded-full bg-white/[0.05] border border-white/[0.09] backdrop-blur-md mb-2.5 sm:mb-3">
               <span className="h-1.5 w-1.5 rounded-full bg-[#4F8BFF] shadow-[0_0_8px_#4F8BFF]" />
               <span className="text-[10px] sm:text-xs font-semibold uppercase tracking-[0.18em] sm:tracking-[0.2em] text-[#A8C5FF]">
@@ -340,15 +340,15 @@ export default function HeroSection({
           </div>
         </div>
 
-        {/* Right portrait: stays in the background next to the title and scales down fluidly on mobile */}
-        <div className="absolute right-1 top-0 sm:right-2 sm:top-0 lg:right-0 lg:top-0 z-10 w-[38vw] sm:w-[38vw] lg:w-[50%] flex justify-end items-start lg:pr-24 xl:pr-32 pointer-events-none select-none">
+        {/* Right portrait: stays in the background next to the title and scales boldly on mobile & desktop */}
+        <div className="absolute -right-3 -top-3 sm:-right-2 sm:-top-2 lg:right-0 lg:top-0 z-10 w-[64vw] sm:w-[54vw] lg:w-[50%] flex justify-end items-start lg:pr-24 xl:pr-32 pointer-events-none select-none">
           {/* Vibrant blue halo behind portrait */}
           <div
             aria-hidden="true"
-            className="absolute right-[8%] sm:right-[22%] lg:right-[38%] top-[6%] lg:top-[12%] w-[125px] h-[125px] sm:w-[240px] sm:h-[240px] lg:w-[330px] lg:h-[330px] rounded-full bg-[#2563EB]/55 blur-[65px] sm:blur-[100px]"
+            className="absolute right-[6%] sm:right-[18%] lg:right-[38%] top-[4%] lg:top-[12%] w-[210px] h-[210px] sm:w-[290px] sm:h-[290px] lg:w-[330px] lg:h-[330px] rounded-full bg-[#2563EB]/55 blur-[75px] sm:blur-[100px]"
           />
 
-          <div className="relative z-10 w-[clamp(118px,33vw,168px)] sm:w-[clamp(210px,34vw,300px)] md:w-[340px] lg:w-[520px] xl:w-[560px] pointer-events-none">
+          <div className="relative z-10 w-[clamp(225px,62vw,310px)] sm:w-[clamp(300px,48vw,400px)] md:w-[440px] lg:w-[520px] xl:w-[560px] pointer-events-none">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={HERO_IMAGE_SRC}
@@ -356,11 +356,11 @@ export default function HeroSection({
               decoding="async"
               style={{
                 maskImage:
-                  "linear-gradient(to bottom, #000 0%, #000 32%, rgba(0,0,0,0.85) 40%, rgba(0,0,0,0.55) 48%, rgba(0,0,0,0.25) 56%, rgba(0,0,0,0.08) 63%, transparent 70%)",
+                  "linear-gradient(to bottom, #000 0%, #000 42%, rgba(0,0,0,0.85) 52%, rgba(0,0,0,0.55) 62%, rgba(0,0,0,0.22) 72%, rgba(0,0,0,0.06) 80%, transparent 88%)",
                 WebkitMaskImage:
-                  "linear-gradient(to bottom, #000 0%, #000 32%, rgba(0,0,0,0.85) 40%, rgba(0,0,0,0.55) 48%, rgba(0,0,0,0.25) 56%, rgba(0,0,0,0.08) 63%, transparent 70%)",
+                  "linear-gradient(to bottom, #000 0%, #000 42%, rgba(0,0,0,0.85) 52%, rgba(0,0,0,0.55) 62%, rgba(0,0,0,0.22) 72%, rgba(0,0,0,0.06) 80%, transparent 88%)",
               }}
-              className="w-full h-auto max-w-none -mt-1 sm:-mt-6 lg:-mt-8 pointer-events-none drop-shadow-[0_24px_45px_rgba(0,0,0,0.65)]"
+              className="w-full h-auto max-w-none -mt-2 sm:-mt-6 lg:-mt-8 pointer-events-none drop-shadow-[0_24px_45px_rgba(0,0,0,0.65)]"
             />
           </div>
 

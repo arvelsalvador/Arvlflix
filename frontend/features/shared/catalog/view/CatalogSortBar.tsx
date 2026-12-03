@@ -30,11 +30,11 @@ export default function CatalogSortBar({
           : "mb-5 sm:mb-7"
       }`}
     >
-      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+      <div className="no-scrollbar flex flex-nowrap sm:flex-wrap items-center gap-1.5 sm:gap-2 overflow-x-auto sm:overflow-visible max-w-full">
         <div
           role="tablist"
           aria-label={ariaLabel}
-          className="flex flex-wrap items-center gap-1.5 sm:gap-2"
+          className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 sm:gap-2 shrink-0"
         >
           {catalogLayout && (
             <span className="hidden sm:inline mr-1 text-sm text-slate-500">Sort by:</span>
@@ -50,7 +50,7 @@ export default function CatalogSortBar({
                 onClick={() => onSortChange(option.id)}
                 className={`${
                   catalogLayout ? "px-3 py-1.5 text-xs sm:px-4 sm:py-2 sm:text-sm" : "px-3 py-1 text-[11px] sm:px-3.5 sm:py-1.5 sm:text-xs"
-                } rounded-full transition cursor-pointer ${
+                } shrink-0 whitespace-nowrap rounded-full transition cursor-pointer ${
                   active
                     ? "bg-white text-[#0B0E17] font-semibold shadow-[0_4px_14px_rgba(255,255,255,0.16)]"
                     : "bg-[#151A2C] border border-white/[0.06] text-slate-400 font-medium hover:text-white hover:bg-[#1C2238] hover:border-white/15"
@@ -66,7 +66,7 @@ export default function CatalogSortBar({
           <>
             <span
               aria-hidden="true"
-              className="hidden sm:inline mx-1.5 h-6 w-px bg-white/15"
+              className="inline-block shrink-0 mx-1 sm:mx-1.5 h-5 sm:h-6 w-px bg-white/20"
             />
             <button
               type="button"
@@ -74,7 +74,7 @@ export default function CatalogSortBar({
               disabled={!canClear}
               className={`${
                 catalogLayout ? "px-3 py-1.5 text-xs sm:px-4 sm:py-2 sm:text-sm" : "px-3 py-1 text-[11px] sm:px-3.5 sm:py-1.5 sm:text-xs"
-              } inline-flex items-center gap-1.5 sm:gap-2 rounded-full border font-semibold transition ${
+              } shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 sm:gap-2 rounded-full border font-semibold transition ${
                 canClear
                   ? "border-white/30 bg-[#0d142a]/80 text-red-400 hover:bg-[#162040] hover:border-white/45 hover:text-red-300 cursor-pointer"
                   : "border-white/15 bg-[#0d142a]/40 text-red-400/45 cursor-not-allowed"

@@ -10,6 +10,7 @@ import ResolutionPickerModal, {
   type ResolutionOption,
 } from "@/components/ResolutionPickerModal";
 import StreamLoader from "@/components/StreamLoader";
+import EnhancedVideoPlayer from "@/components/EnhancedVideoPlayer";
 import RelatedTitles from "@/components/RelatedTitles";
 import SubtitleControls from "@/components/SubtitleControls";
 import TrailerButton from "@/components/TrailerButton";
@@ -852,61 +853,32 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                       scrolling="no"
                     />
                   ) : streamUrl ? (
-                    <>
-                      <video
-                        ref={videoRef}
-                        key={streamUrl}
-                        controls
-                        autoPlay
-                        playsInline
-                        crossOrigin="anonymous"
-                        preload="auto"
-                        poster={backdropUrl || undefined}
-                        src={streamUrl}
-                        onLoadedMetadata={enableActiveTextTrack}
-                        onLoadStart={() => setVideoBuffering(true)}
-                        onWaiting={() => setVideoBuffering(true)}
-                        onStalled={(e) => {
-                          const v = e.currentTarget;
-                          if (!v.paused && v.readyState < 3) {
-                            setVideoBuffering(true);
-                          }
-                        }}
-                        onCanPlay={() => setVideoBuffering(false)}
-                        onCanPlayThrough={() => setVideoBuffering(false)}
-                        onSeeked={(e) => {
-                          if (e.currentTarget.readyState >= 2) {
-                            setVideoBuffering(false);
-                          }
-                        }}
-                        onPlaying={() => {
+                    <EnhancedVideoPlayer
+                      videoRef={videoRef}
+                      src={streamUrl}
+                      poster={backdropUrl || undefined}
+                      title={movie.title_english || movie.title}
+                      subtitleSizeClass={`sub-size-${subtitleSize}`}
+                      onLoadedMetadata={enableActiveTextTrack}
+                      onLoadStart={() => setVideoBuffering(true)}
+                      onWaiting={() => setVideoBuffering(true)}
+                      onStalled={(e) => {
+                        const v = e.currentTarget;
+                        if (!v.paused && v.readyState < 3) {
+                          setVideoBuffering(true);
+                        }
+                      }}
+                      onCanPlay={() => setVideoBuffering(false)}
+                      onCanPlayThrough={() => setVideoBuffering(false)}
+                      onSeeked={(e) => {
+                        if (e.currentTarget.readyState >= 2) {
                           setVideoBuffering(false);
-                          const v = videoRef.current;
-                          if (movie && v) {
-                            upsertContinueWatching({
-                              key: `movie-${movie.id}`,
-                              id: movie.id,
-                              kind: "movie",
-                              title: movie.title_english || movie.title || "Movie",
-                              poster: movie.large_cover_image || movie.medium_cover_image || "",
-                              backdrop: movie.background_image || movie.large_cover_image,
-                              year: movie.year,
-                              genre: movie.genres?.[0],
-                              rating: movie.rating,
-                              href: `/movie/${movie.id}`,
-                              currentTime: v.currentTime || 0,
-                              duration: Number.isFinite(v.duration) ? v.duration : (movie.runtime ? movie.runtime * 60 : 0),
-                              progress: v.duration > 0 ? (v.currentTime / v.duration) * 100 : 5,
-                            });
-                          }
-                        }}
-                        onTimeUpdate={() => {
-                          const v = videoRef.current;
-                          if (v && !v.paused && v.readyState >= 3) {
-                            setVideoBuffering(false);
-                          }
-                          if (!movie || !v || !Number.isFinite(v.duration) || v.duration <= 0) return;
-                          if (Math.floor(v.currentTime) % 5 !== 0) return;
+                        }
+                      }}
+                      onPlaying={() => {
+                        setVideoBuffering(false);
+                        const v = videoRef.current;
+                        if (movie && v) {
                           upsertContinueWatching({
                             key: `movie-${movie.id}`,
                             id: movie.id,
@@ -918,36 +890,60 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                             genre: movie.genres?.[0],
                             rating: movie.rating,
                             href: `/movie/${movie.id}`,
-                            currentTime: v.currentTime,
-                            duration: v.duration,
+                            currentTime: v.currentTime || 0,
+                            duration: Number.isFinite(v.duration) ? v.duration : (movie.runtime ? movie.runtime * 60 : 0),
+                            progress: v.duration > 0 ? (v.currentTime / v.duration) * 100 : 5,
                           });
-                        }}
-                        onError={() => setVideoBuffering(false)}
-                        className={`h-full w-full bg-black object-contain sub-size-${subtitleSize}`}
-                      >
-                        {activeVttUrl && activeSubtitleTrack && (
-                          <track
-                            key={activeVttUrl}
-                            kind="subtitles"
-                            src={activeVttUrl}
-                            srcLang={activeSubtitleTrack.lang}
-                            label={activeSubtitleTrack.label}
-                            default
+                        }
+                      }}
+                      onTimeUpdate={() => {
+                        const v = videoRef.current;
+                        if (v && !v.paused && v.readyState >= 3) {
+                          setVideoBuffering(false);
+                        }
+                        if (!movie || !v || !Number.isFinite(v.duration) || v.duration <= 0) return;
+                        if (Math.floor(v.currentTime) % 5 !== 0) return;
+                        upsertContinueWatching({
+                          key: `movie-${movie.id}`,
+                          id: movie.id,
+                          kind: "movie",
+                          title: movie.title_english || movie.title || "Movie",
+                          poster: movie.large_cover_image || movie.medium_cover_image || "",
+                          backdrop: movie.background_image || movie.large_cover_image,
+                          year: movie.year,
+                          genre: movie.genres?.[0],
+                          rating: movie.rating,
+                          href: `/movie/${movie.id}`,
+                          currentTime: v.currentTime,
+                          duration: v.duration,
+                        });
+                      }}
+                      onError={() => setVideoBuffering(false)}
+                      overlay={
+                        videoBuffering ? (
+                          <StreamLoader
+                            overlay
+                            label="Buffering stream..."
+                            sublabel={
+                              streamStats
+                                ? `${formatSpeed(streamStats.downloadSpeed)} · ${streamStats.numPeers} peer${streamStats.numPeers === 1 ? "" : "s"} · ${progressPct.toFixed(1)}% buffered`
+                                : `${activeQualityLabel}${selectedTorrent?.size ? ` · ${selectedTorrent.size}` : ""}`
+                            }
                           />
-                        )}
-                      </video>
-                      {videoBuffering && (
-                        <StreamLoader
-                          overlay
-                          label="Buffering stream..."
-                          sublabel={
-                            streamStats
-                              ? `${formatSpeed(streamStats.downloadSpeed)} · ${streamStats.numPeers} peer${streamStats.numPeers === 1 ? "" : "s"} · ${progressPct.toFixed(1)}% buffered`
-                              : `${activeQualityLabel}${selectedTorrent?.size ? ` · ${selectedTorrent.size}` : ""}`
-                          }
+                        ) : null
+                      }
+                    >
+                      {activeVttUrl && activeSubtitleTrack && (
+                        <track
+                          key={activeVttUrl}
+                          kind="subtitles"
+                          src={activeVttUrl}
+                          srcLang={activeSubtitleTrack.lang}
+                          label={activeSubtitleTrack.label}
+                          default
                         />
                       )}
-                    </>
+                    </EnhancedVideoPlayer>
                   ) : (
                     <>
                       {/* Backdrop artwork */}

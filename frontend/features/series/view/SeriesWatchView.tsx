@@ -10,6 +10,7 @@ import ResolutionPickerModal, {
   type ResolutionOption,
 } from "@/components/ResolutionPickerModal";
 import StreamLoader from "@/components/StreamLoader";
+import EnhancedVideoPlayer from "@/components/EnhancedVideoPlayer";
 import SubtitleControls from "@/components/SubtitleControls";
 import TrailerButton from "@/components/TrailerButton";
 import RelatedTitles from "@/components/RelatedTitles";
@@ -946,79 +947,74 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
                     scrolling="no"
                   />
                 ) : streamUrl ? (
-                  <>
-                    <video
-                      ref={videoRef}
-                      key={streamUrl}
-                      controls
-                      autoPlay
-                      playsInline
-                      crossOrigin="anonymous"
-                      preload="auto"
-                      poster={backdropUrl || undefined}
-                      src={streamUrl}
-                      onLoadedMetadata={enableActiveTextTrack}
-                      onLoadStart={() => setVideoBuffering(true)}
-                      onWaiting={() => setVideoBuffering(true)}
-                      onStalled={(e) => {
-                        const v = e.currentTarget;
-                        if (!v.paused && v.readyState < 3) {
-                          setVideoBuffering(true);
-                        }
-                      }}
-                      onCanPlay={() => setVideoBuffering(false)}
-                      onCanPlayThrough={() => setVideoBuffering(false)}
-                      onPlaying={(e) => {
+                  <EnhancedVideoPlayer
+                    videoRef={videoRef}
+                    src={streamUrl}
+                    poster={backdropUrl || undefined}
+                    title={selectedEpisode ? `${show.name} · ${epCode}` : show.name}
+                    subtitleSizeClass={`sub-size-${subtitleSize}`}
+                    onLoadedMetadata={enableActiveTextTrack}
+                    onLoadStart={() => setVideoBuffering(true)}
+                    onWaiting={() => setVideoBuffering(true)}
+                    onStalled={(e) => {
+                      const v = e.currentTarget;
+                      if (!v.paused && v.readyState < 3) {
+                        setVideoBuffering(true);
+                      }
+                    }}
+                    onCanPlay={() => setVideoBuffering(false)}
+                    onCanPlayThrough={() => setVideoBuffering(false)}
+                    onPlaying={(e) => {
+                      setVideoBuffering(false);
+                      const video = e.currentTarget;
+                      saveContinueWatching(video.currentTime, video.duration);
+                    }}
+                    onSeeked={(e) => {
+                      if (e.currentTarget.readyState >= 2) {
                         setVideoBuffering(false);
-                        const video = e.currentTarget;
-                        saveContinueWatching(video.currentTime, video.duration);
-                      }}
-                      onSeeked={(e) => {
-                        if (e.currentTarget.readyState >= 2) {
-                          setVideoBuffering(false);
-                        }
-                      }}
-                      onTimeUpdate={(e) => {
-                        const v = e.currentTarget;
-                        if (!v.paused && v.readyState >= 3) {
-                          setVideoBuffering(false);
-                        }
-                        if (
-                          !Number.isFinite(v.currentTime) ||
-                          !Number.isFinite(v.duration) ||
-                          v.duration <= 0 ||
-                          Math.floor(v.currentTime) % 5 !== 0
-                        ) {
-                          return;
-                        }
-                        saveContinueWatching(v.currentTime, v.duration);
-                      }}
-                      onError={() => setVideoBuffering(false)}
-                      className={`h-full w-full bg-black object-contain sub-size-${subtitleSize}`}
-                    >
-                      {activeVttUrl && activeSubtitleTrack && (
-                        <track
-                          key={activeVttUrl}
-                          kind="subtitles"
-                          src={activeVttUrl}
-                          srcLang={activeSubtitleTrack.lang}
-                          label={activeSubtitleTrack.label}
-                          default
+                      }
+                    }}
+                    onTimeUpdate={(e) => {
+                      const v = e.currentTarget;
+                      if (!v.paused && v.readyState >= 3) {
+                        setVideoBuffering(false);
+                      }
+                      if (
+                        !Number.isFinite(v.currentTime) ||
+                        !Number.isFinite(v.duration) ||
+                        v.duration <= 0 ||
+                        Math.floor(v.currentTime) % 5 !== 0
+                      ) {
+                        return;
+                      }
+                      saveContinueWatching(v.currentTime, v.duration);
+                    }}
+                    onError={() => setVideoBuffering(false)}
+                    overlay={
+                      videoBuffering ? (
+                        <StreamLoader
+                          overlay
+                          label={`Buffering ${epCode}...`}
+                          sublabel={
+                            streamStats
+                              ? `${formatSpeed(streamStats.downloadSpeed)} · ${streamStats.numPeers} peer${streamStats.numPeers === 1 ? "" : "s"} · ${progressPct.toFixed(1)}% buffered`
+                              : selectedTorrent?.quality || undefined
+                          }
                         />
-                      )}
-                    </video>
-                    {videoBuffering && (
-                      <StreamLoader
-                        overlay
-                        label={`Buffering ${epCode}...`}
-                        sublabel={
-                          streamStats
-                            ? `${formatSpeed(streamStats.downloadSpeed)} · ${streamStats.numPeers} peer${streamStats.numPeers === 1 ? "" : "s"} · ${progressPct.toFixed(1)}% buffered`
-                            : selectedTorrent?.quality || undefined
-                        }
+                      ) : null
+                    }
+                  >
+                    {activeVttUrl && activeSubtitleTrack && (
+                      <track
+                        key={activeVttUrl}
+                        kind="subtitles"
+                        src={activeVttUrl}
+                        srcLang={activeSubtitleTrack.lang}
+                        label={activeSubtitleTrack.label}
+                        default
                       />
                     )}
-                  </>
+                  </EnhancedVideoPlayer>
                 ) : (
                   <>
                     {backdropUrl && (
@@ -1537,31 +1533,100 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
 
               {/* Seasons & Episodes Picker */}
               {seasons.length > 0 && (
-                <section className="mt-6 rounded-2xl bg-[#101424]/90 border border-white/[0.08] p-5">
-                  <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-                    <h2 className="text-base sm:text-lg font-bold text-white">
-                      Episodes
-                    </h2>
+                <section className="mt-6 rounded-2xl bg-[#101424]/90 border border-white/[0.08] p-4 sm:p-5">
+                  {/* Clear Season Selection Header */}
+                  <div className="flex flex-col gap-3 pb-4 mb-4 border-b border-white/[0.08]">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5">
+                        <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#2F6BFF]/15 border border-[#4F8BFF]/30 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[#9AB8FF]">
+                          Seasons
+                        </span>
+                        <h2 className="text-base sm:text-lg font-bold text-white">
+                          Season {selectedSeason}
+                        </h2>
+                        <span className="text-xs text-slate-400">
+                          · {seasonEpisodes.length}{" "}
+                          {seasonEpisodes.length === 1 ? "Episode" : "Episodes"}
+                        </span>
+                      </div>
 
-                    <div className="flex flex-wrap items-center gap-1.5">
+                      {/* Mobile-friendly Season dropdown */}
+                      <div className="relative">
+                        <label htmlFor="series-season-select" className="sr-only">
+                          Select season
+                        </label>
+                        <select
+                          id="series-season-select"
+                          value={selectedSeason}
+                          onChange={(e) => setSelectedSeason(Number(e.target.value))}
+                          className="appearance-none rounded-xl border border-[#4F8BFF]/35 bg-[#161D35] pl-3.5 pr-9 py-1.5 text-xs sm:text-sm font-semibold text-white outline-none focus:border-[#4F8BFF] cursor-pointer"
+                        >
+                          {seasons.map((s) => {
+                            const count = episodes.filter((ep) => ep.season === s).length;
+                            return (
+                              <option key={s} value={s} className="bg-[#0B0F1E] text-white">
+                                Season {s} ({count} ep{count === 1 ? "" : "s"})
+                              </option>
+                            );
+                          })}
+                        </select>
+                        <svg
+                          className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#9AB8FF]"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                        >
+                          <path d="m6 9 6 6 6-6" />
+                        </svg>
+                      </div>
+                    </div>
+
+                    {/* Horizontal Season Tabs */}
+                    <div
+                      role="tablist"
+                      aria-label="Select season"
+                      className="no-scrollbar flex flex-nowrap items-center gap-2 overflow-x-auto pb-0.5"
+                    >
                       {seasons.map((s) => {
                         const active = s === selectedSeason;
+                        const count = episodes.filter((ep) => ep.season === s).length;
                         return (
                           <button
                             key={s}
                             type="button"
+                            role="tab"
+                            aria-selected={active}
                             onClick={() => setSelectedSeason(s)}
-                            className={`px-3 py-1 rounded-full text-xs font-semibold transition cursor-pointer ${
+                            className={`shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
                               active
-                                ? "bg-[#2F6BFF] text-white shadow-[0_0_14px_rgba(47,107,255,0.4)]"
-                                : "bg-white/[0.06] text-slate-300 hover:bg-white/[0.14] hover:text-white"
+                                ? "bg-[#2F6BFF] border-[#5B8EFF] text-white shadow-[0_0_16px_rgba(47,107,255,0.4)]"
+                                : "bg-white/[0.04] border-white/[0.08] text-slate-300 hover:bg-white/[0.1] hover:text-white"
                             }`}
                           >
-                            Season {s}
+                            <span>Season {s}</span>
+                            <span
+                              className={`rounded-full px-1.5 py-0.2 text-[10px] ${
+                                active
+                                  ? "bg-white/20 text-white"
+                                  : "bg-white/[0.08] text-slate-400"
+                              }`}
+                            >
+                              {count}
+                            </span>
                           </button>
                         );
                       })}
                     </div>
+                  </div>
+
+                  <div className="mb-3 flex items-center justify-between">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                      Episodes
+                    </h3>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-[380px] overflow-y-auto pr-1">

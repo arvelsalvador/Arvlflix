@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Barlow_Condensed, Geist, Geist_Mono, Poppins } from "next/font/google";
 import SmokeBackground from "@/components/SmokeBackground";
+import SplashScreen from "@/components/SplashScreen";
 import "./globals.css";
 
 // Brand wordmark font (matches the ArvlFlix logo)
@@ -37,6 +38,11 @@ export const metadata: Metadata = {
   description:
     "ArvlFlix — search, discover, and stream movies, series, anime, and live sports.",
   applicationName: "ArvlFlix",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "ArvlFlix",
+  },
 };
 
 export const viewport: Viewport = {
@@ -53,6 +59,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} ${poppins.variable} ${barlowCondensed.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-transparent text-white selection:bg-[#2f6bff]/40 selection:text-white">
+        <SplashScreen />
         <SmokeBackground />
         {children}
       </body>
