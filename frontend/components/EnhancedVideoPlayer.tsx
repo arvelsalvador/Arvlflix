@@ -25,6 +25,20 @@ function extractInfoHashFromSrc(src: string): string | null {
   return match ? match[1] : null;
 }
 
+function isMobileTouch(): boolean {
+  if (typeof window === "undefined") return false;
+  return (
+    window.matchMedia?.("(pointer: coarse)").matches ||
+    /Android|iPhone|iPad|iPod/i.test(window.navigator.userAgent || "")
+  );
+}
+
+/** True for phone/tablet browsers where the sideways-landscape fallback makes sense. */
+function isHandset(): boolean {
+  if (typeof navigator === "undefined") return false;
+  return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "");
+}
+
 export type VideoAspectMode = "fit" | "stretch" | "crop";
 
 const ASPECT_MODES: readonly {
@@ -258,6 +272,22 @@ function EnhancedVideoPlayer({
     };
   }, [isPseudoFullscreen, cssRotated]);
 
+  // Keep the sideways-landscape fallback in sync if the device is rotated
+  // (or the orientation lock is unavailable) while the player is fullscreen.
+  useEffect(() => {
+    if (!isPseudoFullscreen && !cssRotated) return;
+    const syncRotation = () => {
+      if (!isHandset()) return;
+      setCssRotated(window.innerHeight > window.innerWidth);
+    };
+    window.addEventListener("resize", syncRotation);
+    window.addEventListener("orientationchange", syncRotation);
+    return () => {
+      window.removeEventListener("resize", syncRotation);
+      window.removeEventListener("orientationchange", syncRotation);
+    };
+  }, [isPseudoFullscreen, cssRotated]);
+
   useEffect(() => {
     return () => {
       if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
@@ -364,7 +394,7 @@ function EnhancedVideoPlayer({
     if (!el) return false;
     try {
       if (el.requestFullscreen) {
-        await el.requestFullscreen();
+        await el.requestFullscreen({ navigationUI: "hide" });
         return true;
       }
       if (el.webkitRequestFullscreen) {
@@ -392,14 +422,6 @@ function EnhancedVideoPlayer({
     }
   };
 
-  const isMobileTouch = () => {
-    if (typeof window === "undefined") return false;
-    return (
-      window.matchMedia?.("(pointer: coarse)").matches ||
-      /Android|iPhone|iPad|iPod/i.test(window.navigator.userAgent || "")
-    );
-  };
-
   const toggleFullscreen = async () => {
     const orientation = screen.orientation as ScreenOrientation & {
       lock?: (orientation: string) => Promise<void>;
@@ -417,13 +439,36 @@ function EnhancedVideoPlayer({
       }
       await exitFullscreen();
     } else if (isMobileTouch()) {
-      // Automatically enter landscape fullscreen on phones without calling requestFullscreen(),
-      // avoiding Android's "Drag from top..." fullscreen swipe indicator.
-      setIsPseudoFullscreen(true);
-      if (window.innerHeight > window.innerWidth) {
-        setCssRotated(true);
+      // Use the real Fullscreen API first: only native fullscreen can hide the
+      // Android status/navigation bars. A CSS-only pseudo-fullscreen can cover
+      // the web viewport, but always leaves the system-bar strip visible.
+      const entered = await enterFullscreen();
+      if (entered) {
+        let orientationLocked = false;
+        if (orientation?.lock) {
+          try {
+            await orientation.lock("landscape");
+            orientationLocked = true;
+          } catch {
+            // Ignore browsers that reject orientation lock inside fullscreen.
+          }
+        }
+        if (
+          !orientationLocked &&
+          isHandset() &&
+          window.innerHeight > window.innerWidth
+        ) {
+          setCssRotated(true);
+        }
+      } else {
+        // iOS Safari and browsers without Element.requestFullscreen keep the
+        // CSS rotation fallback.
+        setIsPseudoFullscreen(true);
+        if (isHandset() && window.innerHeight > window.innerWidth) {
+          setCssRotated(true);
+        }
+        showToast("Landscape Fullscreen");
       }
-      showToast("Landscape Fullscreen");
     } else {
       const entered = await enterFullscreen();
       if (!entered) {
@@ -455,7 +500,9 @@ function EnhancedVideoPlayer({
   return (
     <div
       ref={containerRef}
-      data-arvl-fullscreen-player={isPseudoFullscreen || cssRotated ? "true" : undefined}
+      data-arvl-fullscreen-player={
+        isFullscreen || isPseudoFullscreen || cssRotated ? "true" : undefined
+      }
       onMouseMove={() => {
         if (!controlsVisible) revealControls();
         else scheduleHideControls();

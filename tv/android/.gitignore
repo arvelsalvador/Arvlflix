@@ -1,0 +1,10 @@
+# Gradle
+.gradle/
+
+# Android / build artifacts
+build/
+local.properties
+.cxx/
+*.iml
+.idea/
+captures/

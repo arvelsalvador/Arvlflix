@@ -403,8 +403,21 @@ iframe:-webkit-full-screen {
   border: 0 !important;
   border-radius: 0 !important;
   background: #000 !important;
-  object-fit: contain !important;
   z-index: 2147483647 !important;
+}
+
+/* The player container itself is the fullscreen element for native mobile
+   fullscreen — remove any rounded border/gap around it. Size/position are left
+   to the browser (and to the sideways-rotation fallback classes). */
+[data-arvl-fullscreen-player="true"]:fullscreen,
+[data-arvl-fullscreen-player="true"]:-webkit-full-screen {
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: #000 !important;
 }
 
 video:fullscreen::backdrop,
