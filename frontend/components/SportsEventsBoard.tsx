@@ -401,49 +401,73 @@ export default function SportsEventsBoard({
   league,
 }: SportsEventsBoardProps) {
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const initialLeague =
+    league && league.trim().toLowerCase() !== "all"
+      ? league.trim().toLowerCase()
+      : "all";
   const [events, setEvents] = useState<SportsEvent[]>(initialEvents);
   const [retrying, setRetrying] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [selectedLeague, setSelectedLeague] = useState<string>(initialLeague);
   const [activeSection, setActiveSection] = useState<
     "all" | "live" | "upcoming" | "finished"
   >("all");
   const [nextLiveFilter, setNextLiveFilter] = useState<string>("all");
   const [finishedFilter, setFinishedFilter] = useState<string>("all");
+  const [prevSyncKey, setPrevSyncKey] = useState({ initialEvents, league });
 
-  useEffect(() => {
+  if (
+    prevSyncKey.initialEvents !== initialEvents ||
+    prevSyncKey.league !== league
+  ) {
+    setPrevSyncKey({ initialEvents, league });
     setEvents(initialEvents);
+    setSelectedLeague(initialLeague);
     setActiveSection("all");
     setNextLiveFilter("all");
     setFinishedFilter("all");
-  }, [initialEvents, league]);
+  }
+
+  const handleSelectLeague = (nextLeague: string) => {
+    setSelectedLeague(nextLeague);
+    setNextLiveFilter("all");
+    setFinishedFilter("all");
+    try {
+      const nextUrl =
+        nextLeague === "all"
+          ? "/sports"
+          : `/sports?league=${encodeURIComponent(nextLeague)}`;
+      window.history.replaceState(null, "", nextUrl);
+    } catch {
+      // Ignore history errors
+    }
+  };
 
   // If SSR returned empty (e.g. backend was still starting up), retry once client-side.
   useEffect(() => {
     if (initialEvents.length > 0) return;
     let cancelled = false;
-    setRetrying(true);
-    const normalizedLeague = league?.trim().toLowerCase();
-    const qs =
-      normalizedLeague && normalizedLeague !== "all"
-        ? `?league=${encodeURIComponent(normalizedLeague)}`
-        : "";
-    fetch(`/api/sports/events${qs}`, { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : []))
-      .then((data) => {
-        if (!cancelled && Array.isArray(data) && data.length > 0) {
-          setEvents(data as SportsEvent[]);
-        }
-      })
-      .catch(() => {
-        // Ignore transient network errors
-      })
-      .finally(() => {
-        if (!cancelled) setRetrying(false);
-      });
+    const timer = window.setTimeout(() => {
+      if (!cancelled) setRetrying(true);
+      fetch("/api/sports/events", { cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : []))
+        .then((data) => {
+          if (!cancelled && Array.isArray(data) && data.length > 0) {
+            setEvents(data as SportsEvent[]);
+          }
+        })
+        .catch(() => {
+          // Ignore transient network errors
+        })
+        .finally(() => {
+          if (!cancelled) setRetrying(false);
+        });
+    }, 0);
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
     };
-  }, [initialEvents, league]);
+  }, [initialEvents]);
 
   const trimmedSearch = searchQuery.trim().toLowerCase();
 
@@ -459,7 +483,11 @@ export default function SportsEventsBoard({
     totalMatched,
   } = useMemo(() => {
     const allowedEvents = events.filter((e) => {
-      if (!ALLOWED_LEAGUES.has(e.league.trim().toLowerCase())) return false;
+      const eventLeague = e.league.trim().toLowerCase();
+      if (!ALLOWED_LEAGUES.has(eventLeague)) return false;
+      if (selectedLeague !== "all" && eventLeague !== selectedLeague) {
+        return false;
+      }
       if (!trimmedSearch) return true;
       const haystack = [
         e.home,
@@ -550,12 +578,9 @@ export default function SportsEventsBoard({
       endedLeagueCounts: endedCounts,
       totalMatched: allowedEvents.length,
     };
-  }, [events, nextLiveFilter, finishedFilter, trimmedSearch]);
+  }, [events, selectedLeague, nextLiveFilter, finishedFilter, trimmedSearch]);
 
-  const activeLeague =
-    league && league.trim().toLowerCase() !== "all"
-      ? league.trim().toLowerCase()
-      : undefined;
+  const activeLeague = selectedLeague !== "all" ? selectedLeague : undefined;
 
   return (
     <div ref={rootRef} className="mx-auto max-w-7xl px-3.5 sm:px-6 pt-2 pb-10 sm:pb-14">
@@ -603,30 +628,32 @@ export default function SportsEventsBoard({
         </form>
       </div>
 
-      {/* League filter pills */}
+      {/* League filter pills (instant client-side filtering) */}
       <div className="no-scrollbar flex gap-2 sm:gap-2.5 overflow-x-auto pb-1">
-        <Link
-          href="/sports"
-          className={`shrink-0 rounded-full px-3.5 sm:px-5 py-1.5 text-xs sm:text-sm font-medium transition ${
+        <button
+          type="button"
+          onClick={() => handleSelectLeague("all")}
+          className={`shrink-0 cursor-pointer rounded-full px-3.5 sm:px-5 py-1.5 text-xs sm:text-sm font-medium transition ${
             !activeLeague
               ? "bg-[#4F8BFF] text-white shadow-[0_0_20px_rgba(79,139,255,0.45)]"
               : "border border-white/12 bg-[#0b1630]/55 text-slate-300 backdrop-blur-sm hover:border-white/25 hover:text-white"
           }`}
         >
           All
-        </Link>
+        </button>
         {SPORTS_LEAGUES.map((l) => (
-          <Link
+          <button
             key={l.id}
-            href={`/sports?league=${l.id}`}
-            className={`shrink-0 rounded-full px-3.5 sm:px-5 py-1.5 text-xs sm:text-sm font-medium transition ${
+            type="button"
+            onClick={() => handleSelectLeague(l.id)}
+            className={`shrink-0 cursor-pointer rounded-full px-3.5 sm:px-5 py-1.5 text-xs sm:text-sm font-medium transition ${
               activeLeague === l.id
                 ? "bg-[#4F8BFF] text-white shadow-[0_0_20px_rgba(79,139,255,0.45)]"
                 : "border border-white/12 bg-[#0b1630]/55 text-slate-300 backdrop-blur-sm hover:border-white/25 hover:text-white"
             }`}
           >
             {l.label}
-          </Link>
+          </button>
         ))}
       </div>
 

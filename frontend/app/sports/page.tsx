@@ -9,7 +9,7 @@ async function SportsEventsSection({
   searchParams: Promise<{ league?: string }>;
 }) {
   const { league } = await searchParams;
-  const events = await getSportsEvents(league);
+  const events = await getSportsEvents();
 
   return <SportsEventsBoard initialEvents={events} league={league} />;
 }

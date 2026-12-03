@@ -899,7 +899,7 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
         />
       </div>
 
-      <main className="relative z-20 flex-1 w-full max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 pt-3 sm:pt-6 pb-12 sm:pb-16">
+      <main className="relative z-20 flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-12 sm:pb-16">
         {loading && !show ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div className="lg:col-span-8 xl:col-span-9 space-y-4">
@@ -1549,40 +1549,6 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
                           {seasonEpisodes.length === 1 ? "Episode" : "Episodes"}
                         </span>
                       </div>
-
-                      {/* Mobile-friendly Season dropdown */}
-                      <div className="relative">
-                        <label htmlFor="series-season-select" className="sr-only">
-                          Select season
-                        </label>
-                        <select
-                          id="series-season-select"
-                          value={selectedSeason}
-                          onChange={(e) => setSelectedSeason(Number(e.target.value))}
-                          className="appearance-none rounded-xl border border-[#4F8BFF]/35 bg-[#161D35] pl-3.5 pr-9 py-1.5 text-xs sm:text-sm font-semibold text-white outline-none focus:border-[#4F8BFF] cursor-pointer"
-                        >
-                          {seasons.map((s) => {
-                            const count = episodes.filter((ep) => ep.season === s).length;
-                            return (
-                              <option key={s} value={s} className="bg-[#0B0F1E] text-white">
-                                Season {s} ({count} ep{count === 1 ? "" : "s"})
-                              </option>
-                            );
-                          })}
-                        </select>
-                        <svg
-                          className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#9AB8FF]"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          aria-hidden="true"
-                        >
-                          <path d="m6 9 6 6 6-6" />
-                        </svg>
-                      </div>
                     </div>
 
                     {/* Horizontal Season Tabs */}
@@ -1694,7 +1660,7 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
                   </div>
                 )}
 
-                <div className="relative p-5 space-y-5">
+                <div className="relative p-5 sm:p-6 space-y-6">
                   <div className="flex gap-4">
                     <div className="shrink-0 w-24 sm:w-[104px] aspect-[2/3] rounded-xl overflow-hidden bg-[#181E34] border border-white/10 shadow-lg">
                       {show.poster && (
@@ -1712,7 +1678,7 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
                         {show.name}
                       </h2>
 
-                      <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px]">
+                      <div className="mt-3.5 flex flex-wrap items-center gap-2 text-[11px]">
                         {show.rating > 0 && (
                           <span className="inline-flex items-center rounded overflow-hidden border border-amber-400/40 font-bold">
                             <span className="bg-amber-400 text-black px-1.5 py-0.5 leading-none">
@@ -1745,15 +1711,15 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
                     </div>
                   </div>
 
-                  <p className="text-xs sm:text-[13px] leading-relaxed text-slate-300/90 line-clamp-6">
+                  <p className="text-[13px] sm:text-sm leading-6 text-slate-300/90 line-clamp-6">
                     {show.summary}
                   </p>
 
-                  <dl className="space-y-2.5 border-t border-white/[0.07] pt-4 text-xs">
+                  <dl className="space-y-3.5 border-t border-white/[0.07] pt-5 text-xs sm:text-[13px]">
                     {show.genres.length > 0 && (
-                      <div className="grid grid-cols-[76px_1fr] items-start gap-2">
+                      <div className="grid grid-cols-[84px_1fr] items-start gap-3">
                         <dt className="text-slate-500 pt-0.5">Genres</dt>
-                        <dd className="flex flex-wrap gap-1.5">
+                        <dd className="flex flex-wrap gap-2">
                           {show.genres.map((g) => (
                             <span
                               key={g}
@@ -1767,7 +1733,7 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
                     )}
 
                     {show.language && (
-                      <div className="grid grid-cols-[76px_1fr] gap-2">
+                      <div className="grid grid-cols-[84px_1fr] gap-3">
                         <dt className="text-slate-500">Language</dt>
                         <dd className="text-slate-200 font-medium">
                           {show.language}
@@ -1776,7 +1742,7 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
                     )}
 
                     {show.network && (
-                      <div className="grid grid-cols-[76px_1fr] gap-2">
+                      <div className="grid grid-cols-[84px_1fr] gap-3">
                         <dt className="text-slate-500">Network</dt>
                         <dd className="text-slate-200 font-medium">
                           {show.network}
@@ -1785,7 +1751,7 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
                     )}
 
                     {show.cast && show.cast.length > 0 && (
-                      <div className="grid grid-cols-[76px_1fr] gap-2">
+                      <div className="grid grid-cols-[84px_1fr] gap-3">
                         <dt className="text-slate-500">Cast</dt>
                         <dd className="text-slate-200 font-medium leading-relaxed">
                           {show.cast

@@ -777,7 +777,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
         />
       </div>
 
-      <main className="relative z-20 flex-1 w-full max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 pt-3 sm:pt-5 pb-12 sm:pb-16">
+      <main className="relative z-20 flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-5 pb-12 sm:pb-16">
         {/* Back / Return button */}
         <div className="mb-3 sm:mb-4 flex items-center">
           <button
@@ -1434,7 +1434,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                     </div>
                   )}
 
-                  <div className="relative p-5 space-y-5">
+                  <div className="relative p-5 sm:p-6 space-y-6">
                     {/* Poster + Title + Add to My List + Badges */}
                     <div className="flex gap-4">
                       <div className="shrink-0 w-24 sm:w-[104px] aspect-[2/3] rounded-xl overflow-hidden bg-[#181E34] border border-white/10 shadow-lg">
@@ -1475,7 +1475,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                         </button>
 
                         {/* IMDb + Quality + Year + Runtime badges */}
-                        <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px]">
+                        <div className="mt-3.5 flex flex-wrap items-center gap-2 text-[11px]">
                           {movie.rating > 0 && (
                             <span className="inline-flex items-center rounded overflow-hidden border border-amber-400/40 font-bold">
                               <span className="bg-amber-400 text-black px-1.5 py-0.5 leading-none">
@@ -1513,16 +1513,16 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                     </div>
 
                     {/* Synopsis */}
-                    <p className="text-xs sm:text-[13px] leading-relaxed text-slate-300/90 line-clamp-6">
+                    <p className="text-[13px] sm:text-sm leading-6 text-slate-300/90 line-clamp-6">
                       {description}
                     </p>
 
                     {/* Structured Metadata Table */}
-                    <dl className="space-y-2.5 border-t border-white/[0.07] pt-4 text-xs">
+                    <dl className="space-y-3.5 border-t border-white/[0.07] pt-5 text-xs sm:text-[13px]">
                       {movie.genres && movie.genres.length > 0 && (
-                        <div className="grid grid-cols-[76px_1fr] items-start gap-2">
+                        <div className="grid grid-cols-[84px_1fr] items-start gap-3">
                           <dt className="text-slate-500 pt-0.5">Genres</dt>
-                          <dd className="flex flex-wrap gap-1.5">
+                          <dd className="flex flex-wrap gap-2">
                             {movie.genres.map((g) => (
                               <Link
                                 key={g}
@@ -1537,7 +1537,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                       )}
 
                       {movie.language && (
-                        <div className="grid grid-cols-[76px_1fr] gap-2">
+                        <div className="grid grid-cols-[84px_1fr] gap-3">
                           <dt className="text-slate-500">Language</dt>
                           <dd className="text-slate-200 font-medium">
                             {formatLanguage(movie.language)}
@@ -1546,7 +1546,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                       )}
 
                       {movie.year > 0 && (
-                        <div className="grid grid-cols-[76px_1fr] gap-2">
+                        <div className="grid grid-cols-[84px_1fr] gap-3">
                           <dt className="text-slate-500">Released</dt>
                           <dd className="text-slate-200 font-medium">
                             {movie.year}
@@ -1555,7 +1555,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                       )}
 
                       {movie.cast && movie.cast.length > 0 && (
-                        <div className="grid grid-cols-[76px_1fr] gap-2">
+                        <div className="grid grid-cols-[84px_1fr] gap-3">
                           <dt className="text-slate-500">Cast</dt>
                           <dd className="text-slate-200 font-medium leading-relaxed">
                             {movie.cast
@@ -1567,7 +1567,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                       )}
 
                       {movie.date_uploaded && (
-                        <div className="grid grid-cols-[76px_1fr] gap-2">
+                        <div className="grid grid-cols-[84px_1fr] gap-3">
                           <dt className="text-slate-500">Updated</dt>
                           <dd className="text-slate-200 font-medium">
                             {formatUploadDate(movie.date_uploaded)}

@@ -789,7 +789,7 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
         />
       </div>
 
-      <main className="relative z-20 flex-1 w-full max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 pt-3 sm:pt-6 pb-12 sm:pb-16">
+      <main className="relative z-20 flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-12 sm:pb-16">
         {loading && !anime ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div className="lg:col-span-8 xl:col-span-9 space-y-4">
@@ -1448,43 +1448,6 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                               {episodes.length === 1 ? "Episode" : "Episodes"}
                             </span>
                           </div>
-
-                          <div className="relative">
-                            <label htmlFor="anime-season-select" className="sr-only">
-                              Select season
-                            </label>
-                            <select
-                              id="anime-season-select"
-                              value={currentSeason.id}
-                              onChange={(e) => {
-                                const nextId = Number(e.target.value);
-                                if (nextId && nextId !== anime.id) {
-                                  router.push(`/anime/${nextId}`);
-                                }
-                              }}
-                              className="appearance-none rounded-xl border border-[#4F8BFF]/35 bg-[#161D35] pl-3.5 pr-9 py-1.5 text-xs sm:text-sm font-semibold text-white outline-none focus:border-[#4F8BFF] cursor-pointer max-w-[220px] truncate"
-                            >
-                              {effectiveSeasons.map((s) => (
-                                <option key={s.id} value={s.id} className="bg-[#0B0F1E] text-white">
-                                  Season {s.seasonNumber}
-                                  {s.episodesCount ? ` (${s.episodesCount} eps)` : ""}
-                                  {s.year ? ` · ${s.year}` : ""}
-                                </option>
-                              ))}
-                            </select>
-                            <svg
-                              className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#9AB8FF]"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="2"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              aria-hidden="true"
-                            >
-                              <path d="m6 9 6 6 6-6" />
-                            </svg>
-                          </div>
                         </div>
 
                         <div
@@ -1583,7 +1546,7 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
             {/* RIGHT: Anime Info Sidebar */}
             <aside className="lg:col-span-4 xl:col-span-3 flex flex-col gap-4">
               <div className="relative rounded-2xl bg-[#111524] border border-white/[0.08] overflow-hidden shadow-[0_18px_50px_rgba(0,0,0,0.45)]">
-                <div className="relative p-5 space-y-5">
+                <div className="relative p-5 sm:p-6 space-y-6">
                   <div className="flex gap-4">
                     <div className="shrink-0 w-24 sm:w-[104px] aspect-[2/3] rounded-xl overflow-hidden bg-[#181E34] border border-white/10 shadow-lg">
                       {anime.poster && (
@@ -1607,7 +1570,7 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                         </p>
                       )}
 
-                      <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px]">
+                      <div className="mt-3.5 flex flex-wrap items-center gap-2 text-[11px]">
                         {anime.rating > 0 && (
                           <span className="inline-flex items-center rounded overflow-hidden border border-amber-400/40 font-bold">
                             <span className="bg-amber-400 text-black px-1.5 py-0.5 leading-none">
@@ -1630,15 +1593,15 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                     </div>
                   </div>
 
-                  <p className="text-xs sm:text-[13px] leading-relaxed text-slate-300/90 line-clamp-6">
+                  <p className="text-[13px] sm:text-sm leading-6 text-slate-300/90 line-clamp-6">
                     {anime.synopsis}
                   </p>
 
-                  <dl className="space-y-2.5 border-t border-white/[0.07] pt-4 text-xs">
+                  <dl className="space-y-3.5 border-t border-white/[0.07] pt-5 text-xs sm:text-[13px]">
                     {anime.genres.length > 0 && (
-                      <div className="grid grid-cols-[76px_1fr] items-start gap-2">
+                      <div className="grid grid-cols-[84px_1fr] items-start gap-3">
                         <dt className="text-slate-500 pt-0.5">Genres</dt>
-                        <dd className="flex flex-wrap gap-1.5">
+                        <dd className="flex flex-wrap gap-2">
                           {anime.genres.map((g) => (
                             <span
                               key={g}
@@ -1651,7 +1614,7 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                       </div>
                     )}
                     {anime.studios.length > 0 && (
-                      <div className="grid grid-cols-[76px_1fr] gap-2">
+                      <div className="grid grid-cols-[84px_1fr] gap-3">
                         <dt className="text-slate-500">Studio</dt>
                         <dd className="text-slate-200 font-medium">
                           {anime.studios.join(", ")}
@@ -1659,7 +1622,7 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                       </div>
                     )}
                     {anime.status && (
-                      <div className="grid grid-cols-[76px_1fr] gap-2">
+                      <div className="grid grid-cols-[84px_1fr] gap-3">
                         <dt className="text-slate-500">Status</dt>
                         <dd className="text-slate-200 font-medium">
                           {anime.status}
@@ -1667,7 +1630,7 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                       </div>
                     )}
                     {anime.duration && (
-                      <div className="grid grid-cols-[76px_1fr] gap-2">
+                      <div className="grid grid-cols-[84px_1fr] gap-3">
                         <dt className="text-slate-500">Duration</dt>
                         <dd className="text-slate-200 font-medium">
                           {anime.duration}

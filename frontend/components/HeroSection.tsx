@@ -174,7 +174,7 @@ export default function HeroSection({
           </div>
 
           {/* Integrated Glass Pill Search Bar + Live Suggestions Dropdown */}
-          <div ref={searchBoxRef} className="relative mt-5 sm:mt-7 w-full max-w-[600px]">
+          <div ref={searchBoxRef} className="relative mt-5 sm:mt-7 w-full max-w-[330px] sm:max-w-[460px]">
             <form
               onSubmit={(e) => {
                 setDropdownOpen(false);
@@ -367,9 +367,9 @@ export default function HeroSection({
           {/* Editorial tagline on the right side of the portrait */}
           <div
             aria-hidden="true"
-            className="hidden lg:flex flex-col items-start absolute right-16 xl:right-24 top-[26%] z-20 pointer-events-none select-none"
+            className="flex flex-col items-start absolute right-2 top-[18%] sm:right-6 sm:top-[22%] lg:right-16 xl:right-24 lg:top-[26%] z-20 pointer-events-none select-none"
           >
-            <p className="text-xs xl:text-[13px] font-normal uppercase tracking-[0.28em] leading-[2] text-[#9BB8E8]/80">
+            <p className="text-[9px] sm:text-[11px] lg:text-xs xl:text-[13px] font-normal uppercase tracking-[0.22em] lg:tracking-[0.28em] leading-[1.85] lg:leading-[2] text-[#9BB8E8]/85 drop-shadow-[0_2px_8px_rgba(5,11,31,0.85)]">
               GREAT
               <br />
               STORIES
@@ -378,7 +378,7 @@ export default function HeroSection({
               <br />
               YOU HERE.
             </p>
-            <span className="mt-4 block h-[1px] w-7 bg-[#9BB8E8]/45" />
+            <span className="mt-2 sm:mt-3 lg:mt-4 block h-[1px] w-5 lg:w-7 bg-[#9BB8E8]/50" />
           </div>
         </div>
       </div>

@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  useCallback,
   useEffect,
   useRef,
   useState,
@@ -86,6 +85,7 @@ export default function EnhancedVideoPlayer({
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
+  const [autoplayMuted, setAutoplayMuted] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [bufferedEnd, setBufferedEnd] = useState(0);
@@ -99,16 +99,34 @@ export default function EnhancedVideoPlayer({
 
   const hideTimerRef = useRef<number | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const userPausedRef = useRef(false);
 
-  const showToast = useCallback((text: string) => {
+  const attemptAutoPlay = (v: HTMLVideoElement | null) => {
+    if (!v || !autoPlay || userPausedRef.current) return;
+    const playPromise = v.play();
+    if (!playPromise || typeof playPromise.catch !== "function") return;
+    playPromise.catch((err: unknown) => {
+      const name = err instanceof DOMException ? err.name : "";
+      if (name === "NotAllowedError" && !v.muted) {
+        // Mobile browsers block unmuted autoplay after an async /api/stream fetch;
+        // start muted so the torrent stream runs immediately and offer a 1-tap unmute pill.
+        v.muted = true;
+        setIsMuted(true);
+        setAutoplayMuted(true);
+        void v.play().catch(() => {});
+      }
+    });
+  };
+
+  const showToast = (text: string) => {
     setToastText(text);
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     toastTimerRef.current = window.setTimeout(() => {
       setToastText(null);
     }, 1400);
-  }, []);
+  };
 
-  const scheduleHideControls = useCallback(() => {
+  const scheduleHideControls = () => {
     if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
     hideTimerRef.current = window.setTimeout(() => {
       const v = videoRef.current;
@@ -116,12 +134,12 @@ export default function EnhancedVideoPlayer({
         setControlsVisible(false);
       }
     }, 3200);
-  }, [videoRef]);
+  };
 
-  const revealControls = useCallback(() => {
+  const revealControls = () => {
     setControlsVisible(true);
     scheduleHideControls();
-  }, [scheduleHideControls]);
+  };
 
   useEffect(() => {
     const onFullscreenChange = () => {
@@ -155,46 +173,72 @@ export default function EnhancedVideoPlayer({
   }, []);
 
   useEffect(() => {
+    userPausedRef.current = false;
+    const v = videoRef.current;
+    if (!v || !src) return;
+    if (autoPlay) {
+      const playPromise = v.play();
+      if (playPromise && typeof playPromise.catch === "function") {
+        playPromise.catch((err: unknown) => {
+          const name = err instanceof DOMException ? err.name : "";
+          if (name === "NotAllowedError" && !v.muted) {
+            v.muted = true;
+            setIsMuted(true);
+            setAutoplayMuted(true);
+            void v.play().catch(() => {});
+          }
+        });
+      }
+    }
+  }, [src, autoPlay, videoRef]);
+
+  useEffect(() => {
     return () => {
       if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     };
   }, []);
 
-  const togglePlay = useCallback(() => {
+  const togglePlay = () => {
     const v = videoRef.current;
     if (!v) return;
     if (v.paused) {
+      userPausedRef.current = false;
+      if (v.readyState === 0 && v.networkState === 0) {
+        v.load();
+      }
       void v.play().catch(() => {});
     } else {
+      userPausedRef.current = true;
       v.pause();
     }
     revealControls();
-  }, [revealControls, videoRef]);
+  };
 
-  const skipBy = useCallback(
-    (deltaSeconds: number) => {
-      const v = videoRef.current;
-      if (!v) return;
-      const maxTime = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : v.currentTime + Math.max(0, deltaSeconds);
-      const next = Math.max(0, Math.min(maxTime, v.currentTime + deltaSeconds));
-      v.currentTime = next;
-      setCurrentTime(next);
-      showToast(deltaSeconds > 0 ? `+${deltaSeconds}s` : `${deltaSeconds}s`);
-      revealControls();
-    },
-    [revealControls, showToast, videoRef]
-  );
+  const skipBy = (deltaSeconds: number) => {
+    const v = videoRef.current;
+    if (!v) return;
+    const maxTime =
+      Number.isFinite(v.duration) && v.duration > 0
+        ? v.duration
+        : v.currentTime + Math.max(0, deltaSeconds);
+    const next = Math.max(0, Math.min(maxTime, v.currentTime + deltaSeconds));
+    v.currentTime = next;
+    setCurrentTime(next);
+    showToast(deltaSeconds > 0 ? `+${deltaSeconds}s` : `${deltaSeconds}s`);
+    revealControls();
+  };
 
-  const toggleMute = useCallback(() => {
+  const toggleMute = () => {
     const v = videoRef.current;
     if (!v) return;
     v.muted = !v.muted;
     setIsMuted(v.muted);
+    if (!v.muted) setAutoplayMuted(false);
     revealControls();
-  }, [revealControls, videoRef]);
+  };
 
-  const cycleAspectMode = useCallback(() => {
+  const cycleAspectMode = () => {
     setAspectMode((prev) => {
       const idx = ASPECT_MODES.findIndex((m) => m.id === prev);
       const next = ASPECT_MODES[(idx + 1) % ASPECT_MODES.length];
@@ -202,9 +246,9 @@ export default function EnhancedVideoPlayer({
       return next.id;
     });
     revealControls();
-  }, [revealControls, showToast]);
+  };
 
-  const enterFullscreen = useCallback(async () => {
+  const enterFullscreen = async () => {
     const el = containerRef.current as (HTMLDivElement & {
       webkitRequestFullscreen?: () => Promise<void> | void;
     }) | null;
@@ -222,9 +266,9 @@ export default function EnhancedVideoPlayer({
       // Fallback handled by caller
     }
     return false;
-  }, []);
+  };
 
-  const exitFullscreen = useCallback(async () => {
+  const exitFullscreen = async () => {
     const doc = document as Document & {
       webkitExitFullscreen?: () => Promise<void> | void;
     };
@@ -237,9 +281,9 @@ export default function EnhancedVideoPlayer({
     } catch {
       // Ignore exit errors
     }
-  }, []);
+  };
 
-  const toggleFullscreen = useCallback(async () => {
+  const toggleFullscreen = async () => {
     if (isFullscreen || cssRotated) {
       setCssRotated(false);
       setIsLandscape(false);
@@ -249,9 +293,9 @@ export default function EnhancedVideoPlayer({
       await enterFullscreen();
     }
     revealControls();
-  }, [cssRotated, enterFullscreen, exitFullscreen, isFullscreen, revealControls]);
+  };
 
-  const toggleLandscape = useCallback(async () => {
+  const toggleLandscape = async () => {
     const orientation = screen.orientation as ScreenOrientation & {
       lock?: (orientation: string) => Promise<void>;
       unlock?: () => void;
@@ -292,16 +336,16 @@ export default function EnhancedVideoPlayer({
     }
     showToast("Landscape");
     revealControls();
-  }, [enterFullscreen, isFullscreen, isLandscape, revealControls, showToast]);
+  };
 
-  const toggleLock = useCallback(() => {
+  const toggleLock = () => {
     setIsLocked((prev) => {
       const next = !prev;
       showToast(next ? "Controls Locked" : "Controls Unlocked");
       return next;
     });
     revealControls();
-  }, [revealControls, showToast]);
+  };
 
   const activeAspect =
     ASPECT_MODES.find((m) => m.id === aspectMode) ?? ASPECT_MODES[0];
@@ -348,8 +392,14 @@ export default function EnhancedVideoPlayer({
         onLoadStart={onLoadStart}
         onWaiting={onWaiting}
         onStalled={onStalled}
-        onCanPlay={onCanPlay}
-        onCanPlayThrough={onCanPlayThrough}
+        onCanPlay={(e) => {
+          attemptAutoPlay(e.currentTarget);
+          onCanPlay?.(e);
+        }}
+        onCanPlayThrough={(e) => {
+          attemptAutoPlay(e.currentTarget);
+          onCanPlayThrough?.(e);
+        }}
         onPlay={() => {
           setIsPlaying(true);
           scheduleHideControls();
@@ -389,6 +439,25 @@ export default function EnhancedVideoPlayer({
         <div className="pointer-events-none absolute left-1/2 top-4 sm:top-6 z-40 -translate-x-1/2 rounded-full border border-white/15 bg-black/75 px-3.5 py-1 text-xs font-semibold text-white backdrop-blur-md shadow-lg">
           {toastText}
         </div>
+      )}
+
+      {/* 1-tap unmute pill when browser autoplay policy forced muted playback */}
+      {autoplayMuted && isMuted && !isLocked && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            toggleMute();
+          }}
+          className="absolute left-3 bottom-16 sm:left-4 sm:bottom-18 z-40 inline-flex items-center gap-1.5 rounded-full border border-[#4F8BFF]/50 bg-black/80 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-md shadow-lg transition hover:bg-[#2F6BFF]/35 cursor-pointer"
+        >
+          <svg className="h-3.5 w-3.5 text-[#7AA4FF]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+            <line x1="23" y1="9" x2="17" y2="15" />
+            <line x1="17" y1="9" x2="23" y2="15" />
+          </svg>
+          <span>Tap to unmute</span>
+        </button>
       )}
 
       {/* LOCKED STATE: only show an Unlock pill when tapped */}

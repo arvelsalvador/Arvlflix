@@ -12,14 +12,22 @@ export default function SplashScreen() {
 
   useEffect(() => {
     // Only show once per browser/app session so page reloads or tab switches stay snappy
+    let alreadySeen = false;
     try {
       if (window.sessionStorage.getItem(SPLASH_SEEN_KEY) === "1") {
-        setVisible(false);
-        return;
+        alreadySeen = true;
+      } else {
+        window.sessionStorage.setItem(SPLASH_SEEN_KEY, "1");
       }
-      window.sessionStorage.setItem(SPLASH_SEEN_KEY, "1");
     } catch {
       // Ignore storage restrictions
+    }
+
+    if (alreadySeen) {
+      const immediateTimer = window.setTimeout(() => {
+        setVisible(false);
+      }, 0);
+      return () => window.clearTimeout(immediateTimer);
     }
 
     const fadeTimer = window.setTimeout(() => {
