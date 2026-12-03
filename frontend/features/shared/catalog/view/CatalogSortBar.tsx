@@ -1,5 +1,6 @@
 "use client";
 
+import ScrollableFilterRow from "@/components/ScrollableFilterRow";
 import { CATALOG_FILTER_OPTIONS } from "../model/catalogConstants";
 import type { CatalogSort } from "../model/catalogTypes";
 
@@ -30,7 +31,9 @@ export default function CatalogSortBar({
           : "mb-5 sm:mb-7"
       }`}
     >
-      <div className="no-scrollbar flex flex-nowrap sm:flex-wrap items-center gap-1.5 sm:gap-2 overflow-x-auto sm:overflow-visible max-w-full">
+      <ScrollableFilterRow
+        innerClassName="flex flex-nowrap sm:flex-wrap items-center gap-1.5 sm:gap-2 sm:overflow-visible"
+      >
         <div
           role="tablist"
           aria-label={ariaLabel}
@@ -97,7 +100,7 @@ export default function CatalogSortBar({
             </button>
           </>
         )}
-      </div>
+      </ScrollableFilterRow>
 
       {countText && (
         <span

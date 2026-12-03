@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import TvRemoteNavigation from "@/components/TvRemoteNavigation";
+import ScrollableFilterRow from "@/components/ScrollableFilterRow";
 import {
   SPORTS_LEAGUES,
   getMirrorCount,
@@ -360,7 +361,7 @@ function SectionLeagueFilterBar({
   ];
 
   return (
-    <div className="no-scrollbar flex flex-nowrap sm:flex-wrap items-center gap-1.5 sm:gap-2 overflow-x-auto sm:overflow-visible">
+    <ScrollableFilterRow innerClassName="flex flex-nowrap sm:flex-wrap items-center gap-1.5 sm:gap-2 sm:overflow-visible">
       {options.map((opt) => {
         const isActive = value === opt.id;
         return (
@@ -387,7 +388,7 @@ function SectionLeagueFilterBar({
           </button>
         );
       })}
-    </div>
+    </ScrollableFilterRow>
   );
 }
 
@@ -660,10 +661,10 @@ export default function SportsEventsBoard({
       {/* Sticky Section Switcher: jump straight to Live, Next Live, or Recently Finished Highlights without scrolling */}
       {events.length > 0 && totalMatched > 0 && (
         <div className="sticky top-[56px] sm:top-[64px] z-20 -mx-3.5 mt-4 px-3.5 sm:mx-0 sm:px-0 py-2.5 bg-[#050b1f]/85 backdrop-blur-md border-y border-white/[0.07]">
-          <div
+          <ScrollableFilterRow
             role="tablist"
-            aria-label="Filter sports by game status"
-            className="no-scrollbar flex flex-nowrap items-center gap-2 overflow-x-auto"
+            ariaLabel="Filter sports by game status"
+            innerClassName="flex flex-nowrap items-center gap-2"
           >
             {(
               [
@@ -729,7 +730,7 @@ export default function SportsEventsBoard({
                 </button>
               );
             })}
-          </div>
+          </ScrollableFilterRow>
         </div>
       )}
 

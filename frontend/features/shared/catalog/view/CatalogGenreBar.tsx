@@ -1,5 +1,7 @@
 "use client";
 
+import ScrollableFilterRow from "@/components/ScrollableFilterRow";
+
 interface CatalogGenreBarProps<TGenre extends string> {
   genres: readonly TGenre[];
   activeGenre: string;
@@ -16,10 +18,11 @@ export default function CatalogGenreBar<TGenre extends string>({
   onSelectGenre,
 }: CatalogGenreBarProps<TGenre>) {
   return (
-    <div
+    <ScrollableFilterRow
       role="tablist"
-      aria-label={ariaLabel}
-      className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto -mx-3.5 px-3.5 py-0.5 sm:mx-0 sm:px-0 sm:py-0 sm:flex-wrap sm:overflow-visible sm:gap-2.5"
+      ariaLabel={ariaLabel}
+      className="-mx-3.5 sm:mx-0"
+      innerClassName="flex flex-nowrap items-center gap-1.5 px-3.5 py-0.5 sm:px-0 sm:py-0 sm:flex-wrap sm:overflow-visible sm:gap-2.5"
     >
       {genres.map((genre) => {
         const active = !isSearchActive && activeGenre === genre;
@@ -40,6 +43,6 @@ export default function CatalogGenreBar<TGenre extends string>({
           </button>
         );
       })}
-    </div>
+    </ScrollableFilterRow>
   );
 }

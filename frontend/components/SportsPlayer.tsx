@@ -39,25 +39,6 @@ function formatCountdown(msRemaining: number): string {
   return `Starts in ${Math.max(1, minutes)}m`;
 }
 
-function formatDuration(seconds: number | null): string {
-  if (seconds === null || seconds <= 0) return "";
-  const mins = Math.floor(seconds / 60);
-  const secs = Math.floor(seconds % 60);
-  return `${mins}:${secs.toString().padStart(2, "0")}`;
-}
-
-function stopVideoElement(video: HTMLVideoElement | null): void {
-  if (!video) return;
-  try {
-    video.pause();
-    video.muted = true;
-    video.removeAttribute("src");
-    video.load();
-  } catch {
-    // ignore media teardown errors
-  }
-}
-
 function isHlsMirror(mirror: SportsMirror): boolean {
   return (
     Boolean(mirror.is_hls) ||
@@ -70,7 +51,6 @@ export default function SportsPlayer({
   slug,
   title,
   mirrors,
-  highlights = [],
   youtubeHighlights = [],
   status,
   startsAt,
@@ -78,17 +58,11 @@ export default function SportsPlayer({
   const pathname = usePathname();
   const [activeMirrorIndex, setActiveMirrorIndex] = useState(0);
   const [activeYoutubeIndex, setActiveYoutubeIndex] = useState(0);
-  const [activeClipIndex, setActiveClipIndex] = useState(0);
-  const [highlightSource, setHighlightSource] = useState<"youtube" | "espn">(
-    youtubeHighlights.length > 0 ? "youtube" : "espn"
-  );
-  const [autoPlayNext, setAutoPlayNext] = useState(false);
   const [playerEngine, setPlayerEngine] = useState<"jw" | "clappr">("jw");
   const [forceLoad, setForceLoad] = useState(false);
   const [nowMs, setNowMs] = useState<number | null>(null);
   const { popupShield, togglePopupShield } = usePopupShield();
   const rootRef = useRef<HTMLDivElement | null>(null);
-  const highlightVideoRef = useRef<HTMLVideoElement | null>(null);
 
   // Prioritize ad-free proxied HLS mirrors ahead of external iframe embeds
   const sortedMirrors = useMemo(() => {
@@ -102,54 +76,18 @@ export default function SportsPlayer({
   const isOnThisMatchPage = pathname === `/sports/${slug}`;
 
   useEffect(() => {
-    setNowMs(Date.now());
+    const initTimer = window.setTimeout(() => setNowMs(Date.now()), 0);
     const timer = window.setInterval(() => setNowMs(Date.now()), 30_000);
-    return () => window.clearInterval(timer);
-  }, []);
-
-  // Always stop video playback on unmount, Next.js Activity hide, pagehide, or route change
-  useEffect(() => {
-    if (!isOnThisMatchPage) {
-      stopVideoElement(highlightVideoRef.current);
-      return;
-    }
-
-    const handlePageHide = () => {
-      stopVideoElement(highlightVideoRef.current);
-    };
-
-    window.addEventListener("pagehide", handlePageHide);
-    window.addEventListener("popstate", handlePageHide);
-
     return () => {
-      window.removeEventListener("pagehide", handlePageHide);
-      window.removeEventListener("popstate", handlePageHide);
-      stopVideoElement(highlightVideoRef.current);
+      window.clearTimeout(initTimer);
+      window.clearInterval(timer);
     };
-  }, [isOnThisMatchPage, slug, activeClipIndex]);
+  }, []);
 
   const currentMirror = sortedMirrors[activeMirrorIndex];
   const currentYoutube = youtubeHighlights[activeYoutubeIndex];
-  const currentClip = highlights[activeClipIndex];
   const isLive = status === "in";
   const isEnded = status === "post";
-  const effectiveHighlightSource =
-    highlightSource === "youtube" && youtubeHighlights.length > 0
-      ? "youtube"
-      : highlights.length > 0
-        ? "espn"
-        : youtubeHighlights.length > 0
-          ? "youtube"
-          : null;
-
-  // Auto-play the next highlight clip when advancing from a finished clip or clicking a play card
-  useEffect(() => {
-    if (!autoPlayNext || !isOnThisMatchPage) return;
-    const video = highlightVideoRef.current;
-    if (!video) return;
-    video.muted = false;
-    void video.play().catch(() => {});
-  }, [activeClipIndex, autoPlayNext, isOnThisMatchPage]);
 
   const startMs = Date.parse(startsAt);
   const msUntilStart =
@@ -170,17 +108,25 @@ export default function SportsPlayer({
       })
     : null;
 
-  // Finished game: prefer instant YouTube Full Game Highlights, with ESPN clips as secondary option
-  if (isEnded && effectiveHighlightSource === "youtube" && currentYoutube) {
+  // Finished game: play all highlights through YouTube
+  if (isEnded) {
+    const searchQuery = `${title} full game highlights`;
+    const embedSrc = currentYoutube
+      ? `https://www.youtube.com/embed/${encodeURIComponent(currentYoutube.videoId)}?rel=0&modestbranding=1&playsinline=1`
+      : `https://www.youtube.com/embed?listType=search&list=${encodeURIComponent(searchQuery)}&rel=0&modestbranding=1&playsinline=1`;
+    const watchUrl = currentYoutube
+      ? `https://www.youtube.com/watch?v=${encodeURIComponent(currentYoutube.videoId)}`
+      : `https://www.youtube.com/results?search_query=${encodeURIComponent(searchQuery)}`;
+
     return (
       <div ref={rootRef} className="space-y-4">
         <TvRemoteNavigation rootRef={rootRef} />
         <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-white/10 bg-black">
           {isOnThisMatchPage && (
             <iframe
-              key={currentYoutube.videoId}
-              src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(currentYoutube.videoId)}?rel=0&modestbranding=1`}
-              title={currentYoutube.title}
+              key={currentYoutube?.videoId ?? searchQuery}
+              src={embedSrc}
+              title={currentYoutube?.title ?? `${title} Highlights`}
               className="h-full w-full border-0"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
               allowFullScreen
@@ -193,30 +139,23 @@ export default function SportsPlayer({
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-red-600/20 px-2.5 py-0.5 text-[11px] font-semibold text-red-300 uppercase">
-                YouTube Full Highlights
+                YouTube Highlights
               </span>
-              <span className="text-xs text-zinc-400">
-                {currentYoutube.channel}
-                {currentYoutube.duration ? ` · ${currentYoutube.duration}` : ""}
-              </span>
+              {currentYoutube && (
+                <span className="text-xs text-zinc-400">
+                  {currentYoutube.channel}
+                  {currentYoutube.duration ? ` · ${currentYoutube.duration}` : ""}
+                </span>
+              )}
             </div>
             <p className="mt-1.5 text-sm font-semibold text-white">
-              {currentYoutube.title}
+              {currentYoutube?.title ?? `${title} — Full Game Highlights`}
             </p>
           </div>
 
           <div className="flex items-center gap-2">
-            {highlights.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setHighlightSource("espn")}
-                className="cursor-pointer rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-medium text-zinc-200 transition hover:border-accent/60 hover:bg-accent/15 hover:text-white"
-              >
-                ESPN Play Clips ({highlights.length})
-              </button>
-            )}
             <a
-              href={`https://www.youtube.com/watch?v=${encodeURIComponent(currentYoutube.videoId)}`}
+              href={watchUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="rounded-full border border-white/15 px-3 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-white/30 hover:text-white"
@@ -279,146 +218,6 @@ export default function SportsPlayer({
             </div>
           </div>
         )}
-      </div>
-    );
-  }
-
-  // Finished game: play ESPN highlight clips directly for instant loading (no FFmpeg merge wait)
-  if (isEnded && highlights.length > 0 && currentClip) {
-    return (
-      <div ref={rootRef} className="space-y-4">
-        <TvRemoteNavigation rootRef={rootRef} />
-        <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-white/10 bg-black">
-          {isOnThisMatchPage && (
-            <video
-              ref={highlightVideoRef}
-              key={currentClip.mp4Url}
-              src={currentClip.mp4Url}
-              poster={currentClip.thumbnail || undefined}
-              controls
-              playsInline
-              preload="auto"
-              onEnded={() => {
-                if (activeClipIndex < highlights.length - 1) {
-                  setAutoPlayNext(true);
-                  setActiveClipIndex((prev) => prev + 1);
-                }
-              }}
-              className="h-full w-full bg-black object-contain"
-            />
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-accent/15 px-2.5 py-0.5 text-[11px] font-semibold text-blue-300 uppercase">
-                ESPN Play Clips
-              </span>
-              <span className="text-xs text-zinc-400">
-                Clip {activeClipIndex + 1} of {highlights.length}
-              </span>
-            </div>
-            <p className="mt-1.5 text-sm font-semibold text-white">
-              {currentClip.headline}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            {youtubeHighlights.length > 0 && (
-              <button
-                type="button"
-                onClick={() => {
-                  stopVideoElement(highlightVideoRef.current);
-                  setHighlightSource("youtube");
-                }}
-                className="cursor-pointer rounded-full border border-red-500/30 bg-red-600/15 px-3 py-1 text-[11px] font-medium text-red-200 transition hover:border-red-400 hover:bg-red-600/25 hover:text-white"
-              >
-                YouTube Full Highlights ({youtubeHighlights.length})
-              </button>
-            )}
-            {currentClip.duration ? (
-              <span className="text-xs font-medium text-zinc-400">
-                {formatDuration(currentClip.duration)}
-              </span>
-            ) : null}
-          </div>
-        </div>
-
-        {highlights.length > 1 && (
-          <div className="space-y-2 pt-1">
-            <p className="text-xs font-semibold tracking-wider text-zinc-400 uppercase">
-              Plays Included ({highlights.length})
-            </p>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {highlights.map((clip, idx) => {
-                const isSelected = idx === activeClipIndex;
-                return (
-                  <button
-                    key={clip.id}
-                    type="button"
-                    onClick={() => {
-                      setAutoPlayNext(true);
-                      setActiveClipIndex(idx);
-                    }}
-                    className={`group flex cursor-pointer items-center gap-3 rounded-lg border p-2 text-left transition backdrop-blur-sm ${
-                      isSelected
-                        ? "border-accent bg-accent/15"
-                        : "border-white/10 bg-[#0b1b33]/45 hover:border-white/25"
-                    }`}
-                  >
-                    <div className="relative h-14 w-24 shrink-0 overflow-hidden rounded bg-black">
-                      {clip.thumbnail && (
-                        <Image
-                          src={clip.thumbnail}
-                          alt=""
-                          fill
-                          unoptimized
-                          className="object-cover"
-                        />
-                      )}
-                      {clip.duration ? (
-                        <span className="absolute right-1 bottom-1 rounded bg-black/80 px-1 py-0.5 text-[10px] font-semibold text-white">
-                          {formatDuration(clip.duration)}
-                        </span>
-                      ) : null}
-                    </div>
-                    <p
-                      className={`line-clamp-2 text-xs font-medium ${
-                        isSelected
-                          ? "text-white"
-                          : "text-zinc-300 group-hover:text-white"
-                      }`}
-                    >
-                      {clip.headline}
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-      </div>
-    );
-  }
-
-  // Finished game with no highlights available yet
-  if (isEnded) {
-    return (
-      <div
-        ref={rootRef}
-        className="flex aspect-video w-full flex-col items-center justify-center rounded-xl border border-white/10 bg-ink-2/40 p-6 text-center"
-      >
-        <TvRemoteNavigation rootRef={rootRef} />
-        <span className="rounded-full border border-zinc-500/30 bg-zinc-500/10 px-3 py-1 text-[11px] font-semibold tracking-wider text-zinc-300 uppercase">
-          Broadcast Ended
-        </span>
-        <p className="mt-3 text-base font-semibold text-white">
-          No highlights available yet
-        </p>
-        <p className="mt-1 max-w-md text-sm text-zinc-400">
-          This game has finished and no ESPN recap clips were published for this
-          matchup yet.
-        </p>
       </div>
     );
   }

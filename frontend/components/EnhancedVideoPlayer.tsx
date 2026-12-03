@@ -91,7 +91,6 @@ export default function EnhancedVideoPlayer({
   const [bufferedEnd, setBufferedEnd] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isPseudoFullscreen, setIsPseudoFullscreen] = useState(false);
-  const [isLandscape, setIsLandscape] = useState(false);
   const [cssRotated, setCssRotated] = useState(false);
   const [aspectMode, setAspectMode] = useState<VideoAspectMode>("fit");
   const [isLocked, setIsLocked] = useState(false);
@@ -153,7 +152,6 @@ export default function EnhancedVideoPlayer({
       if (!active) {
         setIsLocked(false);
         setCssRotated(false);
-        setIsLandscape(false);
         try {
           const orientation = screen.orientation as ScreenOrientation & {
             unlock?: () => void;
@@ -302,74 +300,40 @@ export default function EnhancedVideoPlayer({
   };
 
   const toggleFullscreen = async () => {
-    if (isFullscreen || isPseudoFullscreen || cssRotated) {
-      setIsPseudoFullscreen(false);
-      setCssRotated(false);
-      setIsLandscape(false);
-      setIsLocked(false);
-      await exitFullscreen();
-    } else if (isMobileTouch()) {
-      // Use in-app viewport fullscreen on phones so Android Chrome never displays
-      // the "arvlflix.vercel.app - Drag from top and swipe from edge to exit full screen" toast.
-      setIsPseudoFullscreen(true);
-    } else {
-      const entered = await enterFullscreen();
-      if (!entered) setIsPseudoFullscreen(true);
-    }
-    revealControls();
-  };
-
-  const toggleLandscape = async () => {
     const orientation = screen.orientation as ScreenOrientation & {
       lock?: (orientation: string) => Promise<void>;
       unlock?: () => void;
     };
 
-    if (isLandscape) {
-      setIsLandscape(false);
+    if (isFullscreen || isPseudoFullscreen || cssRotated) {
+      setIsPseudoFullscreen(false);
       setCssRotated(false);
+      setIsLocked(false);
       try {
         orientation?.unlock?.();
       } catch {
         // Ignore
       }
-      showToast("Portrait / Auto");
-      revealControls();
-      return;
-    }
-
-    if (isMobileTouch()) {
-      // Rotate directly inside in-app fullscreen without calling requestFullscreen()
-      // so the Android browser fullscreen swipe hint never pops up.
+      await exitFullscreen();
+    } else if (isMobileTouch()) {
+      // Automatically enter landscape fullscreen on phones without calling requestFullscreen(),
+      // avoiding Android's "Drag from top..." fullscreen swipe indicator.
       setIsPseudoFullscreen(true);
-      setIsLandscape(true);
       if (window.innerHeight > window.innerWidth) {
         setCssRotated(true);
       }
-      showToast("Landscape");
-      revealControls();
-      return;
-    }
-
-    if (!isFullscreen) {
-      await enterFullscreen();
-    }
-
-    let lockedNative = false;
-    try {
-      if (orientation?.lock) {
-        await orientation.lock("landscape");
-        lockedNative = true;
+      showToast("Landscape Fullscreen");
+    } else {
+      const entered = await enterFullscreen();
+      if (!entered) {
+        setIsPseudoFullscreen(true);
       }
-    } catch {
-      lockedNative = false;
+      try {
+        await orientation?.lock?.("landscape");
+      } catch {
+        // Ignore on desktop browsers
+      }
     }
-
-    setIsLandscape(true);
-    if (!lockedNative && window.innerHeight > window.innerWidth) {
-      setCssRotated(true);
-    }
-    showToast("Landscape");
     revealControls();
   };
 
@@ -699,30 +663,12 @@ export default function EnhancedVideoPlayer({
                 </span>
               </div>
 
-              {/* Right controls: Landscape + Fullscreen */}
+              {/* Right controls: Fullscreen (auto-landscape on mobile) */}
               <div className="flex items-center gap-1.5 sm:gap-2">
                 <button
                   type="button"
-                  onClick={toggleLandscape}
-                  title={isLandscape ? "Exit landscape" : "Rotate to landscape"}
-                  aria-label={isLandscape ? "Exit landscape" : "Rotate to landscape"}
-                  className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition cursor-pointer ${
-                    isLandscape
-                      ? "bg-[#2F6BFF] text-white"
-                      : "text-white/90 hover:bg-white/15"
-                  }`}
-                >
-                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <rect x="2" y="6" width="20" height="12" rx="2" />
-                    <path d="M12 2v2M12 20v2" />
-                  </svg>
-                  <span className="hidden sm:inline">Landscape</span>
-                </button>
-
-                <button
-                  type="button"
                   onClick={toggleFullscreen}
-                  title={isFullscreen || isPseudoFullscreen || cssRotated ? "Exit fullscreen" : "Fullscreen"}
+                  title={isFullscreen || isPseudoFullscreen || cssRotated ? "Exit fullscreen" : "Fullscreen (Landscape)"}
                   aria-label={isFullscreen || isPseudoFullscreen || cssRotated ? "Exit fullscreen" : "Fullscreen"}
                   className="flex h-7 w-7 items-center justify-center rounded-md text-white hover:bg-white/15 transition cursor-pointer"
                 >
