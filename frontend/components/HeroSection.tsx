@@ -174,16 +174,16 @@ export default function HeroSection({
           </div>
 
           {/* Integrated Glass Pill Search Bar + Live Suggestions Dropdown */}
-          <div ref={searchBoxRef} className="relative mt-5 sm:mt-7 w-full max-w-[330px] sm:max-w-[460px]">
+          <div ref={searchBoxRef} className="relative mt-5 sm:mt-7 w-full max-w-[196px] sm:max-w-[285px] md:max-w-[340px] lg:max-w-[395px] xl:max-w-[415px]">
             <form
               onSubmit={(e) => {
                 setDropdownOpen(false);
                 onSearchSubmit(e);
               }}
-              className="flex items-center w-full rounded-full bg-[#0A0F20]/95 sm:bg-[#0A0F20]/80 sm:backdrop-blur-2xl border border-white/[0.12] p-1 sm:p-1.5 pl-3.5 sm:pl-4.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_18px_45px_rgba(0,0,0,0.5)] focus-within:border-[#4F8BFF]/70 focus-within:ring-2 focus-within:ring-[#2F6BFF]/25 transition-all duration-200"
+              className="flex items-center w-full rounded-full bg-[#0A0F20]/95 sm:bg-[#0A0F20]/80 sm:backdrop-blur-2xl border border-white/[0.12] p-1 sm:p-1.5 pl-2.5 sm:pl-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_18px_45px_rgba(0,0,0,0.5)] focus-within:border-[#4F8BFF]/70 focus-within:ring-2 focus-within:ring-[#2F6BFF]/25 transition-all duration-200"
             >
               <svg
-                className="h-4 w-4 text-slate-400 shrink-0 mr-2 sm:mr-2.5"
+                className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-slate-400 shrink-0 mr-1.5 sm:mr-2.5"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -209,18 +209,18 @@ export default function HeroSection({
                   setDropdownOpen(true);
                 }}
                 onKeyDown={handleInputKeyDown}
-                placeholder="Search movies, genres, or years..."
+                placeholder="Search movies..."
                 aria-label="Search for a movie"
                 aria-expanded={showDropdown}
                 aria-controls="home-movie-suggestions"
                 aria-autocomplete="list"
-                className="flex-1 min-w-0 bg-transparent text-sm sm:text-[15px] text-white placeholder:text-slate-400 outline-none focus:outline-none pr-2"
+                className="flex-1 min-w-0 bg-transparent text-xs sm:text-[15px] text-white placeholder:text-slate-400 outline-none focus:outline-none pr-1.5 sm:pr-2"
               />
 
               <button
                 type="submit"
                 disabled={loading}
-                className="px-4 sm:px-6 py-1.5 sm:py-2.5 rounded-full bg-[#2F6BFF] hover:bg-[#3B76FF] active:scale-[0.97] text-white text-xs sm:text-sm font-semibold shadow-[0_6px_22px_rgba(47,107,255,0.45)] transition-all duration-200 disabled:opacity-60 cursor-pointer shrink-0"
+                className="px-2.5 sm:px-5 py-1.5 sm:py-2 rounded-full bg-[#2F6BFF] hover:bg-[#3B76FF] active:scale-[0.97] text-white text-[11px] sm:text-sm font-semibold shadow-[0_6px_22px_rgba(47,107,255,0.45)] transition-all duration-200 disabled:opacity-60 cursor-pointer shrink-0"
               >
                 {loading ? "Searching..." : "Search"}
               </button>

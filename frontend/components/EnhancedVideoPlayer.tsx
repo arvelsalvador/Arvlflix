@@ -90,6 +90,7 @@ export default function EnhancedVideoPlayer({
   const [duration, setDuration] = useState(0);
   const [bufferedEnd, setBufferedEnd] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isPseudoFullscreen, setIsPseudoFullscreen] = useState(false);
   const [isLandscape, setIsLandscape] = useState(false);
   const [cssRotated, setCssRotated] = useState(false);
   const [aspectMode, setAspectMode] = useState<VideoAspectMode>("fit");
@@ -193,6 +194,15 @@ export default function EnhancedVideoPlayer({
   }, [src, autoPlay, videoRef]);
 
   useEffect(() => {
+    if (!isPseudoFullscreen && !cssRotated) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isPseudoFullscreen, cssRotated]);
+
+  useEffect(() => {
     return () => {
       if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
@@ -283,14 +293,28 @@ export default function EnhancedVideoPlayer({
     }
   };
 
+  const isMobileTouch = () => {
+    if (typeof window === "undefined") return false;
+    return (
+      window.matchMedia?.("(pointer: coarse)").matches ||
+      /Android|iPhone|iPad|iPod/i.test(window.navigator.userAgent || "")
+    );
+  };
+
   const toggleFullscreen = async () => {
-    if (isFullscreen || cssRotated) {
+    if (isFullscreen || isPseudoFullscreen || cssRotated) {
+      setIsPseudoFullscreen(false);
       setCssRotated(false);
       setIsLandscape(false);
       setIsLocked(false);
       await exitFullscreen();
+    } else if (isMobileTouch()) {
+      // Use in-app viewport fullscreen on phones so Android Chrome never displays
+      // the "arvlflix.vercel.app - Drag from top and swipe from edge to exit full screen" toast.
+      setIsPseudoFullscreen(true);
     } else {
-      await enterFullscreen();
+      const entered = await enterFullscreen();
+      if (!entered) setIsPseudoFullscreen(true);
     }
     revealControls();
   };
@@ -314,7 +338,19 @@ export default function EnhancedVideoPlayer({
       return;
     }
 
-    // Enter fullscreen first if not already, then lock to landscape even if portrait lock is on
+    if (isMobileTouch()) {
+      // Rotate directly inside in-app fullscreen without calling requestFullscreen()
+      // so the Android browser fullscreen swipe hint never pops up.
+      setIsPseudoFullscreen(true);
+      setIsLandscape(true);
+      if (window.innerHeight > window.innerWidth) {
+        setCssRotated(true);
+      }
+      showToast("Landscape");
+      revealControls();
+      return;
+    }
+
     if (!isFullscreen) {
       await enterFullscreen();
     }
@@ -331,7 +367,6 @@ export default function EnhancedVideoPlayer({
 
     setIsLandscape(true);
     if (!lockedNative && window.innerHeight > window.innerWidth) {
-      // Fallback CSS landscape rotation for iOS / browsers that block screen.orientation.lock
       setCssRotated(true);
     }
     showToast("Landscape");
@@ -369,9 +404,11 @@ export default function EnhancedVideoPlayer({
       className={`group/player relative bg-black select-none overflow-hidden ${
         cssRotated
           ? "fixed left-1/2 top-1/2 z-[150] h-[100dvw] w-[100dvh] -translate-x-1/2 -translate-y-1/2 rotate-90 rounded-none"
-          : isFullscreen
-            ? "h-full w-full rounded-none"
-            : `h-full w-full ${className}`
+          : isPseudoFullscreen
+            ? "fixed inset-0 z-[150] h-[100dvh] w-[100dvw] rounded-none"
+            : isFullscreen
+              ? "h-full w-full rounded-none"
+              : `h-full w-full ${className}`
       }`}
     >
       <video
@@ -685,11 +722,11 @@ export default function EnhancedVideoPlayer({
                 <button
                   type="button"
                   onClick={toggleFullscreen}
-                  title={isFullscreen || cssRotated ? "Exit fullscreen" : "Fullscreen"}
-                  aria-label={isFullscreen || cssRotated ? "Exit fullscreen" : "Fullscreen"}
+                  title={isFullscreen || isPseudoFullscreen || cssRotated ? "Exit fullscreen" : "Fullscreen"}
+                  aria-label={isFullscreen || isPseudoFullscreen || cssRotated ? "Exit fullscreen" : "Fullscreen"}
                   className="flex h-7 w-7 items-center justify-center rounded-md text-white hover:bg-white/15 transition cursor-pointer"
                 >
-                  {isFullscreen || cssRotated ? (
+                  {isFullscreen || isPseudoFullscreen || cssRotated ? (
                     <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M8 3v3a2 2 0 0 1-2 2H3" />
                       <path d="M21 8h-3a2 2 0 0 1-2-2V3" />
