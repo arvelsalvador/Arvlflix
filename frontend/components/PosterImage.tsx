@@ -39,6 +39,7 @@ export default function PosterImage({
         src={src}
         alt={alt}
         loading="lazy"
+        decoding="async"
         onLoad={() => setLoaded(true)}
         onError={() => setLoaded(true)}
         className={`${className} transition-opacity duration-300 ${

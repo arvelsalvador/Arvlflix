@@ -25,6 +25,23 @@ import {
   searchHomeMovies,
 } from "@/features/home/model/homeService";
 
+const HOME_CACHE_TTL_MS = 3 * 60 * 1000;
+
+interface HomeFeedCache {
+  topTen: Movie[];
+  trending: Movie[];
+  newReleases: Movie[];
+  fetchedAt: number;
+}
+
+interface HomeSeriesCache {
+  shows: SeriesShow[];
+  fetchedAt: number;
+}
+
+let cachedHomeFeed: HomeFeedCache | null = null;
+let cachedHomeSeries: HomeSeriesCache | null = null;
+
 export function useHomeController() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<NavTab>("home");
@@ -32,12 +49,22 @@ export function useHomeController() {
   const [submittedQuery, setSubmittedQuery] = useState<string | null>(null);
   const [activeGenres, setActiveGenres] = useState<string[]>([]);
 
-  const [topTen, setTopTen] = useState<Movie[]>([]);
-  const [topTenSeries, setTopTenSeries] = useState<SeriesShow[]>([]);
-  const [topTenSeriesLoading, setTopTenSeriesLoading] = useState(true);
-  const [trending, setTrending] = useState<Movie[]>([]);
-  const [newReleases, setNewReleases] = useState<Movie[]>([]);
-  const [homeLoading, setHomeLoading] = useState(true);
+  const [topTen, setTopTen] = useState<Movie[]>(
+    () => cachedHomeFeed?.topTen ?? []
+  );
+  const [topTenSeries, setTopTenSeries] = useState<SeriesShow[]>(
+    () => cachedHomeSeries?.shows ?? []
+  );
+  const [topTenSeriesLoading, setTopTenSeriesLoading] = useState(
+    () => !cachedHomeSeries
+  );
+  const [trending, setTrending] = useState<Movie[]>(
+    () => cachedHomeFeed?.trending ?? []
+  );
+  const [newReleases, setNewReleases] = useState<Movie[]>(
+    () => cachedHomeFeed?.newReleases ?? []
+  );
+  const [homeLoading, setHomeLoading] = useState(() => !cachedHomeFeed);
   const [homeError, setHomeError] = useState<string | null>(null);
 
   const [browseMovies, setBrowseMovies] = useState<Movie[]>([]);
@@ -62,32 +89,61 @@ export function useHomeController() {
 
   useEffect(() => {
     let active = true;
+    const now = Date.now();
+    const feedFresh =
+      cachedHomeFeed !== null &&
+      now - cachedHomeFeed.fetchedAt < HOME_CACHE_TTL_MS;
+    const seriesFresh =
+      cachedHomeSeries !== null &&
+      now - cachedHomeSeries.fetchedAt < HOME_CACHE_TTL_MS;
 
     const loadHomeFeed = async () => {
-      setHomeLoading(true);
+      if (!cachedHomeFeed) {
+        setHomeLoading(true);
+      }
       setHomeError(null);
       try {
         const { response, data } = await fetchHomeFeed();
         if (!active) return;
         if (!response.ok) {
-          setHomeError(data.error || "Could not load featured movies.");
+          if (!cachedHomeFeed) {
+            setHomeError(data.error || "Could not load featured movies.");
+          }
           return;
         }
-        setTopTen(Array.isArray(data.topTen) ? data.topTen : []);
-        setTrending(Array.isArray(data.trending) ? data.trending : []);
-        setNewReleases(Array.isArray(data.newReleases) ? data.newReleases : []);
+        const nextTopTen = Array.isArray(data.topTen) ? data.topTen : [];
+        const nextTrending = Array.isArray(data.trending) ? data.trending : [];
+        const nextNewReleases = Array.isArray(data.newReleases)
+          ? data.newReleases
+          : [];
+        cachedHomeFeed = {
+          topTen: nextTopTen,
+          trending: nextTrending,
+          newReleases: nextNewReleases,
+          fetchedAt: Date.now(),
+        };
+        setTopTen(nextTopTen);
+        setTrending(nextTrending);
+        setNewReleases(nextNewReleases);
       } catch {
-        if (active) setHomeError("Network error while loading featured movies.");
+        if (active && !cachedHomeFeed) {
+          setHomeError("Network error while loading featured movies.");
+        }
       } finally {
         if (active) setHomeLoading(false);
       }
     };
 
     const loadHomeSeries = async () => {
-      setTopTenSeriesLoading(true);
+      if (!cachedHomeSeries) {
+        setTopTenSeriesLoading(true);
+      }
       try {
         const shows = await fetchTopSeries();
-        if (active) setTopTenSeries(shows);
+        if (active) {
+          cachedHomeSeries = { shows, fetchedAt: Date.now() };
+          setTopTenSeries(shows);
+        }
       } catch {
         // Keep the movie discovery feed available when the optional series feed fails.
       } finally {
@@ -95,8 +151,12 @@ export function useHomeController() {
       }
     };
 
-    void loadHomeFeed();
-    void loadHomeSeries();
+    if (!feedFresh) {
+      void loadHomeFeed();
+    }
+    if (!seriesFresh) {
+      void loadHomeSeries();
+    }
     return () => {
       active = false;
     };

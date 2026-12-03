@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import logoMark from "@/public/icons/logo-mark.png";
 import NavLinks from "@/components/nav-links";
 import SavedListOverlay from "@/components/SavedListOverlay";
@@ -16,12 +18,12 @@ interface NavbarProps {
   onSearchIconClick?: () => void;
 }
 
-const NAV_ITEMS: { id: NavTab; label: string }[] = [
-  { id: "home", label: "Home" },
-  { id: "movies", label: "Movies" },
-  { id: "series", label: "Series" },
-  { id: "anime", label: "Anime" },
-  { id: "sports", label: "Sports" },
+const NAV_ITEMS: { id: NavTab; href: string; label: string }[] = [
+  { id: "home", href: "/", label: "Home" },
+  { id: "movies", href: "/movies", label: "Movies" },
+  { id: "series", href: "/series", label: "Series" },
+  { id: "anime", href: "/anime", label: "Anime" },
+  { id: "sports", href: "/sports", label: "Sports" },
 ];
 
 export default function Navbar({
@@ -29,6 +31,7 @@ export default function Navbar({
   myListCount,
   onSelectTab,
 }: NavbarProps) {
+  const pathname = usePathname();
   const [searchOpen, setSearchOpen] = useState(false);
   const [savedListOpen, setSavedListOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -56,10 +59,10 @@ export default function Navbar({
     <>
     <header
       style={{ viewTransitionName: "site-header" }}
-      className={`tv-navbar fixed top-0 inset-x-0 z-40 border-b transition-all duration-300 ${
+      className={`tv-navbar fixed top-0 inset-x-0 z-40 border-b transition-colors duration-200 ${
         scrolled
-          ? "bg-[#050814]/45 backdrop-blur-lg border-white/[0.1] shadow-[0_6px_24px_rgba(0,0,0,0.3)]"
-          : "bg-[#050814]/12 backdrop-blur-sm border-white/[0.08]"
+          ? "bg-[#060B1C]/95 sm:bg-[#050814]/45 sm:backdrop-blur-lg border-white/[0.1] shadow-[0_6px_24px_rgba(0,0,0,0.3)]"
+          : "bg-[#060B1C]/88 sm:bg-[#050814]/12 sm:backdrop-blur-sm border-white/[0.08]"
       }`}
     >
       <div className="w-full max-w-[1540px] mx-auto px-3.5 sm:px-8 lg:px-14 xl:px-20">
@@ -145,18 +148,29 @@ export default function Navbar({
     <nav
       aria-label="Mobile navigation"
       style={{ viewTransitionName: "site-bottom-nav" }}
-      className="fixed bottom-0 inset-x-0 z-40 md:hidden bg-[#0A0F20]/95 backdrop-blur-xl border-t border-white/[0.1] px-1.5 pt-1 pb-[max(0.375rem,env(safe-area-inset-bottom))] shadow-[0_-10px_30px_rgba(0,0,0,0.65)]"
+      className="fixed bottom-0 inset-x-0 z-40 md:hidden bg-[#080D1E]/[0.98] border-t border-white/[0.1] px-1.5 pt-1 pb-[max(0.375rem,env(safe-area-inset-bottom))] shadow-[0_-10px_28px_rgba(0,0,0,0.65)]"
     >
       <div className="grid grid-cols-5 items-center max-w-md mx-auto">
         {NAV_ITEMS.map((item) => {
-          const isActive = activeTab === item.id;
+          const isActive =
+            pathname !== null
+              ? item.id === "home"
+                ? pathname === "/"
+                : pathname.startsWith(item.href)
+              : activeTab === item.id;
           return (
-            <button
+            <Link
               key={item.id}
-              type="button"
-              onClick={() => onSelectTab(item.id)}
+              href={item.href}
+              prefetch
+              onClick={(e) => {
+                if (item.id === "home" && pathname === "/") {
+                  e.preventDefault();
+                  onSelectTab(item.id);
+                }
+              }}
               aria-current={isActive ? "page" : undefined}
-              className={`relative flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl transition cursor-pointer ${
+              className={`relative flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl transition-colors active:scale-95 ${
                 isActive ? "text-[#4F8BFF]" : "text-slate-400 hover:text-slate-200"
               }`}
             >
@@ -198,7 +212,7 @@ export default function Navbar({
               <span className="text-[10px] font-semibold tracking-tight">
                 {item.label}
               </span>
-            </button>
+            </Link>
           );
         })}
       </div>

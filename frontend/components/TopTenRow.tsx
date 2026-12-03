@@ -259,7 +259,7 @@ export default function TopTenRow({
                       {/* Uniform Poster Container */}
                       <div className="arvl-poster-hover relative aspect-[3/4] w-full overflow-hidden rounded-xl sm:rounded-2xl border border-white/10 bg-[#0d142b]">
                         <PosterImage
-                          src={movie.large_cover_image || movie.medium_cover_image || ""}
+                          src={movie.medium_cover_image || movie.large_cover_image || ""}
                           alt={movie.title_english}
                           className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.06]"
                         />

@@ -4,6 +4,7 @@ import { FormEvent, RefObject, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Movie } from "@/types/movie";
 import RatingBadge from "@/components/RatingBadge";
+import InstallAppButton from "@/components/InstallAppButton";
 
 export const TRUST_POINTS = [
   {
@@ -179,7 +180,7 @@ export default function HeroSection({
                 setDropdownOpen(false);
                 onSearchSubmit(e);
               }}
-              className="flex items-center w-full rounded-full bg-[#0A0F20]/80 backdrop-blur-2xl border border-white/[0.12] p-1 sm:p-1.5 pl-3.5 sm:pl-4.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_18px_45px_rgba(0,0,0,0.5)] focus-within:border-[#4F8BFF]/70 focus-within:ring-2 focus-within:ring-[#2F6BFF]/25 transition-all duration-200"
+              className="flex items-center w-full rounded-full bg-[#0A0F20]/95 sm:bg-[#0A0F20]/80 sm:backdrop-blur-2xl border border-white/[0.12] p-1 sm:p-1.5 pl-3.5 sm:pl-4.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_18px_45px_rgba(0,0,0,0.5)] focus-within:border-[#4F8BFF]/70 focus-within:ring-2 focus-within:ring-[#2F6BFF]/25 transition-all duration-200"
             >
               <svg
                 className="h-4 w-4 text-slate-400 shrink-0 mr-2 sm:mr-2.5"
@@ -297,7 +298,7 @@ export default function HeroSection({
 
           {/* Value strip: free, ad-free, no account */}
           <div className="mt-3.5 sm:mt-4 w-full max-w-[600px]">
-            <div className="grid grid-cols-3 items-stretch rounded-full border border-white/[0.08] bg-white/[0.03] px-1 py-1.5 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
+            <div className="grid grid-cols-3 items-stretch rounded-full border border-white/[0.08] bg-[#0B1226]/90 sm:bg-white/[0.03] px-1 py-1.5 sm:backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
               {TRUST_POINTS.map((point, index) => (
                 <div
                   key={point.label}
@@ -330,9 +331,12 @@ export default function HeroSection({
                 </div>
               ))}
             </div>
-            <p className="mt-3 sm:mt-2.5 text-center lg:text-left text-[11px] sm:text-[11.5px] font-medium tracking-wide text-slate-500">
-              Sit back, relax — the movies are on us.
-            </p>
+            <div className="mt-3 sm:mt-3 flex flex-wrap items-center justify-center lg:justify-between gap-2.5">
+              <p className="text-center lg:text-left text-[11px] sm:text-[11.5px] font-medium tracking-wide text-slate-500">
+                Sit back, relax — the movies are on us.
+              </p>
+              <InstallAppButton />
+            </div>
           </div>
         </div>
 

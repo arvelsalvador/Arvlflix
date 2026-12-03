@@ -5,11 +5,11 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "ArvlFlix",
     short_name: "ArvlFlix",
     description:
-      "ArvlFlix — search and stream movies with TypeScript, Next.js, and WebTorrent.",
+      "ArvlFlix — search, discover, and stream movies, series, anime, and live sports.",
     start_url: "/",
     display: "standalone",
-    background_color: "#111827",
-    theme_color: "#111827",
+    background_color: "#050b1f",
+    theme_color: "#050b1f",
     icons: [
       {
         src: "/icons/app-icon.png",

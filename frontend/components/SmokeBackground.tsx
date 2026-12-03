@@ -35,7 +35,8 @@ const OVERLAY_STYLE: CSSProperties = {
 
 export default function SmokeBackground() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const [useStaticFallback, setUseStaticFallback] = useState(false);
+  // Start with static fallback so mobile phones never mount/download the <video> on first paint.
+  const [useStaticFallback, setUseStaticFallback] = useState(true);
 
   // Detect reduced-motion and mobile (<= 768px) in JS
   useEffect(() => {

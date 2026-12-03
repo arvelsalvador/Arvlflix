@@ -95,7 +95,7 @@ export default function NewReleasesRow({
               {/* Clean unobstructed poster */}
               <div className="arvl-poster-hover relative aspect-[2/3] w-full rounded-md overflow-hidden border border-white/[0.08] bg-[#0B0F1E] shadow-[0_10px_28px_rgba(0,0,0,0.45)]">
                 <PosterImage
-                  src={movie.large_cover_image || movie.medium_cover_image || ""}
+                  src={movie.medium_cover_image || movie.large_cover_image || ""}
                   alt={movie.title_english}
                   className="h-full w-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-106"
                 />

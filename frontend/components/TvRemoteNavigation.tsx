@@ -57,9 +57,20 @@ export function useTvRemoteNavigation(
     const root = rootRef.current;
     if (!root) return;
 
-    if (typeof navigator !== "undefined" && TV_USER_AGENT_RE.test(navigator.userAgent)) {
+    const isTvBrowser =
+      typeof navigator !== "undefined" &&
+      TV_USER_AGENT_RE.test(navigator.userAgent);
+
+    if (isTvBrowser) {
       document.documentElement.setAttribute("data-tv-mode", "true");
     }
+
+    // Skip DOM mutation scanning on touch-first mobile phones (no D-pad/keyboard focus needed).
+    const isCoarseTouchOnly =
+      !isTvBrowser &&
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(pointer: coarse) and (max-width: 768px)").matches;
+    if (isCoarseTouchOnly) return;
 
     const markFocusableElements = (container: ParentNode & Node) => {
       if (

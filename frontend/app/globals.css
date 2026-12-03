@@ -453,14 +453,23 @@ video.sub-size-xl:-webkit-full-screen::cue {
   pointer-events: none;
 }
 
-/* Phones: skip the blur pass, keep the cheap opacity + lift. */
-@media (max-width: 639px) {
-  ::view-transition-old(.page-out) {
-    animation-name: vt-page-out-flat;
+/* Phones: skip View Transition snapshot animations for instant tap response,
+   skip hover sheen work, and enable content-visibility on below-the-fold sections. */
+@media (max-width: 767px) {
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
   }
 
-  ::view-transition-new(.page-in) {
-    animation-name: vt-page-in-flat;
+  .tv-content-section {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 420px;
+  }
+
+  .arvl-poster-hover::after {
+    display: none;
   }
 }
 
