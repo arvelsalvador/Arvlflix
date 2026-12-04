@@ -921,7 +921,15 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                           duration: v.duration,
                         });
                       }}
-                      onError={() => setVideoBuffering(false)}
+                      onError={() => {
+                        setVideoBuffering(false);
+                        setStreamUrl(null);
+                        setInfoHash(null);
+                        setStreamStats(null);
+                        setStreamError(
+                          "Your browser could not play this torrent format or the stream dropped. Try another quality or switch to Embed mode.",
+                        );
+                      }}
                       overlay={
                         videoBuffering ? (
                           <StreamLoader

@@ -43,7 +43,7 @@ function getPreferredMediaFormatScore(torrent: Torrent): number {
   else if (/\.mkv\b|\bmkv\b/i.test(text)) score -= 1;
 
   if (/\b(x264|h\.?264|avc)\b/i.test(text)) score += 2;
-  else if (/\b(x265|h\.?265|hevc|av1)\b/i.test(text)) score -= 1;
+  else if (/\b(x265|h\.?265|hevc|av1)\b/i.test(text)) score -= 4;
 
   if (/\b(aac|aac2\.0|aac\s*2\.0|aac5\.1)\b/i.test(text)) score += 2;
   else if (/\b(ac-?3|e-?ac-?3|ddp|dts|truehd|atmos)\b/i.test(text)) score -= 1;

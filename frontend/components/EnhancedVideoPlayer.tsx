@@ -16,7 +16,7 @@ import {
 } from "@/lib/lowEndMode";
 
 /** Minimum torrent download progress (0-1) required before auto-starting playback */
-export const MIN_PLAYBACK_BUFFER_RATIO = 0.15;
+export const MIN_PLAYBACK_BUFFER_RATIO = 0.015;
 /** Fallback duration (ms) for temporary buffer boost UI state */
 export const BUFFER_BOOST_FALLBACK_MS = 60_000;
 

@@ -22,7 +22,7 @@ const IDLE_CLEANUP_MS = Math.max(
   Number(process.env.IDLE_CLEANUP_MS) || DEFAULT_IDLE_CLEANUP_MS
 );
 const IDLE_CHECK_INTERVAL_MS = 60 * 1000;
-const DEFAULT_MAX_ACTIVE_TORRENTS = 12;
+const DEFAULT_MAX_ACTIVE_TORRENTS = 6;
 const MAX_ACTIVE_TORRENTS = Math.max(
   1,
   Number(process.env.MAX_ACTIVE_TORRENTS) || DEFAULT_MAX_ACTIVE_TORRENTS
@@ -41,7 +41,7 @@ clearStreamCacheDir();
 fs.mkdirSync(STREAM_CACHE_DIR, { recursive: true });
 
 const client = new WebTorrent({
-  maxConns: 200,
+  maxConns: 400,
   dht: true,
   lsd: true,
   // Disable uTP so Node immediately opens fast kernel TCP sockets instead of
@@ -55,6 +55,7 @@ const activeStreamsByHash = new Map<string, number>();
 const selectedFileByHash = new Map<string, TorrentFile>();
 const activePriorityRangeByHash = new Map<string, { start: number; end: number }>();
 const boostedUntilByHash = new Map<string, number>();
+const prefetchedOnlyHashes = new Set<string>();
 
 interface MediaProbeResult {
   audioCodec: string | null;
@@ -225,6 +226,7 @@ function removeTorrentAndFiles(torrent: Torrent): void {
   selectedFileByHash.delete(torrent.infoHash);
   activePriorityRangeByHash.delete(torrent.infoHash);
   boostedUntilByHash.delete(torrent.infoHash);
+  prefetchedOnlyHashes.delete(torrent.infoHash);
   clearProbeCacheForHash(torrent.infoHash);
   try {
     const maybePromise = client.remove(torrent, { destroyStore: true }, (err) => {
@@ -521,9 +523,16 @@ function selectSequentialLookahead(
   // Clear any stale high-priority window from an earlier seek so WebTorrent
   // immediately focuses all peer pipelines on the current playhead.
   const prevRange = activePriorityRangeByHash.get(torrent.infoHash);
-  if (prevRange && (prevRange.start < pStart || prevRange.start > lookaheadEnd)) {
+  if (prevRange && (pStart < prevRange.start || pStart > prevRange.end)) {
     torrent.deselect(prevRange.start, prevRange.end);
     torrent.select(fileStartPiece, fileEndPiece, 0);
+  }
+
+  // Skip redundant piece re-selection when the playhead is still covered by the current lookahead
+  if (prevRange && pStart >= prevRange.start && lookaheadEnd <= prevRange.end) {
+    resetCriticalOutsideRange(torrent, pStart, pEnd);
+    torrent.critical(pStart, pEnd);
+    return;
   }
 
   activePriorityRangeByHash.set(torrent.infoHash, { start: pStart, end: lookaheadEnd });
@@ -1201,7 +1210,11 @@ function parseMagnetInfo(magnetLink?: string): { infoHash: string | null; tracke
  * 3) Elevate the opening ~3 MB + container tail (~512 KB for MP4 moov / MKV Cues) as critical so
  *    ffprobe, duration, seeking, and first frames start as fast as possible.
  */
-function prioritizeVideoForStreaming(torrent: Torrent, videoFile: TorrentFile): void {
+function prioritizeVideoForStreaming(
+  torrent: Torrent,
+  videoFile: TorrentFile,
+  isPrefetch = false
+): void {
   for (const file of torrent.files) {
     file.deselect();
   }
@@ -1214,6 +1227,26 @@ function prioritizeVideoForStreaming(torrent: Torrent, videoFile: TorrentFile): 
 
   const startPiece = Math.floor(videoFile.offset / pieceLength);
   const endPiece = Math.floor((videoFile.offset + Math.max(1, videoFile.length) - 1) / pieceLength);
+
+  if (isPrefetch) {
+    // Prefetch only warms up the opening ~6 MB + container tail so it never hogs bandwidth
+    const prefetchHeadEnd = Math.min(
+      endPiece,
+      startPiece + Math.max(1, Math.ceil((6 * 1024 * 1024) / pieceLength))
+    );
+    const tailBytes = MP4_LIKE_EXTENSIONS.test(videoFile.name) ? 768 * 1024 : 256 * 1024;
+    const tailStart = Math.max(
+      startPiece,
+      endPiece - Math.max(0, Math.ceil(tailBytes / pieceLength) - 1)
+    );
+    resetCriticalOutsideRange(torrent, startPiece, prefetchHeadEnd);
+    activePriorityRangeByHash.set(torrent.infoHash, { start: startPiece, end: prefetchHeadEnd });
+    torrent.select(startPiece, prefetchHeadEnd, 1);
+    if (tailStart > prefetchHeadEnd) {
+      torrent.select(tailStart, endPiece, 1);
+    }
+    return;
+  }
 
   // Base sequential selection across the whole episode/movie so download speed stays maxed out
   torrent.select(startPiece, endPiece, 0);
@@ -1244,9 +1277,13 @@ function prioritizeVideoForStreaming(torrent: Torrent, videoFile: TorrentFile): 
 }
 
 /**
- * Wait for a torrent's metadata to be ready (with a timeout).
+ * Wait for a torrent's metadata to be ready (with a fail-fast timeout if 0 peers connect).
  */
-function waitForTorrentReady(torrent: Torrent, timeoutMs = 45000): Promise<Torrent> {
+function waitForTorrentReady(
+  torrent: Torrent,
+  timeoutMs = 20000,
+  noPeersTimeoutMs = 12000
+): Promise<Torrent> {
   if (torrent.ready && torrent.files.length > 0) {
     return Promise.resolve(torrent);
   }
@@ -1256,6 +1293,13 @@ function waitForTorrentReady(torrent: Torrent, timeoutMs = 45000): Promise<Torre
       cleanup();
       reject(new Error('Timed out waiting for torrent metadata'));
     }, timeoutMs);
+
+    const noPeersTimer = setTimeout(() => {
+      if (torrent.numPeers === 0 && !torrent.ready) {
+        cleanup();
+        reject(new Error('Timed out finding active peers for this torrent'));
+      }
+    }, noPeersTimeoutMs);
 
     const onReady = () => {
       cleanup();
@@ -1269,6 +1313,7 @@ function waitForTorrentReady(torrent: Torrent, timeoutMs = 45000): Promise<Torre
 
     const cleanup = () => {
       clearTimeout(timer);
+      clearTimeout(noPeersTimer);
       torrent.off('ready', onReady);
       torrent.off('error', onError);
     };
@@ -1406,14 +1451,9 @@ async function prepareTorrentStream(
       if (!torrent) {
         fs.mkdirSync(STREAM_CACHE_DIR, { recursive: true });
 
-        // Prefer downloading the .torrent file directly (or from itorrents cache) for <1s metadata
-        let torrentBuffer = torrentUrl ? await fetchTorrentBuffer(torrentUrl) : null;
-        if (!torrentBuffer && magnetHash) {
-          torrentBuffer = await fetchTorrentBuffer(
-            `https://itorrents.org/torrent/${magnetHash.toUpperCase()}.torrent`,
-            2500
-          );
-        }
+        // Fetch direct .torrent file when available (YTS/Nyaa); otherwise add magnet immediately
+        // without blocking on external cache mirrors like itorrents.org.
+        const torrentBuffer = torrentUrl ? await fetchTorrentBuffer(torrentUrl) : null;
 
         // Re-check in case another request added the same torrent while we awaited the fetch
         if (magnetHash) {
@@ -1447,8 +1487,23 @@ async function prepareTorrentStream(
         }
       }
 
-      await waitForTorrentReady(torrent, 20000);
+      await waitForTorrentReady(torrent, 20000, isPrefetch ? 10000 : 12000);
       touchTorrentActivity(torrent.infoHash);
+
+      const wasPrefetchOnly = !isPrefetch && prefetchedOnlyHashes.has(torrent.infoHash);
+      if (!isPrefetch) {
+        // Real playback started: promote this torrent and evict idle background prefetches
+        // so they don't compete for peer connections or bandwidth.
+        prefetchedOnlyHashes.delete(torrent.infoHash);
+        for (const prefetchedHash of [...prefetchedOnlyHashes]) {
+          if ((activeStreamsByHash.get(prefetchedHash) ?? 0) === 0) {
+            const stale = await client.get(prefetchedHash);
+            if (stale) removeTorrentAndFiles(stale);
+          }
+        }
+      } else if (addedHere && (activeStreamsByHash.get(torrent.infoHash) ?? 0) === 0) {
+        prefetchedOnlyHashes.add(torrent.infoHash);
+      }
 
       const prevSelected = selectedFileByHash.get(torrent.infoHash);
       const file = getVideoFile(torrent, lookupOpts);
@@ -1457,8 +1512,8 @@ async function prepareTorrentStream(
       }
 
       selectedFileByHash.set(torrent.infoHash, file);
-      if (prevSelected !== file) {
-        prioritizeVideoForStreaming(torrent, file);
+      if (prevSelected !== file || wasPrefetchOnly) {
+        prioritizeVideoForStreaming(torrent, file, isPrefetch);
       }
       return { torrent, file };
     } catch (err) {
@@ -1632,8 +1687,11 @@ app.get('/api/video/:infoHash', async (req: Request<{ infoHash: string }>, res: 
   const isRawRequest = req.query.raw === '1';
 
   if (!isRawRequest) {
-    // Ensure piece 0 has arrived before probing if it wasn't cached during /api/stream
-    await waitForOpeningPieces(torrent, file, 12_000);
+    // Ensure piece 0 has arrived before probing if it wasn't already cached during /api/stream
+    const cacheKey = `${torrent.infoHash}:${file.path || file.name}`;
+    if (!mediaProbeCache.has(cacheKey)) {
+      await waitForOpeningPieces(torrent, file, 4_000);
+    }
     const [probe, hasFfmpeg] = await Promise.all([
       probeTorrentMedia(torrent, file),
       ffmpegAvailablePromise,

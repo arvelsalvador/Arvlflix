@@ -881,7 +881,15 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                       }
                       saveContinueWatching(v.currentTime, v.duration);
                     }}
-                    onError={() => setVideoBuffering(false)}
+                    onError={() => {
+                      setVideoBuffering(false);
+                      setStreamUrl(null);
+                      setInfoHash(null);
+                      setStreamStats(null);
+                      setStreamError(
+                        "Your browser could not play this torrent format or the stream dropped. Try another release or switch to Embed mode."
+                      );
+                    }}
                     overlay={
                       videoBuffering ? (
                         <StreamLoader
