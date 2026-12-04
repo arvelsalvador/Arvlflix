@@ -1,0 +1,9 @@
+# Generated / build artifacts — keep them out of the knowledge graph
+node_modules/
+.next/
+.open-next/
+.wrangler/
+graphify-out/
+tv/android/build/
+tv/android/.gradle/
+tv/android/.cxx/

@@ -52,6 +52,15 @@ const TV_EMBED_SERVERS = [
   "VidRush",
   "VidMoly",
   "MappleTV",
+  "VixSrc",
+  "EmbedWave",
+  "VidLink",
+  "BingeAPI",
+  "VidCore",
+  "VidSpark",
+  "CineSrc",
+  "Vidora",
+  "Rive",
 ] as const;
 
 interface SeriesWatchViewProps {
