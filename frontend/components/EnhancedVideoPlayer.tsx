@@ -129,6 +129,10 @@ function EnhancedVideoPlayer({
   );
   const hideTimerRef = useRef<number | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const retryTimerRef = useRef<number | null>(null);
+  const retryCountRef = useRef(0);
+  const resumeTimeRef = useRef<number | null>(null);
+  const hasPlayedRef = useRef(false);
   const userPausedRef = useRef(false);
   const lastTimeUpdateRef = useRef(0);
   const { lowEndMode } = useLowEndMode();
@@ -209,6 +213,13 @@ function EnhancedVideoPlayer({
 
   useEffect(() => {
     userPausedRef.current = false;
+    retryCountRef.current = 0;
+    resumeTimeRef.current = null;
+    hasPlayedRef.current = false;
+    if (retryTimerRef.current) {
+      window.clearTimeout(retryTimerRef.current);
+      retryTimerRef.current = null;
+    }
     const alreadyReady =
       downloadProgress === undefined ||
       (typeof downloadProgress === "number" &&
@@ -274,6 +285,7 @@ function EnhancedVideoPlayer({
     return () => {
       if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+      if (retryTimerRef.current) window.clearTimeout(retryTimerRef.current);
     };
   }, []);
 
@@ -478,6 +490,13 @@ function EnhancedVideoPlayer({
         onLoadedMetadata={(e) => {
           const v = e.currentTarget;
           if (Number.isFinite(v.duration)) setDuration(v.duration);
+          if (resumeTimeRef.current !== null && resumeTimeRef.current > 0) {
+            const target = Number.isFinite(v.duration) && v.duration > 0
+              ? Math.min(resumeTimeRef.current, v.duration)
+              : resumeTimeRef.current;
+            v.currentTime = target;
+            resumeTimeRef.current = null;
+          }
           setIsMuted(v.muted);
           onLoadedMetadata?.(e);
         }}
@@ -501,6 +520,8 @@ function EnhancedVideoPlayer({
           setControlsVisible(true);
         }}
         onPlaying={(e) => {
+          hasPlayedRef.current = true;
+          retryCountRef.current = 0;
           setIsPlaying(true);
           scheduleHideControls();
           onPlaying?.(e);
@@ -524,7 +545,31 @@ function EnhancedVideoPlayer({
           }
           onTimeUpdate?.(e);
         }}
-        onError={onError}
+        onError={(e) => {
+          const v = e.currentTarget;
+          const errCode = v.error?.code;
+          // Auto-recover transient network drops or mid-playback resets before failing out
+          if ((errCode === 2 || hasPlayedRef.current) && retryCountRef.current < 2) {
+            retryCountRef.current += 1;
+            if (v.currentTime > 0) {
+              resumeTimeRef.current = v.currentTime;
+            }
+            showToast("Reconnecting stream...");
+            onWaiting?.(e);
+            if (retryTimerRef.current) window.clearTimeout(retryTimerRef.current);
+            retryTimerRef.current = window.setTimeout(() => {
+              retryTimerRef.current = null;
+              const current = videoRef.current;
+              if (!current) return;
+              current.load();
+              if (!userPausedRef.current) {
+                attemptAutoPlay(current);
+              }
+            }, 1200);
+            return;
+          }
+          onError?.(e);
+        }}
         className={`h-full w-full bg-black ${activeAspect.objectClass} ${subtitleSizeClass}`}
       >
         {children}

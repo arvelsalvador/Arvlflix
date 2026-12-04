@@ -269,6 +269,7 @@ const MP4_LIKE_EXTENSIONS = /\.(mp4|m4v|mov)$/i;
 const SUBTITLE_EXTENSIONS = /\.(srt|vtt)$/i;
 const MAX_SUBTITLE_BYTES = 5 * 1024 * 1024; // 5 MB safety cap for subtitle files
 const CRITICAL_WINDOW_BYTES = 4 * 1024 * 1024; // 4 MB immediate critical window at playhead/seek
+const MAX_RANGE_CHUNK_BYTES = 8 * 1024 * 1024; // Cap browser 206 chunks to 8 MB so cloud proxies never time out idle streams
 const DEFAULT_LOOKAHEAD_MB = 96; // Default lookahead window in MB (64-128 MB target)
 const LOOKAHEAD_BYTES =
   Math.max(32, Number(process.env.LOOKAHEAD_MB) || DEFAULT_LOOKAHEAD_MB) * 1024 * 1024;
@@ -1358,15 +1359,20 @@ app.get('/api/status/:infoHash', async (req: Request<{ infoHash: string }>, res:
       : torrent.downloaded;
   const fileLength = selectedFile ? selectedFile.length : torrent.length;
 
+  const isDone = Boolean(selectedFile?.done ?? torrent.done);
+  const clampedProgress = Math.min(1, Math.max(0, fileProgress));
+  // Never round unverified 99.96%+ up to 100.0% while pieces are still pending
+  const reportedProgress = isDone ? 1 : Math.min(0.999, clampedProgress);
+
   return res.json({
     infoHash: torrent.infoHash,
-    progress: Math.min(1, Math.max(0, fileProgress)),
+    progress: reportedProgress,
     downloadSpeed: torrent.downloadSpeed,
     uploadSpeed: torrent.uploadSpeed,
     numPeers: torrent.numPeers,
     downloaded: fileDownloaded,
     length: fileLength,
-    done: Boolean(selectedFile?.done ?? torrent.done),
+    done: isDone,
   });
 });
 
@@ -2009,11 +2015,14 @@ app.get('/api/video/:infoHash', async (req: Request<{ infoHash: string }>, res: 
       requestedEnd = fileSize - 1;
     } else {
       start = Number.parseInt(match[1], 10);
-      // Serve open-ended Range requests continuously to EOF so <video> streams smoothly
-      // with full Content-Length and instant seeking.
       requestedEnd = match[2]
         ? Math.min(Number.parseInt(match[2], 10), fileSize - 1)
         : fileSize - 1;
+      // Cap browser Range responses to bounded chunks so each HTTP 206 finishes quickly
+      // and never hits cloud reverse-proxy idle/response timeouts; keep ?raw=1 unbounded for local ffmpeg.
+      if (!isRawRequest) {
+        requestedEnd = Math.min(requestedEnd, start + MAX_RANGE_CHUNK_BYTES - 1, fileSize - 1);
+      }
     }
 
     if (
@@ -2063,7 +2072,9 @@ app.get('/api/video/:infoHash', async (req: Request<{ infoHash: string }>, res: 
       if (!res.headersSent) res.status(500).end();
       else res.end();
     });
-    req.on('close', () => stream.destroy());
+    const destroyStream = () => stream.destroy();
+    req.on('close', destroyStream);
+    res.on('close', destroyStream);
     stream.pipe(res);
   } else {
     selectSequentialLookahead(torrent, file, 0);
@@ -2095,7 +2106,9 @@ app.get('/api/video/:infoHash', async (req: Request<{ infoHash: string }>, res: 
       if (!res.headersSent) res.status(500).end();
       else res.end();
     });
-    req.on('close', () => stream.destroy());
+    const destroyStream = () => stream.destroy();
+    req.on('close', destroyStream);
+    res.on('close', destroyStream);
     stream.pipe(res);
   }
 });

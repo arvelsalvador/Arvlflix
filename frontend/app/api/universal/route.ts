@@ -5,7 +5,9 @@ export interface EmbedServer {
   name: string;
   url: string;
   episodeSep?: '-' | '/';
-  animeTemplate?: (id: string, ep: string) => string;
+  tvTemplate?: (id: string, season: string, episode: string) => string;
+  animeTemplate?: (id: string, ep: string, malId?: number | null) => string;
+  needsMalId?: boolean;
   subtitleParam?: 'ds_lang' | 'sub';
 }
 
@@ -13,23 +15,27 @@ const DEFAULT_SUBTITLE_LANG = 'en';
 
 // Selected embed servers
 const MOVIE_SERVERS: EmbedServer[] = [
-  { name: 'VidSrc V2', url: 'https://vidsrc.xyz/embed/movie', subtitleParam: 'ds_lang' },
+  { name: 'VidSrc V2', url: 'https://vidsrc.me/embed/movie', subtitleParam: 'ds_lang' },
   { name: 'VidSrc V1', url: 'https://vidsrc.to/embed/movie' },
-  { name: 'VidFast', url: 'https://vidfast.io/embed/movie', subtitleParam: 'sub' },
+  { name: 'VidFast', url: 'https://vidfast.pro/movie', subtitleParam: 'sub' },
   { name: 'VidBolt', url: 'https://vidbolt.io/embed/movie' },
   { name: 'VidRush', url: 'https://vidrush.xyz/embed/movie' },
   { name: 'VidMoly', url: 'https://vidmoly.to/embed-movie' },
-  { name: 'MappleTV', url: 'https://vidsrc.xyz/embed/movie?tmdb=1', subtitleParam: 'ds_lang' },
+  { name: 'MappleTV', url: 'https://www.2embed.cc/embed' },
 ];
 
 const TV_SERVERS: EmbedServer[] = [
-  { name: 'VidSrc V2', url: 'https://vidsrc.xyz/embed/tv', episodeSep: '-', subtitleParam: 'ds_lang' },
+  { name: 'VidSrc V2', url: 'https://vidsrc.me/embed/tv', episodeSep: '-', subtitleParam: 'ds_lang' },
   { name: 'VidSrc V1', url: 'https://vidsrc.to/embed/tv', episodeSep: '/' },
-  { name: 'VidFast', url: 'https://vidfast.io/embed/tv', episodeSep: '/', subtitleParam: 'sub' },
+  { name: 'VidFast', url: 'https://vidfast.pro/tv', episodeSep: '/', subtitleParam: 'sub' },
   { name: 'VidBolt', url: 'https://vidbolt.io/embed/tv', episodeSep: '/' },
   { name: 'VidRush', url: 'https://vidrush.xyz/embed/tv', episodeSep: '/' },
   { name: 'VidMoly', url: 'https://vidmoly.to/embed-tv', episodeSep: '/' },
-  { name: 'MappleTV', url: 'https://vidsrc.xyz/embed/tv?tmdb=1', episodeSep: '-', subtitleParam: 'ds_lang' },
+  {
+    name: 'MappleTV',
+    url: 'https://www.2embed.cc/embedtv',
+    tvTemplate: (id, s, e) => `https://www.2embed.cc/embedtv/${id}&s=${s}&e=${e}`,
+  },
 ];
 
 const ANIME_SERVERS: EmbedServer[] = [
@@ -51,7 +57,9 @@ const ANIME_SERVERS: EmbedServer[] = [
   {
     name: 'VidLink',
     url: 'https://vidlink.pro/anime',
-    animeTemplate: (id, ep) => `https://vidlink.pro/anime/${id}/${ep}/sub`,
+    needsMalId: true,
+    animeTemplate: (_id, ep, malId) =>
+      malId ? `https://vidlink.pro/anime/${malId}/${ep}/sub` : '',
     subtitleParam: 'ds_lang',
   },
   {
@@ -76,13 +84,28 @@ function buildServerUrl(
   imdbId: string,
   type: 'movie' | 'tv' | 'anime',
   season?: string | null,
-  episode?: string | null
+  episode?: string | null,
+  malId?: number | null
 ): string {
   if (type === 'anime' && entry.animeTemplate) {
     const ep =
       episode && /^\d+$/.test(episode) && Number(episode) > 0 ? episode : '1';
+    const built = entry.animeTemplate(encodeURIComponent(imdbId), ep, malId);
+    if (!built) return '';
+    return appendSubtitleParam(built, entry.subtitleParam);
+  }
+  if (
+    type === 'tv' &&
+    entry.tvTemplate &&
+    season &&
+    episode &&
+    /^\d+$/.test(season) &&
+    /^\d+$/.test(episode) &&
+    Number(season) > 0 &&
+    Number(episode) > 0
+  ) {
     return appendSubtitleParam(
-      entry.animeTemplate(encodeURIComponent(imdbId), ep),
+      entry.tvTemplate(encodeURIComponent(imdbId), season, episode),
       entry.subtitleParam
     );
   }
@@ -173,7 +196,7 @@ function isMissingMediaHtml(html: string): boolean {
     return true;
   }
   if (
-    /\b(?:no (?:sources?|episodes?) found|404\s+not\s+found|this media is unavailable|sorry,\s+we\s+couldn'?t\s+find)\b/i.test(
+    /\b(?:no (?:sources?|episodes?) found|404\s+not\s+found|this media is unavailable|we\s+couldn'?t\s+find|please\s+check\s+back\s+another\s+time)\b/i.test(
       trimmed
     )
   ) {
@@ -185,9 +208,9 @@ function isMissingMediaHtml(html: string): boolean {
 async function verifyAnimeEpisodeAvailability(
   animeId: string,
   episode?: string | null
-): Promise<boolean> {
+): Promise<{ available: boolean; malId: number | null }> {
   if (!isPositiveInt(animeId) || !isPositiveInt(episode)) {
-    return false;
+    return { available: false, malId: null };
   }
 
   const idNum = Number(animeId);
@@ -205,6 +228,7 @@ async function verifyAnimeEpisodeAvailability(
         query: `query ($id: Int) {
           Media(id: $id, type: ANIME) {
             id
+            idMal
             status
             episodes
             nextAiringEpisode {
@@ -218,12 +242,13 @@ async function verifyAnimeEpisodeAvailability(
       signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
     });
 
-    if (!res.ok) return false;
+    if (!res.ok) return { available: false, malId: null };
 
     const payload = (await res.json()) as {
       data?: {
         Media?: {
           id?: number;
+          idMal?: number | null;
           status?: string | null;
           episodes?: number | null;
           nextAiringEpisode?: { episode?: number | null } | null;
@@ -232,14 +257,15 @@ async function verifyAnimeEpisodeAvailability(
     };
 
     const media = payload?.data?.Media;
-    if (!media || media.id !== idNum) return false;
+    const malId = typeof media?.idMal === 'number' && media.idMal > 0 ? media.idMal : null;
+    if (!media || media.id !== idNum) return { available: false, malId: null };
     if (media.status === 'NOT_YET_RELEASED' || media.status === 'CANCELLED') {
-      return false;
+      return { available: false, malId };
     }
 
     const nextEp = media.nextAiringEpisode?.episode;
     if (typeof nextEp === 'number' && nextEp > 0 && epNum >= nextEp) {
-      return false;
+      return { available: false, malId };
     }
 
     if (
@@ -247,12 +273,12 @@ async function verifyAnimeEpisodeAvailability(
       media.episodes > 0 &&
       epNum > media.episodes
     ) {
-      return false;
+      return { available: false, malId };
     }
 
-    return true;
+    return { available: true, malId };
   } catch {
-    return false;
+    return { available: false, malId: null };
   }
 }
 
@@ -304,12 +330,14 @@ async function probeSingleServer(
   imdbId: string,
   type: 'movie' | 'tv' | 'anime',
   season?: string | null,
-  episode?: string | null
+  episode?: string | null,
+  malId?: number | null
 ): Promise<boolean> {
   if (type === 'anime' && !isPositiveInt(episode)) {
     return false;
   }
-  const url = buildServerUrl(entry, imdbId, type, season, episode);
+  const url = buildServerUrl(entry, imdbId, type, season, episode, malId);
+  if (!url) return false;
   try {
     const response = await fetch(url, {
       headers: { 'User-Agent': PROBE_USER_AGENT },
@@ -381,9 +409,11 @@ async function probeAllServers(
   if (existing) return existing;
 
   const promise = (async (): Promise<ProbeOutcome> => {
+    let malId: number | null = null;
     if (type === 'anime') {
-      const episodeExists = await verifyAnimeEpisodeAvailability(imdbId, episode);
-      if (!episodeExists) {
+      const animeCheck = await verifyAnimeEpisodeAvailability(imdbId, episode);
+      malId = animeCheck.malId;
+      if (!animeCheck.available) {
         const unavailableOutcome: ProbeOutcome = {
           available: false,
           url: '',
@@ -398,7 +428,7 @@ async function probeAllServers(
     }
 
     const checks = await Promise.all(
-      servers.map((entry) => probeSingleServer(entry, imdbId, type, season, episode))
+      servers.map((entry) => probeSingleServer(entry, imdbId, type, season, episode, malId))
     );
 
     const availableServerIndices: number[] = [];
@@ -412,7 +442,7 @@ async function probeAllServers(
       const entry = servers[firstIdx];
       outcome = {
         available: true,
-        url: buildServerUrl(entry, imdbId, type, season, episode),
+        url: buildServerUrl(entry, imdbId, type, season, episode, malId),
         server: entry.url,
         serverIndex: firstIdx,
         serverName: entry.name,
@@ -475,10 +505,22 @@ export async function GET(request: Request) {
     const idx = Number.parseInt(serverParam, 10);
     if (!Number.isNaN(idx) && idx >= 0 && idx < servers.length) {
       const picked = servers[idx];
+      let malId: number | null = null;
+      if (type === 'anime' && picked.needsMalId) {
+        const animeCheck = await verifyAnimeEpisodeAvailability(imdbId, episode);
+        malId = animeCheck.malId;
+      }
+      const pickedUrl = buildServerUrl(picked, imdbId, type, season, episode, malId);
+      if (!pickedUrl) {
+        return NextResponse.json(
+          { success: false, available: false, error: `${picked.name} is unavailable for this title.` },
+          { status: 404 }
+        );
+      }
       return NextResponse.json({
         success: true,
         available: true,
-        url: buildServerUrl(picked, imdbId, type, season, episode),
+        url: pickedUrl,
         server: picked.url,
         serverIndex: idx,
         serverName: picked.name,

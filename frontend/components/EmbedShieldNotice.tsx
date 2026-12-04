@@ -1,36 +1,45 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 
 export const EMBED_SANDBOX =
   "allow-scripts allow-same-origin allow-forms allow-presentation";
 
 const POPUP_SHIELD_STORAGE_KEY = "arvlflix_popup_shield";
+const POPUP_SHIELD_EVENT = "arvlflix:popup-shield-change";
+
+function subscribePopupShield(callback: () => void) {
+  window.addEventListener("storage", callback);
+  window.addEventListener(POPUP_SHIELD_EVENT, callback);
+  return () => {
+    window.removeEventListener("storage", callback);
+    window.removeEventListener(POPUP_SHIELD_EVENT, callback);
+  };
+}
+
+function getPopupShieldSnapshot(): boolean {
+  try {
+    return window.localStorage.getItem(POPUP_SHIELD_STORAGE_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
 
 export function usePopupShield() {
-  const [popupShield, setPopupShield] = useState(true);
+  const popupShield = useSyncExternalStore(
+    subscribePopupShield,
+    getPopupShieldSnapshot,
+    () => false
+  );
 
-  useEffect(() => {
+  const togglePopupShield = () => {
+    const next = !getPopupShieldSnapshot();
     try {
-      const saved = window.localStorage.getItem(POPUP_SHIELD_STORAGE_KEY);
-      if (saved === "false") {
-        setPopupShield(false);
-      }
+      window.localStorage.setItem(POPUP_SHIELD_STORAGE_KEY, String(next));
     } catch {
       // ignore storage errors
     }
-  }, []);
-
-  const togglePopupShield = () => {
-    setPopupShield((prev) => {
-      const next = !prev;
-      try {
-        window.localStorage.setItem(POPUP_SHIELD_STORAGE_KEY, String(next));
-      } catch {
-        // ignore storage errors
-      }
-      return next;
-    });
+    window.dispatchEvent(new Event(POPUP_SHIELD_EVENT));
   };
 
   return { popupShield, togglePopupShield };
@@ -70,8 +79,8 @@ export default function EmbedShieldNotice({
           </strong>{" "}
           Third-party servers sometimes show ads.{" "}
           {popupShield
-            ? "Popup Shield is on to block pop-ups (turn off if a server won't load)."
-            : "Popup Shield is off — turn it back on to block pop-ups."}{" "}
+            ? "Popup Shield is on — many embed servers block sandboxed iframes; turn it off if the player refuses to load."
+            : "Popup Shield is off so embed players can load (turn on to try blocking pop-ups on compatible servers)."}{" "}
           Use <strong className="text-white">{adFreeAlternative}</strong> for
           ad-free playback.
         </p>
