@@ -5,7 +5,7 @@ import type {
   AnimeShow,
   AnimeTorrent,
 } from "@/types/anime";
-import { searchNyaaRss } from "@/lib/nyaa";
+import { scoreAnimeTorrent, searchNyaaRss } from "@/lib/nyaa";
 
 const ANILIST_API = "https://graphql.anilist.co";
 const REQUEST_TIMEOUT_MS = 10000;
@@ -530,13 +530,8 @@ export async function fetchAnimeDetails(
       allTorrents.push(t);
     }
   }
-  // Keep well-seeded season batches near the front of allTorrents so unmatched episodes can stream from fast batches
-  allTorrents.sort((a, b) => {
-    if (a.isBatch !== b.isBatch && a.seeds >= 10 && b.seeds >= 10) {
-      return a.isBatch ? -1 : 1;
-    }
-    return b.seeds - a.seeds;
-  });
+  // Rank by browser-friendly streaming score (seeders + H.264/MP4 + fast startup size)
+  allTorrents.sort((a, b) => scoreAnimeTorrent(b) - scoreAnimeTorrent(a));
 
   // Group single-episode torrents by episode number
   const torrentsByEp = new Map<number, AnimeTorrent[]>();

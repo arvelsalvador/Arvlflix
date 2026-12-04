@@ -1065,7 +1065,9 @@ function getVideoFile(torrent: Torrent, opts?: EpisodeLookupOpts): TorrentFile |
 
   const { seasonNumber, episodeNumber, fileIndex } = opts ?? {};
   const videoFiles = torrent.files.filter(
-    (file) => VIDEO_EXTENSIONS.test(file.name) && !/\bsample\b/i.test(file.name)
+    (file) =>
+      VIDEO_EXTENSIONS.test(file.name) &&
+      !/\b(sample|ncop|nced|op\d*|ed\d*|pv\d*|trailer|creditless)\b/i.test(file.name)
   );
   const allVideoFiles =
     videoFiles.length > 0

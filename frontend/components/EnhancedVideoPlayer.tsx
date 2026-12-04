@@ -9,7 +9,6 @@ import {
   type RefObject,
   type SyntheticEvent,
 } from "react";
-import { resolveBackendUrl } from "@/lib/backend";
 import {
   LOW_END_TIME_UPDATE_THROTTLE_MS,
   useLowEndMode,
@@ -17,13 +16,6 @@ import {
 
 /** Minimum torrent download progress (0-1) required before auto-starting playback */
 export const MIN_PLAYBACK_BUFFER_RATIO = 0.015;
-/** Fallback duration (ms) for temporary buffer boost UI state */
-export const BUFFER_BOOST_FALLBACK_MS = 60_000;
-
-function extractInfoHashFromSrc(src: string): string | null {
-  const match = /\/api\/video\/([a-f0-9]{40})/i.exec(src);
-  return match ? match[1] : null;
-}
 
 function isMobileTouch(): boolean {
   if (typeof window === "undefined") return false;
@@ -135,17 +127,12 @@ function EnhancedVideoPlayer({
       (typeof downloadProgress === "number" &&
         downloadProgress >= MIN_PLAYBACK_BUFFER_RATIO)
   );
-  const [isBufferBoosted, setIsBufferBoosted] = useState(false);
-  const [isBoostingRequest, setIsBoostingRequest] = useState(false);
-
   const hideTimerRef = useRef<number | null>(null);
   const toastTimerRef = useRef<number | null>(null);
-  const boostTimerRef = useRef<number | null>(null);
   const userPausedRef = useRef(false);
   const lastTimeUpdateRef = useRef(0);
   const { lowEndMode } = useLowEndMode();
 
-  const streamInfoHash = extractInfoHashFromSrc(src);
   const isPlaybackReady = downloadProgress === undefined || bufferGatePassed;
   const isPreBuffering =
     downloadProgress !== undefined && !bufferGatePassed && autoPlay;
@@ -222,11 +209,6 @@ function EnhancedVideoPlayer({
 
   useEffect(() => {
     userPausedRef.current = false;
-    setIsBufferBoosted(false);
-    if (boostTimerRef.current) {
-      window.clearTimeout(boostTimerRef.current);
-      boostTimerRef.current = null;
-    }
     const alreadyReady =
       downloadProgress === undefined ||
       (typeof downloadProgress === "number" &&
@@ -292,48 +274,8 @@ function EnhancedVideoPlayer({
     return () => {
       if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-      if (boostTimerRef.current) window.clearTimeout(boostTimerRef.current);
     };
   }, []);
-
-  const handleBoostBuffer = async () => {
-    if (!streamInfoHash || isBoostingRequest) return;
-    setIsBoostingRequest(true);
-    try {
-      const res = await fetch(
-        resolveBackendUrl(`/api/boost-buffer/${streamInfoHash}`),
-        { method: "POST" }
-      );
-      if (!res.ok) {
-        showToast("Buffer boost unavailable");
-        return;
-      }
-      const data = (await res.json()) as {
-        lookaheadBytes?: number;
-        durationMs?: number;
-      };
-      const durationMs = data.durationMs ?? BUFFER_BOOST_FALLBACK_MS;
-      const mb = data.lookaheadBytes
-        ? Math.round(data.lookaheadBytes / (1024 * 1024))
-        : null;
-      setIsBufferBoosted(true);
-      if (boostTimerRef.current) window.clearTimeout(boostTimerRef.current);
-      boostTimerRef.current = window.setTimeout(() => {
-        setIsBufferBoosted(false);
-        boostTimerRef.current = null;
-      }, durationMs);
-      showToast(
-        mb
-          ? `Buffer boosted (${mb} MB for ${Math.round(durationMs / 1000)}s)`
-          : "Buffer boosted"
-      );
-    } catch {
-      showToast("Buffer boost failed");
-    } finally {
-      setIsBoostingRequest(false);
-      revealControls();
-    }
-  };
 
   const togglePlay = () => {
     const v = videoRef.current;
@@ -667,27 +609,6 @@ function EnhancedVideoPlayer({
             </p>
 
             <div className="flex items-center gap-1.5 shrink-0">
-              {/* Boost Buffer button (temporarily expands backend lookahead window) */}
-              {streamInfoHash && (
-                <button
-                  type="button"
-                  onClick={handleBoostBuffer}
-                  disabled={isBoostingRequest}
-                  title="Temporarily increase lookahead buffer for smoother playback"
-                  aria-label="Boost buffer"
-                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold backdrop-blur-md transition cursor-pointer disabled:opacity-60 ${
-                    isBufferBoosted
-                      ? "border-[#4F8BFF]/70 bg-[#2F6BFF]/35 text-white"
-                      : "border-white/15 bg-black/60 text-white hover:bg-white/20"
-                  }`}
-                >
-                  <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
-                  </svg>
-                  <span>{isBufferBoosted ? "Boosted" : "Boost buffer"}</span>
-                </button>
-              )}
-
               {/* Screen Size / Aspect Mode button */}
               <button
                 type="button"

@@ -32,7 +32,7 @@ function parseSizeToMiB(sizeText: string): number {
  * - Rewards browser-friendly H.264/MP4 & 720p/1080p releases
  * - Penalizes 10-bit HEVC/x265 & giant Blu-ray REMUXes that buffer slowly or lose audio in Chrome
  */
-function scoreAnimeTorrent(t: AnimeTorrent): number {
+export function scoreAnimeTorrent(t: AnimeTorrent): number {
   if (t.seeds <= 0) return -1000;
   let score = Math.min(t.seeds, 150) * 2;
   if (t.isMp4Preferred) score += 60;

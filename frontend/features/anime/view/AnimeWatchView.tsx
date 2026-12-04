@@ -175,6 +175,37 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
     streamUrl,
   });
 
+  const lookupEpisodeTorrents = useCallback(
+    (title: string, epNumber: number) => {
+      selectedEpNumRef.current = epNumber;
+      setSourcesLoading(true);
+      fetch(
+        `/api/anime/episode?title=${encodeURIComponent(title)}&ep=${epNumber}`
+      )
+        .then((r) => (r.ok ? r.json() : []))
+        .then((found: AnimeTorrent[]) => {
+          if (selectedEpNumRef.current !== epNumber) return;
+          if (!Array.isArray(found) || found.length === 0) return;
+          setEpisodes((prev) =>
+            prev.map((item) =>
+              item.number === epNumber ? { ...item, torrents: found } : item
+            )
+          );
+          setSelectedEpisode((cur) =>
+            cur && cur.number === epNumber ? { ...cur, torrents: found } : cur
+          );
+          setSelectedTorrent(found[0]);
+        })
+        .catch(() => {
+          // keep fallback batch torrents
+        })
+        .finally(() => {
+          if (selectedEpNumRef.current === epNumber) setSourcesLoading(false);
+        });
+    },
+    []
+  );
+
   useEffect(() => {
     let active = true;
     const hasCached = Boolean(readCachedAnime(animeId));
@@ -212,6 +243,14 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
         setSelectedTorrent(
           selectedResumeEpisode?.torrents[0] ?? torrents[0] ?? null
         );
+        if (
+          selectedResumeEpisode &&
+          selectedResumeEpisode.torrents.length === 0 &&
+          data.anime.type?.toLowerCase() !== "movie" &&
+          data.anime.title
+        ) {
+          lookupEpisodeTorrents(data.anime.title, selectedResumeEpisode.number);
+        }
       } catch {
         if (active) setDetailsError("Network error while loading episodes.");
         if (active && !hasCached) {
@@ -230,7 +269,7 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
       active = false;
       abortControllerRef.current?.abort();
     };
-  }, [animeId, resumeEpisode]);
+  }, [animeId, resumeEpisode, lookupEpisodeTorrents]);
 
   useEffect(() => {
     if (!embedUrl || !anime) return;
@@ -513,34 +552,11 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
     setStreamLoading(false);
     setVideoBuffering(false);
 
-    // If this episode had no direct match in the initial top-50 RSS results, look it up on demand
+    // If this episode had no direct match in the initial RSS results, look it up on demand
     selectedEpNumRef.current = ep.number;
     setSourcesLoading(false);
     if (ep.torrents.length === 0 && anime?.title) {
-      setSourcesLoading(true);
-      fetch(
-        `/api/anime/episode?title=${encodeURIComponent(anime.title)}&ep=${ep.number}`
-      )
-        .then((r) => (r.ok ? r.json() : []))
-        .then((found: AnimeTorrent[]) => {
-          if (selectedEpNumRef.current !== ep.number) return;
-          if (!Array.isArray(found) || found.length === 0) return;
-          setEpisodes((prev) =>
-            prev.map((item) =>
-              item.number === ep.number ? { ...item, torrents: found } : item
-            )
-          );
-          setSelectedEpisode((cur) =>
-            cur && cur.number === ep.number ? { ...cur, torrents: found } : cur
-          );
-          setSelectedTorrent(found[0]);
-        })
-        .catch(() => {
-          // keep fallback batch torrents
-        })
-        .finally(() => {
-          if (selectedEpNumRef.current === ep.number) setSourcesLoading(false);
-        });
+      lookupEpisodeTorrents(anime.title, ep.number);
     }
   };
 
