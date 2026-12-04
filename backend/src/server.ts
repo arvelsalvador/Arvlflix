@@ -849,9 +849,9 @@ async function probeTorrentMedia(torrent: Torrent, file: TorrentFile): Promise<M
           '-show_format',
           '-show_streams',
           '-probesize',
-          '5000000',
+          '1500000',
           '-analyzeduration',
-          '5000000',
+          '2000000',
           rawUrl,
         ],
         { timeout: 10_000, maxBuffer: 2 * 1024 * 1024 },
@@ -1594,7 +1594,7 @@ app.post('/api/stream', async (req: Request<unknown, unknown, StreamRequestBody>
 
     // Wait briefly for opening bytes so ffprobe reliably detects AC3/EAC3/DTS audio
     // and <video> begins playing immediately without cold-start stalling.
-    await waitForOpeningPieces(torrent, file, 8_000);
+    await waitForOpeningPieces(torrent, file, 4_000);
     const probe = await probeTorrentMedia(torrent, file);
     const hasFfmpeg = await ffmpegAvailablePromise;
     const audioTranscoded = Boolean(probe.needsAudioTranscode && hasFfmpeg);
