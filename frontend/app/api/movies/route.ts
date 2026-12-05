@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
-import { fetchYtsMovies, type YtsQueryParams } from "@/lib/yts";
+import {
+  fetchYtsFeaturedMovies,
+  fetchYtsMovies,
+  type YtsQueryParams,
+} from "@/lib/yts";
 import {
   fetchCinemetaMoviePool,
   fetchCinemetaMoviesByGenre,
@@ -104,6 +108,13 @@ export async function GET(request: Request) {
 
     if (genre) {
       if (category === "latest") {
+        const ytsFeaturedGenre = await fetchYtsFeaturedMovies(page, genre);
+        if (ytsFeaturedGenre.movies.length > 0) {
+          return jsonPaginated(
+            ytsFeaturedGenre.movies.slice(0, limit),
+            ytsFeaturedGenre.hasMore
+          );
+        }
         const ytsLatestGenre = await safeFetchYtsMovies({
           genre,
           sort_by: "date_added",
@@ -119,6 +130,14 @@ export async function GET(request: Request) {
         const ordered = filterAndSortPool(pool, "latest");
         const { pageItems, hasMore, totalPages } = slicePage(ordered, page, limit);
         return jsonPaginated(pageItems, hasMore, totalPages);
+      }
+
+      const ytsFeaturedGenre = await fetchYtsFeaturedMovies(page, genre);
+      if (ytsFeaturedGenre.movies.length > 0) {
+        return jsonPaginated(
+          ytsFeaturedGenre.movies.slice(0, limit),
+          ytsFeaturedGenre.hasMore
+        );
       }
 
       const ytsGenre = await safeFetchYtsMovies({
@@ -173,6 +192,14 @@ export async function GET(request: Request) {
     }
 
     if (category === "latest") {
+      const ytsFeatured = await fetchYtsFeaturedMovies(page);
+      if (ytsFeatured.movies.length > 0) {
+        return jsonPaginated(
+          ytsFeatured.movies.slice(0, limit),
+          ytsFeatured.hasMore
+        );
+      }
+
       const ytsLatest = await safeFetchYtsMovies({
         sort_by: "date_added",
         order_by: "desc",
@@ -195,6 +222,14 @@ export async function GET(request: Request) {
     }
 
     if (category === "all") {
+      const ytsFeatured = await fetchYtsFeaturedMovies(page);
+      if (ytsFeatured.movies.length > 0) {
+        return jsonPaginated(
+          ytsFeatured.movies.slice(0, limit),
+          ytsFeatured.hasMore
+        );
+      }
+
       const ytsAll = await safeFetchYtsMovies({
         sort_by: "date_added",
         order_by: "desc",
@@ -234,29 +269,54 @@ export async function GET(request: Request) {
     }
 
     // Default / category=home:
-    // YTS is the primary source for Top 10, Trending, and New Releases so every movie
-    // on the home page is already released in HD with verified torrents & IMDb IDs.
-    const [topTenRaw, trendingRaw, newReleasesRaw] = await Promise.all([
-      safeFetchYtsMovies({
-        sort_by: "seeds",
-        order_by: "desc",
-        limit: 12,
-      }),
-      safeFetchYtsMovies({
-        sort_by: "download_count",
-        order_by: "desc",
-        minimum_rating: 6,
-        limit: 18,
-      }),
-      safeFetchYtsMovies({
-        sort_by: "date_added",
-        order_by: "desc",
-        limit: 50,
-      }),
+    // Use YTS Featured for New Releases (curated famous/mainstream movies matching
+    // YTS's featured page), with YTS seeds/downloads for Top 10 & Trending.
+    const [topTenRaw, trendingRaw, featuredPage1, featuredPage2, ytsDateAddedFallback] =
+      await Promise.all([
+        safeFetchYtsMovies({
+          sort_by: "seeds",
+          order_by: "desc",
+          limit: 12,
+        }),
+        safeFetchYtsMovies({
+          sort_by: "download_count",
+          order_by: "desc",
+          minimum_rating: 6,
+          limit: 18,
+        }),
+        fetchYtsFeaturedMovies(1),
+        fetchYtsFeaturedMovies(2),
+        safeFetchYtsMovies({
+          sort_by: "date_added",
+          order_by: "desc",
+          limit: 50,
+        }),
+      ]);
+
+    const featuredCombined = dedupeById([
+      ...featuredPage1.movies,
+      ...featuredPage2.movies,
     ]);
 
-    if (topTenRaw.length > 0 || trendingRaw.length > 0 || newReleasesRaw.length > 0) {
+    if (
+      topTenRaw.length > 0 ||
+      trendingRaw.length > 0 ||
+      featuredCombined.length > 0 ||
+      ytsDateAddedFallback.length > 0
+    ) {
       const currentYear = new Date().getFullYear();
+
+      // Keep New Releases faithful to YTS's exact featured order (Clayface, The Man with the Bag, etc.)
+      const newReleases =
+        featuredCombined.length > 0
+          ? featuredCombined.slice(0, 18)
+          : (() => {
+              const latestPool = dedupeById(ytsDateAddedFallback);
+              const recentUploads = latestPool.filter((m) => m.year >= currentYear - 1);
+              const olderUploads = latestPool.filter((m) => m.year < currentYear - 1);
+              return [...recentUploads, ...olderUploads].slice(0, 18);
+            })();
+
       const topTen = dedupeById(topTenRaw).slice(0, 10);
       const usedIds = new Set(topTen.map((m) => m.id));
 
@@ -266,14 +326,6 @@ export async function GET(request: Request) {
       const trending = (
         trendingDistinct.length >= 6 ? trendingDistinct : dedupeById(trendingRaw)
       ).slice(0, 6);
-      trending.forEach((m) => usedIds.add(m.id));
-
-      const latestPool = dedupeById(newReleasesRaw).filter(
-        (m) => !usedIds.has(m.id)
-      );
-      const recentUploads = latestPool.filter((m) => m.year >= currentYear - 1);
-      const olderUploads = latestPool.filter((m) => m.year < currentYear - 1);
-      const newReleases = [...recentUploads, ...olderUploads].slice(0, 18);
 
       return NextResponse.json({ topTen, trending, newReleases });
     }

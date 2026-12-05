@@ -237,3 +237,182 @@ export async function fetchYtsMovieSuggestions(movieId: number): Promise<Movie[]
 
   return movies.map(normalizeMovie);
 }
+
+interface FeaturedCard {
+  title: string;
+  year: number;
+}
+
+interface FeaturedCacheEntry {
+  movies: Movie[];
+  hasMore: boolean;
+  expiresAt: number;
+}
+
+const FEATURED_CACHE_TTL_MS = 15 * 60 * 1000;
+const FEATURED_HTML_TIMEOUT_MS = 5000;
+const FEATURED_CACHE = new Map<string, FeaturedCacheEntry>();
+const IN_FLIGHT_FEATURED = new Map<string, Promise<{ movies: Movie[]; hasMore: boolean }>>();
+
+function decodeHtmlEntities(input: string): string {
+  return input
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#0*39;|&apos;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .trim();
+}
+
+function normalizeTitleForMatch(title: string): string {
+  return title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function parseFeaturedCardsFromHtml(html: string): {
+  cards: FeaturedCard[];
+  hasNextPage: boolean;
+} {
+  const re =
+    /browse-movie-title[^>]*>([^<]+)<\/a>[\s\S]*?browse-movie-year[^>]*>(\d{4})<\/div>/gi;
+  const cards: FeaturedCard[] = [];
+  const seen = new Set<string>();
+
+  for (const match of html.matchAll(re)) {
+    const title = decodeHtmlEntities(match[1] ?? "");
+    const year = Number.parseInt(match[2] ?? "", 10);
+    if (!title || !Number.isFinite(year)) continue;
+    const key = `${normalizeTitleForMatch(title)}:${year}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    cards.push({ title, year });
+  }
+
+  const hasNextPage = /Next\s*&raquo;|Next\s*»/i.test(html);
+  return { cards, hasNextPage };
+}
+
+async function fetchFeaturedHtml(page: number, genre?: string): Promise<string | null> {
+  const safeGenre = genre?.trim()
+    ? encodeURIComponent(genre.trim().toLowerCase())
+    : "all";
+  const path = `/browse-movies/0/all/${safeGenre}/0/featured/0/all${
+    page > 1 ? `?page=${page}` : ""
+  }`;
+  const { hosts } = getCandidateHosts();
+
+  for (const host of hosts) {
+    try {
+      const res = await fetch(`${host}${path}`, {
+        headers: {
+          "User-Agent":
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+          Accept: "text/html",
+        },
+        cache: "no-store",
+        signal: AbortSignal.timeout(FEATURED_HTML_TIMEOUT_MS),
+      });
+      if (!res.ok) continue;
+      const html = await res.text();
+      if (html.includes("browse-movie-title")) {
+        preferredHost = host;
+        return html;
+      }
+    } catch {
+      // Try next mirror
+    }
+  }
+  return null;
+}
+
+async function resolveFeaturedCard(card: FeaturedCard): Promise<Movie | null> {
+  try {
+    const candidates = await fetchYtsMovies({
+      query_term: card.title,
+      limit: 6,
+    });
+    if (candidates.length === 0) return null;
+
+    const targetNorm = normalizeTitleForMatch(card.title);
+    const exactMatch = candidates.find(
+      (m) =>
+        m.year === card.year &&
+        normalizeTitleForMatch(m.title_english || m.title || "") === targetNorm
+    );
+    if (exactMatch) return exactMatch;
+
+    const yearMatch = candidates.find((m) => m.year === card.year);
+    if (yearMatch) return yearMatch;
+
+    return (
+      candidates.find(
+        (m) =>
+          normalizeTitleForMatch(m.title_english || m.title || "") === targetNorm
+      ) ?? candidates[0]
+    );
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Fetch YTS's curated `featured` browse page (famous/mainstream releases only)
+ * and hydrate each title via the YTS API so all IDs, posters, ratings, and
+ * torrents are intact. Cached in memory for 15 minutes.
+ */
+export async function fetchYtsFeaturedMovies(
+  page = 1,
+  genre?: string
+): Promise<{ movies: Movie[]; hasMore: boolean }> {
+  const safePage = Math.max(1, Math.floor(page));
+  const cacheKey = `${(genre || "all").toLowerCase()}:${safePage}`;
+
+  const cached = FEATURED_CACHE.get(cacheKey);
+  if (cached && Date.now() < cached.expiresAt) {
+    return { movies: cached.movies, hasMore: cached.hasMore };
+  }
+
+  const existing = IN_FLIGHT_FEATURED.get(cacheKey);
+  if (existing) return existing;
+
+  const promise = (async (): Promise<{ movies: Movie[]; hasMore: boolean }> => {
+    const html = await fetchFeaturedHtml(safePage, genre);
+    if (!html) return { movies: [], hasMore: false };
+
+    const { cards, hasNextPage } = parseFeaturedCardsFromHtml(html);
+    if (cards.length === 0) return { movies: [], hasMore: false };
+
+    const resolved = await Promise.all(cards.map((card) => resolveFeaturedCard(card)));
+    const seen = new Set<number>();
+    const movies: Movie[] = [];
+    for (const m of resolved) {
+      if (!m || seen.has(m.id)) continue;
+      seen.add(m.id);
+      movies.push(m);
+    }
+
+    const result = { movies, hasMore: hasNextPage && movies.length > 0 };
+    if (movies.length > 0) {
+      if (FEATURED_CACHE.size >= 80 && !FEATURED_CACHE.has(cacheKey)) {
+        const oldestKey = FEATURED_CACHE.keys().next().value;
+        if (oldestKey !== undefined) FEATURED_CACHE.delete(oldestKey);
+      }
+      FEATURED_CACHE.set(cacheKey, {
+        ...result,
+        expiresAt: Date.now() + FEATURED_CACHE_TTL_MS,
+      });
+    }
+    return result;
+  })();
+
+  IN_FLIGHT_FEATURED.set(cacheKey, promise);
+  try {
+    return await promise;
+  } finally {
+    if (IN_FLIGHT_FEATURED.get(cacheKey) === promise) {
+      IN_FLIGHT_FEATURED.delete(cacheKey);
+    }
+  }
+}
