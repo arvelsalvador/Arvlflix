@@ -6,7 +6,6 @@ import {
   fetchCinemetaMoviesByYear,
   fetchCinemetaTopMovies,
 } from "@/lib/cinemeta";
-import { fetchVidSrcLatestMovies } from "@/lib/vidsrcCatalog";
 import type { Movie } from "@/types/movie";
 
 async function safeFetchYtsMovies(params: YtsQueryParams): Promise<Movie[]> {
@@ -174,15 +173,6 @@ export async function GET(request: Request) {
     }
 
     if (category === "latest") {
-      const vidsrcLatest = await fetchVidSrcLatestMovies(page, limit);
-      if (vidsrcLatest.movies.length > 0) {
-        return jsonPaginated(
-          vidsrcLatest.movies,
-          vidsrcLatest.hasMore,
-          vidsrcLatest.totalPages
-        );
-      }
-
       const ytsLatest = await safeFetchYtsMovies({
         sort_by: "date_added",
         order_by: "desc",
@@ -205,15 +195,6 @@ export async function GET(request: Request) {
     }
 
     if (category === "all") {
-      const vidsrcAll = await fetchVidSrcLatestMovies(page, limit);
-      if (vidsrcAll.movies.length > 0) {
-        return jsonPaginated(
-          vidsrcAll.movies,
-          vidsrcAll.hasMore,
-          vidsrcAll.totalPages
-        );
-      }
-
       const ytsAll = await safeFetchYtsMovies({
         sort_by: "date_added",
         order_by: "desc",
@@ -253,10 +234,9 @@ export async function GET(request: Request) {
     }
 
     // Default / category=home:
-    // Top 10 & Trending use YTS; New Releases uses VidSrc's latest embed catalog
-    // (enriched with Cinemeta posters/ratings) so every new release is ready for
-    // embed playback while still offering both Embed & Torrent options on click.
-    const [topTenRaw, trendingRaw, vidsrcNewResult, ytsNewFallback] = await Promise.all([
+    // YTS is the primary source for Top 10, Trending, and New Releases so every movie
+    // on the home page is already released in HD with verified torrents & IMDb IDs.
+    const [topTenRaw, trendingRaw, newReleasesRaw] = await Promise.all([
       safeFetchYtsMovies({
         sort_by: "seeds",
         order_by: "desc",
@@ -268,26 +248,17 @@ export async function GET(request: Request) {
         minimum_rating: 6,
         limit: 18,
       }),
-      fetchVidSrcLatestMovies(1, 24),
       safeFetchYtsMovies({
         sort_by: "date_added",
         order_by: "desc",
-        limit: 36,
+        limit: 50,
       }),
     ]);
 
-    if (
-      topTenRaw.length > 0 ||
-      trendingRaw.length > 0 ||
-      vidsrcNewResult.movies.length > 0 ||
-      ytsNewFallback.length > 0
-    ) {
+    if (topTenRaw.length > 0 || trendingRaw.length > 0 || newReleasesRaw.length > 0) {
       const currentYear = new Date().getFullYear();
       const topTen = dedupeById(topTenRaw).slice(0, 10);
       const usedIds = new Set(topTen.map((m) => m.id));
-      const usedImdb = new Set(
-        topTen.map((m) => (m.imdb_code || "").toLowerCase()).filter(Boolean)
-      );
 
       const trendingDistinct = dedupeById(trendingRaw).filter(
         (m) => !usedIds.has(m.id)
@@ -295,28 +266,14 @@ export async function GET(request: Request) {
       const trending = (
         trendingDistinct.length >= 6 ? trendingDistinct : dedupeById(trendingRaw)
       ).slice(0, 6);
-      trending.forEach((m) => {
-        usedIds.add(m.id);
-        if (m.imdb_code) usedImdb.add(m.imdb_code.toLowerCase());
-      });
+      trending.forEach((m) => usedIds.add(m.id));
 
-      const vidsrcDistinct = dedupeById(vidsrcNewResult.movies).filter(
-        (m) =>
-          !usedIds.has(m.id) &&
-          !(m.imdb_code && usedImdb.has(m.imdb_code.toLowerCase()))
+      const latestPool = dedupeById(newReleasesRaw).filter(
+        (m) => !usedIds.has(m.id)
       );
-
-      let newReleases: Movie[];
-      if (vidsrcDistinct.length > 0) {
-        newReleases = vidsrcDistinct.slice(0, 18);
-      } else {
-        const latestPool = dedupeById(ytsNewFallback).filter(
-          (m) => !usedIds.has(m.id)
-        );
-        const recentUploads = latestPool.filter((m) => m.year >= currentYear - 1);
-        const olderUploads = latestPool.filter((m) => m.year < currentYear - 1);
-        newReleases = [...recentUploads, ...olderUploads].slice(0, 18);
-      }
+      const recentUploads = latestPool.filter((m) => m.year >= currentYear - 1);
+      const olderUploads = latestPool.filter((m) => m.year < currentYear - 1);
+      const newReleases = [...recentUploads, ...olderUploads].slice(0, 18);
 
       return NextResponse.json({ topTen, trending, newReleases });
     }
