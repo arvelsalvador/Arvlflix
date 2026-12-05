@@ -5,7 +5,9 @@ import Image from "next/image";
 import Link from "next/link";
 import TvRemoteNavigation from "@/components/TvRemoteNavigation";
 import ScrollableFilterRow from "@/components/ScrollableFilterRow";
-import SportsSidebarTables from "@/components/SportsSidebarTables";
+import SportsSidebarTables, {
+  WinLossTriggerButton,
+} from "@/components/SportsSidebarTables";
 import MatchAnalyticsDrawer from "@/components/MatchAnalyticsDrawer";
 import {
   SPORTS_LEAGUES,
@@ -672,51 +674,74 @@ export default function SportsEventsBoard({
   }, [events, selectedLeague, nextLiveFilter, finishedFilter, trimmedSearch]);
 
   const activeLeague = selectedLeague !== "all" ? selectedLeague : undefined;
+  const showSidebar = events.length > 0 && !(totalMatched === 0 && trimmedSearch);
 
   return (
     <div ref={rootRef} className="mx-auto max-w-[1440px] px-3.5 sm:px-6 pt-2 pb-10 sm:pb-14">
       <TvRemoteNavigation rootRef={rootRef} />
       {/* Page header + Search bar (matching Movies / Series / Anime) */}
       <div className="mb-4 sm:mb-6 flex flex-col justify-between gap-3 sm:gap-4 md:flex-row md:items-center">
-        <div>
-          <h1 className="font-[family-name:var(--font-poppins)] text-[28px] font-black leading-none tracking-tight text-white sm:text-5xl md:text-6xl">
-            Live <span className="text-[#4F8BFF]">Sports</span>
-          </h1>
-          <p className="mt-1.5 sm:mt-3 text-xs sm:text-sm text-slate-400">
-            {trimmedSearch
-              ? `Results matching "${searchQuery.trim()}"`
-              : "NBA, NFL and NHL. Free mirrors, no sign-up."}
-          </p>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h1 className="font-[family-name:var(--font-poppins)] text-[28px] font-black leading-none tracking-tight text-white sm:text-5xl md:text-6xl">
+              Live <span className="text-[#4F8BFF]">Sports</span>
+            </h1>
+            <p className="mt-1.5 sm:mt-3 text-xs sm:text-sm text-slate-400">
+              {trimmedSearch
+                ? `Results matching "${searchQuery.trim()}"`
+                : "NBA, NFL and NHL. Free mirrors, no sign-up."}
+            </p>
+          </div>
+          {showSidebar && (
+            <div className="shrink-0 pt-0.5 md:hidden">
+              <WinLossTriggerButton
+                count={sidebarFinishedEvents.length}
+                open={mobileWinLossOpen}
+                onClick={() => setMobileWinLossOpen((v) => !v)}
+              />
+            </div>
+          )}
         </div>
 
-        <form
-          onSubmit={(e) => e.preventDefault()}
-          className="flex items-center gap-2 md:w-[420px]"
-        >
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search sports..."
-            aria-label="Search live sports"
-            className="h-10 sm:h-[46px] w-full min-w-0 rounded-[10px] border border-white/[0.08] bg-white/[0.06] px-3 sm:px-4 text-sm sm:text-base text-white placeholder:text-slate-500 focus:border-[#2F6BFF]/70 focus:outline-none"
-          />
-          <button
-            type="submit"
-            className="h-10 sm:h-[46px] shrink-0 cursor-pointer rounded-[10px] bg-[#2F6BFF] px-3.5 sm:px-5 text-sm sm:text-base font-semibold text-white transition hover:bg-[#2558DB]"
+        <div className="flex items-center gap-3">
+          <form
+            onSubmit={(e) => e.preventDefault()}
+            className="flex flex-1 items-center gap-2 md:w-[420px]"
           >
-            Search
-          </button>
-          {searchQuery && (
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search sports..."
+              aria-label="Search live sports"
+              className="h-10 sm:h-[46px] w-full min-w-0 rounded-[10px] border border-white/[0.08] bg-white/[0.06] px-3 sm:px-4 text-sm sm:text-base text-white placeholder:text-slate-500 focus:border-[#2F6BFF]/70 focus:outline-none"
+            />
             <button
-              type="button"
-              onClick={() => setSearchQuery("")}
-              className="h-10 sm:h-[46px] shrink-0 cursor-pointer rounded-[10px] border border-white/10 bg-white/[0.06] px-2.5 sm:px-3 text-xs sm:text-sm text-slate-300 transition hover:bg-white/[0.12]"
+              type="submit"
+              className="h-10 sm:h-[46px] shrink-0 cursor-pointer rounded-[10px] bg-[#2F6BFF] px-3.5 sm:px-5 text-sm sm:text-base font-semibold text-white transition hover:bg-[#2558DB]"
             >
-              Clear
+              Search
             </button>
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                className="h-10 sm:h-[46px] shrink-0 cursor-pointer rounded-[10px] border border-white/10 bg-white/[0.06] px-2.5 sm:px-3 text-xs sm:text-sm text-slate-300 transition hover:bg-white/[0.12]"
+              >
+                Clear
+              </button>
+            )}
+          </form>
+          {showSidebar && (
+            <div className="hidden shrink-0 md:block xl:hidden">
+              <WinLossTriggerButton
+                count={sidebarFinishedEvents.length}
+                open={mobileWinLossOpen}
+                onClick={() => setMobileWinLossOpen((v) => !v)}
+              />
+            </div>
           )}
-        </form>
+        </div>
       </div>
 
       {/* League filter pills (instant client-side filtering) */}

@@ -653,22 +653,7 @@ html[data-arvl-player-fullscreen="true"] nav {
   pointer-events: none !important;
 }
 
-/* Sports AssistiveTouch floating orb & popover animations */
-@keyframes arvl-assistive-ripple {
-  0% {
-    transform: scale(0.95);
-    opacity: 0.55;
-  }
-  70% {
-    transform: scale(1.32);
-    opacity: 0;
-  }
-  100% {
-    transform: scale(1.32);
-    opacity: 0;
-  }
-}
-
+/* Sports Win/Loss popover animations */
 @keyframes arvl-popover-in {
   0% {
     opacity: 0;
@@ -687,10 +672,6 @@ html[data-arvl-player-fullscreen="true"] nav {
   100% {
     opacity: 1;
   }
-}
-
-.animate-arvl-assistive-ripple {
-  animation: arvl-assistive-ripple 2.6s cubic-bezier(0.2, 0.7, 0.2, 1) infinite;
 }
 
 .animate-arvl-popover-in {

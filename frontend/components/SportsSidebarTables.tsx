@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import Image from "next/image";
 import Link from "next/link";
@@ -372,8 +372,89 @@ function WinLossCardContent({
   );
 }
 
-const ORB_SIZE = 54;
-const ORB_MARGIN = 12;
+export function WinLossTriggerButton({
+  count,
+  open,
+  onClick,
+}: {
+  count: number;
+  open: boolean;
+  onClick: () => void;
+}) {
+  const gradId = useId();
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label="Open Win and Loss Results"
+      aria-expanded={open}
+      title="Win / Loss Results"
+      className={`relative flex size-[48px] sm:size-[52px] select-none cursor-pointer items-center justify-center rounded-[16px] sm:rounded-[18px] border-[1.5px] border-[#4F8BFF] bg-[#142759] transition duration-150 hover:bg-[#1a3370] active:scale-95 [-webkit-tap-highlight-color:transparent] ${
+        open ? "scale-95 bg-[#1a3370]" : ""
+      }`}
+    >
+      {/* Solid golden trophy icon */}
+      <svg
+        className="size-[22px] sm:size-6"
+        viewBox="0 0 24 24"
+        fill="none"
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient
+            id={gradId}
+            x1="12"
+            y1="3"
+            x2="12"
+            y2="21"
+            gradientUnits="userSpaceOnUse"
+          >
+            <stop offset="0%" stopColor="#FFE27A" />
+            <stop offset="55%" stopColor="#FFB82E" />
+            <stop offset="100%" stopColor="#F59315" />
+          </linearGradient>
+        </defs>
+        <path
+          d="M7 6H4.75A1.75 1.75 0 0 0 3 7.75v1.1C3 11.1 4.65 12.75 7.2 13l.3-1.85C6.05 10.95 5 10.05 5 8.85V8h2V6Z"
+          fill={`url(#${gradId})`}
+        />
+        <path
+          d="M17 6h2.25A1.75 1.75 0 0 1 21 7.75v1.1c0 2.25-1.65 3.9-4.2 4.15l-.3-1.85c1.45-.2 2.5-1.1 2.5-2.3V8h-2V6Z"
+          fill={`url(#${gradId})`}
+        />
+        <path
+          d="M6.5 4.5h11V9.5a5.5 5.5 0 0 1-11 0V4.5Z"
+          fill={`url(#${gradId})`}
+        />
+        <path
+          d="M8.5 6.2h1.4v3.4c0 .7.3 1.3.7 1.7-.9-.3-2.1-1.3-2.1-2.8V6.2Z"
+          fill="#FFF4C2"
+          fillOpacity="0.6"
+        />
+        <rect
+          x="10.7"
+          y="14.4"
+          width="2.6"
+          height="2.7"
+          rx="0.6"
+          fill={`url(#${gradId})`}
+        />
+        <path
+          d="M8.7 17h6.6l1.1 3.2a.6.6 0 0 1-.57.8H8.17a.6.6 0 0 1-.57-.8L8.7 17Z"
+          fill={`url(#${gradId})`}
+        />
+      </svg>
+
+      {/* Count badge */}
+      {count > 0 && (
+        <span className="pointer-events-none absolute -top-2 -right-2 flex min-w-[22px] h-[22px] sm:min-w-[24px] sm:h-[24px] items-center justify-center rounded-full border-[2.5px] border-[#060d20] bg-[#4F8BFF] px-1 text-[10px] sm:text-[11px] font-bold text-white tabular-nums">
+          {count}
+        </span>
+      )}
+    </button>
+  );
+}
 
 export default function SportsSidebarTables({
   finishedEvents,
@@ -382,27 +463,6 @@ export default function SportsSidebarTables({
   onMobileOpenChange,
 }: SportsSidebarTablesProps) {
   const [selectedSport, setSelectedSport] = useState<string>("all");
-  const [isDragging, setIsDragging] = useState(false);
-  const [orbPos, setOrbPos] = useState<{ x: number; y: number } | null>(null);
-  const dragRef = useRef<{
-    pointerId: number;
-    pointerType: string;
-    startX: number;
-    startY: number;
-    origX: number;
-    origY: number;
-    lastX: number;
-    lastY: number;
-    moved: boolean;
-  } | null>(null);
-  const handledByPointerRef = useRef(false);
-  const mobileOpenRef = useRef(mobileOpen);
-  const onMobileOpenChangeRef = useRef(onMobileOpenChange);
-
-  useEffect(() => {
-    mobileOpenRef.current = mobileOpen;
-    onMobileOpenChangeRef.current = onMobileOpenChange;
-  }, [mobileOpen, onMobileOpenChange]);
 
   // Close mobile sheet on Escape and lock body scroll while open
   useEffect(() => {
@@ -419,127 +479,6 @@ export default function SportsSidebarTables({
     };
   }, [mobileOpen, onMobileOpenChange]);
 
-  // Keep dragged orb inside viewport on resize
-  useEffect(() => {
-    const onResize = () => {
-      setOrbPos((prev) => {
-        if (!prev) return null;
-        const maxX = Math.max(ORB_MARGIN, window.innerWidth - ORB_SIZE - ORB_MARGIN);
-        const maxY = Math.max(ORB_MARGIN, window.innerHeight - ORB_SIZE - ORB_MARGIN);
-        return {
-          x: Math.min(Math.max(ORB_MARGIN, prev.x), maxX),
-          y: Math.min(Math.max(ORB_MARGIN, prev.y), maxY),
-        };
-      });
-    };
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, []);
-
-  const cleanupWindowListenersRef = useRef<(() => void) | null>(null);
-
-  useEffect(() => {
-    return () => {
-      cleanupWindowListenersRef.current?.();
-      cleanupWindowListenersRef.current = null;
-    };
-  }, []);
-
-  const handlePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (e.pointerType === "mouse" && e.button !== 0) return;
-
-    cleanupWindowListenersRef.current?.();
-    const rect = e.currentTarget.getBoundingClientRect();
-    dragRef.current = {
-      pointerId: e.pointerId,
-      pointerType: e.pointerType,
-      startX: e.clientX,
-      startY: e.clientY,
-      origX: rect.left,
-      origY: rect.top,
-      lastX: rect.left,
-      lastY: rect.top,
-      moved: false,
-    };
-
-    const dragThreshold = e.pointerType === "mouse" ? 6 : 16;
-
-    const handleWindowMove = (ev: PointerEvent) => {
-      const drag = dragRef.current;
-      if (!drag || drag.pointerId !== ev.pointerId) return;
-      const dx = ev.clientX - drag.startX;
-      const dy = ev.clientY - drag.startY;
-      if (!drag.moved && Math.hypot(dx, dy) > dragThreshold) {
-        drag.moved = true;
-        setIsDragging(true);
-      }
-      if (drag.moved) {
-        const maxX = Math.max(ORB_MARGIN, window.innerWidth - ORB_SIZE - ORB_MARGIN);
-        const maxY = Math.max(ORB_MARGIN, window.innerHeight - ORB_SIZE - ORB_MARGIN);
-        const nextX = Math.min(Math.max(ORB_MARGIN, drag.origX + dx), maxX);
-        const nextY = Math.min(Math.max(ORB_MARGIN, drag.origY + dy), maxY);
-        drag.lastX = nextX;
-        drag.lastY = nextY;
-        setOrbPos({ x: nextX, y: nextY });
-      }
-    };
-
-    const finishPointer = (ev: PointerEvent, cancelled: boolean) => {
-      const drag = dragRef.current;
-      if (!drag || drag.pointerId !== ev.pointerId) return;
-      const wasTap = !cancelled && !drag.moved;
-      const finalX = drag.lastX;
-      const finalY = drag.lastY;
-      const wasMoved = drag.moved;
-
-      dragRef.current = null;
-      setIsDragging(false);
-      cleanupWindowListenersRef.current?.();
-      cleanupWindowListenersRef.current = null;
-
-      if (wasTap) {
-        handledByPointerRef.current = true;
-        window.setTimeout(() => {
-          handledByPointerRef.current = false;
-        }, 400);
-        onMobileOpenChangeRef.current(!mobileOpenRef.current);
-      } else if (wasMoved) {
-        handledByPointerRef.current = true;
-        window.setTimeout(() => {
-          handledByPointerRef.current = false;
-        }, 400);
-        // Snap horizontally to nearest screen edge like iOS AssistiveTouch
-        const midX = window.innerWidth / 2;
-        const snapX =
-          finalX + ORB_SIZE / 2 < midX
-            ? ORB_MARGIN
-            : Math.max(ORB_MARGIN, window.innerWidth - ORB_SIZE - ORB_MARGIN);
-        setOrbPos({ x: snapX, y: finalY });
-      }
-    };
-
-    const handleWindowUp = (ev: PointerEvent) => finishPointer(ev, false);
-    const handleWindowCancel = (ev: PointerEvent) => finishPointer(ev, true);
-
-    window.addEventListener("pointermove", handleWindowMove, { passive: true });
-    window.addEventListener("pointerup", handleWindowUp);
-    window.addEventListener("pointercancel", handleWindowCancel);
-
-    cleanupWindowListenersRef.current = () => {
-      window.removeEventListener("pointermove", handleWindowMove);
-      window.removeEventListener("pointerup", handleWindowUp);
-      window.removeEventListener("pointercancel", handleWindowCancel);
-    };
-  };
-
-  const handleClick = () => {
-    if (handledByPointerRef.current) {
-      handledByPointerRef.current = false;
-      return;
-    }
-    onMobileOpenChange(!mobileOpen);
-  };
-
   return (
     <>
       {/* Desktop Sticky Sidebar (xl+) */}
@@ -555,66 +494,6 @@ export default function SportsSidebarTables({
           scrollClassName="max-h-[calc(100vh-225px)]"
         />
       </aside>
-
-      {/* Mobile / Tablet AssistiveTouch Floating Orb (< xl) */}
-      <button
-        type="button"
-        onPointerDown={handlePointerDown}
-        onClick={handleClick}
-        aria-label="Open Win and Loss Results"
-        title="Win / Loss Results (drag to move)"
-        style={
-          orbPos
-            ? { left: `${orbPos.x}px`, top: `${orbPos.y}px` }
-            : { right: "12px", top: "68px" }
-        }
-        className={`fixed z-[60] flex xl:hidden size-[54px] touch-none select-none cursor-pointer items-center justify-center rounded-full border border-white/25 bg-[#0c1b3b]/85 text-white shadow-[0_8px_28px_rgba(0,0,0,0.55),0_0_22px_rgba(79,139,255,0.4)] backdrop-blur-xl [-webkit-tap-highlight-color:transparent] ${
-          isDragging
-            ? "scale-110 transition-none ring-2 ring-[#4F8BFF]/60"
-            : mobileOpen
-              ? "scale-95 opacity-95 transition-[left,top,transform,opacity] duration-300 ease-out"
-              : "opacity-90 hover:opacity-100 active:scale-95 transition-[left,top,transform,opacity] duration-300 ease-out"
-        }`}
-      >
-        {/* Ambient ripple ring when idle */}
-        {!isDragging && !mobileOpen && (
-          <span
-            aria-hidden="true"
-            className="animate-arvl-assistive-ripple pointer-events-none absolute inset-0 rounded-full border border-[#4F8BFF]/60"
-          />
-        )}
-
-        {/* Inner AssistiveTouch ring */}
-        <span
-          className={`pointer-events-none relative flex size-10 items-center justify-center rounded-full border border-white/20 bg-gradient-to-br from-[#4F8BFF]/45 to-emerald-500/35 transition-transform duration-300 ${
-            mobileOpen ? "rotate-12 scale-95" : ""
-          }`}
-        >
-          <svg
-            className="size-5 text-white"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.1"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
-            <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
-            <path d="M4 22h16" />
-            <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
-            <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
-            <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
-          </svg>
-        </span>
-
-        {/* Count badge */}
-        {finishedEvents.length > 0 && (
-          <span className="pointer-events-none absolute -top-1 -right-1 flex min-w-5 h-5 items-center justify-center rounded-full border border-[#050b1f] bg-emerald-500 px-1 text-[10px] font-extrabold text-[#04111f] tabular-nums shadow">
-            {finishedEvents.length}
-          </span>
-        )}
-      </button>
 
       {/* Mobile / Tablet Centered Floating Popover */}
       {mobileOpen &&
