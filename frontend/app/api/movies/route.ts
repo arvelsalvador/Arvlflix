@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { fetchYtsMovies } from "@/lib/yts";
+import { fetchYtsMovies, type YtsQueryParams } from "@/lib/yts";
 import {
   fetchCinemetaMoviePool,
   fetchCinemetaMoviesByGenre,
@@ -7,6 +7,14 @@ import {
   fetchCinemetaTopMovies,
 } from "@/lib/cinemeta";
 import type { Movie } from "@/types/movie";
+
+async function safeFetchYtsMovies(params: YtsQueryParams): Promise<Movie[]> {
+  try {
+    return await fetchYtsMovies(params);
+  } catch {
+    return [];
+  }
+}
 
 function dedupeById(movies: Movie[]): Movie[] {
   const seen = new Set<number>();
@@ -70,17 +78,9 @@ export async function GET(request: Request) {
     Number.isFinite(pageParam) && pageParam >= 1 ? Math.floor(pageParam) : 1;
 
   try {
-    // Rating-filtered catalogs (with or without genre): build a deep deduplicated pool,
-    // filter & sort globally, then slice exact `limit`-sized pages with accurate X-Has-More.
+    // Rating-filtered catalogs (with or without genre): YTS primary, Cinemeta fallback
     if (category === "top_rated" || category === "decent_rated") {
-      const pool = await fetchCinemetaMoviePool(genre || undefined);
-      if (pool.length > 0) {
-        const ordered = filterAndSortPool(pool, category);
-        const { pageItems, hasMore, totalPages } = slicePage(ordered, page, limit);
-        return jsonPaginated(pageItems, hasMore, totalPages);
-      }
-
-      const ytsFallback = await fetchYtsMovies({
+      const ytsPrimary = await safeFetchYtsMovies({
         genre: genre || undefined,
         sort_by: "rating",
         order_by: "desc",
@@ -88,29 +88,48 @@ export async function GET(request: Request) {
         limit: Math.min(50, limit + 10),
         page,
       });
-      const orderedFallback = filterAndSortPool(dedupeById(ytsFallback), category);
-      return jsonPaginated(
-        orderedFallback.slice(0, limit),
-        orderedFallback.length >= limit
-      );
+      const orderedPrimary = filterAndSortPool(dedupeById(ytsPrimary), category);
+      if (orderedPrimary.length > 0) {
+        return jsonPaginated(
+          orderedPrimary.slice(0, limit),
+          orderedPrimary.length >= limit
+        );
+      }
+
+      const pool = await fetchCinemetaMoviePool(genre || undefined);
+      const ordered = filterAndSortPool(pool, category);
+      const { pageItems, hasMore, totalPages } = slicePage(ordered, page, limit);
+      return jsonPaginated(pageItems, hasMore, totalPages);
     }
 
     if (genre) {
       if (category === "latest") {
-        const pool = await fetchCinemetaMoviePool(genre);
-        if (pool.length > 0) {
-          const ordered = filterAndSortPool(pool, "latest");
-          const { pageItems, hasMore, totalPages } = slicePage(ordered, page, limit);
-          return jsonPaginated(pageItems, hasMore, totalPages);
-        }
-        const ytsFallback = await fetchYtsMovies({
+        const ytsLatestGenre = await safeFetchYtsMovies({
           genre,
           sort_by: "year",
           order_by: "desc",
           limit,
           page,
         });
-        const deduped = dedupeById(ytsFallback);
+        if (ytsLatestGenre.length > 0) {
+          const deduped = dedupeById(ytsLatestGenre);
+          return jsonPaginated(deduped.slice(0, limit), deduped.length >= limit);
+        }
+        const pool = await fetchCinemetaMoviePool(genre);
+        const ordered = filterAndSortPool(pool, "latest");
+        const { pageItems, hasMore, totalPages } = slicePage(ordered, page, limit);
+        return jsonPaginated(pageItems, hasMore, totalPages);
+      }
+
+      const ytsGenre = await safeFetchYtsMovies({
+        genre,
+        sort_by: "download_count",
+        order_by: "desc",
+        limit,
+        page,
+      });
+      if (ytsGenre.length > 0) {
+        const deduped = dedupeById(ytsGenre);
         return jsonPaginated(deduped.slice(0, limit), deduped.length >= limit);
       }
 
@@ -120,50 +139,51 @@ export async function GET(request: Request) {
         Math.min(50, limit + 10),
         skip
       );
-      if (cinemetaGenre.length > 0) {
-        const unique = dedupeById(cinemetaGenre);
-        return jsonPaginated(unique.slice(0, limit), unique.length > limit);
-      }
-      const ytsFallback = await fetchYtsMovies({
-        genre,
-        sort_by: "download_count",
-        order_by: "desc",
-        limit,
-        page,
-      });
-      const deduped = dedupeById(ytsFallback);
-      return jsonPaginated(deduped.slice(0, limit), deduped.length >= limit);
+      const unique = dedupeById(cinemetaGenre);
+      return jsonPaginated(unique.slice(0, limit), unique.length > limit);
     }
 
     if (category === "popular") {
       const targetLimit = Math.max(limit, 24);
-      const skip = (page - 1) * targetLimit;
-      const cinemetaPopular = await fetchCinemetaTopMovies(
-        Math.min(50, targetLimit + 10),
-        skip
-      );
-      if (cinemetaPopular.length > 0) {
-        const unique = dedupeById(cinemetaPopular);
-        return jsonPaginated(
-          unique.slice(0, targetLimit),
-          unique.length > targetLimit
-        );
-      }
-      const ytsFallback = await fetchYtsMovies({
+      const ytsPopular = await safeFetchYtsMovies({
         sort_by: "like_count",
         order_by: "desc",
         minimum_rating: 6,
         limit: targetLimit,
         page,
       });
-      const deduped = dedupeById(ytsFallback);
+      if (ytsPopular.length > 0) {
+        const deduped = dedupeById(ytsPopular);
+        return jsonPaginated(
+          deduped.slice(0, targetLimit),
+          deduped.length >= targetLimit
+        );
+      }
+
+      const skip = (page - 1) * targetLimit;
+      const cinemetaPopular = await fetchCinemetaTopMovies(
+        Math.min(50, targetLimit + 10),
+        skip
+      );
+      const unique = dedupeById(cinemetaPopular);
       return jsonPaginated(
-        deduped.slice(0, targetLimit),
-        deduped.length >= targetLimit
+        unique.slice(0, targetLimit),
+        unique.length > targetLimit
       );
     }
 
     if (category === "latest") {
+      const ytsLatest = await safeFetchYtsMovies({
+        sort_by: "year",
+        order_by: "desc",
+        limit,
+        page,
+      });
+      if (ytsLatest.length > 0) {
+        const deduped = dedupeById(ytsLatest);
+        return jsonPaginated(deduped.slice(0, limit), deduped.length >= limit);
+      }
+
       const currentYear = new Date().getFullYear();
       const years = Array.from({ length: 6 }, (_, index) => currentYear - index);
       const yearlyCatalogs = await Promise.all(
@@ -175,6 +195,17 @@ export async function GET(request: Request) {
     }
 
     if (category === "all") {
+      const ytsAll = await safeFetchYtsMovies({
+        sort_by: "date_added",
+        order_by: "desc",
+        limit,
+        page,
+      });
+      if (ytsAll.length > 0) {
+        const deduped = dedupeById(ytsAll);
+        return jsonPaginated(deduped.slice(0, limit), deduped.length >= limit);
+      }
+
       const currentYear = new Date().getFullYear();
       const [popular, recentYears] = await Promise.all([
         fetchCinemetaTopMovies(limit * page + limit),
@@ -203,86 +234,81 @@ export async function GET(request: Request) {
     }
 
     // Default / category=home:
-    // Pull real-time IMDb-backed catalogs from Cinemeta so Top 10, Trending, and New Releases
-    // are accurate and playable via embed servers (VidSrc V2, VidFast, VidBolt, etc.) using IMDb IDs.
-    const currentYear = new Date().getFullYear();
-    const [topRaw, yearRaw] = await Promise.all([
-      fetchCinemetaTopMovies(50),
-      fetchCinemetaMoviesByYear(currentYear, 50),
-    ]);
-
-    if (topRaw.length > 0 || yearRaw.length > 0) {
-      const topUnique = dedupeById(topRaw);
-
-      // Top 10 today: top 10 most popular movies right now
-      const topTen = topUnique.slice(0, 10);
-      const usedIds = new Set(topTen.map((m) => m.id));
-
-      // Trending this week: next 6 distinct popular titles (1 featured + 5 trending picks)
-      const remainingTop = topUnique.filter((m) => !usedIds.has(m.id));
-      const ratedRemaining = remainingTop.filter((m) => m.rating > 0);
-      const unratedRemaining = remainingTop.filter((m) => m.rating <= 0);
-      const trending = [...ratedRemaining, ...unratedRemaining].slice(0, 6);
-      trending.forEach((m) => usedIds.add(m.id));
-
-      // New releases: strictly current-year releases (e.g. 2026), distinct from Top 10 & Trending
-      const currentYearPool = dedupeById([
-        ...yearRaw.filter((m) => m.year === currentYear),
-        ...topUnique.filter((m) => m.year === currentYear),
-      ]).filter((m) => !usedIds.has(m.id));
-
-      let newReleases = currentYearPool.slice(0, 18);
-
-      // Edge case (e.g. very early January): pad with previous year only if current year has < 18 titles
-      if (newReleases.length < 18) {
-        const prevYearRaw = await fetchCinemetaMoviesByYear(currentYear - 1, 30);
-        const alreadyNew = new Set(newReleases.map((m) => m.id));
-        const prevYearFiltered = dedupeById(prevYearRaw).filter(
-          (m) =>
-            m.year === currentYear - 1 &&
-            !usedIds.has(m.id) &&
-            !alreadyNew.has(m.id)
-        );
-        newReleases = [...newReleases, ...prevYearFiltered].slice(0, 18);
-      }
-
-      return NextResponse.json({ topTen, trending, newReleases });
-    }
-
-    // Fallback to YTS only if Cinemeta is completely unreachable
+    // YTS is the primary source for Top 10, Trending, and New Releases so every movie
+    // on the home page is already released in HD with verified torrents & IMDb IDs.
     const [topTenRaw, trendingRaw, newReleasesRaw] = await Promise.all([
-      fetchYtsMovies({
+      safeFetchYtsMovies({
         sort_by: "seeds",
         order_by: "desc",
         limit: 12,
       }),
-      fetchYtsMovies({
+      safeFetchYtsMovies({
         sort_by: "download_count",
         order_by: "desc",
         minimum_rating: 6,
         limit: 18,
       }),
-      fetchYtsMovies({
+      safeFetchYtsMovies({
         sort_by: "year",
         order_by: "desc",
         limit: 36,
       }),
     ]);
 
-    const topTen = dedupeById(topTenRaw).slice(0, 10);
+    if (topTenRaw.length > 0 || trendingRaw.length > 0 || newReleasesRaw.length > 0) {
+      const topTen = dedupeById(topTenRaw).slice(0, 10);
+      const usedIds = new Set(topTen.map((m) => m.id));
+
+      const trendingDistinct = dedupeById(trendingRaw).filter(
+        (m) => !usedIds.has(m.id)
+      );
+      const trending = (
+        trendingDistinct.length >= 6 ? trendingDistinct : dedupeById(trendingRaw)
+      ).slice(0, 6);
+      trending.forEach((m) => usedIds.add(m.id));
+
+      const newReleases = dedupeById(newReleasesRaw)
+        .filter((m) => !usedIds.has(m.id))
+        .slice(0, 18);
+
+      return NextResponse.json({ topTen, trending, newReleases });
+    }
+
+    // Fallback to Cinemeta only if YTS is completely unreachable
+    const currentYear = new Date().getFullYear();
+    const [topRaw, yearRaw] = await Promise.all([
+      fetchCinemetaTopMovies(50),
+      fetchCinemetaMoviesByYear(currentYear, 50),
+    ]);
+
+    const topUnique = dedupeById(topRaw);
+    const topTen = topUnique.slice(0, 10);
     const usedIds = new Set(topTen.map((m) => m.id));
 
-    const trendingDistinct = dedupeById(trendingRaw).filter(
-      (m) => !usedIds.has(m.id)
-    );
-    const trending = (
-      trendingDistinct.length >= 6 ? trendingDistinct : dedupeById(trendingRaw)
-    ).slice(0, 6);
+    const remainingTop = topUnique.filter((m) => !usedIds.has(m.id));
+    const ratedRemaining = remainingTop.filter((m) => m.rating > 0);
+    const unratedRemaining = remainingTop.filter((m) => m.rating <= 0);
+    const trending = [...ratedRemaining, ...unratedRemaining].slice(0, 6);
     trending.forEach((m) => usedIds.add(m.id));
 
-    const newReleases = dedupeById(newReleasesRaw)
-      .filter((m) => !usedIds.has(m.id))
-      .slice(0, 18);
+    const currentYearPool = dedupeById([
+      ...yearRaw.filter((m) => m.year === currentYear),
+      ...topUnique.filter((m) => m.year === currentYear),
+    ]).filter((m) => !usedIds.has(m.id));
+
+    let newReleases = currentYearPool.slice(0, 18);
+
+    if (newReleases.length < 18) {
+      const prevYearRaw = await fetchCinemetaMoviesByYear(currentYear - 1, 30);
+      const alreadyNew = new Set(newReleases.map((m) => m.id));
+      const prevYearFiltered = dedupeById(prevYearRaw).filter(
+        (m) =>
+          m.year === currentYear - 1 &&
+          !usedIds.has(m.id) &&
+          !alreadyNew.has(m.id)
+      );
+      newReleases = [...newReleases, ...prevYearFiltered].slice(0, 18);
+    }
 
     return NextResponse.json({ topTen, trending, newReleases });
   } catch (error) {
