@@ -106,7 +106,7 @@ export async function GET(request: Request) {
       if (category === "latest") {
         const ytsLatestGenre = await safeFetchYtsMovies({
           genre,
-          sort_by: "year",
+          sort_by: "date_added",
           order_by: "desc",
           limit,
           page,
@@ -174,7 +174,7 @@ export async function GET(request: Request) {
 
     if (category === "latest") {
       const ytsLatest = await safeFetchYtsMovies({
-        sort_by: "year",
+        sort_by: "date_added",
         order_by: "desc",
         limit,
         page,
@@ -249,13 +249,14 @@ export async function GET(request: Request) {
         limit: 18,
       }),
       safeFetchYtsMovies({
-        sort_by: "year",
+        sort_by: "date_added",
         order_by: "desc",
-        limit: 36,
+        limit: 50,
       }),
     ]);
 
     if (topTenRaw.length > 0 || trendingRaw.length > 0 || newReleasesRaw.length > 0) {
+      const currentYear = new Date().getFullYear();
       const topTen = dedupeById(topTenRaw).slice(0, 10);
       const usedIds = new Set(topTen.map((m) => m.id));
 
@@ -267,9 +268,12 @@ export async function GET(request: Request) {
       ).slice(0, 6);
       trending.forEach((m) => usedIds.add(m.id));
 
-      const newReleases = dedupeById(newReleasesRaw)
-        .filter((m) => !usedIds.has(m.id))
-        .slice(0, 18);
+      const latestPool = dedupeById(newReleasesRaw).filter(
+        (m) => !usedIds.has(m.id)
+      );
+      const recentUploads = latestPool.filter((m) => m.year >= currentYear - 1);
+      const olderUploads = latestPool.filter((m) => m.year < currentYear - 1);
+      const newReleases = [...recentUploads, ...olderUploads].slice(0, 18);
 
       return NextResponse.json({ topTen, trending, newReleases });
     }
