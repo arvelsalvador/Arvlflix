@@ -654,15 +654,6 @@ html[data-arvl-player-fullscreen="true"] nav {
 }
 
 /* Sports AssistiveTouch floating orb & popover animations */
-@keyframes arvl-assistive-float {
-  0%, 100% {
-    transform: translate3d(0, 0, 0);
-  }
-  50% {
-    transform: translate3d(0, -4px, 0);
-  }
-}
-
 @keyframes arvl-assistive-ripple {
   0% {
     transform: scale(0.95);
@@ -696,10 +687,6 @@ html[data-arvl-player-fullscreen="true"] nav {
   100% {
     opacity: 1;
   }
-}
-
-.animate-arvl-assistive-float {
-  animation: arvl-assistive-float 3.2s ease-in-out infinite;
 }
 
 .animate-arvl-assistive-ripple {

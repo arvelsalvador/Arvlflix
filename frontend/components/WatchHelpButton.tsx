@@ -56,8 +56,8 @@ const UI_COPY: Record<
   }
 > = {
   en: {
-    modalTitle: "Playback Guide",
-    modalSubtitle: "What each button and server option does",
+    modalTitle: "Help",
+    modalSubtitle: "Helpdesk for information",
     tipLabel: "Tip:",
     troubleshootTitle: "Video won't play?",
     troubleshootSports:
@@ -77,8 +77,8 @@ const UI_COPY: Record<
     ],
   },
   tl: {
-    modalTitle: "Gabay sa Panonood",
-    modalSubtitle: "Paliwanag sa bawat button at server",
+    modalTitle: "Help",
+    modalSubtitle: "Helpdesk para sa impormasyon",
     tipLabel: "Tip:",
     troubleshootTitle: "Ayaw mag-play ang video?",
     troubleshootSports:
@@ -584,7 +584,7 @@ export default function WatchHelpButton({
                   <button
                     type="button"
                     onClick={() => setOpen(false)}
-                    aria-label="Close playback guide"
+                    aria-label="Close help"
                     className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-white/10 bg-white/[0.05] text-slate-300 transition hover:border-white/25 hover:bg-white/10 hover:text-white"
                   >
                     <svg
