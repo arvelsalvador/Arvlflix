@@ -27,7 +27,7 @@ function isDirectTorrentUrl(torrent: Torrent): boolean {
 
 function isFallbackProvider(torrent: Torrent): boolean {
   const type = (torrent.type || "").toLowerCase();
-  return type === "tpb" || type === "piratebay" || type === "nyaa";
+  return type === "torrentio" || type === "tpb" || type === "piratebay" || type === "nyaa";
 }
 
 function getPreferredMediaFormatScore(torrent: Torrent): number {

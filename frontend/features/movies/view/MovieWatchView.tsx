@@ -1168,6 +1168,8 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                     popupShield={popupShield}
                     onTogglePopupShield={togglePopupShield}
                     adFreeAlternative="Torrent"
+                    isMainAdFreeServer={selectedServer < MAIN_EMBED_SERVER_COUNT}
+                    serverName={EMBED_SERVERS[selectedServer]}
                   />
                 )}
 
@@ -1402,11 +1404,13 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                             .map((t) => {
                               const isSelected = selectedTorrent?.hash === t.hash;
                               const sourceTag =
-                                t.type === "tpb"
-                                  ? "TPB"
-                                  : t.type === "nyaa"
-                                    ? "NYAA"
-                                    : null;
+                                t.type === "torrentio"
+                                  ? "TIO"
+                                  : t.type === "tpb"
+                                    ? "TPB"
+                                    : t.type === "nyaa"
+                                      ? "NYAA"
+                                      : null;
                               return (
                                 <button
                                   key={`${t.hash}-${t.quality}-${t.type ?? ""}`}

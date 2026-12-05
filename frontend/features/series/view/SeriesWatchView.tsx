@@ -1297,6 +1297,8 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
                   popupShield={popupShield}
                   onTogglePopupShield={togglePopupShield}
                   adFreeAlternative="Torrent"
+                  isMainAdFreeServer={selectedServer < MAIN_TV_EMBED_SERVER_COUNT}
+                  serverName={TV_EMBED_SERVERS[selectedServer]}
                 />
               )}
 

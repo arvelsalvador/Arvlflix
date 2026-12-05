@@ -6,6 +6,7 @@ import {
 } from "@/lib/yts";
 import { fetchNyaaMovieFallbackTorrents } from "@/lib/nyaa";
 import { fetchPirateBayMovieTorrents } from "@/lib/piratebay";
+import { fetchTorrentioMovieTorrents } from "@/lib/torrentio";
 import {
   fetchCinemetaMovieDetails,
   imdbIdToMovieId,
@@ -113,13 +114,18 @@ function withTimeout<T>(promise: Promise<T>, fallback: T, ms = FALLBACK_TIMEOUT_
 
 async function handleImdbMovieRequest(imdbCode: string, numericId: number) {
   const payload = await runWithCacheAndDedupe(`imdb:${imdbCode}`, async () => {
-    // Stage 1: Fetch Cinemeta metadata, optional YTS match by IMDb code, and Pirate Bay torrents in parallel
-    const [cinemetaMovie, ytsMatches, tpbByImdb] = await Promise.all([
+    // Stage 1: Fetch Cinemeta metadata, optional YTS match by IMDb code, Torrentio, and Pirate Bay torrents in parallel
+    const [cinemetaMovie, ytsMatches, torrentioTorrents, tpbByImdb] = await Promise.all([
       fetchCinemetaMovieDetails(imdbCode).catch(() => null),
       withTimeout(
         fetchYtsMovies({ query_term: imdbCode, limit: 1 }),
         [] as Movie[],
         YTS_TIMEOUT_MS
+      ),
+      withTimeout(
+        fetchTorrentioMovieTorrents(imdbCode, 6),
+        [] as Torrent[],
+        FALLBACK_TIMEOUT_MS
       ),
       withTimeout(
         fetchPirateBayMovieTorrents({ imdbCode, limit: 5 }),
@@ -157,7 +163,11 @@ async function handleImdbMovieRequest(imdbCode: string, numericId: number) {
     const title = baseMovie.title_english || baseMovie.title || "";
     const year = baseMovie.year;
 
-    const primaryAndTpb = mergeUniqueTorrents(ytsMovie?.torrents, tpbByImdb);
+    const primaryAndTpb = mergeUniqueTorrents(
+      ytsMovie?.torrents,
+      torrentioTorrents,
+      tpbByImdb
+    );
     const wellSeededCount = primaryAndTpb.filter((t) => (t.seeds ?? 0) >= 10).length;
 
     // Stage 2: Run title-based TPB fallback, Nyaa fallback, and suggestions in parallel
@@ -260,34 +270,43 @@ export async function GET(
         (t) => (t.seeds ?? 0) >= 10
       ).length;
 
-      // Option 2: When YTS has few or no well-seeded streams, query Pirate Bay + Nyaa
-      // in parallel with a tight timeout cap so movie pages still open fast
-      const [tpbFallback, nyaaFallback] =
+      // Option 2: Query Torrentio alongside YTS, and fall back to Pirate Bay + Nyaa
+      // when YTS has few or no well-seeded streams
+      const [torrentioFallback, tpbFallback, nyaaFallback] = await Promise.all([
+        movie.imdb_code
+          ? withTimeout(
+              fetchTorrentioMovieTorrents(movie.imdb_code, 6),
+              [] as Torrent[],
+              FALLBACK_TIMEOUT_MS
+            )
+          : Promise.resolve([] as Torrent[]),
         wellSeededCount >= 2
-          ? [[] as Torrent[], [] as Torrent[]]
-          : await Promise.all([
-              withTimeout(
-                fetchPirateBayMovieTorrents({
-                  imdbCode: movie.imdb_code,
-                  title: movie.title_english || movie.title || "",
-                  year: movie.year,
-                  limit: 4,
-                }),
-                [] as Torrent[],
-                FALLBACK_TIMEOUT_MS
+          ? Promise.resolve([] as Torrent[])
+          : withTimeout(
+              fetchPirateBayMovieTorrents({
+                imdbCode: movie.imdb_code,
+                title: movie.title_english || movie.title || "",
+                year: movie.year,
+                limit: 4,
+              }),
+              [] as Torrent[],
+              FALLBACK_TIMEOUT_MS
+            ),
+        wellSeededCount >= 2
+          ? Promise.resolve([] as Torrent[])
+          : withTimeout(
+              fetchNyaaMovieFallbackTorrents(
+                movie.title_english || movie.title || "",
+                movie.year
               ),
-              withTimeout(
-                fetchNyaaMovieFallbackTorrents(
-                  movie.title_english || movie.title || "",
-                  movie.year
-                ),
-                [] as Torrent[],
-                NYAA_TIMEOUT_MS
-              ),
-            ]);
+              [] as Torrent[],
+              NYAA_TIMEOUT_MS
+            ),
+      ]);
 
       const mergedTorrents = mergeUniqueTorrents(
         existingTorrents,
+        torrentioFallback,
         tpbFallback,
         nyaaFallback
       );

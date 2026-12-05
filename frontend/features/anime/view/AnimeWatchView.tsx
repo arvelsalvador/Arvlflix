@@ -1177,6 +1177,7 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                   popupShield={popupShield}
                   onTogglePopupShield={togglePopupShield}
                   adFreeAlternative="Torrent"
+                  serverName={ANIME_EMBED_SERVERS[selectedServer]}
                 />
               )}
 
