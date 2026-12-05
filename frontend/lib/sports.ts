@@ -37,6 +37,11 @@ export interface SportsEvent {
   away_logo?: string | null;
   home_score?: string | null;
   away_score?: string | null;
+  home_record?: string | null;
+  away_record?: string | null;
+  home_winner?: boolean | null;
+  away_winner?: boolean | null;
+  status_detail?: string | null;
   status: string;
   starts_at: string;
   mirrors: number | SportsMirror[];
@@ -44,7 +49,105 @@ export interface SportsEvent {
   highlights?: SportsHighlight[];
   youtube_highlights?: SportsYoutubeHighlight[];
   title?: string;
-  venue?: string;
+  venue?: string | null;
+}
+
+export interface MatchTeamAnalytics {
+  name: string;
+  abbr: string;
+  logo: string | null;
+  score: string | null;
+  record: string | null;
+  winner: boolean | null;
+  lineScores: string[];
+}
+
+export interface MatchStatComparison {
+  key: string;
+  label: string;
+  homeValue: string;
+  awayValue: string;
+  homeNumeric: number | null;
+  awayNumeric: number | null;
+  higherIsBetter: boolean;
+}
+
+export interface MatchLeaderEntry {
+  name: string;
+  shortName: string;
+  position: string | null;
+  headshot: string | null;
+  displayValue: string;
+}
+
+export interface MatchLeaderCategory {
+  category: string;
+  homeLeader: MatchLeaderEntry | null;
+  awayLeader: MatchLeaderEntry | null;
+}
+
+export interface MatchWinProbability {
+  homePct: number;
+  awayPct: number;
+  source: "predictor" | "live" | "final";
+}
+
+export interface MatchAnalytics {
+  slug: string;
+  league: string;
+  status: string;
+  statusDetail: string | null;
+  startsAt: string;
+  venue: string | null;
+  attendance: number | null;
+  broadcast: string | null;
+  periods: string[];
+  teams: {
+    home: MatchTeamAnalytics;
+    away: MatchTeamAnalytics;
+  };
+  winProbability: MatchWinProbability | null;
+  teamStats: MatchStatComparison[];
+  leaders: MatchLeaderCategory[];
+  fetchedAt: string;
+}
+
+export interface MatchOutcome {
+  winner: "home" | "away" | "draw" | null;
+  homeScore: number | null;
+  awayScore: number | null;
+}
+
+export function getMatchOutcome(event: SportsEvent): MatchOutcome {
+  const hNum =
+    event.home_score !== null &&
+    event.home_score !== undefined &&
+    event.home_score !== ""
+      ? Number(event.home_score)
+      : null;
+  const aNum =
+    event.away_score !== null &&
+    event.away_score !== undefined &&
+    event.away_score !== ""
+      ? Number(event.away_score)
+      : null;
+  const homeScore = hNum !== null && !Number.isNaN(hNum) ? hNum : null;
+  const awayScore = aNum !== null && !Number.isNaN(aNum) ? aNum : null;
+
+  if (event.status !== "post") {
+    return { winner: null, homeScore, awayScore };
+  }
+
+  if (event.home_winner === true) return { winner: "home", homeScore, awayScore };
+  if (event.away_winner === true) return { winner: "away", homeScore, awayScore };
+
+  if (homeScore !== null && awayScore !== null) {
+    if (homeScore > awayScore) return { winner: "home", homeScore, awayScore };
+    if (awayScore > homeScore) return { winner: "away", homeScore, awayScore };
+    return { winner: "draw", homeScore, awayScore };
+  }
+
+  return { winner: null, homeScore, awayScore };
 }
 
 export const SPORTS_LEAGUES = [
@@ -107,6 +210,25 @@ export async function getSportsEvent(slug: string): Promise<SportsEvent | null> 
     if (!res.ok) return null;
     const data = await res.json();
     return data && typeof data === "object" ? (data as SportsEvent) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function getSportsEventAnalytics(
+  slug: string
+): Promise<MatchAnalytics | null> {
+  const apiUrl = getSportsApiBaseUrl();
+  if (!apiUrl) return null;
+
+  try {
+    const res = await fetch(
+      `${apiUrl}/api/sports/events/${encodeURIComponent(slug)}/analytics`,
+      { cache: "no-store" }
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data && typeof data === "object" ? (data as MatchAnalytics) : null;
   } catch {
     return null;
   }

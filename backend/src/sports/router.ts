@@ -1,4 +1,5 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
+import { fetchEventAnalytics } from './analytics.js';
 import { fetchEventHighlights, pullFixtures } from './fixtures.js';
 import { probeAll } from './health.js';
 import {
@@ -114,6 +115,19 @@ sportsRouter.get('/api/sports/events/:slug', async (req: Request, res: Response)
     youtube_highlights: youtubeHighlights,
     mirrors: sources.map(mapMirror),
   });
+});
+
+sportsRouter.get('/api/sports/events/:slug/analytics', async (req: Request, res: Response) => {
+  const slug = String(req.params.slug || '');
+  const event = sportsStore.getEventBySlug(slug);
+  if (!event) {
+    res.status(404).json({ error: 'Event not found' });
+    return;
+  }
+  const analytics = await fetchEventAnalytics(event);
+  const maxAge = event.status === 'in' ? 20 : 300;
+  res.set('Cache-Control', `public, max-age=${maxAge}`);
+  res.json(analytics);
 });
 
 sportsRouter.get('/api/sports/events/:slug/highlights', async (req: Request, res: Response) => {

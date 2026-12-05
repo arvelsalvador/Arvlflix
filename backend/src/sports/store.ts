@@ -13,6 +13,12 @@ export interface SportsEventRow {
   away_logo?: string | null;
   home_score?: string | null;
   away_score?: string | null;
+  home_record?: string | null;
+  away_record?: string | null;
+  home_winner?: boolean | null;
+  away_winner?: boolean | null;
+  status_detail?: string | null;
+  venue?: string | null;
   starts_at: string;
   status: string; // 'pre' | 'in' | 'post'
   espn_id?: string | null;
@@ -160,6 +166,12 @@ class SportsStore {
       if (input.away_abbr) existing.away_abbr = input.away_abbr;
       if (input.home_score !== undefined) existing.home_score = input.home_score;
       if (input.away_score !== undefined) existing.away_score = input.away_score;
+      if (input.home_record !== undefined) existing.home_record = input.home_record;
+      if (input.away_record !== undefined) existing.away_record = input.away_record;
+      if (input.home_winner !== undefined) existing.home_winner = input.home_winner;
+      if (input.away_winner !== undefined) existing.away_winner = input.away_winner;
+      if (input.status_detail !== undefined) existing.status_detail = input.status_detail;
+      if (input.venue !== undefined) existing.venue = input.venue;
       if (input.espn_id) existing.espn_id = input.espn_id;
       this.scheduleSave();
       return existing;

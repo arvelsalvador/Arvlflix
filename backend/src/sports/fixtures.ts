@@ -15,6 +15,12 @@ const slugify = (s: string): string =>
 interface EspnCompetitor {
   homeAway?: string;
   score?: string;
+  winner?: boolean;
+  records?: Array<{
+    name?: string;
+    type?: string;
+    summary?: string;
+  }>;
   team?: {
     abbreviation?: string;
     displayName?: string;
@@ -30,9 +36,14 @@ interface EspnCompetitor {
 interface EspnCompetition {
   date?: string;
   competitors?: EspnCompetitor[];
+  venue?: {
+    fullName?: string;
+  };
   status?: {
     type?: {
       state?: string;
+      shortDetail?: string;
+      detail?: string;
     };
   };
 }
@@ -156,7 +167,7 @@ export async function fetchEventHighlights(
 
 export async function pullFixtures(): Promise<number> {
   const tasks: Array<{ date: string; league: string; espnPath: string }> = [];
-  for (const offsetDays of [-1, 0, 1]) {
+  for (const offsetDays of [-1, 0, 1, 2, 3]) {
     const date = new Date(Date.now() + offsetDays * 864e5)
       .toISOString()
       .slice(0, 10)
@@ -213,7 +224,39 @@ export async function pullFixtures(): Promise<number> {
           awayName.split(/\s+/).pop() ||
           awayName;
 
+        const getOverallRecord = (comp?: EspnCompetitor): string | null => {
+          const recs = comp?.records;
+          if (!Array.isArray(recs) || recs.length === 0) return null;
+          const total =
+            recs.find((r) => r.type === 'total' || r.name === 'overall') ??
+            recs[0];
+          return total?.summary?.trim() || null;
+        };
+
         const eventSlug = `${league}-${slugify(homeAbbr)}-${slugify(awayAbbr)}-${date}`;
+        const statusState = c.status?.type?.state ?? 'pre';
+        const homeScoreStr = home?.score ?? null;
+        const awayScoreStr = away?.score ?? null;
+        let homeWinner: boolean | null =
+          typeof home?.winner === 'boolean' ? home.winner : null;
+        let awayWinner: boolean | null =
+          typeof away?.winner === 'boolean' ? away.winner : null;
+
+        if (
+          statusState === 'post' &&
+          homeWinner === null &&
+          awayWinner === null &&
+          homeScoreStr !== null &&
+          awayScoreStr !== null
+        ) {
+          const hNum = Number(homeScoreStr);
+          const aNum = Number(awayScoreStr);
+          if (!Number.isNaN(hNum) && !Number.isNaN(aNum) && hNum !== aNum) {
+            homeWinner = hNum > aNum;
+            awayWinner = aNum > hNum;
+          }
+        }
+
         sportsStore.upsertEvent({
           slug: eventSlug,
           league,
@@ -223,10 +266,17 @@ export async function pullFixtures(): Promise<number> {
           away_abbr: awayAbbr,
           home_logo: home?.team?.logo || home?.athlete?.flag?.href || null,
           away_logo: away?.team?.logo || away?.athlete?.flag?.href || null,
-          home_score: home?.score ?? null,
-          away_score: away?.score ?? null,
+          home_score: homeScoreStr,
+          away_score: awayScoreStr,
+          home_record: getOverallRecord(home),
+          away_record: getOverallRecord(away),
+          home_winner: homeWinner,
+          away_winner: awayWinner,
+          status_detail:
+            c.status?.type?.shortDetail || c.status?.type?.detail || null,
+          venue: c.venue?.fullName || null,
           starts_at: c.date || e.date || new Date().toISOString(),
-          status: c.status?.type?.state ?? 'pre',
+          status: statusState,
           espn_id: e.id ?? null,
         });
         upserted += 1;

@@ -19,6 +19,7 @@ import EmbedShieldNotice, {
   EMBED_SANDBOX,
   usePopupShield,
 } from "@/components/EmbedShieldNotice";
+import WatchHelpButton from "@/components/WatchHelpButton";
 import { useMyList } from "@/lib/myList";
 import { upsertContinueWatching } from "@/lib/continueWatching";
 import type { SubtitleTrack } from "@/lib/subtitles";
@@ -796,8 +797,8 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
       </div>
 
       <main className="relative z-20 flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-5 pb-12 sm:pb-16">
-        {/* Back / Return button */}
-        <div className="mb-3 sm:mb-4 flex items-center">
+        {/* Back / Return + Help row */}
+        <div className="mb-3 sm:mb-4 flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => {
@@ -822,6 +823,10 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
             </svg>
             <span>Back</span>
           </button>
+          <WatchHelpButton
+            variant="movie"
+            className="rounded-xl px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs sm:text-sm font-semibold backdrop-blur-md"
+          />
         </div>
         {loadingMovie && !movie ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">

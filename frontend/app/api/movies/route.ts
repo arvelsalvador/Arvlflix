@@ -269,63 +269,79 @@ export async function GET(request: Request) {
     }
 
     // Default / category=home:
-    // Use YTS Featured for New Releases (curated famous/mainstream movies matching
-    // YTS's featured page), with YTS seeds/downloads for Top 10 & Trending.
-    const [topTenRaw, trendingRaw, featuredPage1, featuredPage2, ytsDateAddedFallback] =
-      await Promise.all([
-        safeFetchYtsMovies({
-          sort_by: "seeds",
-          order_by: "desc",
-          limit: 12,
-        }),
-        safeFetchYtsMovies({
-          sort_by: "download_count",
-          order_by: "desc",
-          minimum_rating: 6,
-          limit: 18,
-        }),
-        fetchYtsFeaturedMovies(1),
-        fetchYtsFeaturedMovies(2),
-        safeFetchYtsMovies({
-          sort_by: "date_added",
-          order_by: "desc",
-          limit: 50,
-        }),
-      ]);
+    // Use YTS's curated `featured` catalog across Top 10, Trending, and New Releases
+    // so only famous/mainstream movies appear on the homepage (while all other movies
+    // remain searchable via /api/search).
+    const [featuredPage1, featuredPage2, featuredPage3] = await Promise.all([
+      fetchYtsFeaturedMovies(1),
+      fetchYtsFeaturedMovies(2),
+      fetchYtsFeaturedMovies(3),
+    ]);
 
     const featuredCombined = dedupeById([
       ...featuredPage1.movies,
       ...featuredPage2.movies,
+      ...featuredPage3.movies,
+    ]);
+
+    if (featuredCombined.length > 0) {
+      // Top 10 today: strictly the latest famous movies from YTS Featured
+      // (newest release year first, preserving YTS Featured order within the same year)
+      const latestFeaturedFirst = [...featuredCombined].sort(
+        (a, b) => (b.year || 0) - (a.year || 0)
+      );
+      const topTen = latestFeaturedFirst.slice(0, 10);
+      const usedIds = new Set(topTen.map((m) => m.id));
+
+      // Trending this week: next 6 distinct curated famous movies
+      const remainingFeatured = featuredCombined.filter((m) => !usedIds.has(m.id));
+      const trending = remainingFeatured.slice(0, 6);
+      trending.forEach((m) => usedIds.add(m.id));
+
+      // New releases: next 18 distinct curated famous movies
+      const newReleases = latestFeaturedFirst
+        .filter((m) => !usedIds.has(m.id))
+        .slice(0, 18);
+
+      return NextResponse.json({ topTen, trending, newReleases });
+    }
+
+    // Fallback to YTS popular downloads/likes if Featured HTML is unreachable
+    const [topTenFallback, trendingFallback, newFallback] = await Promise.all([
+      safeFetchYtsMovies({
+        sort_by: "like_count",
+        order_by: "desc",
+        minimum_rating: 6,
+        limit: 12,
+      }),
+      safeFetchYtsMovies({
+        sort_by: "download_count",
+        order_by: "desc",
+        minimum_rating: 6,
+        limit: 18,
+      }),
+      safeFetchYtsMovies({
+        sort_by: "date_added",
+        order_by: "desc",
+        minimum_rating: 6,
+        limit: 36,
+      }),
     ]);
 
     if (
-      topTenRaw.length > 0 ||
-      trendingRaw.length > 0 ||
-      featuredCombined.length > 0 ||
-      ytsDateAddedFallback.length > 0
+      topTenFallback.length > 0 ||
+      trendingFallback.length > 0 ||
+      newFallback.length > 0
     ) {
-      const currentYear = new Date().getFullYear();
-
-      // Keep New Releases faithful to YTS's exact featured order (Clayface, The Man with the Bag, etc.)
-      const newReleases =
-        featuredCombined.length > 0
-          ? featuredCombined.slice(0, 18)
-          : (() => {
-              const latestPool = dedupeById(ytsDateAddedFallback);
-              const recentUploads = latestPool.filter((m) => m.year >= currentYear - 1);
-              const olderUploads = latestPool.filter((m) => m.year < currentYear - 1);
-              return [...recentUploads, ...olderUploads].slice(0, 18);
-            })();
-
-      const topTen = dedupeById(topTenRaw).slice(0, 10);
+      const topTen = dedupeById(topTenFallback).slice(0, 10);
       const usedIds = new Set(topTen.map((m) => m.id));
-
-      const trendingDistinct = dedupeById(trendingRaw).filter(
-        (m) => !usedIds.has(m.id)
-      );
-      const trending = (
-        trendingDistinct.length >= 6 ? trendingDistinct : dedupeById(trendingRaw)
-      ).slice(0, 6);
+      const trending = dedupeById(trendingFallback)
+        .filter((m) => !usedIds.has(m.id))
+        .slice(0, 6);
+      trending.forEach((m) => usedIds.add(m.id));
+      const newReleases = dedupeById(newFallback)
+        .filter((m) => !usedIds.has(m.id))
+        .slice(0, 18);
 
       return NextResponse.json({ topTen, trending, newReleases });
     }

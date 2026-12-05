@@ -5,8 +5,11 @@ import Image from "next/image";
 import Link from "next/link";
 import TvRemoteNavigation from "@/components/TvRemoteNavigation";
 import ScrollableFilterRow from "@/components/ScrollableFilterRow";
+import SportsSidebarTables from "@/components/SportsSidebarTables";
+import MatchAnalyticsDrawer from "@/components/MatchAnalyticsDrawer";
 import {
   SPORTS_LEAGUES,
+  getMatchOutcome,
   getMirrorCount,
   type SportsEvent,
 } from "@/lib/sports";
@@ -214,10 +217,17 @@ function TeamEmblem({
   );
 }
 
-function SportsEventCard({ event: e }: { event: SportsEvent }) {
+function SportsEventCard({
+  event: e,
+  onInspectAnalytics,
+}: {
+  event: SportsEvent;
+  onInspectAnalytics: (event: SportsEvent) => void;
+}) {
   const mirrorCount = getMirrorCount(e);
   const isLive = e.status === "in";
   const isEnded = e.status === "post";
+  const outcome = getMatchOutcome(e);
   const { time, period } = formatTimeParts(e.starts_at);
 
   return (
@@ -239,8 +249,30 @@ function SportsEventCard({ event: e }: { event: SportsEvent }) {
         ) : isEnded ? (
           <div className="flex items-center gap-1.5">
             {e.home_score && e.away_score && (
-              <span className="text-xs font-bold text-white">
-                {e.home_score} – {e.away_score}
+              <span className="text-xs font-bold text-white tabular-nums">
+                <span
+                  className={
+                    outcome.winner === "home"
+                      ? "text-emerald-400"
+                      : outcome.winner === "away"
+                        ? "text-slate-400"
+                        : "text-white"
+                  }
+                >
+                  {e.home_score}
+                </span>
+                <span className="mx-1 text-slate-500">–</span>
+                <span
+                  className={
+                    outcome.winner === "away"
+                      ? "text-emerald-400"
+                      : outcome.winner === "home"
+                        ? "text-slate-400"
+                        : "text-white"
+                  }
+                >
+                  {e.away_score}
+                </span>
               </span>
             )}
             <span className="rounded-md border border-white/10 bg-white/[0.06] px-2 py-0.5 text-[10px] font-semibold tracking-wider text-slate-300 uppercase">
@@ -303,29 +335,59 @@ function SportsEventCard({ event: e }: { event: SportsEvent }) {
           </span>
         </div>
 
-        {isLive ? (
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#4F8BFF] px-3 py-1.5 text-xs font-semibold text-white transition group-hover:bg-[#3B7BFF]">
-            Watch live
-          </span>
-        ) : isEnded ? (
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/12 bg-white/[0.05] px-2.5 py-1.5 text-xs font-medium text-slate-200 transition group-hover:border-[#4F8BFF]/50 group-hover:bg-[#4F8BFF]/15 group-hover:text-white">
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={(ev) => {
+              ev.preventDefault();
+              ev.stopPropagation();
+              onInspectAnalytics(e);
+            }}
+            title={`View analytics for ${e.home} vs ${e.away}`}
+            aria-label={`View analytics for ${e.home} vs ${e.away}`}
+            className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/12 bg-white/[0.04] px-2 py-1.5 text-[11px] font-semibold text-slate-300 transition hover:border-[#4F8BFF]/55 hover:bg-[#4F8BFF]/15 hover:text-white"
+          >
             <svg
               className="size-3.5"
               viewBox="0 0 24 24"
-              fill="currentColor"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
             >
-              <polygon points="6 4 20 12 6 20 6 4" />
+              <path d="M3 3v18h18" />
+              <path d="M18 17V9" />
+              <path d="M13 17V5" />
+              <path d="M8 17v-3" />
             </svg>
-            Highlights
-          </span>
-        ) : (
-          <span className="text-[11px] font-medium text-slate-400 transition group-hover:text-[#7BA8FF]">
-            {new Date(e.starts_at).toLocaleDateString([], {
-              month: "short",
-              day: "numeric",
-            })}
-          </span>
-        )}
+            <span className="hidden sm:inline">Stats</span>
+          </button>
+
+          {isLive ? (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#4F8BFF] px-3 py-1.5 text-xs font-semibold text-white transition group-hover:bg-[#3B7BFF]">
+              Watch live
+            </span>
+          ) : isEnded ? (
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/12 bg-white/[0.05] px-2.5 py-1.5 text-xs font-medium text-slate-200 transition group-hover:border-[#4F8BFF]/50 group-hover:bg-[#4F8BFF]/15 group-hover:text-white">
+              <svg
+                className="size-3.5"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+              >
+                <polygon points="6 4 20 12 6 20 6 4" />
+              </svg>
+              Highlights
+            </span>
+          ) : (
+            <span className="text-[11px] font-medium text-slate-400 transition group-hover:text-[#7BA8FF]">
+              {new Date(e.starts_at).toLocaleDateString([], {
+                month: "short",
+                day: "numeric",
+              })}
+            </span>
+          )}
+        </div>
       </div>
     </Link>
   );
@@ -415,6 +477,11 @@ export default function SportsEventsBoard({
   >("all");
   const [nextLiveFilter, setNextLiveFilter] = useState<string>("all");
   const [finishedFilter, setFinishedFilter] = useState<string>("all");
+  const [inspectedEvent, setInspectedEvent] = useState<SportsEvent | null>(
+    null
+  );
+  const [returnToWinLoss, setReturnToWinLoss] = useState(false);
+  const [mobileWinLossOpen, setMobileWinLossOpen] = useState(false);
   const [prevSyncKey, setPrevSyncKey] = useState({ initialEvents, league });
 
   if (
@@ -476,6 +543,7 @@ export default function SportsEventsBoard({
     liveGroups,
     upcomingDateGroups,
     endedLeagueGroups,
+    sidebarFinishedEvents,
     liveCount,
     upcomingCount,
     upcomingLeagueCounts,
@@ -568,10 +636,32 @@ export default function SportsEventsBoard({
 
     const sortedEndedLeagueGroups = groupByLeague(filteredEnded);
 
+    const allSidebarFinished = events
+      .filter((e) => {
+        const eventLeague = e.league.trim().toLowerCase();
+        if (!ALLOWED_LEAGUES.has(eventLeague) || e.status !== "post") {
+          return false;
+        }
+        if (!trimmedSearch) return true;
+        const haystack = [
+          e.home,
+          e.away,
+          e.home_abbr ?? "",
+          e.away_abbr ?? "",
+          e.league,
+          e.title ?? "",
+        ]
+          .join(" ")
+          .toLowerCase();
+        return haystack.includes(trimmedSearch);
+      })
+      .sort((a, b) => Date.parse(b.starts_at) - Date.parse(a.starts_at));
+
     return {
       liveGroups: sortedLiveGroups,
       upcomingDateGroups: sortedUpcomingDateGroups,
       endedLeagueGroups: sortedEndedLeagueGroups,
+      sidebarFinishedEvents: allSidebarFinished,
       liveCount: live.length,
       upcomingCount: allUpcoming.length,
       upcomingLeagueCounts: upcomingCounts,
@@ -584,7 +674,7 @@ export default function SportsEventsBoard({
   const activeLeague = selectedLeague !== "all" ? selectedLeague : undefined;
 
   return (
-    <div ref={rootRef} className="mx-auto max-w-7xl px-3.5 sm:px-6 pt-2 pb-10 sm:pb-14">
+    <div ref={rootRef} className="mx-auto max-w-[1440px] px-3.5 sm:px-6 pt-2 pb-10 sm:pb-14">
       <TvRemoteNavigation rootRef={rootRef} />
       {/* Page header + Search bar (matching Movies / Series / Anime) */}
       <div className="mb-4 sm:mb-6 flex flex-col justify-between gap-3 sm:gap-4 md:flex-row md:items-center">
@@ -761,7 +851,8 @@ export default function SportsEventsBoard({
           </button>
         </div>
       ) : (
-        <div className="mt-6 space-y-10">
+        <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start">
+          <div className="min-w-0 space-y-10">
           {/* 1. Now showing (Live Today), organized by sport */}
           {(activeSection === "all" || activeSection === "live") && (
           <section>
@@ -784,9 +875,13 @@ export default function SportsEventsBoard({
                 {liveGroups.map((group) => (
                   <div key={group.key}>
                     <LeagueSubheader label={group.label} />
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                       {group.events.map((e) => (
-                        <SportsEventCard key={e.id} event={e} />
+                        <SportsEventCard
+                          key={e.id}
+                          event={e}
+                          onInspectAnalytics={setInspectedEvent}
+                        />
                       ))}
                     </div>
                   </div>
@@ -850,9 +945,13 @@ export default function SportsEventsBoard({
                         {dateGroup.leagueGroups.map((lg) => (
                           <div key={`${dateGroup.key}-${lg.key}`}>
                             <LeagueSubheader label={lg.label} />
-                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                               {lg.events.map((e) => (
-                                <SportsEventCard key={e.id} event={e} />
+                                <SportsEventCard
+                                  key={e.id}
+                                  event={e}
+                                  onInspectAnalytics={setInspectedEvent}
+                                />
                               ))}
                             </div>
                           </div>
@@ -895,9 +994,13 @@ export default function SportsEventsBoard({
                   {endedLeagueGroups.map((lg) => (
                     <div key={`ended-${lg.key}`}>
                       <LeagueSubheader label={lg.label} />
-                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                         {lg.events.map((e) => (
-                          <SportsEventCard key={e.id} event={e} />
+                          <SportsEventCard
+                            key={e.id}
+                            event={e}
+                            onInspectAnalytics={setInspectedEvent}
+                          />
                         ))}
                       </div>
                     </div>
@@ -918,8 +1021,35 @@ export default function SportsEventsBoard({
               No recently finished highlights available right now.
             </div>
           )}
+          </div>
+
+          <SportsSidebarTables
+            finishedEvents={sidebarFinishedEvents}
+            mobileOpen={mobileWinLossOpen}
+            onMobileOpenChange={setMobileWinLossOpen}
+            onInspectAnalytics={(ev, fromMobilePopup) => {
+              setReturnToWinLoss(Boolean(fromMobilePopup));
+              setInspectedEvent(ev);
+            }}
+          />
         </div>
       )}
+
+      <MatchAnalyticsDrawer
+        event={inspectedEvent}
+        onClose={() => {
+          setInspectedEvent(null);
+          setReturnToWinLoss(false);
+        }}
+        onBack={() => {
+          const shouldReopen = returnToWinLoss;
+          setInspectedEvent(null);
+          setReturnToWinLoss(false);
+          if (shouldReopen) {
+            setMobileWinLossOpen(true);
+          }
+        }}
+      />
     </div>
   );
 }
