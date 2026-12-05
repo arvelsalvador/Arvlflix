@@ -44,7 +44,19 @@ import type {
 
 const AUTOPLAY_STORAGE_KEY = "arvlflix_series_autoplay";
 const PREFERRED_MODE_STORAGE_KEY = "arvlflix_preferred_watch_mode";
+const MAIN_TV_EMBED_SERVER_COUNT = 3;
+
 const TV_EMBED_SERVERS = [
+  "EmbedWave",
+  "BingeAPI",
+  "VidCore",
+  "CineSrc",
+  "VidLink",
+  "VidRock",
+  "Videasy",
+  "VidKing",
+  "VidPlus",
+  "Embed.su",
   "VidSrc V2",
   "VidSrc V1",
   "VidFast",
@@ -1467,30 +1479,40 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
                   ) : effectivePlayerMode === "embed" &&
                     embedAvailability === "available" ? (
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[11px] text-slate-500 mr-1 hidden sm:inline">
-                        Server:
+                      <span className="text-[11px] text-emerald-400/90 font-medium mr-0.5 hidden sm:inline">
+                        No-Ads:
                       </span>
                       {TV_EMBED_SERVERS.map((serverName, index) => {
                         const isSelected = selectedServer === index;
+                        const isMain = index < MAIN_TV_EMBED_SERVER_COUNT;
                         return (
-                          <button
+                          <span
                             key={serverName}
-                            type="button"
-                            disabled={streamLoading || !show.imdb_id}
-                            onClick={() => {
-                              setSelectedServerOverride(index);
-                              if (selectedEpisode) {
-                                void startEpisodeEmbed(selectedEpisode, index);
-                              }
-                            }}
-                            className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer disabled:opacity-50 ${
-                              isSelected
-                                ? "bg-[#2F6BFF] text-white shadow-[0_0_12px_rgba(47,107,255,0.4)]"
-                                : "bg-white/[0.06] text-slate-300 hover:bg-white/[0.14] hover:text-white"
-                            }`}
+                            className="inline-flex items-center gap-1.5"
                           >
-                            {serverName}
-                          </button>
+                            {index === MAIN_TV_EMBED_SERVER_COUNT && (
+                              <span className="h-3.5 w-px bg-white/15 mx-0.5" aria-hidden="true" />
+                            )}
+                            <button
+                              type="button"
+                              disabled={streamLoading || !show.imdb_id}
+                              onClick={() => {
+                                setSelectedServerOverride(index);
+                                if (selectedEpisode) {
+                                  void startEpisodeEmbed(selectedEpisode, index);
+                                }
+                              }}
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer disabled:opacity-50 ${
+                                isSelected
+                                  ? "bg-[#2F6BFF] text-white shadow-[0_0_12px_rgba(47,107,255,0.4)]"
+                                  : isMain
+                                    ? "bg-emerald-500/15 text-emerald-200 border border-emerald-400/25 hover:bg-emerald-500/25 hover:text-white"
+                                    : "bg-white/[0.06] text-slate-300 hover:bg-white/[0.14] hover:text-white"
+                              }`}
+                            >
+                              {serverName}
+                            </button>
+                          </span>
                         );
                       })}
                     </div>
