@@ -65,12 +65,7 @@ const TV_EMBED_SERVERS = [
   "VidMoly",
   "MappleTV",
   "VixSrc",
-  "EmbedWave",
-  "VidLink",
-  "BingeAPI",
-  "VidCore",
   "VidSpark",
-  "CineSrc",
   "Vidora",
   "Rive",
 ] as const;

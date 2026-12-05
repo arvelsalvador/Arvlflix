@@ -10,7 +10,6 @@ export interface EmbedServer {
   tvTemplate?: (id: string, season: string, episode: string) => string;
   animeTemplate?: (id: string, ep: string, malId?: number | null) => string;
   needsMalId?: boolean;
-  needsTmdbId?: boolean;
   subtitleParam?: 'ds_lang' | 'sub';
 }
 
@@ -22,7 +21,7 @@ const MOVIE_SERVERS: EmbedServer[] = [
   { name: 'BingeAPI', url: 'https://bingeapi.st/embed/movie', idType: 'tmdb_or_imdb' },
   { name: 'VidCore', url: 'https://vidcore.org/embed/movie', idType: 'tmdb' },
   { name: 'CineSrc', url: 'https://cinesrc.st/embed/movie', idType: 'tmdb_or_imdb' },
-  { name: 'VidLink', url: 'https://vidlink.pro/movie', idType: 'tmdb' },
+  { name: 'VidLink', url: 'https://vidlink.pro/movie', idType: 'tmdb', subtitleParam: 'ds_lang' },
   { name: 'VidRock', url: 'https://vidrock.net/movie', idType: 'tmdb' },
   { name: 'Videasy', url: 'https://player.videasy.net/movie', idType: 'tmdb' },
   { name: 'VidKing', url: 'https://www.vidking.net/embed/movie', idType: 'tmdb' },
@@ -35,18 +34,13 @@ const MOVIE_SERVERS: EmbedServer[] = [
   { name: 'VidRush', url: 'https://vidrush.xyz/embed/movie' },
   { name: 'VidMoly', url: 'https://vidmoly.to/embed-movie' },
   { name: 'MappleTV', url: 'https://www.2embed.cc/embed' },
-  { name: 'VixSrc', url: 'https://vixsrc.to/movie', needsTmdbId: true },
-  { name: 'EmbedWave', url: 'https://embedwave.cc/embed/movie', needsTmdbId: true },
-  { name: 'VidLink', url: 'https://vidlink.pro/movie', needsTmdbId: true, subtitleParam: 'ds_lang' },
-  { name: 'BingeAPI', url: 'https://bingeapi.st/embed/movie' },
-  { name: 'VidCore', url: 'https://vidcore.org/embed/movie', needsTmdbId: true },
-  { name: 'VidSpark', url: 'https://vidspark.to/embed/movie', needsTmdbId: true },
-  { name: 'CineSrc', url: 'https://cinesrc.st/embed/movie', needsTmdbId: true },
-  { name: 'Vidora', url: 'https://vidora.ac/movie', needsTmdbId: true },
+  { name: 'VixSrc', url: 'https://vixsrc.to/movie', idType: 'tmdb' },
+  { name: 'VidSpark', url: 'https://vidspark.to/embed/movie', idType: 'tmdb' },
+  { name: 'Vidora', url: 'https://vidora.ac/movie', idType: 'tmdb' },
   {
     name: 'Rive',
     url: 'https://rivestream.org/embed',
-    needsTmdbId: true,
+    idType: 'tmdb',
     movieTemplate: (id) => `https://rivestream.org/embed?type=movie&id=${id}`,
   },
 ];
@@ -61,7 +55,7 @@ const TV_SERVERS: EmbedServer[] = [
     idType: 'tmdb_or_imdb',
     tvTemplate: (id, s, e) => `https://cinesrc.st/embed/tv/${id}?s=${s}&e=${e}`,
   },
-  { name: 'VidLink', url: 'https://vidlink.pro/tv', idType: 'tmdb', episodeSep: '/' },
+  { name: 'VidLink', url: 'https://vidlink.pro/tv', idType: 'tmdb', episodeSep: '/', subtitleParam: 'ds_lang' },
   { name: 'VidRock', url: 'https://vidrock.net/tv', idType: 'tmdb', episodeSep: '/' },
   { name: 'Videasy', url: 'https://player.videasy.net/tv', idType: 'tmdb', episodeSep: '/' },
   { name: 'VidKing', url: 'https://www.vidking.net/embed/tv', idType: 'tmdb', episodeSep: '/' },
@@ -78,18 +72,13 @@ const TV_SERVERS: EmbedServer[] = [
     url: 'https://www.2embed.cc/embedtv',
     tvTemplate: (id, s, e) => `https://www.2embed.cc/embedtv/${id}&s=${s}&e=${e}`,
   },
-  { name: 'VixSrc', url: 'https://vixsrc.to/tv', episodeSep: '/', needsTmdbId: true },
-  { name: 'EmbedWave', url: 'https://embedwave.cc/embed/tv', episodeSep: '/', needsTmdbId: true },
-  { name: 'VidLink', url: 'https://vidlink.pro/tv', episodeSep: '/', needsTmdbId: true, subtitleParam: 'ds_lang' },
-  { name: 'BingeAPI', url: 'https://bingeapi.st/embed/tv', episodeSep: '/' },
-  { name: 'VidCore', url: 'https://vidcore.org/embed/tv', episodeSep: '/', needsTmdbId: true },
-  { name: 'VidSpark', url: 'https://vidspark.to/embed/tv', episodeSep: '/', needsTmdbId: true },
-  { name: 'CineSrc', url: 'https://cinesrc.st/embed/tv', episodeSep: '/', needsTmdbId: true },
-  { name: 'Vidora', url: 'https://vidora.ac/tv', episodeSep: '/', needsTmdbId: true },
+  { name: 'VixSrc', url: 'https://vixsrc.to/tv', idType: 'tmdb', episodeSep: '/' },
+  { name: 'VidSpark', url: 'https://vidspark.to/embed/tv', idType: 'tmdb', episodeSep: '/' },
+  { name: 'Vidora', url: 'https://vidora.ac/tv', idType: 'tmdb', episodeSep: '/' },
   {
     name: 'Rive',
     url: 'https://rivestream.org/embed',
-    needsTmdbId: true,
+    idType: 'tmdb',
     tvTemplate: (id, s, e) => `https://rivestream.org/embed?type=tv&id=${id}&season=${s}&episode=${e}`,
   },
 ];
@@ -142,11 +131,7 @@ function buildServerUrl(
   season?: string | null,
   episode?: string | null,
   malId?: number | null,
-<<<<<<< HEAD
   tmdbId?: string | null
-=======
-  tmdbId?: number | null
->>>>>>> a3610e9a26cf9b513c8089ac7e050dfb87a24828
 ): string {
   if (type === 'anime' && entry.animeTemplate) {
     const ep =
@@ -155,7 +140,6 @@ function buildServerUrl(
     if (!built) return '';
     return appendSubtitleParam(built, entry.subtitleParam);
   }
-<<<<<<< HEAD
 
   let effectiveId = imdbId;
   if (entry.idType === 'tmdb') {
@@ -165,18 +149,12 @@ function buildServerUrl(
     effectiveId = tmdbId || imdbId;
   }
 
-=======
-  if (entry.needsTmdbId && !tmdbId) {
-    return '';
-  }
-  const effectiveId = entry.needsTmdbId ? String(tmdbId) : imdbId;
   if (type === 'movie' && entry.movieTemplate) {
     return appendSubtitleParam(
       entry.movieTemplate(encodeURIComponent(effectiveId)),
       entry.subtitleParam
     );
   }
->>>>>>> a3610e9a26cf9b513c8089ac7e050dfb87a24828
   if (
     type === 'tv' &&
     entry.tvTemplate &&
@@ -261,7 +239,6 @@ function setCachedProbe(key: string, outcome: ProbeOutcome): void {
 
 const ANILIST_API_URL = 'https://graphql.anilist.co';
 const CINEMETA_META_BASE = 'https://v3-cinemeta.strem.io/meta';
-<<<<<<< HEAD
 
 interface TmdbCacheEntry {
   tmdbId: string | null;
@@ -331,56 +308,6 @@ async function resolveTmdbId(
       IN_FLIGHT_TMDB_LOOKUPS.delete(cacheKey);
     }
   }
-=======
-const MAX_TMDB_CACHE_ENTRIES = 500;
-const TMDB_ID_CACHE = new Map<string, number | null>();
-
-// shortcut: resolves TMDB ID via Cinemeta's moviedb_id field (keyless); upgrade to TMDB /find if TMDB_API_KEY is added
-async function resolveTmdbId(
-  imdbId: string,
-  type: 'movie' | 'tv'
-): Promise<number | null> {
-  if (/^\d+$/.test(imdbId)) {
-    const num = Number(imdbId);
-    return num > 0 ? num : null;
-  }
-  const normalized = imdbId.trim().toLowerCase();
-  const cacheKey = `${type}:${normalized}`;
-  if (TMDB_ID_CACHE.has(cacheKey)) {
-    return TMDB_ID_CACHE.get(cacheKey) ?? null;
-  }
-
-  let resolved: number | null = null;
-  try {
-    const mediaType = type === 'tv' ? 'series' : 'movie';
-    const res = await fetch(
-      `${CINEMETA_META_BASE}/${mediaType}/${encodeURIComponent(normalized)}.json`,
-      {
-        headers: { 'User-Agent': PROBE_USER_AGENT },
-        signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
-      }
-    );
-    if (res.ok) {
-      const data = (await res.json()) as {
-        meta?: { moviedb_id?: number | string | null };
-      };
-      const rawId = data?.meta?.moviedb_id;
-      const parsed = typeof rawId === 'number' ? rawId : Number.parseInt(String(rawId ?? ''), 10);
-      if (Number.isInteger(parsed) && parsed > 0) {
-        resolved = parsed;
-      }
-    }
-  } catch {
-    resolved = null;
-  }
-
-  if (TMDB_ID_CACHE.size >= MAX_TMDB_CACHE_ENTRIES) {
-    const oldestKey = TMDB_ID_CACHE.keys().next().value;
-    if (oldestKey !== undefined) TMDB_ID_CACHE.delete(oldestKey);
-  }
-  TMDB_ID_CACHE.set(cacheKey, resolved);
-  return resolved;
->>>>>>> a3610e9a26cf9b513c8089ac7e050dfb87a24828
 }
 
 function isPositiveInt(value?: string | null): value is string {
@@ -537,11 +464,7 @@ async function probeSingleServer(
   season?: string | null,
   episode?: string | null,
   malId?: number | null,
-<<<<<<< HEAD
   tmdbId?: string | null
-=======
-  tmdbId?: number | null
->>>>>>> a3610e9a26cf9b513c8089ac7e050dfb87a24828
 ): Promise<boolean> {
   if (type === 'anime' && !isPositiveInt(episode)) {
     return false;
@@ -640,19 +563,10 @@ async function probeAllServers(
       tmdbId = await resolveTmdbId(imdbId, type);
     }
 
-    let tmdbId: number | null = null;
-    if (type !== 'anime' && servers.some((s) => s.needsTmdbId)) {
-      tmdbId = await resolveTmdbId(imdbId, type);
-    }
-
     const checks = await Promise.all(
-<<<<<<< HEAD
       servers.map((entry) =>
         probeSingleServer(entry, imdbId, type, season, episode, malId, tmdbId)
       )
-=======
-      servers.map((entry) => probeSingleServer(entry, imdbId, type, season, episode, malId, tmdbId))
->>>>>>> a3610e9a26cf9b513c8089ac7e050dfb87a24828
     );
 
     const availableServerIndices: number[] = [];
@@ -740,13 +654,6 @@ export async function GET(request: Request) {
       ) {
         tmdbId = await resolveTmdbId(imdbId, type);
       }
-<<<<<<< HEAD
-=======
-      let tmdbId: number | null = null;
-      if (type !== 'anime' && picked.needsTmdbId) {
-        tmdbId = await resolveTmdbId(imdbId, type);
-      }
->>>>>>> a3610e9a26cf9b513c8089ac7e050dfb87a24828
       const pickedUrl = buildServerUrl(picked, imdbId, type, season, episode, malId, tmdbId);
       if (!pickedUrl) {
         return NextResponse.json(
