@@ -1,0 +1,57 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import test from "node:test";
+
+const root = path.resolve(import.meta.dirname, "../../..");
+
+test("universal MOVIE_SERVERS and TV_SERVERS stay aligned with watch view server lists", () => {
+  const universalSrc = fs.readFileSync(
+    path.join(root, "app/api/universal/route.ts"),
+    "utf8"
+  );
+  const movieViewSrc = fs.readFileSync(
+    path.join(root, "features/movies/view/MovieWatchView.tsx"),
+    "utf8"
+  );
+  const seriesViewSrc = fs.readFileSync(
+    path.join(root, "features/series/view/SeriesWatchView.tsx"),
+    "utf8"
+  );
+
+  const extractRouteNames = (blockRe) => {
+    const match = universalSrc.match(blockRe);
+    assert.ok(match, `Missing block ${blockRe}`);
+    return [...match[1].matchAll(/name:\s*'([^']+)'/g)].map((m) => m[1]);
+  };
+  const extractViewNames = (src, blockRe) => {
+    const match = src.match(blockRe);
+    assert.ok(match, `Missing block ${blockRe}`);
+    return [...match[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  };
+
+  const movieRoute = extractRouteNames(/const MOVIE_SERVERS[\s\S]*?=\s*\[([\s\S]*?)\];/);
+  const tvRoute = extractRouteNames(/const TV_SERVERS[\s\S]*?=\s*\[([\s\S]*?)\];/);
+  const movieView = extractViewNames(movieViewSrc, /const EMBED_SERVERS\s*=\s*\[([\s\S]*?)\]/);
+  const tvView = extractViewNames(seriesViewSrc, /const TV_EMBED_SERVERS\s*=\s*\[([\s\S]*?)\]/);
+
+  assert.deepStrictEqual(movieRoute, movieView);
+  assert.deepStrictEqual(tvRoute, tvView);
+  assert.strictEqual(new Set(movieRoute).size, movieRoute.length, "Duplicate movie server names");
+  assert.strictEqual(new Set(tvRoute).size, tvRoute.length, "Duplicate TV server names");
+  for (const required of [
+    "VidFast",
+    "VixSrc",
+    "EmbedWave",
+    "VidLink",
+    "BingeAPI",
+    "VidCore",
+    "VidSpark",
+    "CineSrc",
+    "Vidora",
+    "Rive",
+  ]) {
+    assert.ok(movieRoute.includes(required), `Missing ${required} in MOVIE_SERVERS`);
+    assert.ok(tvRoute.includes(required), `Missing ${required} in TV_SERVERS`);
+  }
+});

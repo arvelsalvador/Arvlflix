@@ -19,3 +19,6 @@ Thumbs.db
 
 # Runtime data
 backend/data/sports-store.json
+
+# Graphify generated output
+graphify-out/
