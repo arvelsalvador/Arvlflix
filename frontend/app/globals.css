@@ -682,6 +682,37 @@ html[data-arvl-player-fullscreen="true"] nav {
   animation: arvl-backdrop-in 0.2s ease-out both;
 }
 
+/* Top-right download reminder in/out animations */
+@keyframes arvl-download-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(20px, -12px, 0) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes arvl-download-out {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(20px, -10px, 0) scale(0.95);
+  }
+}
+
+.animate-arvl-download-in {
+  animation: arvl-download-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-arvl-download-out {
+  animation: arvl-download-out 0.24s cubic-bezier(0.4, 0, 1, 1) both;
+}
+
 /* Low End Devices mode: only active when user toggles it ON */
 html[data-low-end-mode="true"] {
   scroll-behavior: auto !important;

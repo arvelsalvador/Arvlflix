@@ -21,6 +21,9 @@ import EmbedShieldNotice, {
 } from "@/components/EmbedShieldNotice";
 import WatchHelpButton from "@/components/WatchHelpButton";
 import WatchModeModal from "@/components/WatchModeModal";
+import DownloadPromptModal, {
+  type DownloadableOption,
+} from "@/components/DownloadPromptModal";
 import { useMyList } from "@/lib/myList";
 import { upsertContinueWatching } from "@/lib/continueWatching";
 import {
@@ -644,6 +647,24 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
     () => buildTorrentResolutionOptions(activeTorrents, (t) => t.size || ""),
     [activeTorrents]
   );
+
+  const downloadOptions = useMemo<DownloadableOption[]>(() => {
+    if (!activeTorrents.length) return [];
+    return activeTorrents
+      .filter((t) => Boolean(t.magnet_url || t.torrent_url))
+      .map((t) => ({
+        key: `${t.infoHash || t.id}-${t.quality || ""}`,
+        quality: t.quality || "HD",
+        size: t.size || undefined,
+        seeds: t.seeds,
+        title: t.title,
+        directUrl:
+          t.torrent_url && /^https?:\/\//i.test(t.torrent_url)
+            ? t.torrent_url
+            : undefined,
+        magnetUrl: t.magnet_url || undefined,
+      }));
+  }, [activeTorrents]);
   const epLabel = selectedEpisode
     ? anime?.type?.toLowerCase() === "movie"
       ? "MOVIE"
@@ -1807,6 +1828,31 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
         }}
         onClose={() => setResolutionModalMode(null)}
       />
+      {/* Top-right download reminder & resolution picker modal */}
+      {anime && (
+        <DownloadPromptModal
+          title={
+            selectedEpisode && anime.type.toLowerCase() !== "movie"
+              ? `${anime.title} · ${epLabel}`
+              : anime.title
+          }
+          mediaLabel={anime.type.toLowerCase() === "movie" ? "movie" : "episode"}
+          posterUrl={anime.poster}
+          options={downloadOptions}
+          ready={
+            !loading &&
+            !detailsLoading &&
+            !isCheckingSources &&
+            !isEpisodeUnavailable &&
+            !streamLoading &&
+            !streamUrl &&
+            !embedUrl
+          }
+          suppressPrompt={
+            focusMode || showModeModal || Boolean(resolutionModalMode)
+          }
+        />
+      )}
     </div>
   );
 }

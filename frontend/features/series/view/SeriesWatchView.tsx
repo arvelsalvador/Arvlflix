@@ -21,6 +21,9 @@ import EmbedShieldNotice, {
 } from "@/components/EmbedShieldNotice";
 import WatchHelpButton from "@/components/WatchHelpButton";
 import WatchModeModal from "@/components/WatchModeModal";
+import DownloadPromptModal, {
+  type DownloadableOption,
+} from "@/components/DownloadPromptModal";
 import { useMyList } from "@/lib/myList";
 import { upsertContinueWatching } from "@/lib/continueWatching";
 import {
@@ -712,6 +715,20 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
         : [],
     [selectedEpisode]
   );
+
+  const downloadOptions = useMemo<DownloadableOption[]>(() => {
+    if (!selectedEpisode?.torrents?.length) return [];
+    return selectedEpisode.torrents
+      .filter((t) => Boolean(t.magnet_url))
+      .map((t) => ({
+        key: `${t.hash || t.id}-${t.quality || ""}`,
+        quality: t.quality || "HD",
+        size: t.size_bytes ? formatBytes(t.size_bytes) : undefined,
+        seeds: t.seeds,
+        title: t.title,
+        magnetUrl: t.magnet_url,
+      }));
+  }, [selectedEpisode]);
 
   const handleChooseWatchMode = useCallback(
     (mode: "torrent" | "embed") => {
@@ -1936,6 +1953,27 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
         }}
         onClose={() => setResolutionModalMode(null)}
       />
+      {/* Top-right download reminder & resolution picker modal */}
+      {show && selectedEpisode && (
+        <DownloadPromptModal
+          title={`${show.name} · ${epCode}`}
+          mediaLabel="episode"
+          posterUrl={show.poster}
+          options={downloadOptions}
+          ready={
+            !loading &&
+            !detailsLoading &&
+            !isCheckingSources &&
+            !isEpisodeUnavailable &&
+            !streamLoading &&
+            !streamUrl &&
+            !embedUrl
+          }
+          suppressPrompt={
+            focusMode || showModeModal || Boolean(resolutionModalMode)
+          }
+        />
+      )}
     </div>
   );
 }

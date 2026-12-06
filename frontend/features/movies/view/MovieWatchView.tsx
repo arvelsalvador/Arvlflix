@@ -21,6 +21,9 @@ import EmbedShieldNotice, {
 } from "@/components/EmbedShieldNotice";
 import WatchHelpButton from "@/components/WatchHelpButton";
 import WatchModeModal from "@/components/WatchModeModal";
+import DownloadPromptModal, {
+  type DownloadableOption,
+} from "@/components/DownloadPromptModal";
 import { useMyList } from "@/lib/myList";
 import { upsertContinueWatching } from "@/lib/continueWatching";
 import type { SubtitleTrack } from "@/lib/subtitles";
@@ -211,6 +214,20 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
     () => getDownloadableTorrents(movie?.torrents),
     [movie?.torrents],
   );
+
+  const downloadOptions = useMemo<DownloadableOption[]>(() => {
+    if (!movie) return [];
+    return downloadableTorrents.map((t) => ({
+      key: `${t.hash}-${t.quality ?? ""}-${t.type ?? ""}`,
+      quality: t.quality || "HD",
+      type: t.type,
+      size: t.size,
+      seeds: t.seeds,
+      title: t.title,
+      directUrl: getTorrentDownloadUrl(t),
+      magnetUrl: getMagnetLink(movie, t),
+    }));
+  }, [movie, downloadableTorrents]);
 
   const loadingSources = loadedSourcesMovieId !== movieId;
   const hasTorrent = Boolean(selectedTorrent);
@@ -1789,137 +1806,27 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
         onClose={() => setResolutionModalMode(null)}
       />
 
-      {/* Download Torrent Modal */}
-      {showDownloadModal && movie && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          data-tv-focus-scope=""
-          aria-labelledby="download-torrent-modal-title"
-          onClick={() => setShowDownloadModal(false)}
-          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-[3px] flex items-center justify-center p-3 sm:p-4 animate-[fadeIn_150ms_ease-out]"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[560px] max-h-[88dvh] sm:max-h-[85vh] flex flex-col rounded-2xl bg-[#141926] border border-white/[0.08] shadow-[0_28px_90px_rgba(0,0,0,0.7)] p-4 sm:p-6 transition-all duration-200"
-          >
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h2
-                  id="download-torrent-modal-title"
-                  className="text-lg sm:text-xl font-bold text-white tracking-tight"
-                >
-                  Download Torrent
-                </h2>
-                <p className="mt-1 text-xs sm:text-[13px] text-slate-400">
-                  Choose a resolution for{" "}
-                  <span className="text-white font-semibold">
-                    {movie.title_english || movie.title}
-                  </span>
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowDownloadModal(false)}
-                aria-label="Close"
-                className="shrink-0 h-9 w-9 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-slate-300 hover:text-white flex items-center justify-center transition cursor-pointer"
-              >
-                <svg
-                  className="h-4 w-4"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M18 6 6 18" />
-                  <path d="m6 6 12 12" />
-                </svg>
-              </button>
-            </div>
-
-            <div className="mt-5 space-y-2.5 overflow-y-auto pr-1">
-              {downloadableTorrents.map((t) => {
-                const directUrl = getTorrentDownloadUrl(t);
-                const magnetUrl = getMagnetLink(movie, t);
-                const qualityLabel = t.quality || "HD";
-                const typeLabel = t.type ? t.type.toUpperCase() : "";
-                return (
-                  <div
-                    key={`dl-modal-${t.hash}-${t.quality}-${t.type ?? ""}`}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.07] border border-white/[0.08] px-4 py-3 transition"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#2F6BFF]/20 border border-[#2F6BFF]/40 text-xs font-bold text-[#9AB5FF]">
-                          {qualityLabel}
-                        </span>
-                        {typeLabel && (
-                          <span className="px-2 py-0.5 rounded-md bg-white/[0.06] text-[11px] font-semibold text-slate-300">
-                            {typeLabel}
-                          </span>
-                        )}
-                        {t.size && (
-                          <span className="text-xs font-medium text-slate-300">
-                            {t.size}
-                          </span>
-                        )}
-                        {typeof t.seeds === "number" && (
-                          <span className="text-[11px] text-emerald-400">
-                            {t.seeds} seeds
-                          </span>
-                        )}
-                      </div>
-                      {t.title && (
-                        <p className="mt-1 text-[11px] text-slate-400 truncate">
-                          {t.title}
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      {directUrl && (
-                        <a
-                          href={directUrl}
-                          download
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-xs font-semibold text-emerald-200 transition"
-                        >
-                          <svg
-                            className="h-3.5 w-3.5"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          >
-                            <path d="M12 3v12" />
-                            <path d="m7 10 5 5 5-5" />
-                            <path d="M5 20h14" />
-                          </svg>
-                          <span>.torrent</span>
-                        </a>
-                      )}
-                      <a
-                        href={magnetUrl}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-                          directUrl
-                            ? "bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-slate-200"
-                            : "bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200"
-                        }`}
-                      >
-                        <span>Magnet</span>
-                      </a>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
+      {/* Top-right download reminder & resolution picker modal */}
+      {movie && (
+        <DownloadPromptModal
+          title={movie.title_english || movie.title || "Movie"}
+          mediaLabel="movie"
+          posterUrl={movie.medium_cover_image || movie.large_cover_image}
+          options={downloadOptions}
+          ready={
+            !loadingMovie &&
+            !isCheckingSources &&
+            !isMovieUnavailable &&
+            !streamLoading &&
+            !streamUrl &&
+            !embedUrl
+          }
+          suppressPrompt={
+            focusMode || showModeModal || Boolean(resolutionModalMode)
+          }
+          modalOpen={showDownloadModal}
+          onModalOpenChange={setShowDownloadModal}
+        />
       )}
     </div>
   );
