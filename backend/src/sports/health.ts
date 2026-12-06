@@ -4,13 +4,28 @@ import { sportsStore, type SportsSourceRow } from './store.js';
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/126.0';
 const PROBE_CONCURRENCY = 8;
 
-function isStatusAcceptable(status: number, isHls: boolean): boolean {
+const WAF_SERVER_RE = /cloudflare|ddos-guard|sucuri|akamai|imperva/i;
+
+export function isResponseAcceptable(
+  response: Pick<Response, 'status' | 'headers'>,
+  isHls: boolean
+): boolean {
+  const { status, headers } = response;
   if (status >= 200 && status < 300) return true;
-  // Iframe embed hosts often block server-side fetch with Cloudflare/WAF 403/429/503
-  // while still working fine inside the user's browser <iframe>.
-  if (!isHls && (status === 403 || status === 429 || status === 503)) {
-    return true;
+  if (isHls) return false;
+
+  // Rate limits or temporary overload may still succeed in the user's browser.
+  if (status === 429 || status === 503) return true;
+
+  // Only treat 403 as acceptable when it looks like a bot/WAF challenge
+  // (e.g. Cloudflare) rather than a hard origin 403 (e.g. bare nginx).
+  if (status === 403) {
+    const server = headers.get('server') ?? '';
+    const cfMitigated = headers.get('cf-mitigated');
+    const cfRay = headers.get('cf-ray');
+    return Boolean(cfMitigated || cfRay || WAF_SERVER_RE.test(server));
   }
+
   return false;
 }
 
@@ -23,8 +38,10 @@ async function checkUrlReachable(url: string): Promise<boolean> {
       headers: { 'User-Agent': UA },
       signal: AbortSignal.timeout(8_000),
     });
-    if (isStatusAcceptable(head.status, isHls)) return true;
-    if (head.status !== 405 && head.status !== 501) return false;
+    if (isResponseAcceptable(head, isHls)) return true;
+    if (head.status !== 403 && head.status !== 405 && head.status !== 501) {
+      return false;
+    }
   } catch {
     // Fall back to GET if HEAD fails
   }
@@ -37,7 +54,7 @@ async function checkUrlReachable(url: string): Promise<boolean> {
     });
     // Cancel body immediately so we don't buffer large pages/streams
     await get.body?.cancel().catch(() => {});
-    return isStatusAcceptable(get.status, isHls);
+    return isResponseAcceptable(get, isHls);
   } catch {
     return false;
   }

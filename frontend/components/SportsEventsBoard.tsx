@@ -9,6 +9,7 @@ import SportsSidebarTables, {
   WinLossTriggerButton,
 } from "@/components/SportsSidebarTables";
 import MatchAnalyticsDrawer from "@/components/MatchAnalyticsDrawer";
+import WatchHelpButton from "@/components/WatchHelpButton";
 import {
   SPORTS_LEAGUES,
   getMatchOutcome,
@@ -692,15 +693,19 @@ export default function SportsEventsBoard({
                 : "NBA, NFL and NHL. Free mirrors, no sign-up."}
             </p>
           </div>
-          {showSidebar && (
-            <div className="shrink-0 pt-0.5 md:hidden">
+          <div className="flex shrink-0 items-center gap-2 pt-0.5 md:hidden">
+            <WatchHelpButton
+              variant="sports-hub"
+              className="rounded-full border-white/15 bg-[#0b1630]/60 px-3 py-1.5 text-xs font-semibold backdrop-blur-md"
+            />
+            {showSidebar && (
               <WinLossTriggerButton
                 count={sidebarFinishedEvents.length}
                 open={mobileWinLossOpen}
                 onClick={() => setMobileWinLossOpen((v) => !v)}
               />
-            </div>
-          )}
+            )}
+          </div>
         </div>
 
         <div className="flex items-center gap-3">
@@ -732,15 +737,21 @@ export default function SportsEventsBoard({
               </button>
             )}
           </form>
-          {showSidebar && (
-            <div className="hidden shrink-0 md:block xl:hidden">
-              <WinLossTriggerButton
-                count={sidebarFinishedEvents.length}
-                open={mobileWinLossOpen}
-                onClick={() => setMobileWinLossOpen((v) => !v)}
-              />
-            </div>
-          )}
+          <div className="hidden shrink-0 items-center gap-2.5 md:flex">
+            <WatchHelpButton
+              variant="sports-hub"
+              className="h-[46px] rounded-[10px] border-white/12 bg-[#0b1630]/65 px-3.5 text-xs font-semibold backdrop-blur-md"
+            />
+            {showSidebar && (
+              <div className="xl:hidden">
+                <WinLossTriggerButton
+                  count={sidebarFinishedEvents.length}
+                  open={mobileWinLossOpen}
+                  onClick={() => setMobileWinLossOpen((v) => !v)}
+                />
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -771,6 +782,12 @@ export default function SportsEventsBoard({
             {l.label}
           </button>
         ))}
+        <Link
+          href="/sports/sportplus"
+          className="shrink-0 rounded-full border border-emerald-400/35 bg-emerald-500/10 px-3.5 sm:px-5 py-1.5 text-xs sm:text-sm font-medium text-emerald-200 backdrop-blur-sm transition hover:border-emerald-400/65 hover:bg-emerald-500/20 hover:text-white"
+        >
+          Global Fixtures &amp; Odds ↗
+        </Link>
       </div>
 
       {/* Sticky Section Switcher: jump straight to Live, Next Live, or Recently Finished Highlights without scrolling */}

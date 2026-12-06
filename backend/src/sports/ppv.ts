@@ -17,29 +17,72 @@ interface PpvCategoryBlock {
   streams?: PpvStreamItem[];
 }
 
+export const DEFAULT_PPV_DOMAINS = [
+  'ppv.st',
+  'ppv.tj',
+  'ppvs.pk',
+  'ppv.rw',
+  'ppv.ms',
+  'ppv.bi',
+  'ppv.ug',
+] as const;
+
 const HOSTS_CACHE_TTL_MS = 10 * 60 * 1000;
 let hostsCache: { expiresAt: number; list: string[] } | null = null;
+
+export function toApiOrigin(domain: string): string | null {
+  const cleaned = domain.trim().replace(/\/+$/, '');
+  if (!cleaned) return null;
+  try {
+    const url = new URL(cleaned.startsWith('http') ? cleaned : `https://${cleaned}`);
+    const host = url.hostname.toLowerCase();
+    const apiHost = host.startsWith('api.') ? host : `api.${host}`;
+    return `https://${apiHost}`;
+  } catch {
+    return null;
+  }
+}
+
+function refererForApiOrigin(apiOrigin: string): string {
+  try {
+    const host = new URL(apiOrigin).hostname.replace(/^api\./i, '');
+    return `https://${host}/`;
+  } catch {
+    return 'https://ppv.st/';
+  }
+}
 
 async function hosts(): Promise<string[]> {
   if (hostsCache && Date.now() < hostsCache.expiresAt) {
     return hostsCache.list;
   }
-  const r = await fetch('https://api.ppv.st/api/ping', {
-    headers: { 'User-Agent': UA, Accept: 'application/json' },
-    signal: AbortSignal.timeout(10_000),
-  }).catch(() => null);
-  let list = ['https://api.ppv.st'];
-  if (r?.ok) {
+
+  const defaults = DEFAULT_PPV_DOMAINS.map((d) => `https://api.${d}`);
+  const merged = new Set<string>();
+
+  for (const base of defaults) {
+    const r = await fetch(`${base}/api/ping`, {
+      headers: { 'User-Agent': UA, Accept: 'application/json' },
+      signal: AbortSignal.timeout(8_000),
+    }).catch(() => null);
+    if (!r?.ok) continue;
     try {
       const { domains = [] } = (await r.json()) as { domains?: string[] };
-      const parsed = domains.map((d) =>
-        d.startsWith('http') ? d.replace(/\/$/, '') : `https://${d}`
-      );
-      if (parsed.length > 0) list = parsed;
+      for (const d of domains) {
+        const origin = toApiOrigin(d);
+        if (origin) merged.add(origin);
+      }
+      if (merged.size > 0) break;
     } catch {
-      // keep default host
+      // try next mirror
     }
   }
+
+  for (const base of defaults) {
+    merged.add(base);
+  }
+
+  const list = [...merged];
   hostsCache = { expiresAt: Date.now() + HOSTS_CACHE_TTL_MS, list };
   return list;
 }
@@ -66,13 +109,14 @@ function tryParseJson(text: string): unknown | null {
   return null;
 }
 
-// Direct fetch first; if the body isn't JSON (blocked/challenge), relay once via r.jina.ai.
+// Direct fetch across all PPV API mirrors first; if all fail, relay once via r.jina.ai.
 async function getJson(apiPath: string): Promise<Record<string, unknown> | null> {
-  for (const base of await hosts()) {
+  const mirrorHosts = await hosts();
+  for (const base of mirrorHosts) {
     const r = await fetch(`${base}${apiPath}`, {
       headers: {
         'User-Agent': UA,
-        Referer: 'https://ppv.st/',
+        Referer: refererForApiOrigin(base),
         Accept: 'application/json',
       },
       signal: AbortSignal.timeout(15_000),
@@ -88,7 +132,8 @@ async function getJson(apiPath: string): Promise<Record<string, unknown> | null>
     }
   }
 
-  const relay = await fetch(`https://r.jina.ai/https://api.ppv.st${apiPath}`, {
+  const fallbackBase = mirrorHosts[0] ?? 'https://api.ppv.st';
+  const relay = await fetch(`https://r.jina.ai/${fallbackBase}${apiPath}`, {
     headers: { 'X-Return-Format': 'text', 'X-No-Cache': 'true' },
     signal: AbortSignal.timeout(25_000),
   }).catch(() => null);

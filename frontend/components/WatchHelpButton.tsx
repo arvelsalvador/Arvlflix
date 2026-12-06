@@ -3,7 +3,13 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
-export type WatchHelpVariant = "movie" | "series" | "anime" | "sports";
+export type WatchHelpVariant =
+  | "movie"
+  | "series"
+  | "anime"
+  | "sports"
+  | "sports-hub"
+  | "global-fixtures";
 type HelpLang = "en" | "tl";
 
 interface WatchHelpButtonProps {
@@ -11,7 +17,15 @@ interface WatchHelpButtonProps {
   className?: string;
 }
 
-type HelpCategory = "all" | "sources" | "controls" | "fixes";
+type HelpCategory =
+  | "all"
+  | "sources"
+  | "controls"
+  | "fixes"
+  | "results"
+  | "navigation"
+  | "watching"
+  | "odds";
 
 interface HelpItem {
   id: string;
@@ -33,12 +47,46 @@ const VARIANT_LABELS: Record<HelpLang, Record<WatchHelpVariant, string>> = {
     series: "Series",
     anime: "Anime",
     sports: "Live Sports",
+    "sports-hub": "Sports Hub",
+    "global-fixtures": "Global Fixtures",
   },
   tl: {
     movie: "Pelikula",
     series: "Serye",
     anime: "Anime",
     sports: "Live Sports",
+    "sports-hub": "Sports Hub",
+    "global-fixtures": "Global Fixtures",
+  },
+};
+
+const BUTTON_META: Record<
+  WatchHelpVariant,
+  { title: string; ariaLabel: string }
+> = {
+  movie: {
+    title: "How player controls, Popup Shield, and servers work",
+    ariaLabel: "Open playback help guide",
+  },
+  series: {
+    title: "How player controls, Popup Shield, and servers work",
+    ariaLabel: "Open playback help guide",
+  },
+  anime: {
+    title: "How player controls, Popup Shield, and servers work",
+    ariaLabel: "Open playback help guide",
+  },
+  sports: {
+    title: "How live mirrors, Popup Shield, and player controls work",
+    ariaLabel: "Open live sports playback help guide",
+  },
+  "sports-hub": {
+    title: "How Live Sports, the Trophy button, stats, and filters work",
+    ariaLabel: "Open Live Sports help guide",
+  },
+  "global-fixtures": {
+    title: "How Global Fixtures, live scores, odds, and Match Center work",
+    ariaLabel: "Open Global Fixtures help guide",
   },
 };
 
@@ -49,10 +97,15 @@ const UI_COPY: Record<
     modalSubtitle: string;
     tipLabel: string;
     troubleshootTitle: string;
+    quickTipTitle: string;
     troubleshootSports: string;
     troubleshootMedia: string;
+    quickTipSportsHub: string;
+    quickTipGlobalFixtures: string;
     tabsMedia: Array<{ id: HelpCategory; label: string }>;
     tabsSports: Array<{ id: HelpCategory; label: string }>;
+    tabsSportsHub: Array<{ id: HelpCategory; label: string }>;
+    tabsGlobalFixtures: Array<{ id: HelpCategory; label: string }>;
   }
 > = {
   en: {
@@ -60,10 +113,15 @@ const UI_COPY: Record<
     modalSubtitle: "Helpdesk for information",
     tipLabel: "Tip:",
     troubleshootTitle: "Video won't play?",
+    quickTipTitle: "Quick tip:",
     troubleshootSports:
       "1) Try another mirror → 2) Switch Player (JW / Clappr) → 3) Toggle Popup Shield Off or use Open in new tab ↗.",
     troubleshootMedia:
       "1) Try a green No-Ads server → 2) Switch to Torrent mode → 3) On backup servers, toggle Popup Shield Off.",
+    quickTipSportsHub:
+      "Tap the golden Trophy button (or right sidebar on desktop) for Win/Loss results, tap Stats for quick analytics, or tap any matchup card to watch live or highlights.",
+    quickTipGlobalFixtures:
+      "Pick Top Live or any sport → toggle the red live pill for active games → tap Watch to open Match Center (scores auto-refresh every 20–30s).",
     tabsMedia: [
       { id: "all", label: "All" },
       { id: "sources", label: "Sources & Shield" },
@@ -75,16 +133,33 @@ const UI_COPY: Record<
       { id: "controls", label: "Player" },
       { id: "fixes", label: "Schedule" },
     ],
+    tabsSportsHub: [
+      { id: "all", label: "All" },
+      { id: "results", label: "Trophy & Stats" },
+      { id: "navigation", label: "Filters & Search" },
+      { id: "watching", label: "Watching" },
+    ],
+    tabsGlobalFixtures: [
+      { id: "all", label: "All" },
+      { id: "navigation", label: "Browse & Filter" },
+      { id: "odds", label: "Scores & Odds" },
+      { id: "watching", label: "Match Center" },
+    ],
   },
   tl: {
     modalTitle: "Help",
     modalSubtitle: "Helpdesk para sa impormasyon",
     tipLabel: "Tip:",
     troubleshootTitle: "Ayaw mag-play ang video?",
+    quickTipTitle: "Mabilis na tip:",
     troubleshootSports:
       "1) Subukan ang ibang mirror → 2) Palitan ang Player (JW / Clappr) → 3) I-Off ang Popup Shield o pindutin ang Open in new tab ↗.",
     troubleshootMedia:
       "1) Piliin ang berdeng No-Ads server → 2) Lumipat sa Torrent mode → 3) Sa backup server, i-Off muna ang Popup Shield.",
+    quickTipSportsHub:
+      "Pindutin ang gintong Trophy button (o ang kanang sidebar sa desktop) para sa Win/Loss results, Stats para sa analytics, o kahit anong laro para manood ng live o highlights.",
+    quickTipGlobalFixtures:
+      "Piliin ang Top Live o isang sport → pindutin ang pulang live pill para sa mga live na laro → pindutin ang Watch para buksan ang Match Center (kusang nag-a-update bawat 20–30s).",
     tabsMedia: [
       { id: "all", label: "Lahat" },
       { id: "sources", label: "Sources at Shield" },
@@ -95,6 +170,18 @@ const UI_COPY: Record<
       { id: "sources", label: "Mirrors at Shield" },
       { id: "controls", label: "Player" },
       { id: "fixes", label: "Schedule" },
+    ],
+    tabsSportsHub: [
+      { id: "all", label: "Lahat" },
+      { id: "results", label: "Trophy at Stats" },
+      { id: "navigation", label: "Filter at Search" },
+      { id: "watching", label: "Panonood" },
+    ],
+    tabsGlobalFixtures: [
+      { id: "all", label: "Lahat" },
+      { id: "navigation", label: "Hanap at Filter" },
+      { id: "odds", label: "Score at Odds" },
+      { id: "watching", label: "Match Center" },
     ],
   },
 };
@@ -119,6 +206,368 @@ const BADGE_TONE_CLASSES: Record<
 
 function getHelpItems(variant: WatchHelpVariant, lang: HelpLang): HelpItem[] {
   const isTl = lang === "tl";
+
+  if (variant === "sports-hub") {
+    return [
+      {
+        id: "trophy",
+        category: "results",
+        title: isTl
+          ? "Trophy Button at Win / Loss Results"
+          : "Trophy Button & Win / Loss Results",
+        badge: isTl ? "Mga Natapos na Laro" : "Final Scores",
+        badgeTone: "amber",
+        description: isTl
+          ? "Ang gintong Trophy button (may asul na bilang) sa mobile at tablet ay nagbubukas ng Win / Loss Results popup — sa malaking desktop screen naman, makikita ito agad bilang sticky sidebar sa kanan. Ipinapakita rito kung sino ang WON, LOST, o TIE kasama ang final score at petsa, kung saan laging nauuna ang nanalong team."
+          : "The golden Trophy button (with the blue count badge) on mobile and tablet opens the Win / Loss Results popup — on wide desktop screens, this table stays pinned in the right sidebar. It lists completed games with WON, LOST, or TIE tags, final scores, and dates, always placing the winning team on top.",
+        tip: isTl
+          ? "May sariling sport filter (All, NBA, NFL, NHL) sa loob nito. Pindutin ang isang laro para buksan ang highlights, o pindutin ang chart icon sa kanan para sa Quick Analytics (babalik sa popup kapag pinindot ang Back)."
+          : "Filter results by league inside the panel. Tap any row to open that game's highlights page, or tap the bar-chart icon on the right for Quick Analytics (pressing Back returns to the popup on mobile).",
+        iconTone: "amber",
+        icon: (
+          <svg
+            className="size-4"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+            <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+            <path d="M4 22h16" />
+            <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+            <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+            <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+          </svg>
+        ),
+      },
+      {
+        id: "stats",
+        category: "results",
+        title: isTl
+          ? "Quick Match Analytics (Stats Button)"
+          : "Quick Match Analytics (Stats Button)",
+        badge: isTl ? "Side Drawer" : "Quick View",
+        badgeTone: "purple",
+        description: isTl
+          ? "Ang Stats button (bar-chart icon) sa bawat game card at sa loob ng Win / Loss table ay nagbubukas ng Quick Analytics drawer nang hindi ka umaalis sa Sports page — makikita rito ang team stats, records, at box data."
+          : "The Stats button (bar-chart icon) on every game card and inside the Win / Loss table opens the slide-over Quick Analytics drawer without leaving the Sports page, letting you inspect team stats, records, and box data.",
+        tip: isTl
+          ? "Pindutin ang Esc o ang Back/✕ button para isara ang drawer, o dumiretso sa match page mula sa loob nito."
+          : "Press Esc or tap Back / ✕ to close the drawer, or jump straight to the full match page from inside it.",
+        iconTone: "purple",
+        icon: (
+          <svg
+            className="size-4"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M3 3v18h18" />
+            <path d="M18 17V9" />
+            <path d="M13 17V5" />
+            <path d="M8 17v-3" />
+          </svg>
+        ),
+      },
+      {
+        id: "filters-search",
+        category: "navigation",
+        title: isTl
+          ? "Mga League Filter at Live Search"
+          : "League Filters & Instant Search",
+        badge: isTl ? "Mabilisang Hanap" : "Instant Filter",
+        badgeTone: "blue",
+        description: isTl
+          ? "Gamitin ang mga league pill sa itaas (All, NBA, NFL, NHL) para i-filter ang buong page. Kapag naka-All ka, may karagdagang league filter bar din sa loob ng Next live at Recently finished. Pwede ka ring mag-search ayon sa pangalan ng team, lungsod, abbreviation, o liga."
+          : "Use the top league pills (All, NBA, NFL, NHL) to filter the entire board instantly. When viewing All, inner league bars inside Next live and Recently finished let you narrow individual sections. The search bar filters matchups live by team name, city, abbreviation, or league.",
+        iconTone: "blue",
+        icon: (
+          <svg
+            className="size-4"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </svg>
+        ),
+      },
+      {
+        id: "section-tabs",
+        category: "navigation",
+        title: isTl
+          ? "Section Tabs (All / Live Now / Next Live / Highlights)"
+          : "Section Tabs (All / Live Now / Next Live / Highlights)",
+        badge: isTl ? "Sticky Bar" : "Quick Jump",
+        badgeTone: "slate",
+        description: isTl
+          ? "Ang sticky bar na ito ay nagbibigay ng mabilisang paglipat sa mga kasalukuyang live na laro (Now showing), paparating na laban na naka-grupo ayon sa petsa (Next live), o mga natapos na laro na may highlights (Recently finished) nang hindi na nag-i-scroll nang mahaba."
+          : "This sticky status switcher lets you jump straight to games playing right now (Now showing), upcoming matchups grouped by local date (Next live), or completed games with highlights (Recently finished) without long scrolling.",
+        iconTone: "blue",
+        icon: (
+          <svg
+            className="size-4"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <rect x="3" y="4" width="18" height="4" rx="1" />
+            <rect x="3" y="10" width="18" height="4" rx="1" />
+            <rect x="3" y="16" width="18" height="4" rx="1" />
+          </svg>
+        ),
+      },
+      {
+        id: "match-cards",
+        category: "watching",
+        title: isTl
+          ? "Mga Match Card (Live, Scheduled at Final)"
+          : "Match Cards (Live, Scheduled & Final)",
+        badge: isTl ? "Live at Highlights" : "Live & Highlights",
+        badgeTone: "emerald",
+        description: isTl
+          ? "Bawat card ay nagpapakita ng estado ng laro: LIVE badge + bilang ng stream mirror + Watch live button; oras ng tip-off sa iyong timezone para sa Scheduled; at FINAL score (berde ang nanalo) + Highlights button para sa YouTube full-game highlights."
+          : "Each card shows the game's status at a glance: LIVE badge + available mirror count + Watch live button; local tip-off time for Scheduled games; and FINAL score (winner highlighted in green) + Highlights button for YouTube full-game replays.",
+        tip: isTl
+          ? "Pindutin kahit saan sa card para buksan ang full match page na may live mirrors at Match Analytics."
+          : "Tap anywhere on a card to open the full match page with live stream mirrors and complete Match Analytics.",
+        iconTone: "emerald",
+        icon: (
+          <svg
+            className="size-4"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <circle cx="12" cy="12" r="9" />
+            <polygon points="10 8 16 12 10 16 10 8" fill="currentColor" />
+          </svg>
+        ),
+      },
+      {
+        id: "global-fixtures-link",
+        category: "watching",
+        title: "Global Fixtures & Odds ↗",
+        badge: isTl ? "Pang-Internasyonal" : "Global Leagues",
+        badgeTone: "emerald",
+        description: isTl
+          ? "Ang berdeng Global Fixtures & Odds ↗ pill sa league bar ay nagbubukas ng Global Sports hub para sa mga internasyonal na liga (Football, Tennis, Volleyball, Basketball, at iba pa) na may real-time scores, odds, at ad-free streams."
+          : "The green Global Fixtures & Odds ↗ pill in the league bar opens the Global Sports hub for international leagues (Football, Tennis, Volleyball, Basketball, and more) with real-time period scores, live odds, and ad-free streams.",
+        iconTone: "emerald",
+        icon: (
+          <svg
+            className="size-4"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <circle cx="12" cy="12" r="10" />
+            <path d="M2 12h20" />
+            <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+          </svg>
+        ),
+      },
+    ];
+  }
+
+  if (variant === "global-fixtures") {
+    return [
+      {
+        id: "sports-leagues",
+        category: "navigation",
+        title: isTl
+          ? "Top Live, Sports at League Browser"
+          : "Top Live, Sports & League Browser",
+        badge: isTl ? "Live Muna" : "Live First",
+        badgeTone: "blue",
+        description: isTl
+          ? "Ipinapakita ng Top Live ang mga nangungunang live at paparating na laban sa iba't ibang sport. Pumili ng sport pill (may asul na badge ng bilang ng live) para makita ang mga liga o tournament nito — horizontal pills sa mobile at sticky sidebar sa desktop, kung saan laging nauuna ang mga ligang may live na laro."
+          : "Top Live highlights featured live and upcoming matches across all sports. Tap any sport pill (showing a blue live-count badge) to browse its leagues and tournaments — shown as horizontal pills on mobile and a sticky sidebar on desktop, automatically sorted with live leagues first.",
+        iconTone: "blue",
+        icon: (
+          <svg
+            className="size-4"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <circle cx="12" cy="12" r="10" />
+            <path d="M2 12h20" />
+            <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+          </svg>
+        ),
+      },
+      {
+        id: "search-live-toggle",
+        category: "navigation",
+        title: isTl
+          ? "Filter Teams at Pulang Live Toggle"
+          : "Filter Teams & Live-Only Toggle",
+        badge: isTl ? "Live Filter" : "Instant Filter",
+        badgeTone: "amber",
+        description: isTl
+          ? "Gamitin ang Filter teams search bar para mabilis na hanapin ang isang team sa kasalukuyang listahan. Ang pulang 'N live' button sa kanan ng search bar ay nagfi-filter para mga kasalukuyang live na laban lang ang lumabas."
+          : "Type into Filter teams to narrow the visible fixtures by team or matchup name in real time. Tap the red 'N live' pill on the right of the search bar to show only matches currently in progress.",
+        tip: isTl
+          ? "Kapag walang lumalabas na laro, pindutin muli ang pulang live button para i-off ito at makita rin ang mga paparating na laban."
+          : "If the list looks empty, tap the red live pill again to turn it off and include upcoming scheduled fixtures.",
+        iconTone: "amber",
+        icon: (
+          <svg
+            className="size-4"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </svg>
+        ),
+      },
+      {
+        id: "scoreboard-periods",
+        category: "odds",
+        title: isTl
+          ? "Fixture Cards at Period Scoreboard"
+          : "Fixture Cards & Period Scoreboards",
+        badge: isTl ? "S / Q / H / P / TOT" : "S / Q / H / P / TOT",
+        badgeTone: "blue",
+        description: isTl
+          ? "Bawat card ay nagpapakita ng LIVE badge (o lokal na oras ng simula), sport at tournament, initials ng team, at score bawat period: S (Sets para sa Tennis/Volleyball/Table Tennis), Q (Quarters para sa Basketball/American Football), H (Halves para sa Football/Soccer), o P (Periods), kasama ang TOT total score kung saan naka-asul ang lamang."
+          : "Each card displays a LIVE badge (or local start time), sport & tournament, team initials avatars, and period-by-period scores: S (Sets for Tennis/Volleyball/Table Tennis), Q (Quarters for Basketball/American Football), H (Halves for Football/Soccer), or P (Periods), plus the TOT total score with the leading side highlighted in blue.",
+        iconTone: "blue",
+        icon: (
+          <svg
+            className="size-4"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <rect x="3" y="4" width="18" height="16" rx="2" />
+            <path d="M3 10h18" />
+            <path d="M9 4v16" />
+          </svg>
+        ),
+      },
+      {
+        id: "match-odds",
+        category: "odds",
+        title: isTl ? "Live Match Odds (1 / X / 2)" : "Live Match Odds (1 / X / 2)",
+        badge: isTl ? "Decimal Odds" : "Decimal Odds",
+        badgeTone: "emerald",
+        description: isTl
+          ? "Ang berdeng mga numero sa ibaba ng bawat card at sa loob ng Match Center ay live decimal odds: 1 = panalo ang Home team, X = Draw/Tie (kung may tabla sa sport), at 2 = panalo ang Away team."
+          : "The green decimal numbers at the bottom of each card and inside Match Center show live match odds: 1 = Home team win, X = Draw/Tie (when applicable), and 2 = Away team win.",
+        tip: isTl
+          ? "Mas mababang decimal odds = mas pinapaboran na manalo."
+          : "A lower decimal number means that outcome is more heavily favored.",
+        iconTone: "emerald",
+        icon: (
+          <svg
+            className="size-4"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M3 17l6-6 4 4 8-8" />
+            <path d="M17 7h4v4" />
+          </svg>
+        ),
+      },
+      {
+        id: "match-center-player",
+        category: "watching",
+        title: isTl
+          ? "Match Center at Ad-Free Live Streams"
+          : "Match Center & Ad-Free Live Streams",
+        badge: isTl ? "Walang Ads" : "Ad-Free HLS",
+        badgeTone: "emerald",
+        description: isTl
+          ? "Pindutin kahit anong fixture card o ang asul na Watch / Open button para buksan ang fullscreen Match Center (pindutin ang ← Fixtures, ✕, o Esc para isara). Kapag available ang live video sa iyong rehiyon, lalabas agad ang Ad-Free proxied HLS player sa loob nito kasama ang kumpletong period scoreboard at odds."
+          : "Tap any fixture card or its blue Watch / Open button to launch the fullscreen Match Center (use ← Fixtures, ✕, or Esc to close). Whenever live video is active in your region, an Ad-Free proxied HLS player loads directly inside alongside the full period scoreboard and odds.",
+        tip: isTl
+          ? "Kapag may higit sa isang feed, gamitin ang Stream 1 / Stream 2 pills sa ibaba ng player para lumipat ng stream."
+          : "When multiple feeds exist, tap the Stream 1 / Stream 2 pills below the video player to switch streams.",
+        iconTone: "emerald",
+        icon: (
+          <svg
+            className="size-4"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <rect x="2" y="3" width="20" height="14" rx="2" />
+            <path d="M8 21h8" />
+            <path d="M12 17v4" />
+          </svg>
+        ),
+      },
+      {
+        id: "autorefresh-links",
+        category: "watching",
+        title: isTl
+          ? "Auto-Refresh at Bookmaker Links"
+          : "Auto-Refresh & Bookmaker Links",
+        badge: isTl ? "Live Update" : "20s–30s Sync",
+        badgeTone: "purple",
+        description: isTl
+          ? "Kusang nagre-refresh ang live fixtures list bawat 30 segundo, at bawat 20 segundo naman kapag bukas ang live Match Center — hindi na kailangang i-reload ang page. Sa ibaba ng Match Center makikita ang More Ways to Watch / Bookmaker Links na nagbubukas sa bagong tab."
+          : "Live fixture lists refresh automatically every 30 seconds, and an open live Match Center refreshes every 20 seconds — no manual page reload needed. At the bottom of Match Center, More Ways to Watch / Bookmaker Links open external match pages in a new tab.",
+        tip: isTl
+          ? "Kapag may nakalagay na 'Links only' o wala pang live feed, ibig sabihin hindi pa nagsisimula ang video o hindi available ang stream sa iyong rehiyon — gamitin ang mga external link bilang alternatibo."
+          : "If you see 'Links only' or no video player yet, either the stream hasn't started or direct streaming isn't available in your region — use the external links as an alternative.",
+        iconTone: "purple",
+        icon: (
+          <svg
+            className="size-4"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+            <path d="M21 3v6h-6" />
+          </svg>
+        ),
+      },
+    ];
+  }
 
   if (variant === "sports") {
     return [
@@ -450,18 +899,22 @@ export default function WatchHelpButton({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") {
+        e.stopImmediatePropagation();
+        setOpen(false);
+      }
     };
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keydown", onKeyDown, true);
     return () => {
       document.body.style.overflow = prevOverflow;
-      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keydown", onKeyDown, true);
     };
   }, [open]);
 
   const copy = UI_COPY[lang];
+  const buttonMeta = BUTTON_META[variant];
   const items = getHelpItems(variant, lang);
   const visibleItems =
     category === "all"
@@ -469,7 +922,25 @@ export default function WatchHelpButton({
       : items.filter((item) => item.category === category);
 
   const filterTabs =
-    variant === "sports" ? copy.tabsSports : copy.tabsMedia;
+    variant === "sports"
+      ? copy.tabsSports
+      : variant === "sports-hub"
+        ? copy.tabsSportsHub
+        : variant === "global-fixtures"
+          ? copy.tabsGlobalFixtures
+          : copy.tabsMedia;
+
+  const isHubVariant =
+    variant === "sports-hub" || variant === "global-fixtures";
+  const footerTitle = isHubVariant ? copy.quickTipTitle : copy.troubleshootTitle;
+  const footerBody =
+    variant === "sports"
+      ? copy.troubleshootSports
+      : variant === "sports-hub"
+        ? copy.quickTipSportsHub
+        : variant === "global-fixtures"
+          ? copy.quickTipGlobalFixtures
+          : copy.troubleshootMedia;
 
   return (
     <>
@@ -480,8 +951,8 @@ export default function WatchHelpButton({
           setCategory("all");
           setOpen(true);
         }}
-        title="How player controls, Popup Shield, and servers work"
-        aria-label="Open playback help guide"
+        title={buttonMeta.title}
+        aria-label={buttonMeta.ariaLabel}
         className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/12 bg-white/[0.05] px-2.5 py-1.5 text-xs font-medium text-slate-300 transition hover:border-[#4F8BFF]/55 hover:bg-[#4F8BFF]/15 hover:text-white ${className}`}
       >
         <svg
@@ -509,7 +980,7 @@ export default function WatchHelpButton({
             aria-modal="true"
             aria-label={`${VARIANT_LABELS[lang][variant]} ${copy.modalTitle}`}
             onClick={() => setOpen(false)}
-            className="animate-arvl-backdrop-in fixed inset-0 z-[100] flex items-center justify-center bg-black/70 px-3 py-10 backdrop-blur-xs sm:px-6"
+            className="animate-arvl-backdrop-in fixed inset-0 z-[110] flex items-center justify-center bg-black/70 px-3 py-10 backdrop-blur-xs sm:px-6"
           >
             <div
               onClick={(e) => e.stopPropagation()}
@@ -675,15 +1146,13 @@ export default function WatchHelpButton({
                 ))}
               </div>
 
-              {/* Quick Troubleshooting Footer */}
+              {/* Quick Troubleshooting / Tip Footer */}
               <div className="border-t border-white/[0.08] bg-[#060e21]/90 px-4 py-3 sm:px-5">
                 <p className="text-[11px] leading-snug text-slate-300">
                   <span className="font-bold text-amber-300">
-                    {copy.troubleshootTitle}
+                    {footerTitle}
                   </span>{" "}
-                  {variant === "sports"
-                    ? copy.troubleshootSports
-                    : copy.troubleshootMedia}
+                  {footerBody}
                 </p>
               </div>
             </div>

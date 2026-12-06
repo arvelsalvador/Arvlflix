@@ -136,12 +136,51 @@ hlsProxyRouter.get('/api/proxy/streams', (_req: Request, res: Response) => {
   res.json(channels);
 });
 
+interface DynamicHlsEntry {
+  masterUrl: string;
+  referer?: string;
+  expiresAt: number;
+}
+
+const DYNAMIC_HLS_TTL_MS = 30 * 60 * 1000;
+const DYNAMIC_HLS_MAX = 500;
+const dynamicHlsStreams = new Map<string, DynamicHlsEntry>();
+
+export function registerDynamicHlsStream(
+  id: string,
+  masterUrl: string,
+  referer?: string
+): void {
+  const now = Date.now();
+  if (dynamicHlsStreams.size >= DYNAMIC_HLS_MAX) {
+    for (const [k, v] of dynamicHlsStreams.entries()) {
+      if (now >= v.expiresAt) dynamicHlsStreams.delete(k);
+    }
+    if (dynamicHlsStreams.size >= DYNAMIC_HLS_MAX) {
+      const oldestKey = dynamicHlsStreams.keys().next().value;
+      if (oldestKey) dynamicHlsStreams.delete(oldestKey);
+    }
+  }
+  dynamicHlsStreams.set(id, {
+    masterUrl,
+    referer,
+    expiresAt: now + DYNAMIC_HLS_TTL_MS,
+  });
+}
+
 function resolveMirrorTarget(
   mirrorId: string
 ): { masterUrl: string; referer?: string } | null {
   const staticStream = HLS_STREAMS[mirrorId];
   if (staticStream) {
     return { masterUrl: staticStream.masterUrl, referer: staticStream.referer };
+  }
+  const dynamic = dynamicHlsStreams.get(mirrorId);
+  if (dynamic) {
+    if (Date.now() < dynamic.expiresAt) {
+      return { masterUrl: dynamic.masterUrl, referer: dynamic.referer };
+    }
+    dynamicHlsStreams.delete(mirrorId);
   }
   const numericId = Number(mirrorId);
   if (Number.isInteger(numericId) && numericId > 0) {

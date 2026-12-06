@@ -9,6 +9,7 @@ import {
 import { matchAll, matchOne } from './matcher.js';
 import { pullOnDemandCatalogue } from './ondemand.js';
 import { pullCatalogue } from './ppv.js';
+import { sportplusClient } from './sportplus.js';
 import { sportsStore } from './store.js';
 import { fetchYoutubeHighlights } from './youtubeHighlights.js';
 
@@ -276,4 +277,78 @@ sportsRouter.post('/internal/sports/sync', async (req: Request, res: Response) =
   const matched = await matchAll();
   const health = await probeAll();
   res.json({ fixtures, candidates, matched, health, counts: sportsStore.getCounts() });
+});
+
+// ---------------------------------------------------------------------------
+// Sportplus (apisplus.live) — fixtures, live scores, odds & bookmaker links
+// ---------------------------------------------------------------------------
+
+sportsRouter.get('/api/sports/sportplus/sidebar', async (req: Request, res: Response) => {
+  const lang = typeof req.query.lang === 'string' ? req.query.lang : 'en';
+  const sidebar = await sportplusClient.getSidebar(lang);
+  res.set('Cache-Control', 'public, max-age=3600');
+  res.json(sidebar);
+});
+
+sportsRouter.get('/api/sports/sportplus/dictionary-zone', async (req: Request, res: Response) => {
+  const lang = typeof req.query.lang === 'string' ? req.query.lang : 'en';
+  const zone = await sportplusClient.getDictionaryZone(lang);
+  res.set('Cache-Control', 'public, max-age=3600');
+  res.json(zone);
+});
+
+sportsRouter.get('/api/sports/sportplus/matches', async (req: Request, res: Response) => {
+  const lang = typeof req.query.lang === 'string' ? req.query.lang : 'en';
+  const sportId = req.query.sport_id !== undefined ? Number(req.query.sport_id) : undefined;
+  const tournamentId =
+    req.query.tournament_id !== undefined ? Number(req.query.tournament_id) : undefined;
+  const offset = req.query.offset !== undefined ? Number(req.query.offset) : 0;
+
+  const result = await sportplusClient.getTourneyMatches({
+    sportId,
+    tournamentId,
+    lang,
+    offset,
+  });
+  const hasLive = result.items.some((item) => item.is_live);
+  res.set('Cache-Control', `public, max-age=${hasLive ? 30 : 300}`);
+  res.json(result);
+});
+
+sportsRouter.get('/api/sports/sportplus/matches/:id', async (req: Request, res: Response) => {
+  const id = Number(req.params.id);
+  const sportId = Number(req.query.sport_id);
+  const tournamentId = Number(req.query.tournament_id);
+  if (!Number.isFinite(id) || !Number.isFinite(sportId) || !Number.isFinite(tournamentId)) {
+    res.status(400).json({ error: 'id, sport_id, and tournament_id must be valid numbers' });
+    return;
+  }
+
+  const lang = typeof req.query.lang === 'string' ? req.query.lang : 'en';
+  // Forward viewer country code ONLY when explicitly geolocated (e.g. Cloudflare/Vercel header or query param)
+  const rawCc =
+    typeof req.query.cc === 'string'
+      ? req.query.cc
+      : req.header('cf-ipcountry') || req.header('x-vercel-ip-country') || '';
+  const cc = /^[a-z]{2}$/i.test(rawCc.trim()) && rawCc.trim().toUpperCase() !== 'XX'
+    ? rawCc.trim().toLowerCase()
+    : null;
+  const pbp = typeof req.query.pbp === 'string' && req.query.pbp.trim() ? req.query.pbp.trim() : null;
+
+  const detail = await sportplusClient.getMatchView({
+    id,
+    sportId,
+    tournamentId,
+    lang,
+    cc,
+    pbp,
+  });
+
+  if (!detail) {
+    res.status(404).json({ error: 'Match not found' });
+    return;
+  }
+
+  res.set('Cache-Control', `public, max-age=${detail.is_live ? 20 : 600}`);
+  res.json(detail);
 });

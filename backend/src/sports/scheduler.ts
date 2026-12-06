@@ -73,11 +73,12 @@ export function startSportsScheduler(): () => void {
     }
   };
 
-  // Boot run: pull fixtures + catalogue, then warm up matches
+  // Boot run: pull fixtures + catalogue, warm up matches, and probe health
   void (async () => {
     await runFixtures();
     await Promise.all([runCatalogue(), runOnDemandCatalogue()]);
     await runMatch();
+    await runHealth();
   })();
 
   const fixturesTimer = setInterval(() => void runFixtures(), 5 * 60 * 1000);
