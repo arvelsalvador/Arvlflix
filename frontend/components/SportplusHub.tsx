@@ -8,6 +8,7 @@ import WatchHelpButton from "@/components/WatchHelpButton";
 import {
   fetchSportplusMatchDetailClient,
   fetchSportplusMatchesClient,
+  fetchSportplusSidebarClient,
   type SportplusFixture,
   type SportplusMatchDetail,
   type SportplusOddEntry,
@@ -96,21 +97,23 @@ export default function SportplusHub({
   initialSidebar,
   initialMatches,
 }: SportplusHubProps) {
+  const [sidebar, setSidebar] = useState<SportplusSidebarSport[]>(initialSidebar);
+
   const sportsList = useMemo(
     () =>
-      initialSidebar.filter(
+      sidebar.filter(
         (s) =>
           typeof s.id === "number" &&
           Array.isArray(s.tournaments) &&
           s.tournaments.length > 0
       ),
-    [initialSidebar]
+    [sidebar]
   );
 
   const { sportNameById, tournamentNameById } = useMemo(() => {
     const sports = new Map<number, string>();
     const tourneys = new Map<number, string>();
-    for (const s of initialSidebar) {
+    for (const s of sidebar) {
       if (typeof s.id === "number" && s.name) {
         sports.set(s.id, s.name);
       }
@@ -121,7 +124,7 @@ export default function SportplusHub({
       }
     }
     return { sportNameById: sports, tournamentNameById: tourneys };
-  }, [initialSidebar]);
+  }, [sidebar]);
 
   const [selectedSportId, setSelectedSportId] = useState<number | null>(null);
   const [selectedTournamentId, setSelectedTournamentId] = useState<number | null>(null);
@@ -129,6 +132,38 @@ export default function SportplusHub({
   const [loadingList, setLoadingList] = useState(false);
   const [liveOnly, setLiveOnly] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+
+  // Client-side fallback if SSR returned empty (e.g. cold backend or transient error)
+  useEffect(() => {
+    const needSidebar = initialSidebar.length === 0;
+    const needMatches = initialMatches.length === 0;
+    if (!needSidebar && !needMatches) return;
+
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      if (!cancelled && needMatches) setLoadingList(true);
+      Promise.all([
+        needSidebar ? fetchSportplusSidebarClient("en") : Promise.resolve(null),
+        needMatches ? fetchSportplusMatchesClient({ lang: "en" }) : Promise.resolve(null),
+      ])
+        .then(([nextSidebar, nextMatches]) => {
+          if (cancelled) return;
+          if (nextSidebar && nextSidebar.length > 0) setSidebar(nextSidebar);
+          if (nextMatches && nextMatches.items.length > 0) setMatches(nextMatches.items);
+        })
+        .catch(() => {
+          // Ignore transient network errors
+        })
+        .finally(() => {
+          if (!cancelled && needMatches) setLoadingList(false);
+        });
+    }, 0);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [initialSidebar, initialMatches]);
 
   const [selectedFixture, setSelectedFixture] = useState<SportplusFixture | null>(null);
   const [detail, setDetail] = useState<SportplusMatchDetail | null>(null);

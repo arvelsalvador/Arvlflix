@@ -146,6 +146,22 @@ export async function getSportplusMatchesServer(opts?: {
   }
 }
 
+export async function fetchSportplusSidebarClient(
+  lang = "en"
+): Promise<SportplusSidebarSport[]> {
+  try {
+    const res = await fetch(
+      `/api/sports/sportplus/sidebar?lang=${encodeURIComponent(lang)}`,
+      { cache: "no-store" }
+    );
+    if (!res.ok) return [];
+    const data = await res.json();
+    return Array.isArray(data) ? (data as SportplusSidebarSport[]) : [];
+  } catch {
+    return [];
+  }
+}
+
 export async function fetchSportplusMatchesClient(opts?: {
   sportId?: number;
   tournamentId?: number;

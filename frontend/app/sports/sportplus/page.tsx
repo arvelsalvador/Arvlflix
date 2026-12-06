@@ -3,6 +3,8 @@ import SportsNavbar from "@/components/SportsNavbar";
 import SportplusHub from "@/components/SportplusHub";
 import { getSportplusMatchesServer, getSportplusSidebar } from "@/lib/sportplus";
 
+export const dynamic = "force-dynamic";
+
 async function SportplusContent() {
   const [sidebar, matches] = await Promise.all([
     getSportplusSidebar("en"),
