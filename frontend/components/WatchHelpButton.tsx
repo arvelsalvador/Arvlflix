@@ -9,8 +9,14 @@ export type WatchHelpVariant =
   | "anime"
   | "sports"
   | "sports-hub"
-  | "global-fixtures";
-type HelpLang = "en" | "tl";
+  | "global-fixtures"
+  | "watch-mode"
+  | "resolution-torrent"
+  | "resolution-embed";
+export type HelpLang = "en" | "tl";
+
+export const HELP_LANG_STORAGE_KEY = "arvlflix_help_lang";
+export const HELP_LANG_CHANGE_EVENT = "arvlflix-help-lang-change";
 
 interface WatchHelpButtonProps {
   variant: WatchHelpVariant;
@@ -25,7 +31,9 @@ type HelpCategory =
   | "results"
   | "navigation"
   | "watching"
-  | "odds";
+  | "odds"
+  | "options"
+  | "best-choice";
 
 interface HelpItem {
   id: string;
@@ -39,8 +47,6 @@ interface HelpItem {
   iconTone: "emerald" | "blue" | "amber" | "purple";
 }
 
-const HELP_LANG_STORAGE_KEY = "arvlflix_help_lang";
-
 const VARIANT_LABELS: Record<HelpLang, Record<WatchHelpVariant, string>> = {
   en: {
     movie: "Movies",
@@ -49,6 +55,9 @@ const VARIANT_LABELS: Record<HelpLang, Record<WatchHelpVariant, string>> = {
     sports: "Live Sports",
     "sports-hub": "Sports Hub",
     "global-fixtures": "Global Fixtures",
+    "watch-mode": "Watch Mode",
+    "resolution-torrent": "Torrent Quality",
+    "resolution-embed": "Embed Quality",
   },
   tl: {
     movie: "Pelikula",
@@ -57,6 +66,9 @@ const VARIANT_LABELS: Record<HelpLang, Record<WatchHelpVariant, string>> = {
     sports: "Live Sports",
     "sports-hub": "Sports Hub",
     "global-fixtures": "Global Fixtures",
+    "watch-mode": "Paraan ng Panonood",
+    "resolution-torrent": "Kalidad (Torrent)",
+    "resolution-embed": "Kalidad (Embed)",
   },
 };
 
@@ -88,6 +100,18 @@ const BUTTON_META: Record<
     title: "How Global Fixtures, live scores, odds, and Match Center work",
     ariaLabel: "Open Global Fixtures help guide",
   },
+  "watch-mode": {
+    title: "Learn the difference between Torrent and Embed and which is best for you",
+    ariaLabel: "Open Torrent vs Embed help guide",
+  },
+  "resolution-torrent": {
+    title: "Learn what each Torrent resolution and seed count means and which to pick",
+    ariaLabel: "Open Torrent resolution help guide",
+  },
+  "resolution-embed": {
+    title: "Learn what each Embed resolution means and which is best for your internet",
+    ariaLabel: "Open Embed resolution help guide",
+  },
 };
 
 const UI_COPY: Record<
@@ -102,10 +126,14 @@ const UI_COPY: Record<
     troubleshootMedia: string;
     quickTipSportsHub: string;
     quickTipGlobalFixtures: string;
+    quickTipWatchMode: string;
+    quickTipResolutionTorrent: string;
+    quickTipResolutionEmbed: string;
     tabsMedia: Array<{ id: HelpCategory; label: string }>;
     tabsSports: Array<{ id: HelpCategory; label: string }>;
     tabsSportsHub: Array<{ id: HelpCategory; label: string }>;
     tabsGlobalFixtures: Array<{ id: HelpCategory; label: string }>;
+    tabsPicker: Array<{ id: HelpCategory; label: string }>;
   }
 > = {
   en: {
@@ -122,6 +150,12 @@ const UI_COPY: Record<
       "Tap the golden Trophy button (or right sidebar on desktop) for Win/Loss results, tap Stats for quick analytics, or tap any matchup card to watch live or highlights.",
     quickTipGlobalFixtures:
       "Pick Top Live or any sport → toggle the red live pill for active games → tap Watch to open Match Center (scores auto-refresh every 20–30s).",
+    quickTipWatchMode:
+      "Not sure? Pick Torrent for ad-free HD/4K and custom subtitles, or pick Embed if you want instant start on slower internet. You can switch anytime.",
+    quickTipResolutionTorrent:
+      "720p HD is the safest pick for smooth playback. Only pick 1080p or 4K if you have fast Wi-Fi/fiber and good seed count.",
+    quickTipResolutionEmbed:
+      "720p HD is recommended for most connections. Pick 480p SD on slow mobile data, or Auto Quality if your signal goes up and down.",
     tabsMedia: [
       { id: "all", label: "All" },
       { id: "sources", label: "Sources & Shield" },
@@ -145,6 +179,11 @@ const UI_COPY: Record<
       { id: "odds", label: "Scores & Odds" },
       { id: "watching", label: "Match Center" },
     ],
+    tabsPicker: [
+      { id: "all", label: "All" },
+      { id: "options", label: "What Each Means" },
+      { id: "best-choice", label: "Best Choice For You" },
+    ],
   },
   tl: {
     modalTitle: "Help",
@@ -160,6 +199,12 @@ const UI_COPY: Record<
       "Pindutin ang gintong Trophy button (o ang kanang sidebar sa desktop) para sa Win/Loss results, Stats para sa analytics, o kahit anong laro para manood ng live o highlights.",
     quickTipGlobalFixtures:
       "Piliin ang Top Live o isang sport → pindutin ang pulang live pill para sa mga live na laro → pindutin ang Watch para buksan ang Match Center (kusang nag-a-update bawat 20–30s).",
+    quickTipWatchMode:
+      "Hindi sigurado? Piliin ang Torrent para sa walang ads at malinaw na HD/4K, o Embed kung gusto mo ng mabilis na start kahit mabagal ang internet. Pwede kang lumipat anumang oras.",
+    quickTipResolutionTorrent:
+      "720p HD ang pinaka-safe at smooth sa karamihan ng internet. Pumili lang ng 1080p o 4K kung mabilis ang Wi-Fi/fiber mo at maraming seeds.",
+    quickTipResolutionEmbed:
+      "720p HD ang inirerekomenda sa karamihan. Piliin ang 480p SD kung mabagal o naka-mobile data, o Auto Quality kung pabago-bago ang signal.",
     tabsMedia: [
       { id: "all", label: "Lahat" },
       { id: "sources", label: "Sources at Shield" },
@@ -182,6 +227,11 @@ const UI_COPY: Record<
       { id: "navigation", label: "Hanap at Filter" },
       { id: "odds", label: "Score at Odds" },
       { id: "watching", label: "Match Center" },
+    ],
+    tabsPicker: [
+      { id: "all", label: "Lahat" },
+      { id: "options", label: "Ano ang Bawat Isa" },
+      { id: "best-choice", label: "Pinakamainam sa Iyo" },
     ],
   },
 };
@@ -206,6 +256,268 @@ const BADGE_TONE_CLASSES: Record<
 
 function getHelpItems(variant: WatchHelpVariant, lang: HelpLang): HelpItem[] {
   const isTl = lang === "tl";
+
+  if (variant === "watch-mode") {
+    return [
+      {
+        id: "torrent-what",
+        category: "options",
+        title: isTl ? "Ano ang Torrent?" : "What is Torrent?",
+        badge: isTl ? "Walang Ads · 1080p+" : "Ad-Free · 1080p+",
+        badgeTone: "blue",
+        description: isTl
+          ? "Direktang pinapanood ang video mula sa mga peer nang walang anumang ads. Pinakamalinaw ang kalidad (720p, 1080p, hanggang 4K) at may kumpletong kontrol sa subtitles (sync, laki ng font, at pag-upload ng .srt/.vtt)."
+          : "Streams the video directly through peers with zero ads. Offers the sharpest picture quality (720p, 1080p, up to 4K) and full custom subtitle controls (timing sync, font size, and .srt/.vtt upload).",
+        tip: isTl
+          ? "Normal lang na maghintay ng ~15–20 segundo sa simula habang nagbu-buffer bago mag-play."
+          : "It normally takes ~15–20 seconds to buffer before playback begins.",
+        iconTone: "blue",
+        icon: (
+          <svg
+            className="size-4"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M12 4v11" />
+            <path d="m7 11 5 5 5-5" />
+            <path d="M5 19h14" />
+          </svg>
+        ),
+      },
+      {
+        id: "embed-what",
+        category: "options",
+        title: isTl ? "Ano ang Embed?" : "What is Embed?",
+        badge: isTl ? "Agad Mag-play" : "Instant Start",
+        badgeTone: "emerald",
+        description: isTl
+          ? "Nagpe-play agad gamit ang mga external web server — halos walang hinihintay sa simula. Karaniwang 720p–1080p ang kalidad, at may berdeng No-Ads main servers pati backup servers na minsang may ads."
+          : "Plays immediately from external web servers with almost zero wait time. Typically streams in 720p–1080p, with green No-Ads main servers and optional backup servers that may occasionally show ads.",
+        tip: isTl
+          ? "Panatilihing naka-On ang Popup Shield sa player para maharang ang mga pop-up ads."
+          : "Keep Popup Shield turned On in the player to block pop-ups and redirects.",
+        iconTone: "emerald",
+        icon: (
+          <svg className="size-4 fill-current" viewBox="0 0 24 24">
+            <path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z" />
+          </svg>
+        ),
+      },
+      {
+        id: "which-better-mode",
+        category: "best-choice",
+        title: isTl
+          ? "Alin ang mas magandang piliin?"
+          : "Which one is the better choice for you?",
+        badge: isTl ? "Rekomendasyon" : "Recommendation",
+        badgeTone: "purple",
+        description: isTl
+          ? "Piliin ang TORRENT kung naka-Wi-Fi/fiber ka, gusto mo ng walang ads, pinakamalinaw na video, o kailangan mo ng custom subtitles. Piliin ang EMBED kung gusto mo ng instant start, naka-mobile data ka, mabagal ang internet, o kaunti lang / walang available na torrent."
+          : "Choose TORRENT if you are on Wi-Fi/fiber, want zero ads, sharpest HD/4K quality, or custom subtitle controls. Choose EMBED if you want instant playback, are on mobile data or slower internet, or if Torrent is unavailable.",
+        tip: isTl
+          ? "Huwag mag-alala — pwede kang lumipat sa pagitan ng Torrent at Embed anumang oras sa loob ng player."
+          : "You're never locked in — you can switch between Torrent and Embed anytime from the player bar.",
+        iconTone: "purple",
+        icon: (
+          <svg
+            className="size-4"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+            <path d="m9 11 3 3L22 4" />
+          </svg>
+        ),
+      },
+      {
+        id: "remember-choice",
+        category: "best-choice",
+        title: isTl ? "Remember my choice" : "Remember my choice",
+        badge: isTl ? "Opsyonal" : "Optional",
+        badgeTone: "slate",
+        description: isTl
+          ? "Kapag naka-On ito, tatandaan ng site ang napili mong mode (Torrent o Embed) para hindi na ito laging magtanong sa susunod na panonood."
+          : "When toggled On, the site remembers your preferred mode (Torrent or Embed) so you skip this prompt next time.",
+        iconTone: "amber",
+        icon: (
+          <svg
+            className="size-4"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <rect x="2" y="7" width="20" height="10" rx="5" />
+            <circle cx="16" cy="12" r="3" fill="currentColor" />
+          </svg>
+        ),
+      },
+    ];
+  }
+
+  if (variant === "resolution-torrent") {
+    return [
+      {
+        id: "torrent-resolutions",
+        category: "options",
+        title: isTl
+          ? "Ano ang ibig sabihin ng 4K, 1080p, 720p, at 480p?"
+          : "What do 4K, 1080p, 720p & 480p mean?",
+        badge: isTl ? "Kalidad ng Video" : "Video Clarity",
+        badgeTone: "blue",
+        description: isTl
+          ? "4K Ultra HD = pinakamalinaw pero pinakamalaking file (para sa napakabilis na fiber at malaking TV). 1080p Full HD = napakalinaw at maganda sa laptop/TV kung mabilis ang Wi-Fi. 720p HD = malinaw na HD pero mas maliit ang file kaya mabilis mag-load. 480p SD = pinakamagaan para sa mabagal na internet o tipid sa data."
+          : "4K Ultra HD = sharpest detail but largest file (needs very fast fiber, best on big TVs). 1080p Full HD = crisp HD for fast Wi-Fi. 720p HD = clear HD with smaller size so it starts faster. 480p SD = lightest file for slow internet or saving data.",
+        iconTone: "blue",
+        icon: (
+          <svg
+            className="size-4"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <rect width="20" height="14" x="2" y="3" rx="2" />
+            <path d="M8 21h8" />
+            <path d="M12 17v4" />
+          </svg>
+        ),
+      },
+      {
+        id: "torrent-size-seeds",
+        category: "options",
+        title: isTl
+          ? "Ano ang File Size (GB) at Seeds?"
+          : "What do File Size (GB) & Seeds mean?",
+        badge: isTl ? "Bilis ng Pag-load" : "Loading Speed",
+        badgeTone: "amber",
+        description: isTl
+          ? "Ang File Size (hal. 1.02 GB vs 5.07 GB) ang laki ng video — mas malaki, mas maraming data at mas mabilis na internet ang kailangan. Ang Seeds naman ang bilang ng mga nagbabahagi ng file — mas maraming seeds, mas mabilis mag-start at mas smooth kapag nag-forward ka."
+          : "File Size (e.g. 1.02 GB vs 5.07 GB) is how heavy the stream is — larger files need faster internet. Seeds are active peers sharing the file — higher seed counts mean faster startup and smoother seeking.",
+        iconTone: "amber",
+        icon: (
+          <svg
+            className="size-4"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M3 17l6-6 4 4 8-8" />
+            <path d="M17 7h4v4" />
+          </svg>
+        ),
+      },
+      {
+        id: "torrent-best-choice",
+        category: "best-choice",
+        title: isTl
+          ? "Alin ang pinakamainam na piliin?"
+          : "Which resolution is the better choice for you?",
+        badge: isTl ? "720p = Pinaka-Safe" : "720p = Safest Pick",
+        badgeTone: "emerald",
+        description: isTl
+          ? "Para sa karamihan ng tao, 720p HD ang pinakamagandang piliin — malinaw sa phone at laptop, mabilis mag-load, at bihirang mag-buffer. Piliin lang ang 1080p Full HD kung mabilis ang Wi-Fi mo (25+ Mbps), at 4K Ultra HD lang kung naka-mabilis na fiber (50+ Mbps) at malaking screen."
+          : "For most viewers, 720p HD is the best all-around choice — clear on phones and laptops, fast to start, and rarely buffers. Pick 1080p Full HD on fast Wi-Fi (25+ Mbps), and 4K Ultra HD only on fast fiber (50+ Mbps) with a big screen.",
+        tip: isTl
+          ? "Kapag nag-lag ang napili mo, pwede mong palitan ang torrent quality anumang oras sa player bar sa ibaba."
+          : "If your pick buffers, you can switch to a lighter torrent quality anytime from the player bar below.",
+        iconTone: "emerald",
+        icon: (
+          <svg
+            className="size-4"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+            <path d="m9 11 3 3L22 4" />
+          </svg>
+        ),
+      },
+    ];
+  }
+
+  if (variant === "resolution-embed") {
+    return [
+      {
+        id: "embed-resolutions",
+        category: "options",
+        title: isTl
+          ? "Ano ang 1080p, 720p, 480p, at Auto Quality?"
+          : "What do 1080p, 720p, 480p & Auto Quality mean?",
+        badge: isTl ? "Mga Pagpipilian" : "Quality Tiers",
+        badgeTone: "blue",
+        description: isTl
+          ? "1080p Full HD = pinakamalilinaw pero kailangan ng mabilis na internet. 720p HD = balanseng linaw at smooth na playback. 480p SD = mas mababa ang linaw pero pinakamabilis mag-load at pinakatipid sa data. Auto Quality = kusang nagpapalit ng linaw depende sa bilis ng internet mo."
+          : "1080p Full HD = sharpest picture, best on fast internet. 720p HD = balanced HD clarity and smooth playback. 480p SD = lower sharpness, but loads quickest and saves mobile data. Auto Quality = automatically adjusts clarity up or down as your internet speed changes.",
+        iconTone: "blue",
+        icon: (
+          <svg
+            className="size-4"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <line x1="4" x2="20" y1="7" y2="7" />
+            <line x1="4" x2="20" y1="17" y2="17" />
+            <circle cx="9" cy="7" r="2.5" fill="currentColor" />
+            <circle cx="15" cy="17" r="2.5" fill="currentColor" />
+          </svg>
+        ),
+      },
+      {
+        id: "embed-best-choice",
+        category: "best-choice",
+        title: isTl
+          ? "Alin ang mas magandang piliin para sa internet mo?"
+          : "Which one is the better choice for your internet?",
+        badge: isTl ? "720p = Inirerekomenda" : "720p = Recommended",
+        badgeTone: "emerald",
+        description: isTl
+          ? "• Normal na Wi-Fi / Mobile Data → 720p HD (pinakabalanseng linaw at bilis).\n• Mabilis na Wi-Fi / Fiber → 1080p Full HD.\n• Mabagal na internet o tipid sa data → 480p SD.\n• Pabago-bago ang signal → Auto Quality."
+          : "• Average Wi-Fi / Mobile Data → 720p HD (best balance of clarity and smoothness).\n• Fast Wi-Fi / Fiber → 1080p Full HD.\n• Slow connection or saving data → 480p SD.\n• Unstable signal → Auto Quality.",
+        tip: isTl
+          ? "Pwede mo pa ring baguhin ang kalidad anumang oras gamit ang ⚙️ settings icon sa loob ng video player."
+          : "You can always change resolution anytime inside the video player using its ⚙️ settings gear icon.",
+        iconTone: "emerald",
+        icon: (
+          <svg
+            className="size-4"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+            <path d="m9 11 3 3L22 4" />
+          </svg>
+        ),
+      },
+    ];
+  }
 
   if (variant === "sports-hub") {
     return [
@@ -868,7 +1180,7 @@ function getHelpItems(variant: WatchHelpVariant, lang: HelpLang): HelpItem[] {
   ];
 }
 
-function readStoredLang(): HelpLang {
+export function readStoredHelpLang(): HelpLang {
   if (typeof window === "undefined") return "en";
   try {
     return window.localStorage.getItem(HELP_LANG_STORAGE_KEY) === "tl"
@@ -877,6 +1189,18 @@ function readStoredLang(): HelpLang {
   } catch {
     return "en";
   }
+}
+
+export function writeStoredHelpLang(next: HelpLang): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(HELP_LANG_STORAGE_KEY, next);
+  } catch {
+    // ignore storage errors
+  }
+  window.dispatchEvent(
+    new CustomEvent<HelpLang>(HELP_LANG_CHANGE_EVENT, { detail: next })
+  );
 }
 
 export default function WatchHelpButton({
@@ -889,19 +1213,31 @@ export default function WatchHelpButton({
 
   const handleSelectLang = (next: HelpLang) => {
     setLang(next);
-    try {
-      window.localStorage.setItem(HELP_LANG_STORAGE_KEY, next);
-    } catch {
-      // ignore storage errors
-    }
+    writeStoredHelpLang(next);
   };
+
+  useEffect(() => {
+    const onLangChange = (e: Event) => {
+      const next = (e as CustomEvent<HelpLang>).detail;
+      if (next === "en" || next === "tl") {
+        setLang(next);
+      }
+    };
+    window.addEventListener(HELP_LANG_CHANGE_EVENT, onLangChange);
+    return () =>
+      window.removeEventListener(HELP_LANG_CHANGE_EVENT, onLangChange);
+  }, []);
 
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        e.preventDefault();
         e.stopImmediatePropagation();
         setOpen(false);
+      } else if (e.key === "Backspace" || /^[1-9]$/.test(e.key)) {
+        // Prevent picker modal shortcuts behind the Help dialog from firing
+        e.stopImmediatePropagation();
       }
     };
     const prevOverflow = document.body.style.overflow;
@@ -928,11 +1264,21 @@ export default function WatchHelpButton({
         ? copy.tabsSportsHub
         : variant === "global-fixtures"
           ? copy.tabsGlobalFixtures
-          : copy.tabsMedia;
+          : variant === "watch-mode" ||
+              variant === "resolution-torrent" ||
+              variant === "resolution-embed"
+            ? copy.tabsPicker
+            : copy.tabsMedia;
 
-  const isHubVariant =
-    variant === "sports-hub" || variant === "global-fixtures";
-  const footerTitle = isHubVariant ? copy.quickTipTitle : copy.troubleshootTitle;
+  const isTipFooterVariant =
+    variant === "sports-hub" ||
+    variant === "global-fixtures" ||
+    variant === "watch-mode" ||
+    variant === "resolution-torrent" ||
+    variant === "resolution-embed";
+  const footerTitle = isTipFooterVariant
+    ? copy.quickTipTitle
+    : copy.troubleshootTitle;
   const footerBody =
     variant === "sports"
       ? copy.troubleshootSports
@@ -940,14 +1286,20 @@ export default function WatchHelpButton({
         ? copy.quickTipSportsHub
         : variant === "global-fixtures"
           ? copy.quickTipGlobalFixtures
-          : copy.troubleshootMedia;
+          : variant === "watch-mode"
+            ? copy.quickTipWatchMode
+            : variant === "resolution-torrent"
+              ? copy.quickTipResolutionTorrent
+              : variant === "resolution-embed"
+                ? copy.quickTipResolutionEmbed
+                : copy.troubleshootMedia;
 
   return (
     <>
       <button
         type="button"
         onClick={() => {
-          setLang(readStoredLang());
+          setLang(readStoredHelpLang());
           setCategory("all");
           setOpen(true);
         }}
@@ -1129,7 +1481,7 @@ export default function WatchHelpButton({
                             </span>
                           )}
                         </div>
-                        <p className="mt-1 text-xs leading-relaxed text-slate-300">
+                        <p className="mt-1 whitespace-pre-line text-xs leading-relaxed text-slate-300">
                           {item.description}
                         </p>
                         {item.tip && (

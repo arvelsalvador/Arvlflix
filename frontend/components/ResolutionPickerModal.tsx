@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import WatchHelpButton, {
+  HELP_LANG_CHANGE_EVENT,
+  readStoredHelpLang,
+  writeStoredHelpLang,
+  type HelpLang,
+} from "@/components/WatchHelpButton";
 
 export interface ResolutionOption {
   id: string;
@@ -314,6 +320,73 @@ interface ResolutionPickerModalProps {
   onClose: () => void;
 }
 
+const EMBED_TL_OVERRIDES: Record<
+  string,
+  { label?: string; badge: string; description: string; internetHint: string }
+> = {
+  "1080p": {
+    badge: "Mas Malinaw",
+    description:
+      "Mas malinaw at detalyadong HD video — pwedeng mag-buffer o mag-lag kapag mabagal ang internet.",
+    internetHint: "Mabilis na internet",
+  },
+  "720p": {
+    badge: "Inirerekomenda",
+    description:
+      "Balanseng linaw ng HD na mas smooth mag-play at mas kaunti ang tigil sa karaniwang internet.",
+    internetHint: "Karamihan ng koneksyon",
+  },
+  "480p": {
+    badge: "Pinakamabilis",
+    description:
+      "Mas mababa ang linaw, pero pinakamabilis mag-load at iwas-lag sa mabagal na internet.",
+    internetHint: "Mabagal na internet",
+  },
+  auto: {
+    label: "Auto Quality",
+    badge: "Kusang Nag-a-adjust",
+    description:
+      "Awtomatikong ina-adjust ang kalidad ng video batay sa bilis ng internet mo.",
+    internetHint: "Kusang nag-a-adapt",
+  },
+};
+
+const TORRENT_TL_OVERRIDES: Record<
+  string,
+  { label?: string; badge: string; description: string; internetHint: string }
+> = {
+  "2160p": {
+    badge: "Pinakamalinaw",
+    description:
+      "Pinakamalinaw na 4K at pinakamalaking file — pwedeng mag-lag o mag-buffer nang matindi kung mabagal ang internet.",
+    internetHint: "Napakabilis na internet",
+  },
+  "1080p": {
+    badge: "Mas Malinaw",
+    description:
+      "Mataas na kalidad ng HD — napakalinaw, pero pwedeng mag-buffer o mag-lag kung mabagal ang internet.",
+    internetHint: "Mabilis na internet",
+  },
+  "720p": {
+    badge: "Smooth HD",
+    description:
+      "Malinaw na HD na mas maliit ang file — mas mabilis mag-start at smooth sa karamihan ng internet.",
+    internetHint: "Inirerekomenda",
+  },
+  "480p": {
+    badge: "Tipid sa Data",
+    description:
+      "Pinakamagaang stream na mas mababa ang linaw — pinakamabilis mag-start at iwas-lag sa mabagal na internet.",
+    internetHint: "Mabagal na internet",
+  },
+  HD: {
+    badge: "Standard",
+    description:
+      "Standard HD release — nakadepende ang bilis ng playback sa laki ng file at dami ng active seeders.",
+    internetHint: "Depende sa laki",
+  },
+};
+
 export default function ResolutionPickerModal({
   open,
   mode,
@@ -323,6 +396,25 @@ export default function ResolutionPickerModal({
   onBack,
   onClose,
 }: ResolutionPickerModalProps) {
+  const [lang, setLang] = useState<HelpLang>(() => readStoredHelpLang());
+
+  useEffect(() => {
+    const onLangChange = (e: Event) => {
+      const next = (e as CustomEvent<HelpLang>).detail;
+      if (next === "en" || next === "tl") {
+        setLang(next);
+      }
+    };
+    window.addEventListener(HELP_LANG_CHANGE_EVENT, onLangChange);
+    return () =>
+      window.removeEventListener(HELP_LANG_CHANGE_EVENT, onLangChange);
+  }, []);
+
+  const handleSelectLang = (next: HelpLang) => {
+    setLang(next);
+    writeStoredHelpLang(next);
+  };
+
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -350,6 +442,9 @@ export default function ResolutionPickerModal({
 
   if (!open) return null;
 
+  const isTl = lang === "tl";
+  const tlOverrides = mode === "embed" ? EMBED_TL_OVERRIDES : TORRENT_TL_OVERRIDES;
+
   return (
     <div
       role="dialog"
@@ -363,13 +458,13 @@ export default function ResolutionPickerModal({
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-[620px] max-h-[88dvh] sm:max-h-[90vh] flex flex-col rounded-2xl bg-[#141926] border border-white/[0.08] shadow-[0_28px_90px_rgba(0,0,0,0.7)] p-4 sm:p-7 transition-all duration-200"
       >
-        {/* Top Navigation Row: Back + Mode Pill + Close */}
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
+        {/* Top Navigation Row: Back + Mode Pill + Language + Help + Close */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
               onClick={onBack}
-              className="group h-9 pl-2.5 pr-3.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] hover:border-white/[0.18] text-slate-200 hover:text-white inline-flex items-center gap-1.5 text-xs font-semibold transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B7CFF]"
+              className="group h-8 sm:h-9 pl-2 sm:pl-2.5 pr-3 sm:pr-3.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] hover:border-white/[0.18] text-slate-200 hover:text-white inline-flex items-center gap-1.5 text-xs font-semibold transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B7CFF]"
             >
               <svg
                 className="h-3.5 w-3.5 transition-transform duration-150 group-hover:-translate-x-0.5"
@@ -382,7 +477,7 @@ export default function ResolutionPickerModal({
               >
                 <path d="m15 18-6-6 6-6" />
               </svg>
-              <span>Back</span>
+              <span>{isTl ? "Bumalik" : "Back"}</span>
             </button>
 
             <span
@@ -395,30 +490,70 @@ export default function ResolutionPickerModal({
               {mode === "torrent" ? "Torrent" : "Embed"}
             </span>
 
-            <span className="hidden sm:inline text-[11px] text-slate-500 font-medium">
-              Step 2 of 2
+            <span className="hidden md:inline text-[11px] text-slate-500 font-medium">
+              {isTl ? "Hakbang 2 ng 2" : "Step 2 of 2"}
             </span>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="shrink-0 h-9 w-9 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] hover:border-white/[0.18] text-slate-300 hover:text-white flex items-center justify-center transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2F6BFF]"
-          >
-            <svg
-              className="h-4 w-4"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
+          <div className="flex items-center gap-1.5 shrink-0">
+            <div
+              role="group"
+              aria-label="Language"
+              className="inline-flex items-center rounded-lg border border-white/12 bg-white/[0.05] p-0.5 text-[11px] font-semibold"
             >
-              <path d="M18 6 6 18" />
-              <path d="m6 6 12 12" />
-            </svg>
-          </button>
+              <button
+                type="button"
+                onClick={() => handleSelectLang("en")}
+                aria-pressed={lang === "en"}
+                className={`cursor-pointer rounded-md px-2 py-1 transition ${
+                  lang === "en"
+                    ? "bg-[#4F8BFF] text-white shadow-[0_0_10px_rgba(79,139,255,0.4)]"
+                    : "text-slate-300 hover:text-white"
+                }`}
+              >
+                EN
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSelectLang("tl")}
+                aria-pressed={lang === "tl"}
+                className={`cursor-pointer rounded-md px-2 py-1 transition ${
+                  lang === "tl"
+                    ? "bg-[#4F8BFF] text-white shadow-[0_0_10px_rgba(79,139,255,0.4)]"
+                    : "text-slate-300 hover:text-white"
+                }`}
+              >
+                Tagalog
+              </button>
+            </div>
+
+            <WatchHelpButton
+              variant={
+                mode === "torrent" ? "resolution-torrent" : "resolution-embed"
+              }
+              className="rounded-lg border-white/12 bg-white/[0.05] px-2.5 py-1.5 text-[11px] font-semibold"
+            />
+
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={isTl ? "Isara" : "Close"}
+              className="shrink-0 h-8 w-8 sm:h-9 sm:w-9 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] hover:border-white/[0.18] text-slate-300 hover:text-white flex items-center justify-center transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2F6BFF]"
+            >
+              <svg
+                className="h-4 w-4"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M18 6 6 18" />
+                <path d="m6 6 12 12" />
+              </svg>
+            </button>
+          </div>
         </div>
 
         {/* Title & Subtitle */}
@@ -427,12 +562,22 @@ export default function ResolutionPickerModal({
             id="resolution-picker-modal-title"
             className="text-lg sm:text-[22px] font-bold text-white tracking-tight"
           >
-            Choose your resolution
+            {isTl ? "Pumili ng kalidad ng video" : "Choose your resolution"}
           </h2>
           <p className="mt-1 sm:mt-1.5 text-xs sm:text-[13px] leading-relaxed text-slate-400">
-            Pick a quality for{" "}
-            <span className="text-white font-semibold">{title}</span> based on
-            your internet speed.
+            {isTl ? (
+              <>
+                Pumili ng kalidad para sa{" "}
+                <span className="text-white font-semibold">{title}</span> batay
+                sa bilis ng internet mo.
+              </>
+            ) : (
+              <>
+                Pick a quality for{" "}
+                <span className="text-white font-semibold">{title}</span> based
+                on your internet speed.
+              </>
+            )}
           </p>
         </div>
 
@@ -440,6 +585,12 @@ export default function ResolutionPickerModal({
         <div className="mt-3.5 sm:mt-5 grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3.5 overflow-y-auto pr-0.5">
           {options.map((opt, idx) => {
             const isRecommended = opt.id === "720p";
+            const override = isTl ? tlOverrides[opt.id] : undefined;
+            const displayLabel = override?.label ?? opt.label;
+            const displayBadge = override?.badge ?? opt.badge;
+            const displayDescription = override?.description ?? opt.description;
+            const displayInternetHint =
+              override?.internetHint ?? opt.internetHint;
             return (
               <button
                 key={opt.id}
@@ -460,22 +611,22 @@ export default function ResolutionPickerModal({
                   <span
                     className={`inline-flex items-center px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full border text-[10px] sm:text-[11px] font-semibold ${BADGE_CLASSES[opt.badgeTone]}`}
                   >
-                    {opt.badge}
+                    {displayBadge}
                   </span>
                 </div>
 
                 <div className="mt-2.5 sm:mt-3.5 text-sm sm:text-base font-bold text-white">
-                  {opt.label}
+                  {displayLabel}
                 </div>
                 <p className="mt-1 sm:mt-1.5 text-[11px] sm:text-xs leading-relaxed text-slate-400 group-hover:text-slate-300">
-                  {opt.description}
+                  {displayDescription}
                 </p>
 
                 <div className="mt-auto pt-3 sm:pt-4 w-full flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white/[0.06] border border-white/[0.06] text-[11px] font-medium text-slate-200">
                       <SpeedBars id={opt.id} tone={opt.badgeTone} />
-                      <span>{opt.internetHint}</span>
+                      <span>{displayInternetHint}</span>
                     </span>
                     {opt.meta && (
                       <span className="px-2 py-1 rounded-md bg-white/[0.04] border border-white/[0.06] text-[11px] text-slate-400">
@@ -499,8 +650,12 @@ export default function ResolutionPickerModal({
         <div className="mt-5 pt-4 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-3 text-[11px] text-slate-400">
           <span>
             {mode === "embed"
-              ? "Embed servers also adapt to your speed — adjust anytime in the player's ⚙️ settings."
-              : "You can switch torrent quality anytime from the player bar below."}
+              ? isTl
+                ? "Kusang nag-a-adjust din ang mga Embed server — pwede mo itong baguhin anumang oras sa ⚙️ settings ng player."
+                : "Embed servers also adapt to your speed — adjust anytime in the player's ⚙️ settings."
+              : isTl
+                ? "Pwede mong palitan ang torrent quality anumang oras sa player bar sa ibaba."
+                : "You can switch torrent quality anytime from the player bar below."}
           </span>
 
           <div className="hidden sm:flex items-center gap-3 shrink-0">
@@ -509,20 +664,20 @@ export default function ResolutionPickerModal({
                 <kbd className="px-1.5 py-0.5 rounded bg-white/[0.06] border border-white/[0.1] text-[10px] font-mono text-slate-300">
                   {options.length > 1 ? `1–${Math.min(options.length, 9)}` : "1"}
                 </kbd>
-                <span>Select</span>
+                <span>{isTl ? "Piliin" : "Select"}</span>
               </span>
             )}
             <span className="inline-flex items-center gap-1.5">
               <kbd className="px-1.5 py-0.5 rounded bg-white/[0.06] border border-white/[0.1] text-[10px] font-mono text-slate-300">
                 Backspace
               </kbd>
-              <span>Back</span>
+              <span>{isTl ? "Bumalik" : "Back"}</span>
             </span>
             <span className="inline-flex items-center gap-1.5">
               <kbd className="px-1.5 py-0.5 rounded bg-white/[0.06] border border-white/[0.1] text-[10px] font-mono text-slate-300">
                 Esc
               </kbd>
-              <span>Close</span>
+              <span>{isTl ? "Isara" : "Close"}</span>
             </span>
           </div>
         </div>
