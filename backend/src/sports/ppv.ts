@@ -10,6 +10,10 @@ interface PpvStreamItem {
   iframe?: string;
   embed?: string;
   url?: string;
+  starts_at?: number | string;
+  ends_at?: number | string;
+  poster?: string;
+  tag?: string;
 }
 
 interface PpvCategoryBlock {
@@ -144,6 +148,70 @@ async function getJson(apiPath: string): Promise<Record<string, unknown> | null>
     : null;
 }
 
+const COMBAT_CATEGORY_RE = /\b(combat|boxing|mma|ufc|fight|wrestling|wwe|bkfc|kickboxing)\b/i;
+const UFC_MMA_TITLE_RE = /\b(ufc|mma|bellator|pfl|one championship|cage warriors)\b/i;
+const BOXING_TITLE_RE =
+  /\b(boxing|boxer|wbc|wba|ibf|wbo|ring magazine|dazn boxing|top rank|matchroom|pbc|bkfc|heavyweight|welterweight|middleweight|lightweight|featherweight)\b/i;
+
+function parsePpvTimestamp(raw?: number | string): number | null {
+  if (typeof raw === 'number' && Number.isFinite(raw)) {
+    return raw < 1e12 ? raw * 1000 : raw;
+  }
+  if (typeof raw === 'string' && raw.trim()) {
+    const asNum = Number(raw.trim());
+    if (Number.isFinite(asNum)) {
+      return asNum < 1e12 ? asNum * 1000 : asNum;
+    }
+    const parsed = Date.parse(raw);
+    return Number.isNaN(parsed) ? null : parsed;
+  }
+  return null;
+}
+
+function parseCombatMatchup(title: string, category?: string): {
+  home: string;
+  away: string;
+  homeAbbr: string;
+  awayAbbr: string;
+  eventNote: string | null;
+} {
+  let eventNote: string | null = null;
+  let core = title.trim();
+
+  const colonIdx = core.indexOf(':');
+  if (colonIdx > 0 && colonIdx < core.length - 3) {
+    const prefix = core.slice(0, colonIdx).trim();
+    const rest = core.slice(colonIdx + 1).trim();
+    if (/\b(vs\.?|v\.?|at)\b/i.test(rest)) {
+      eventNote = prefix;
+      core = rest;
+    }
+  }
+
+  const vsMatch = core.match(/^(.+?)\s+(?:vs\.?|v\.?)\s+(.+)$/i);
+  if (vsMatch) {
+    const home = vsMatch[1].trim();
+    const away = vsMatch[2].trim();
+    const toAbbr = (name: string) =>
+      name.split(/\s+/).filter(Boolean).pop()?.slice(0, 12) || name.slice(0, 12);
+    return {
+      home,
+      away,
+      homeAbbr: toAbbr(home),
+      awayAbbr: toAbbr(away),
+      eventNote,
+    };
+  }
+
+  return {
+    home: core,
+    away: category?.trim() || 'Fight Night',
+    homeAbbr: core.slice(0, 12),
+    awayAbbr: 'PPV',
+    eventNote,
+  };
+}
+
 export async function pullCatalogue(): Promise<number> {
   const data = await getJson('/api/streams');
   // Top-level `streams` array of category blocks (fallback to `categories` if ever renamed)
@@ -156,21 +224,80 @@ export async function pullCatalogue(): Promise<number> {
   ) as PpvCategoryBlock[];
 
   let n = 0;
+  let combatEvents = 0;
+  const nowMs = Date.now();
+
   for (const cat of cats) {
+    const catName = cat.category ?? '';
+    const isCombatCategory = COMBAT_CATEGORY_RE.test(catName);
+
     for (const s of cat.streams ?? []) {
       const title = s.title || s.name;
       if (!s.id || !title) continue;
-      sportsStore.upsertCandidate(
-        'ppv',
-        String(s.id),
-        title,
-        s.iframe ?? s.embed ?? ''
-      );
+      const sourceId = String(s.id);
+      const inlineEmbed = s.iframe ?? s.embed ?? '';
+
+      sportsStore.upsertCandidate('ppv', sourceId, title, inlineEmbed);
       n += 1;
+
+      const isUfc = UFC_MMA_TITLE_RE.test(title) || /\b(ufc|mma)\b/i.test(catName);
+      const isBoxing = !isUfc && (isCombatCategory || BOXING_TITLE_RE.test(title));
+      if (!isUfc && !isBoxing) continue;
+
+      const league = isUfc ? 'ufc' : 'boxing';
+      const slug = `${league}-ppv-${sourceId.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+      const startMs = parsePpvTimestamp(s.starts_at);
+      const endMs = parsePpvTimestamp(s.ends_at);
+      const status =
+        endMs !== null && endMs < nowMs
+          ? 'post'
+          : startMs !== null && startMs > nowMs + 15 * 60 * 1000
+            ? 'pre'
+            : 'in';
+
+      const { home, away, homeAbbr, awayAbbr, eventNote } = parseCombatMatchup(
+        title,
+        catName || (league === 'ufc' ? 'UFC' : 'Boxing')
+      );
+
+      sportsStore.upsertEvent({
+        slug,
+        league,
+        home,
+        away,
+        home_abbr: homeAbbr,
+        away_abbr: awayAbbr,
+        status_detail: eventNote || s.tag || (status === 'in' ? 'LIVE PPV' : 'PPV Card'),
+        venue: catName || (league === 'ufc' ? 'UFC' : 'Boxing'),
+        starts_at: new Date(startMs ?? nowMs).toISOString(),
+        status,
+        espn_id: null,
+      });
+      combatEvents += 1;
+
+      if (!sportsStore.hasActiveSourceForCandidate(slug, 'ppv', sourceId)) {
+        const embeds = await resolveEmbeds(sourceId);
+        if (embeds.length === 0 && inlineEmbed) {
+          embeds.push({ url: inlineEmbed, label: s.tag || 'PPV' });
+        }
+        for (const embed of embeds) {
+          sportsStore.upsertSource({
+            event_slug: slug,
+            provider: 'ppv',
+            source_id: sourceId,
+            label: embed.label ? `PPV (${embed.label})` : `PPV — ${title}`,
+            embed_url: embed.url,
+            health: 85,
+            manual: false,
+          });
+        }
+      }
     }
   }
 
-  console.log(`[sports:catalogue] ${n} candidates`);
+  console.log(
+    `[sports:catalogue] ${n} candidates (${combatEvents} combat sports PPV events)`
+  );
   return n;
 }
 

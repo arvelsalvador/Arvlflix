@@ -686,7 +686,7 @@ html[data-arvl-player-fullscreen="true"] nav {
 @keyframes arvl-download-in {
   0% {
     opacity: 0;
-    transform: translate3d(20px, -12px, 0) scale(0.95);
+    transform: translate3d(calc(100% + 24px), 0, 0) scale(0.96);
   }
   100% {
     opacity: 1;
@@ -701,16 +701,16 @@ html[data-arvl-player-fullscreen="true"] nav {
   }
   100% {
     opacity: 0;
-    transform: translate3d(20px, -10px, 0) scale(0.95);
+    transform: translate3d(calc(100% + 24px), 0, 0) scale(0.96);
   }
 }
 
 .animate-arvl-download-in {
-  animation: arvl-download-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: arvl-download-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-arvl-download-out {
-  animation: arvl-download-out 0.24s cubic-bezier(0.4, 0, 1, 1) both;
+  animation: arvl-download-out 0.32s cubic-bezier(0.4, 0, 1, 1) both;
 }
 
 /* Low End Devices mode: only active when user toggles it ON */

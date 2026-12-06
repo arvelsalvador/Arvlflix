@@ -154,6 +154,8 @@ export const SPORTS_LEAGUES = [
   { id: "nba", label: "NBA" },
   { id: "nfl", label: "NFL" },
   { id: "nhl", label: "NHL" },
+  { id: "ufc", label: "UFC" },
+  { id: "boxing", label: "Boxing" },
 ] as const;
 
 export function getMirrorCount(event: SportsEvent): number {

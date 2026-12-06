@@ -1,6 +1,10 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { fetchEventAnalytics } from './analytics.js';
-import { fetchEventHighlights, pullFixtures } from './fixtures.js';
+import {
+  fetchEventHighlights,
+  fetchLeagueHighlights,
+  pullFixtures,
+} from './fixtures.js';
 import { probeAll } from './health.js';
 import {
   ensureMergedHighlights,
@@ -104,7 +108,7 @@ sportsRouter.get('/api/sports/events/:slug', async (req: Request, res: Response)
   const [highlights, youtubeHighlights] =
     event.status === 'post'
       ? await Promise.all([
-          fetchEventHighlights(event.league, event.espn_id),
+          fetchEventHighlights(event.league, event.espn_id, event),
           fetchYoutubeHighlights(event),
         ])
       : [[], []];
@@ -131,6 +135,17 @@ sportsRouter.get('/api/sports/events/:slug/analytics', async (req: Request, res:
   res.json(analytics);
 });
 
+sportsRouter.get('/api/sports/highlights/:league', async (req: Request, res: Response) => {
+  const league = String(req.params.league || '').trim().toLowerCase();
+  if (league !== 'boxing' && league !== 'ufc') {
+    res.status(404).json({ error: 'Highlights feed not available for this league' });
+    return;
+  }
+  const clips = await fetchLeagueHighlights(league, 12);
+  res.set('Cache-Control', 'public, max-age=300');
+  res.json(clips);
+});
+
 sportsRouter.get('/api/sports/events/:slug/highlights', async (req: Request, res: Response) => {
   const slug = String(req.params.slug || '');
   const event = sportsStore.getEventBySlug(slug);
@@ -138,7 +153,7 @@ sportsRouter.get('/api/sports/events/:slug/highlights', async (req: Request, res
     res.sendStatus(404);
     return;
   }
-  const highlights = await fetchEventHighlights(event.league, event.espn_id);
+  const highlights = await fetchEventHighlights(event.league, event.espn_id, event);
   res.set('Cache-Control', 'public, max-age=300');
   res.json(highlights);
 });
@@ -150,7 +165,7 @@ sportsRouter.get('/api/sports/events/:slug/highlights/merged', async (req: Reque
     res.status(404).json({ error: 'Event not found' });
     return;
   }
-  const highlights = await fetchEventHighlights(event.league, event.espn_id);
+  const highlights = await fetchEventHighlights(event.league, event.espn_id, event);
   if (highlights.length === 0) {
     res.status(404).json({ error: 'No highlights available for this event' });
     return;
@@ -177,7 +192,7 @@ sportsRouter.get('/api/sports/events/:slug/highlights/merged.mp4', async (req: R
     res.sendStatus(404);
     return;
   }
-  const highlights = await fetchEventHighlights(event.league, event.espn_id);
+  const highlights = await fetchEventHighlights(event.league, event.espn_id, event);
   if (highlights.length === 0) {
     res.sendStatus(404);
     return;

@@ -60,6 +60,8 @@ interface DownloadPromptModalProps {
   options: DownloadableOption[];
   /** Only show the reminder once the player is ready to play */
   ready?: boolean;
+  /** Delay in milliseconds after ready before popping in (default 2000ms) */
+  delayMs?: number;
   /** Auto-dismiss duration in milliseconds (default 8000ms) */
   autoDismissMs?: number;
   suppressPrompt?: boolean;
@@ -73,11 +75,13 @@ export default function DownloadPromptModal({
   posterUrl,
   options,
   ready = true,
+  delayMs = 2000,
   autoDismissMs = 8000,
   suppressPrompt = false,
   modalOpen,
   onModalOpenChange,
 }: DownloadPromptModalProps) {
+  const [delayElapsed, setDelayElapsed] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const [exiting, setExiting] = useState(false);
   const [internalModalOpen, setInternalModalOpen] = useState(false);
@@ -111,7 +115,7 @@ export default function DownloadPromptModal({
   const triggerDismiss = useCallback(() => {
     if (exiting || dismissed) return;
     setExiting(true);
-    exitTimerRef.current = window.setTimeout(finishExit, 280);
+    exitTimerRef.current = window.setTimeout(finishExit, 360);
   }, [dismissed, exiting, finishExit]);
 
   useEffect(() => {
@@ -124,12 +128,22 @@ export default function DownloadPromptModal({
 
   const sortedOptions = useMemo(() => sortDownloadOptions(options), [options]);
 
-  const showPrompt =
+  const canShowPrompt =
     sortedOptions.length > 0 &&
     ready &&
     !dismissed &&
     !suppressPrompt &&
     !isModalOpen;
+
+  useEffect(() => {
+    if (!canShowPrompt || delayElapsed) return;
+    const timer = window.setTimeout(() => {
+      setDelayElapsed(true);
+    }, Math.max(0, delayMs));
+    return () => window.clearTimeout(timer);
+  }, [canShowPrompt, delayElapsed, delayMs]);
+
+  const showPrompt = canShowPrompt && delayElapsed;
 
   useEffect(() => {
     if (!showPrompt || exiting || isPaused || autoDismissMs <= 0) return;

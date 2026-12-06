@@ -4,6 +4,7 @@ export const ESPN_LEAGUE_PATHS: Record<string, string> = {
   nba: 'basketball/nba',
   nfl: 'football/nfl',
   nhl: 'hockey/nhl',
+  ufc: 'mma/ufc',
 };
 
 const slugify = (s: string): string =>
@@ -83,12 +84,169 @@ const highlightsCache = new Map<
   { expiresAt: number; clips: EspnHighlightClip[] }
 >();
 
+const searchClipsCache = new Map<
+  string,
+  { expiresAt: number; clips: EspnHighlightClip[] }
+>();
+
+interface EspnSearchV2Response {
+  results?: Array<{
+    type?: string;
+    contents?: Array<{
+      id?: string | number;
+      uid?: string;
+      displayName?: string;
+    }>;
+  }>;
+}
+
+interface EspnClipDetailResponse {
+  videos?: Array<{
+    id?: string | number;
+    headline?: string;
+    duration?: number;
+    thumbnail?: string;
+    links?: {
+      source?: {
+        href?: string;
+        HD?: { href?: string };
+        full?: { href?: string };
+        mezzanine?: { href?: string };
+        flash?: { href?: string };
+      };
+    };
+  }>;
+}
+
+export async function fetchEspnSearchClips(
+  query: string,
+  limit = 8
+): Promise<EspnHighlightClip[]> {
+  const cleanQuery = query.trim();
+  if (!cleanQuery) return [];
+
+  const cacheKey = `${cleanQuery.toLowerCase()}::${limit}`;
+  const cached = searchClipsCache.get(cacheKey);
+  if (cached && Date.now() < cached.expiresAt) {
+    return cached.clips;
+  }
+
+  const searchRes = await fetch(
+    `https://site.api.espn.com/apis/search/v2?query=${encodeURIComponent(cleanQuery)}&limit=${limit}&type=clips`,
+    { signal: AbortSignal.timeout(10_000) }
+  ).catch(() => null);
+
+  if (!searchRes?.ok) return [];
+
+  try {
+    const searchData = (await searchRes.json()) as EspnSearchV2Response;
+    const clipIds: string[] = [];
+    const seenIds = new Set<string>();
+
+    for (const group of searchData.results ?? []) {
+      for (const item of group.contents ?? []) {
+        let id = item.id !== undefined ? String(item.id) : '';
+        if (!id && typeof item.uid === 'string') {
+          const m = item.uid.match(/(\d+)$/);
+          if (m) id = m[1];
+        }
+        if (!id || seenIds.has(id)) continue;
+        seenIds.add(id);
+        clipIds.push(id);
+        if (clipIds.length >= limit) break;
+      }
+      if (clipIds.length >= limit) break;
+    }
+
+    if (clipIds.length === 0) return [];
+
+    const resolved = await Promise.all(
+      clipIds.map(async (id): Promise<EspnHighlightClip | null> => {
+        const res = await fetch(
+          `https://api-app.espn.com/v1/video/clips/${encodeURIComponent(id)}`,
+          { signal: AbortSignal.timeout(8_000) }
+        ).catch(() => null);
+        if (!res?.ok) return null;
+        try {
+          const data = (await res.json()) as EspnClipDetailResponse;
+          const v = data.videos?.[0];
+          if (!v) return null;
+          const src = v.links?.source;
+          const mp4Url =
+            src?.HD?.href ||
+            src?.full?.href ||
+            src?.href ||
+            src?.mezzanine?.href ||
+            src?.flash?.href;
+          if (!mp4Url || !v.headline) return null;
+          return {
+            id: String(v.id ?? id),
+            headline: v.headline,
+            duration: typeof v.duration === 'number' ? v.duration : null,
+            thumbnail: v.thumbnail ?? null,
+            mp4Url,
+          };
+        } catch {
+          return null;
+        }
+      })
+    );
+
+    const seenUrls = new Set<string>();
+    const clips: EspnHighlightClip[] = [];
+    for (const clip of resolved) {
+      if (!clip || seenUrls.has(clip.mp4Url)) continue;
+      seenUrls.add(clip.mp4Url);
+      clips.push(clip);
+    }
+
+    const now = Date.now();
+    for (const [k, v] of searchClipsCache.entries()) {
+      if (now >= v.expiresAt) searchClipsCache.delete(k);
+    }
+    searchClipsCache.set(cacheKey, {
+      expiresAt: now + 15 * 60 * 1000,
+      clips,
+    });
+    return clips;
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchLeagueHighlights(
+  league: string,
+  limit = 10
+): Promise<EspnHighlightClip[]> {
+  const norm = league.trim().toLowerCase();
+  if (norm === 'boxing') {
+    return fetchEspnSearchClips('boxing highlights', limit);
+  }
+  if (norm === 'ufc') {
+    return fetchEspnSearchClips('ufc highlights', limit);
+  }
+  return [];
+}
+
 export async function fetchEventHighlights(
   league: string,
-  espnId?: string | null
+  espnId?: string | null,
+  eventHint?: { home?: string; away?: string }
 ): Promise<EspnHighlightClip[]> {
+  const normLeague = league.toLowerCase();
+  if (normLeague === 'ufc' || normLeague === 'boxing') {
+    const matchupQuery = [eventHint?.home, eventHint?.away, normLeague]
+      .filter((s): s is string => Boolean(s && s.trim() && s.trim().toLowerCase() !== 'fight night'))
+      .join(' ');
+    if (matchupQuery) {
+      const matched = await fetchEspnSearchClips(matchupQuery, 8);
+      if (matched.length > 0) return matched;
+    }
+    return fetchLeagueHighlights(normLeague, 8);
+  }
+
   if (!espnId) return [];
-  const espnPath = ESPN_LEAGUE_PATHS[league.toLowerCase()];
+  const espnPath = ESPN_LEAGUE_PATHS[normLeague];
   if (!espnPath) return [];
 
   const cacheKey = `${league}:${espnId}`;
@@ -166,7 +324,7 @@ export async function fetchEventHighlights(
 }
 
 export async function pullFixtures(): Promise<number> {
-  const tasks: Array<{ date: string; league: string; espnPath: string }> = [];
+  const tasks: Array<{ date: string; league: string; espnPath: string; defaultBoard?: boolean }> = [];
   for (const offsetDays of [-1, 0, 1, 2, 3]) {
     const date = new Date(Date.now() + offsetDays * 864e5)
       .toISOString()
@@ -176,13 +334,20 @@ export async function pullFixtures(): Promise<number> {
       tasks.push({ date, league, espnPath });
     }
   }
+  // Also pull ESPN's default UFC scoreboard (current/next weekend fight card)
+  tasks.push({
+    date: new Date().toISOString().slice(0, 10).replace(/-/g, ''),
+    league: 'ufc',
+    espnPath: ESPN_LEAGUE_PATHS.ufc,
+    defaultBoard: true,
+  });
 
   const responses = await Promise.all(
-    tasks.map(async ({ date, league, espnPath }) => {
-      const res = await fetch(
-        `https://site.api.espn.com/apis/site/v2/sports/${espnPath}/scoreboard?dates=${date}`,
-        { signal: AbortSignal.timeout(12_000) }
-      ).catch(() => null);
+    tasks.map(async ({ date, league, espnPath, defaultBoard }) => {
+      const url = defaultBoard
+        ? `https://site.api.espn.com/apis/site/v2/sports/${espnPath}/scoreboard`
+        : `https://site.api.espn.com/apis/site/v2/sports/${espnPath}/scoreboard?dates=${date}`;
+      const res = await fetch(url, { signal: AbortSignal.timeout(12_000) }).catch(() => null);
       if (!res?.ok) return null;
       try {
         const json = (await res.json()) as { events?: EspnEvent[] };
@@ -233,7 +398,10 @@ export async function pullFixtures(): Promise<number> {
           return total?.summary?.trim() || null;
         };
 
-        const eventSlug = `${league}-${slugify(homeAbbr)}-${slugify(awayAbbr)}-${date}`;
+        const eventDate = (c.date || e.date || '')
+          .slice(0, 10)
+          .replace(/-/g, '') || date;
+        const eventSlug = `${league}-${slugify(homeAbbr)}-${slugify(awayAbbr)}-${eventDate}`;
         const statusState = c.status?.type?.state ?? 'pre';
         const homeScoreStr = home?.score ?? null;
         const awayScoreStr = away?.score ?? null;

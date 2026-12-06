@@ -9,6 +9,7 @@ import SportsSidebarTables, {
   WinLossTriggerButton,
 } from "@/components/SportsSidebarTables";
 import MatchAnalyticsDrawer from "@/components/MatchAnalyticsDrawer";
+import CombatHighlightsSection from "@/components/CombatHighlightsSection";
 import WatchHelpButton from "@/components/WatchHelpButton";
 import {
   SPORTS_LEAGUES,
@@ -690,7 +691,7 @@ export default function SportsEventsBoard({
             <p className="mt-1.5 sm:mt-3 text-xs sm:text-sm text-slate-400">
               {trimmedSearch
                 ? `Results matching "${searchQuery.trim()}"`
-                : "NBA, NFL and NHL. Free mirrors, no sign-up."}
+                : "NBA, NFL, NHL, UFC and Boxing. Free mirrors, no sign-up."}
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2 pt-0.5 md:hidden">
@@ -1075,6 +1076,10 @@ export default function SportsEventsBoard({
             }}
           />
         </div>
+      )}
+
+      {(activeLeague === "boxing" || activeLeague === "ufc") && (
+        <CombatHighlightsSection key={activeLeague} league={activeLeague} />
       )}
 
       <MatchAnalyticsDrawer

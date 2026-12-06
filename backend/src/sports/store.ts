@@ -186,7 +186,7 @@ class SportsStore {
   }
 
   public getEvents(league?: string): SportsEventRow[] {
-    const allowedLeagues = new Set(['nba', 'nfl', 'nhl']);
+    const allowedLeagues = new Set(['nba', 'nfl', 'nhl', 'ufc', 'boxing']);
     const normalized = league?.trim().toLowerCase();
     const filterLeague = normalized && normalized !== 'all' ? normalized : undefined;
     const cutoff = Date.now() - 36 * 60 * 60 * 1000;

@@ -18,6 +18,7 @@ const KNOWN_LEAGUES = new Set([
   'nhl',
   'mlb',
   'ufc',
+  'boxing',
   'mls',
   'wnba',
   'ncaab',
