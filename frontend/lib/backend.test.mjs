@@ -59,6 +59,50 @@ test("preserves already-absolute HTTPS stream URLs", () => {
   );
 });
 
+test("deterministically shards torrent URLs across NEXT_PUBLIC_BACKEND_URLS by hash", () => {
+  const env = {
+    ...process.env,
+    NEXT_PUBLIC_BACKEND_URL: "https://primary.example",
+    NEXT_PUBLIC_BACKEND_URLS: "https://s1.example/, https://s2.example, https://s3.example/",
+  };
+  const backendModuleUrl = new URL("./backend.ts", import.meta.url).href;
+  const script = `
+    import(${JSON.stringify(backendModuleUrl)}).then((helper) => {
+      const a1 = helper.resolveBackendUrlForHash("/api/stream", "ABCDEF123456");
+      const a2 = helper.resolveBackendUrlForHash("/api/stream", "abcdef123456");
+      const videoA = helper.resolveBackendUrlForHash("/api/video/abcdef123456?fileIndex=0", "abcdef123456");
+      const origins = new Set();
+      for (let i = 0; i < 30; i++) {
+        origins.add(helper.resolveBackendOriginForHash("hash-" + i));
+      }
+      console.log(JSON.stringify({
+        urls: helper.BACKEND_URLS,
+        a1,
+        a2,
+        videoA,
+        uniqueShardCount: origins.size
+      }));
+    });
+  `;
+  const output = execFileSync(
+    process.execPath,
+    ["--import", "tsx", "--eval", script],
+    { cwd: process.cwd(), env, encoding: "utf8" },
+  );
+  const result = JSON.parse(output);
+  assert.deepEqual(result.urls, [
+    "https://s1.example",
+    "https://s2.example",
+    "https://s3.example",
+  ]);
+  assert.equal(result.a1, result.a2);
+  assert.equal(
+    new URL(result.a1).origin,
+    new URL(result.videoA).origin,
+  );
+  assert.ok(result.uniqueShardCount >= 2);
+});
+
 test("requires an explicit backend origin for production rewrites", async () => {
   const previousEnvironment = {
     nodeEnv: process.env.NODE_ENV,

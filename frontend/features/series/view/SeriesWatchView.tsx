@@ -37,7 +37,7 @@ import {
   useEmbedAvailability,
   type SourceAvailability,
 } from "@/lib/useEmbedAvailability";
-import { resolveBackendUrl } from "@/lib/backend";
+import { resolveBackendUrlForHash } from "@/lib/backend";
 import { LOW_END_STATS_POLL_MS, useLowEndMode } from "@/lib/lowEndMode";
 import type { StreamStats } from "@/types/movie";
 import type {
@@ -445,7 +445,7 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
     prefetchedKeyRef.current = key;
 
     const controller = new AbortController();
-    fetch(resolveBackendUrl("/api/prefetch"), {
+    fetch(resolveBackendUrlForHash("/api/prefetch", selectedTorrent.hash || selectedTorrent.magnet_url), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -470,35 +470,47 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
     autoPlay,
   ]);
 
-  // Poll live download speed & peer count while streaming
+  // Poll live download speed & peer count while streaming (stops automatically once done)
   useEffect(() => {
     if (!infoHash) return;
 
     let active = true;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const statusPath = streamUrl?.includes("fileIndex=")
+      ? `/api/status/${infoHash}?${new URLSearchParams({ fileIndex: new URL(streamUrl, "http://local").searchParams.get("fileIndex") || "" }).toString()}`
+      : `/api/status/${infoHash}`;
+
     const fetchStats = async () => {
       try {
-        const res = await fetch(resolveBackendUrl(`/api/status/${infoHash}`));
+        const res = await fetch(resolveBackendUrlForHash(statusPath, infoHash));
         if (!res.ok || !active) return;
         const data = await res.json();
-        if (active) {
-          setStreamStats({
-            progress: data.progress ?? 0,
-            downloadSpeed: data.downloadSpeed ?? 0,
-            numPeers: data.numPeers ?? 0,
-          });
-        }
+        if (!active) return;
+        setStreamStats({
+          progress: data.progress ?? 0,
+          downloadSpeed: data.downloadSpeed ?? 0,
+          numPeers: data.numPeers ?? 0,
+        });
+        if (data.done) return;
+        const nextDelay = lowEndMode
+          ? LOW_END_STATS_POLL_MS
+          : (data.progress ?? 0) > 0.05
+            ? 5000
+            : 2000;
+        timer = setTimeout(fetchStats, nextDelay);
       } catch {
-        // Ignore transient polling errors
+        if (active) {
+          timer = setTimeout(fetchStats, lowEndMode ? LOW_END_STATS_POLL_MS : 5000);
+        }
       }
     };
 
-    fetchStats();
-    const interval = setInterval(fetchStats, lowEndMode ? LOW_END_STATS_POLL_MS : 1500);
+    void fetchStats();
     return () => {
       active = false;
-      clearInterval(interval);
+      if (timer) clearTimeout(timer);
     };
-  }, [infoHash, lowEndMode]);
+  }, [infoHash, streamUrl, lowEndMode]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -623,23 +635,28 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
               : `Connecting to peers & preparing ${epTag}...`
           );
 
-          const res = await fetch(resolveBackendUrl("/api/stream"), {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              magnetLink: candidate.magnet_url,
-              seasonNumber: episode.season,
-              episodeNumber: episode.number,
-              fileIndex: candidate.fileIdx,
-            }),
-            signal: controller.signal,
-          });
+          const shardKey = candidate.hash || candidate.magnet_url;
+          const res = await fetch(
+            resolveBackendUrlForHash("/api/stream", shardKey),
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                magnetLink: candidate.magnet_url,
+                seasonNumber: episode.season,
+                episodeNumber: episode.number,
+                fileIndex: candidate.fileIdx,
+              }),
+              signal: controller.signal,
+            }
+          );
 
           let data: {
             streamUrl?: string;
             infoHash?: string;
             subtitles?: Parameters<typeof setTorrentSubtitles>[0];
             error?: string;
+            code?: string;
           } | null = null;
           try {
             data = await res.json();
@@ -648,16 +665,41 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
           }
 
           if (res.ok && data?.streamUrl) {
-            setStreamUrl(resolveBackendUrl(data.streamUrl));
+            const resolvedHash = data.infoHash ?? shardKey;
+            setStreamUrl(resolveBackendUrlForHash(data.streamUrl, resolvedHash));
             setVideoBuffering(true);
             setInfoHash(data.infoHash ?? null);
             setTorrentSubtitles(
               Array.isArray(data.subtitles)
                 ? data.subtitles.map((sub) => ({
                     ...sub,
-                    url: resolveBackendUrl(sub.url),
+                    url: resolveBackendUrlForHash(sub.url, resolvedHash),
                   }))
                 : []
+            );
+            return;
+          }
+
+          if (res.status === 503 || data?.code === "SERVER_BUSY") {
+            if (show?.imdb_id?.trim()) {
+              setPlayerMode("embed");
+              setStreamStatusText(
+                "Direct stream server is busy — switching to Embed server..."
+              );
+              await startEpisodeEmbed(episode);
+              return;
+            }
+            setStreamError(
+              data?.error ||
+                "The direct streaming server is currently full. Please try again in a moment."
+            );
+            return;
+          }
+
+          if (res.status === 429) {
+            setStreamError(
+              data?.error ||
+                "Too many stream requests. Please wait a moment and try again."
             );
             return;
           }
@@ -685,7 +727,7 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
         }
       }
     },
-    [setTorrentSubtitles]
+    [setTorrentSubtitles, show?.imdb_id, startEpisodeEmbed]
   );
 
   const handlePlayEpisode = useCallback(

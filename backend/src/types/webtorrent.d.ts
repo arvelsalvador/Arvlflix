@@ -40,6 +40,8 @@ declare module 'webtorrent' {
 
   export interface WebTorrentOptions {
     maxConns?: number;
+    downloadLimit?: number;
+    uploadLimit?: number;
     [key: string]: unknown;
   }
 

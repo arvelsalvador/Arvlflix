@@ -76,6 +76,39 @@ cleanup behavior on the chosen host. Validate WebTorrent peer connectivity,
 FFmpeg availability, and sustained playback on that host; none of these
 provider-specific capabilities are assumed here.
 
+### Scaling for hundreds of concurrent viewers
+
+The streaming backend includes built-in multi-viewer protections (zero active-viewer eviction, multi-viewer piece priority windows, multi-episode season-pack isolation, shared disk-backed FFmpeg remux/transcode caching, rate limiting, and prefetch load-shedding). Tune the environment variables below to match your VPS specs:
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `MAX_ACTIVE_TORRENTS` | `24` | Max distinct torrents kept in the pool. Active torrents with viewers are never evicted; when full, `/api/stream` returns `503 SERVER_BUSY` so the web app auto-switches to Embed mode. |
+| `MAX_CONCURRENT_VIEWERS` | `200` | Max simultaneous direct video streams before returning `503 SERVER_BUSY` (auto-fallback to Embed). Size this to your VPS upload NIC (~150–200 viewers on 1 Gbps at ~5 Mbps average; ~25–40 on 200 Mbps). |
+| `MAX_CONCURRENT_FFMPEG` | `min(8, max(2, cpus))` | Cap on simultaneous FFmpeg remux/transcode jobs. Viewers watching the same file share 1 cached job. |
+| `MAX_CACHE_GB` | `40` | Disk budget for torrent temp files + `_transcode` cache; idle torrents are LRU-evicted to stay under this limit. |
+| `WEBTORRENT_UPLOAD_LIMIT` | `524288` (512 KB/s) | Total BitTorrent upload cap in bytes/sec so seeding does not steal outbound bandwidth from HTTP viewers (`-1` for unlimited). |
+| `WEBTORRENT_MAX_CONNS` | `600` | Max WebTorrent peer connections across all active torrents. |
+| `PREFETCH_DISABLE_VIEWERS` | `8` | Automatically skips background `/api/prefetch` requests once this many viewers are streaming. |
+| `NEXT_PUBLIC_BACKEND_URLS` | *(optional)* | Comma-separated list of backend HTTPS origins (frontend build env) for horizontal hash-sharding across multiple VPS nodes by torrent `infoHash`. |
+
+#### Recommended reverse proxy (`nginx`) settings
+
+When placing `nginx` in front of the Node.js backend, disable proxy buffering for `/api/video/` so Range chunks stream immediately without stalling or consuming proxy RAM:
+
+```nginx
+location /api/video/ {
+    proxy_pass http://127.0.0.1:3001;
+    proxy_http_version 1.1;
+    proxy_buffering off;
+    proxy_request_buffering off;
+    proxy_read_timeout 300s;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+}
+```
+
+Completed files and completed shared FFmpeg caches automatically send `Cache-Control: public, max-age=3600` and an `ETag`, allowing optional edge/proxy byte-range caching for popular titles.
+
 No production Worker or streaming backend was deployed as part of this setup.
 
 ## TV browser validation

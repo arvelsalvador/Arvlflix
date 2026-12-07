@@ -8,7 +8,8 @@
     "start": "node dist/server.js",
     "start:dev": "tsx src/server.ts",
     "build": "tsc",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test src/*.test.ts"
   },
   "keywords": [],
   "author": "",

@@ -40,7 +40,7 @@ import {
   useEmbedAvailability,
   type SourceAvailability,
 } from "@/lib/useEmbedAvailability";
-import { resolveBackendUrl } from "@/lib/backend";
+import { resolveBackendUrlForHash } from "@/lib/backend";
 import { LOW_END_STATS_POLL_MS, useLowEndMode } from "@/lib/lowEndMode";
 import type {
   Movie,
@@ -320,35 +320,47 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
     };
   }, [movieId]);
 
-  // Poll live download speed & peer count while streaming
+  // Poll live download speed & peer count while streaming (stops automatically once done)
   useEffect(() => {
     if (!infoHash) return;
 
     let active = true;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const statusPath = streamUrl?.includes("fileIndex=")
+      ? `/api/status/${infoHash}?${new URLSearchParams({ fileIndex: new URL(streamUrl, "http://local").searchParams.get("fileIndex") || "" }).toString()}`
+      : `/api/status/${infoHash}`;
+
     const fetchStats = async () => {
       try {
-        const res = await fetch(resolveBackendUrl(`/api/status/${infoHash}`));
+        const res = await fetch(resolveBackendUrlForHash(statusPath, infoHash));
         if (!res.ok || !active) return;
         const data = await res.json();
-        if (active) {
-          setStreamStats({
-            progress: data.progress ?? 0,
-            downloadSpeed: data.downloadSpeed ?? 0,
-            numPeers: data.numPeers ?? 0,
-          });
-        }
+        if (!active) return;
+        setStreamStats({
+          progress: data.progress ?? 0,
+          downloadSpeed: data.downloadSpeed ?? 0,
+          numPeers: data.numPeers ?? 0,
+        });
+        if (data.done) return;
+        const nextDelay = lowEndMode
+          ? LOW_END_STATS_POLL_MS
+          : (data.progress ?? 0) > 0.05
+            ? 5000
+            : 2000;
+        timer = setTimeout(fetchStats, nextDelay);
       } catch {
-        // Ignore transient polling errors
+        if (active) {
+          timer = setTimeout(fetchStats, lowEndMode ? LOW_END_STATS_POLL_MS : 5000);
+        }
       }
     };
 
-    fetchStats();
-    const interval = setInterval(fetchStats, lowEndMode ? LOW_END_STATS_POLL_MS : 2000);
+    void fetchStats();
     return () => {
       active = false;
-      clearInterval(interval);
+      if (timer) clearTimeout(timer);
     };
-  }, [infoHash, lowEndMode]);
+  }, [infoHash, streamUrl, lowEndMode]);
 
   // Escape key exits Focus mode, Watch Mode modal, or Download modal
   useEffect(() => {
@@ -363,122 +375,6 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
-
-  const startStream = useCallback(
-    async (targetMovie: Movie, preferredTorrent?: Torrent) => {
-      const ranked = rankTorrentsForStreaming(targetMovie.torrents);
-      const firstTorrent = preferredTorrent ?? selectedTorrent ?? ranked[0];
-      if (!firstTorrent) {
-        setStreamError("No playable torrent is available for this movie.");
-        return;
-      }
-
-      // Try the requested/best quality first, then automatically fall back to other qualities / backup sources
-      const candidates: Torrent[] = [
-        firstTorrent,
-        ...ranked.filter(
-          (t) => (t.hash || t.url) !== (firstTorrent.hash || firstTorrent.url),
-        ),
-      ].slice(0, 4);
-
-      abortControllerRef.current?.abort();
-      const controller = new AbortController();
-      abortControllerRef.current = controller;
-
-      setEmbedUrl(null);
-      setStreamUrl(null);
-      setInfoHash(null);
-      setStreamStats(null);
-      setStreamError(null);
-      setStreamLoading(true);
-
-      let lastServerError = "No active peers found for this movie right now.";
-
-      try {
-        for (let i = 0; i < candidates.length; i++) {
-          const candidate = candidates[i];
-          const prevCandidate = i > 0 ? candidates[i - 1] : null;
-
-          setSelectedTorrent(candidate);
-          setStreamStatusText(
-            prevCandidate
-              ? `No active peers for ${prevCandidate.quality || "stream"} — trying ${candidate.quality || "next quality"}...`
-              : "Connecting to peers & preparing stream...",
-          );
-
-          const magnetLink = getMagnetLink(targetMovie, candidate);
-          const torrentUrl = getTorrentDownloadUrl(candidate);
-          const res = await fetch(resolveBackendUrl("/api/stream"), {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ magnetLink, torrentUrl }),
-            signal: controller.signal,
-          });
-
-          let data: {
-            streamUrl?: string;
-            infoHash?: string;
-            subtitles?: SubtitleTrack[];
-            error?: string;
-          } | null = null;
-          try {
-            data = await res.json();
-          } catch {
-            // Non-JSON response (e.g. proxy timeout)
-          }
-
-          if (res.ok && data?.streamUrl) {
-            setStreamUrl(resolveBackendUrl(data.streamUrl));
-            setVideoBuffering(true);
-            setInfoHash(data.infoHash ?? null);
-            setTorrentSubtitles(
-              Array.isArray(data.subtitles)
-                ? data.subtitles.map((sub) => ({
-                    ...sub,
-                    url: resolveBackendUrl(sub.url),
-                  }))
-                : [],
-            );
-            return;
-          }
-
-          // Non-JSON 5xx from Next.js proxy means the backend on port 3001 is down/unreachable
-          if (!data && res.status >= 500) {
-            setStreamError(
-              "The streaming server is temporarily unavailable. Please try again in a moment or switch to Embed mode.",
-            );
-            return;
-          }
-
-          lastServerError =
-            data?.error ||
-            (res.status === 504
-              ? `Timed out finding active peers for ${candidate.quality || "this stream"}.`
-              : `Failed to start ${candidate.quality || "video"} stream.`);
-        }
-
-        setStreamError(
-          candidates.length > 1
-            ? `Tried ${candidates.map((c) => c.quality || "HD").join(" & ")} — no active peers responded right now.`
-            : lastServerError,
-        );
-      } catch (err) {
-        if (err instanceof Error && err.name === "AbortError") {
-          return;
-        }
-        setStreamError(
-          "Could not reach the streaming server. Please check your connection and try again.",
-        );
-      } finally {
-        if (abortControllerRef.current === controller) {
-          abortControllerRef.current = null;
-          setStreamLoading(false);
-          setStreamStatusText("Connecting to peers & preparing stream...");
-        }
-      }
-    },
-    [selectedTorrent, setTorrentSubtitles],
-  );
 
   const startEmbed = useCallback(
     async (targetMovie: Movie, serverIndex?: number) => {
@@ -535,6 +431,152 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
       }
     },
     [],
+  );
+
+  const startStream = useCallback(
+    async (targetMovie: Movie, preferredTorrent?: Torrent) => {
+      const ranked = rankTorrentsForStreaming(targetMovie.torrents);
+      const firstTorrent = preferredTorrent ?? selectedTorrent ?? ranked[0];
+      if (!firstTorrent) {
+        setStreamError("No playable torrent is available for this movie.");
+        return;
+      }
+
+      // Try the requested/best quality first, then automatically fall back to other qualities / backup sources
+      const candidates: Torrent[] = [
+        firstTorrent,
+        ...ranked.filter(
+          (t) => (t.hash || t.url) !== (firstTorrent.hash || firstTorrent.url),
+        ),
+      ].slice(0, 4);
+
+      abortControllerRef.current?.abort();
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+
+      setEmbedUrl(null);
+      setStreamUrl(null);
+      setInfoHash(null);
+      setStreamStats(null);
+      setStreamError(null);
+      setStreamLoading(true);
+
+      let lastServerError = "No active peers found for this movie right now.";
+
+      try {
+        for (let i = 0; i < candidates.length; i++) {
+          const candidate = candidates[i];
+          const prevCandidate = i > 0 ? candidates[i - 1] : null;
+
+          setSelectedTorrent(candidate);
+          setStreamStatusText(
+            prevCandidate
+              ? `No active peers for ${prevCandidate.quality || "stream"} — trying ${candidate.quality || "next quality"}...`
+              : "Connecting to peers & preparing stream...",
+          );
+
+          const magnetLink = getMagnetLink(targetMovie, candidate);
+          const torrentUrl = getTorrentDownloadUrl(candidate);
+          const shardKey = candidate.hash || candidate.url || magnetLink;
+          const res = await fetch(
+            resolveBackendUrlForHash("/api/stream", shardKey),
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ magnetLink, torrentUrl }),
+              signal: controller.signal,
+            },
+          );
+
+          let data: {
+            streamUrl?: string;
+            infoHash?: string;
+            subtitles?: SubtitleTrack[];
+            error?: string;
+            code?: string;
+          } | null = null;
+          try {
+            data = await res.json();
+          } catch {
+            // Non-JSON response (e.g. proxy timeout)
+          }
+
+          if (res.ok && data?.streamUrl) {
+            const resolvedHash = data.infoHash ?? shardKey;
+            setStreamUrl(resolveBackendUrlForHash(data.streamUrl, resolvedHash));
+            setVideoBuffering(true);
+            setInfoHash(data.infoHash ?? null);
+            setTorrentSubtitles(
+              Array.isArray(data.subtitles)
+                ? data.subtitles.map((sub) => ({
+                    ...sub,
+                    url: resolveBackendUrlForHash(sub.url, resolvedHash),
+                  }))
+                : [],
+            );
+            return;
+          }
+
+          if (res.status === 503 || data?.code === "SERVER_BUSY") {
+            if (targetMovie.imdb_code?.trim()) {
+              setPlayerMode("embed");
+              setStreamStatusText(
+                "Direct stream server is busy — switching to Embed server...",
+              );
+              await startEmbed(targetMovie);
+              return;
+            }
+            setStreamError(
+              data?.error ||
+                "The direct streaming server is currently full. Please try again in a moment.",
+            );
+            return;
+          }
+
+          if (res.status === 429) {
+            setStreamError(
+              data?.error ||
+                "Too many stream requests. Please wait a moment and try again.",
+            );
+            return;
+          }
+
+          // Non-JSON 5xx from Next.js proxy means the backend on port 3001 is down/unreachable
+          if (!data && res.status >= 500) {
+            setStreamError(
+              "The streaming server is temporarily unavailable. Please try again in a moment or switch to Embed mode.",
+            );
+            return;
+          }
+
+          lastServerError =
+            data?.error ||
+            (res.status === 504
+              ? `Timed out finding active peers for ${candidate.quality || "this stream"}.`
+              : `Failed to start ${candidate.quality || "video"} stream.`);
+        }
+
+        setStreamError(
+          candidates.length > 1
+            ? `Tried ${candidates.map((c) => c.quality || "HD").join(" & ")} — no active peers responded right now.`
+            : lastServerError,
+        );
+      } catch (err) {
+        if (err instanceof Error && err.name === "AbortError") {
+          return;
+        }
+        setStreamError(
+          "Could not reach the streaming server. Please check your connection and try again.",
+        );
+      } finally {
+        if (abortControllerRef.current === controller) {
+          abortControllerRef.current = null;
+          setStreamLoading(false);
+          setStreamStatusText("Connecting to peers & preparing stream...");
+        }
+      }
+    },
+    [selectedTorrent, setTorrentSubtitles, startEmbed],
   );
 
   const handlePlay = useCallback(
@@ -641,7 +683,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
     prefetchedHashRef.current = key;
 
     const controller = new AbortController();
-    fetch(resolveBackendUrl("/api/prefetch"), {
+    fetch(resolveBackendUrlForHash("/api/prefetch", key), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({

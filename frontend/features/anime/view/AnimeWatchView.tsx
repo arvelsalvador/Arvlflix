@@ -37,7 +37,7 @@ import {
   useEmbedAvailability,
   type SourceAvailability,
 } from "@/lib/useEmbedAvailability";
-import { resolveBackendUrl } from "@/lib/backend";
+import { resolveBackendUrlForHash } from "@/lib/backend";
 import { LOW_END_STATS_POLL_MS, useLowEndMode } from "@/lib/lowEndMode";
 import type { StreamStats } from "@/types/movie";
 import type {
@@ -312,51 +312,68 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
     prefetchedKeyRef.current = key;
 
     const controller = new AbortController();
-    fetch(resolveBackendUrl("/api/prefetch"), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        magnetLink: selectedTorrent.magnet_url,
-        torrentUrl: selectedTorrent.torrent_url,
-        episodeNumber: epNum,
-      }),
-      signal: controller.signal,
-    }).catch(() => {
+    fetch(
+      resolveBackendUrlForHash(
+        "/api/prefetch",
+        selectedTorrent.infoHash || selectedTorrent.magnet_url || selectedTorrent.torrent_url
+      ),
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          magnetLink: selectedTorrent.magnet_url,
+          torrentUrl: selectedTorrent.torrent_url,
+          episodeNumber: epNum,
+        }),
+        signal: controller.signal,
+      }
+    ).catch(() => {
       // Silent best-effort prefetch
     });
 
     return () => controller.abort();
   }, [playerMode, anime, selectedEpisode, selectedTorrent, streamUrl, streamLoading, autoPlay]);
 
-  // Poll live torrent stats
+  // Poll live torrent stats (stops automatically once done)
   useEffect(() => {
     if (!infoHash) return;
     let active = true;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const statusPath = streamUrl?.includes("fileIndex=")
+      ? `/api/status/${infoHash}?${new URLSearchParams({ fileIndex: new URL(streamUrl, "http://local").searchParams.get("fileIndex") || "" }).toString()}`
+      : `/api/status/${infoHash}`;
 
     const fetchStats = async () => {
       try {
-        const res = await fetch(resolveBackendUrl(`/api/status/${infoHash}`));
+        const res = await fetch(resolveBackendUrlForHash(statusPath, infoHash));
         if (!res.ok || !active) return;
         const data = await res.json();
-        if (active) {
-          setStreamStats({
-            progress: data.progress ?? 0,
-            downloadSpeed: data.downloadSpeed ?? 0,
-            numPeers: data.numPeers ?? 0,
-          });
-        }
+        if (!active) return;
+        setStreamStats({
+          progress: data.progress ?? 0,
+          downloadSpeed: data.downloadSpeed ?? 0,
+          numPeers: data.numPeers ?? 0,
+        });
+        if (data.done) return;
+        const nextDelay = lowEndMode
+          ? LOW_END_STATS_POLL_MS
+          : (data.progress ?? 0) > 0.05
+            ? 5000
+            : 2000;
+        timer = setTimeout(fetchStats, nextDelay);
       } catch {
-        // ignore transient polling errors
+        if (active) {
+          timer = setTimeout(fetchStats, lowEndMode ? LOW_END_STATS_POLL_MS : 5000);
+        }
       }
     };
 
-    fetchStats();
-    const interval = setInterval(fetchStats, lowEndMode ? LOW_END_STATS_POLL_MS : 2000);
+    void fetchStats();
     return () => {
       active = false;
-      clearInterval(interval);
+      if (timer) clearTimeout(timer);
     };
-  }, [infoHash, lowEndMode]);
+  }, [infoHash, streamUrl, lowEndMode]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -473,25 +490,31 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
               : `Connecting to peers${episode ? ` for Episode ${episode.number}` : ""}...`
           );
 
-          const res = await fetch(resolveBackendUrl("/api/stream"), {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              magnetLink: candidate.magnet_url,
-              torrentUrl: candidate.torrent_url,
-              episodeNumber:
-                anime?.type?.toLowerCase() === "movie"
-                  ? undefined
-                  : episode?.number,
-            }),
-            signal: controller.signal,
-          });
+          const shardKey =
+            candidate.infoHash || candidate.magnet_url || candidate.torrent_url;
+          const res = await fetch(
+            resolveBackendUrlForHash("/api/stream", shardKey),
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                magnetLink: candidate.magnet_url,
+                torrentUrl: candidate.torrent_url,
+                episodeNumber:
+                  anime?.type?.toLowerCase() === "movie"
+                    ? undefined
+                    : episode?.number,
+              }),
+              signal: controller.signal,
+            }
+          );
 
           let data: {
             streamUrl?: string;
             infoHash?: string;
             subtitles?: SubtitleTrack[];
             error?: string;
+            code?: string;
           } | null = null;
           try {
             data = await res.json();
@@ -500,16 +523,41 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
           }
 
           if (res.ok && data?.streamUrl) {
-            setStreamUrl(resolveBackendUrl(data.streamUrl));
+            const resolvedHash = data.infoHash ?? shardKey;
+            setStreamUrl(resolveBackendUrlForHash(data.streamUrl, resolvedHash));
             setVideoBuffering(true);
             setInfoHash(data.infoHash ?? null);
             setTorrentSubtitles(
               Array.isArray(data.subtitles)
                 ? data.subtitles.map((sub) => ({
                     ...sub,
-                    url: resolveBackendUrl(sub.url),
+                    url: resolveBackendUrlForHash(sub.url, resolvedHash),
                   }))
                 : []
+            );
+            return;
+          }
+
+          if (res.status === 503 || data?.code === "SERVER_BUSY") {
+            if (anime?.id) {
+              setPlayerMode("embed");
+              setStreamStatusText(
+                "Direct stream server is busy — switching to Embed server..."
+              );
+              await startEmbed(episode);
+              return;
+            }
+            setStreamError(
+              data?.error ||
+                "The direct streaming server is currently full. Please try again in a moment."
+            );
+            return;
+          }
+
+          if (res.status === 429) {
+            setStreamError(
+              data?.error ||
+                "Too many stream requests. Please wait a moment and try again."
             );
             return;
           }
@@ -540,7 +588,7 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
         }
       }
     },
-    [allTorrents, anime, selectedTorrent, setTorrentSubtitles]
+    [allTorrents, anime, selectedTorrent, setTorrentSubtitles, startEmbed]
   );
 
   const handleSelectEpisode = (ep: AnimeEpisode) => {
