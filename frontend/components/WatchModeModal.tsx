@@ -23,6 +23,8 @@ interface WatchModeModalProps {
   onClose: () => void;
 }
 
+const TORRENT_MAINTENANCE = true;
+
 const MEDIA_NOUN: Record<HelpLang, Record<WatchModeModalProps["mediaKind"], string>> = {
   en: {
     movie: "movie",
@@ -205,13 +207,16 @@ export default function WatchModeModal({
 
         <div className="mt-5 sm:mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
           {/* Torrent Card */}
+          <div className="relative">
           <button
             type="button"
-            disabled={torrentAvailability !== "available"}
+            disabled={TORRENT_MAINTENANCE || torrentAvailability !== "available"}
             aria-busy={torrentAvailability === "loading"}
             onClick={() => onSelectMode("torrent")}
             className={`group flex flex-col text-left rounded-2xl border p-5 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 ${
-              torrentAvailability === "available"
+              TORRENT_MAINTENANCE
+                ? "bg-[#171A22] border-white/[0.07] cursor-not-allowed"
+                : torrentAvailability === "available"
                 ? "bg-[#1A2136] hover:bg-[#1E2740] border-[#5B7CFF]/75 hover:border-[#7492FF] shadow-[0_0_24px_rgba(79,117,255,0.22)] cursor-pointer focus-visible:ring-[#5B7CFF]"
                 : torrentAvailability === "loading"
                   ? "bg-[#171E33] border-[#5B7CFF]/40 cursor-wait focus-visible:ring-[#5B7CFF]"
@@ -221,7 +226,9 @@ export default function WatchModeModal({
             <div className="w-full flex items-start justify-between gap-2">
               <span
                 className={`h-10 w-10 rounded-xl border flex items-center justify-center ${
-                  torrentAvailability === "available"
+                  TORRENT_MAINTENANCE
+                    ? "bg-white/[0.04] border-white/[0.08] text-slate-500"
+                    : torrentAvailability === "available"
                     ? "bg-[#5B7CFF]/15 border-[#5B7CFF]/25 text-[#8AA5FF]"
                     : torrentAvailability === "loading"
                       ? "bg-[#5B7CFF]/15 border-[#5B7CFF]/30"
@@ -246,7 +253,11 @@ export default function WatchModeModal({
                   </svg>
                 )}
               </span>
-              {torrentAvailability === "available" ? (
+              {TORRENT_MAINTENANCE ? (
+                <span className="inline-flex items-center rounded-full border border-amber-300/20 bg-amber-300/10 px-2.5 py-1 text-[11px] font-semibold text-amber-200/80">
+                  {isTl ? "May maintenance" : "Under maintenance"}
+                </span>
+              ) : torrentAvailability === "available" ? (
                 <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-[#5B7CFF] text-[11px] font-semibold text-white shadow-sm">
                   {isTl ? "Pinakamalinaw" : "Best quality"}
                 </span>
@@ -325,6 +336,17 @@ export default function WatchModeModal({
               )}
             </div>
           </button>
+          {TORRENT_MAINTENANCE && (
+            <div
+              aria-label={isTl ? "Naka-maintenance ang Torrent" : "Torrent under maintenance"}
+              className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center overflow-hidden rounded-2xl bg-[#11151e]/45 backdrop-blur-[2px]"
+            >
+              <span className="-rotate-12 whitespace-nowrap text-center text-sm font-black uppercase tracking-[0.05em] text-white/75 drop-shadow-[0_3px_14px_rgba(0,0,0,0.9)] sm:text-base">
+                {isTl ? "Maintenance" : "Under Maintenance"}
+              </span>
+            </div>
+          )}
+          </div>
 
           {/* Embed Card */}
           <button

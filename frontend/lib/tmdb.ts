@@ -470,6 +470,91 @@ export async function fetchTmdbMoviesByGenrePage(
   };
 }
 
+export async function fetchTmdbRatedMoviesPage(
+  category: "top_rated" | "decent_rated",
+  genre?: string,
+  page = 1,
+  limit = 24
+): Promise<{ movies: Movie[]; hasMore: boolean; totalPages: number }> {
+  let genreId: number | undefined;
+  if (genre) {
+    genreId = TMDB_GENRE_ID_BY_NAME[genre.trim().toLowerCase()];
+    if (!genreId) return { movies: [], hasMore: false, totalPages: 1 };
+  }
+  const result = await fetchTmdbSlice(
+    async (tmdbPage) => {
+      const params: Record<string, string> = {
+        language: "en-US",
+        page: String(tmdbPage),
+        sort_by: "vote_average.desc",
+        "vote_count.gte": "200",
+        include_adult: "false",
+      };
+      if (genreId) {
+        params.with_genres = String(genreId);
+      }
+      if (category === "top_rated") {
+        params["vote_average.gte"] = "7.5";
+      } else {
+        params["vote_average.gte"] = "5.0";
+        params["vote_average.lte"] = "7.4";
+      }
+      const data = await fetchTmdbJson<TmdbPagedResponse<TmdbMovieListItem>>(
+        "/discover/movie",
+        params
+      );
+      const items = Array.isArray(data?.results)
+        ? data.results
+            .map(normalizeTmdbListItem)
+            .filter((m): m is Movie => Boolean(m))
+        : [];
+      return { items, totalPages: Number(data?.total_pages) || 1 };
+    },
+    page,
+    limit
+  );
+  return {
+    movies: result.items,
+    hasMore: result.hasMore,
+    totalPages: result.totalPages,
+  };
+}
+
+export async function searchTmdbMovies(
+  query: string,
+  page = 1,
+  limit = 24
+): Promise<{ movies: Movie[]; hasMore: boolean; totalPages: number }> {
+  const trimmed = query.trim();
+  if (!trimmed) return { movies: [], hasMore: false, totalPages: 1 };
+  const result = await fetchTmdbSlice(
+    async (tmdbPage) => {
+      const data = await fetchTmdbJson<TmdbPagedResponse<TmdbMovieListItem>>(
+        "/search/movie",
+        {
+          query: trimmed,
+          language: "en-US",
+          include_adult: "false",
+          page: String(tmdbPage),
+        }
+      );
+      const items = Array.isArray(data?.results)
+        ? data.results
+            .map(normalizeTmdbListItem)
+            .filter((m): m is Movie => Boolean(m))
+        : [];
+      return { items, totalPages: Number(data?.total_pages) || 1 };
+    },
+    page,
+    limit
+  );
+  return {
+    movies: result.items,
+    hasMore: result.hasMore,
+    totalPages: result.totalPages,
+  };
+}
+
 function normalizeTmdbTvListItem(raw: TmdbTvListItem): SeriesShow | null {
   const showId = tmdbIdToMovieId(raw.id);
   const name = (raw.name || raw.original_name || "").trim();
@@ -568,6 +653,81 @@ export async function fetchTmdbSeriesDiscoverPage(options: {
     },
     options.page ?? 1,
     options.limit ?? 24
+  );
+}
+
+export async function fetchTmdbRatedSeriesPage(
+  category: "top_rated" | "decent_rated",
+  genre?: string,
+  page = 1,
+  limit = 24
+): Promise<{ items: SeriesShow[]; hasMore: boolean; totalPages: number }> {
+  let genreId: number | undefined;
+  if (genre) {
+    genreId = TMDB_TV_GENRE_ID_BY_NAME[genre.trim().toLowerCase()];
+    if (!genreId) return { items: [], hasMore: false, totalPages: 1 };
+  }
+  return fetchTmdbSlice(
+    async (tmdbPage) => {
+      const params: Record<string, string> = {
+        language: "en-US",
+        page: String(tmdbPage),
+        sort_by: "vote_average.desc",
+        "vote_count.gte": "150",
+        include_adult: "false",
+      };
+      if (genreId) {
+        params.with_genres = String(genreId);
+      }
+      if (category === "top_rated") {
+        params["vote_average.gte"] = "7.5";
+      } else {
+        params["vote_average.gte"] = "5.0";
+        params["vote_average.lte"] = "7.4";
+      }
+      const data = await fetchTmdbJson<TmdbPagedResponse<TmdbTvListItem>>(
+        "/discover/tv",
+        params
+      );
+      const items = Array.isArray(data?.results)
+        ? data.results
+            .map(normalizeTmdbTvListItem)
+            .filter((s): s is SeriesShow => Boolean(s))
+        : [];
+      return { items, totalPages: Number(data?.total_pages) || 1 };
+    },
+    page,
+    limit
+  );
+}
+
+export async function searchTmdbSeries(
+  query: string,
+  page = 1,
+  limit = 24
+): Promise<{ items: SeriesShow[]; hasMore: boolean; totalPages: number }> {
+  const trimmed = query.trim();
+  if (!trimmed) return { items: [], hasMore: false, totalPages: 1 };
+  return fetchTmdbSlice(
+    async (tmdbPage) => {
+      const data = await fetchTmdbJson<TmdbPagedResponse<TmdbTvListItem>>(
+        "/search/tv",
+        {
+          query: trimmed,
+          language: "en-US",
+          include_adult: "false",
+          page: String(tmdbPage),
+        }
+      );
+      const items = Array.isArray(data?.results)
+        ? data.results
+            .map(normalizeTmdbTvListItem)
+            .filter((s): s is SeriesShow => Boolean(s))
+        : [];
+      return { items, totalPages: Number(data?.total_pages) || 1 };
+    },
+    page,
+    limit
   );
 }
 

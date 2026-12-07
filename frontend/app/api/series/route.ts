@@ -5,9 +5,11 @@ import {
   type SeriesSortMode,
 } from "@/lib/series";
 import {
+  fetchTmdbRatedSeriesPage,
   fetchTmdbSeriesDiscoverPage,
   fetchTmdbTrendingSeriesPage,
   isTmdbConfigured,
+  searchTmdbSeries,
 } from "@/lib/tmdb";
 
 const SERIES_CACHE_HEADER = "public, s-maxage=300, stale-while-revalidate=600";
@@ -36,6 +38,19 @@ export async function GET(request: Request) {
 
   try {
     if (query) {
+      if (isTmdbConfigured()) {
+        const tmdbSearch = await searchTmdbSeries(query, page, limit);
+        if (tmdbSearch.items.length > 0) {
+          return NextResponse.json(tmdbSearch.items.slice(0, limit), {
+            headers: {
+              "X-Has-More": tmdbSearch.hasMore ? "true" : "false",
+              "X-Total-Pages": String(tmdbSearch.totalPages),
+              "Cache-Control": "public, s-maxage=180, stale-while-revalidate=300",
+            },
+          });
+        }
+      }
+
       const shows = await searchSeries(query);
       const offset = (page - 1) * limit;
       const pageItems = shows.slice(offset, offset + limit);
@@ -50,22 +65,23 @@ export async function GET(request: Request) {
       });
     }
 
-    if (
-      isTmdbConfigured() &&
-      (sort === "all" || sort === "popular" || sort === "newest")
-    ) {
+    if (isTmdbConfigured()) {
       const tmdbResult =
-        genre || sort === "newest"
-          ? await fetchTmdbSeriesDiscoverPage({
-              genre: genre || undefined,
-              page,
-              limit,
-              sortBy:
-                sort === "newest" ? "first_air_date.desc" : "popularity.desc",
-            })
-          : await fetchTmdbTrendingSeriesPage("week", page, limit);
+        sort === "top_rated" || sort === "decent_rated"
+          ? await fetchTmdbRatedSeriesPage(sort, genre || undefined, page, limit)
+          : sort === "all" || sort === "popular" || sort === "newest"
+            ? genre || sort === "newest"
+              ? await fetchTmdbSeriesDiscoverPage({
+                  genre: genre || undefined,
+                  page,
+                  limit,
+                  sortBy:
+                    sort === "newest" ? "first_air_date.desc" : "popularity.desc",
+                })
+              : await fetchTmdbTrendingSeriesPage("week", page, limit)
+            : null;
 
-      if (tmdbResult.items.length > 0) {
+      if (tmdbResult && tmdbResult.items.length > 0) {
         return NextResponse.json(tmdbResult.items.slice(0, limit), {
           headers: {
             "X-Has-More": tmdbResult.hasMore ? "true" : "false",

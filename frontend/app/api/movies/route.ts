@@ -12,6 +12,7 @@ import {
 import {
   fetchTmdbMoviesByGenrePage,
   fetchTmdbNowPlayingMoviesPage,
+  fetchTmdbRatedMoviesPage,
   fetchTmdbTrendingMovies,
   fetchTmdbTrendingMoviesPage,
   isTmdbConfigured,
@@ -91,8 +92,24 @@ export async function GET(request: Request) {
     Number.isFinite(pageParam) && pageParam >= 1 ? Math.floor(pageParam) : 1;
 
   try {
-    // Rating-filtered catalogs (with or without genre): YTS primary, Cinemeta fallback
+    // Rating-filtered catalogs (with or without genre): TMDB primary, YTS & Cinemeta fallback
     if (category === "top_rated" || category === "decent_rated") {
+      if (isTmdbConfigured()) {
+        const tmdbRated = await fetchTmdbRatedMoviesPage(
+          category,
+          genre || undefined,
+          page,
+          limit
+        );
+        if (tmdbRated.movies.length > 0) {
+          return jsonPaginated(
+            tmdbRated.movies.slice(0, limit),
+            tmdbRated.hasMore,
+            tmdbRated.totalPages
+          );
+        }
+      }
+
       const ytsPrimary = await safeFetchYtsMovies({
         genre: genre || undefined,
         sort_by: "rating",
@@ -292,8 +309,44 @@ export async function GET(request: Request) {
     }
 
     // Default / category=home:
-    // Best weekly lineup in just 3 fast parallel requests (cached at Cloudflare edge):
-    // 1) TMDB official Weekly Trending (if TMDB_API_KEY is set), else Cinemeta global trending
+    // When TMDB is configured, power Top 10, Trending, and New Releases directly from TMDB.
+    if (isTmdbConfigured()) {
+      const [weeklyRes, dailyRes, nowPlayingRes] = await Promise.all([
+        fetchTmdbTrendingMoviesPage("week", 1, 20),
+        fetchTmdbTrendingMoviesPage("day", 1, 20),
+        fetchTmdbNowPlayingMoviesPage(1, 30),
+      ]);
+
+      const weekly = dedupeById(weeklyRes.movies);
+      const daily = dedupeById(dailyRes.movies);
+      const nowPlaying = dedupeById(nowPlayingRes.movies);
+
+      if (weekly.length > 0 || nowPlaying.length > 0) {
+        const usedIds = new Set<number>();
+        const takeUnused = (pool: Movie[], count: number): Movie[] => {
+          const out: Movie[] = [];
+          for (const m of pool) {
+            if (usedIds.has(m.id)) continue;
+            usedIds.add(m.id);
+            out.push(m);
+            if (out.length >= count) break;
+          }
+          return out;
+        };
+
+        const topTen = takeUnused([...weekly, ...daily, ...nowPlaying], 10);
+        const trending = takeUnused([...daily, ...weekly, ...nowPlaying], 6);
+        const newReleases = takeUnused([...nowPlaying, ...daily, ...weekly], 18);
+
+        return NextResponse.json(
+          { topTen, trending, newReleases },
+          { headers: { "Cache-Control": CATALOG_CACHE_HEADER } }
+        );
+      }
+    }
+
+    // Fallback when TMDB is not configured or unavailable:
+    // 1) Cinemeta global trending
     // 2) YTS live top-seeded torrents right now (hottest downloads this week)
     // 3) YTS newest uploads (this month's new releases, ranked by year + live seeds)
     const currentYear = new Date().getFullYear();
