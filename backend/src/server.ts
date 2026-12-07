@@ -1,5 +1,6 @@
 // backend/server.ts
 import { execFile } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -7,7 +8,11 @@ import { Transform } from 'node:stream';
 import express, { type Request, type Response } from 'express';
 import cors from 'cors';
 import WebTorrent, { type Torrent, type TorrentFile } from 'webtorrent';
-import { isSafePublicHttpUrl } from './netSafety.js';
+import {
+  ALLOWED_CORS_ORIGINS,
+  isSafePublicHttpUrlResolved,
+  resolveAllowedCorsOrigin,
+} from './netSafety.js';
 import {
   SharedTranscodeManager,
   createLiveFileReadStream,
@@ -16,12 +21,13 @@ import {
 import {
   ActiveFileRegistry,
   PieceWindowRegistry,
-  computeDirectorySizeBytes,
+  computeDirectorySizeBytesAsync,
   createRateLimiter,
   isPieceInRanges,
   planIdleEvictions,
   type PieceRange,
 } from './streamConcurrency.js';
+import { reportsRouter } from './reports/router.js';
 import { hlsProxyRouter } from './sports/hlsProxy.js';
 import { sportsRouter } from './sports/router.js';
 import { startSportsScheduler } from './sports/scheduler.js';
@@ -119,7 +125,35 @@ const prefetchRateLimiter = createRateLimiter({
 });
 const boostedUntilByHash = new Map<string, number>();
 const prefetchedOnlyHashes = new Set<string>();
+const INTERNAL_RAW_TOKEN = crypto.randomBytes(24).toString('hex');
 let nextViewerLeaseSeq = 1;
+
+function buildInternalRawVideoUrl(infoHash: string, fileIndex: number): string {
+  return `http://127.0.0.1:${PORT}/api/video/${infoHash}?fileIndex=${fileIndex}&raw=1&rawToken=${INTERNAL_RAW_TOKEN}`;
+}
+
+const CACHE_SIZE_TTL_MS = 20_000;
+let cachedStreamCacheBytes = 0;
+let cachedStreamCacheAt = 0;
+let cacheSizeInFlight: Promise<number> | null = null;
+
+async function getCachedStreamCacheBytes(force = false): Promise<number> {
+  const now = Date.now();
+  if (!force && cachedStreamCacheAt > 0 && now - cachedStreamCacheAt < CACHE_SIZE_TTL_MS) {
+    return cachedStreamCacheBytes;
+  }
+  if (cacheSizeInFlight) return cacheSizeInFlight;
+  cacheSizeInFlight = computeDirectorySizeBytesAsync(STREAM_CACHE_DIR)
+    .then((bytes) => {
+      cachedStreamCacheBytes = bytes;
+      cachedStreamCacheAt = Date.now();
+      return bytes;
+    })
+    .finally(() => {
+      cacheSizeInFlight = null;
+    });
+  return cacheSizeInFlight;
+}
 
 interface MediaProbeResult {
   audioCodec: string | null;
@@ -254,9 +288,9 @@ function getClientIp(req: { ip?: string; socket?: { remoteAddress?: string } }):
  * Evict least-recently-used IDLE torrents when the pool reaches MAX_ACTIVE_TORRENTS
  * or disk usage exceeds MAX_CACHE_BYTES. Never evicts torrents with active viewers.
  */
-function ensureTorrentCapacity(excludeHash?: string, neededSlots = 1): boolean {
+async function ensureTorrentCapacity(excludeHash?: string, neededSlots = 1): Promise<boolean> {
   const activeList = client.torrents.filter((t) => !t.destroyed);
-  const currentCacheBytes = computeDirectorySizeBytes(STREAM_CACHE_DIR);
+  const currentCacheBytes = await getCachedStreamCacheBytes();
 
   const candidates = activeList.map((t) => ({
     infoHash: t.infoHash,
@@ -341,7 +375,7 @@ const idleTimer = setInterval(() => {
       removeTorrentAndFiles(active);
     }
   }
-  ensureTorrentCapacity(undefined, 0);
+  void ensureTorrentCapacity(undefined, 0);
 }, IDLE_CHECK_INTERVAL_MS);
 idleTimer.unref();
 
@@ -943,7 +977,7 @@ async function probeTorrentMedia(
       return fallbackResult;
     }
 
-    const rawUrl = `http://127.0.0.1:${PORT}/api/video/${infoHash}?fileIndex=${fileIndex}&raw=1`;
+    const rawUrl = buildInternalRawVideoUrl(infoHash, fileIndex);
 
     return new Promise<MediaProbeResult>((resolve) => {
       execFile(
@@ -1054,18 +1088,6 @@ client.on('error', (err: Error) => {
   console.error('WebTorrent client error:', err.message);
 });
 
-const ALLOWED_CORS_ORIGINS = (process.env.CORS_ORIGINS || '')
-  .split(',')
-  .map((o) => o.trim().replace(/\/$/, ''))
-  .filter(Boolean);
-
-function resolveAllowedCorsOrigin(origin?: string): string | null {
-  if (ALLOWED_CORS_ORIGINS.length === 0) return '*';
-  if (!origin) return null;
-  const normalized = origin.replace(/\/$/, '');
-  return ALLOWED_CORS_ORIGINS.includes(normalized) ? origin : null;
-}
-
 function getVideoCorsHeaders(req: Request): Record<string, string> {
   const allowed = resolveAllowedCorsOrigin(req.headers.origin);
   const headers: Record<string, string> = {
@@ -1098,6 +1120,7 @@ app.use(
   })
 );
 app.use(express.json({ limit: '1mb' }));
+app.use(reportsRouter);
 app.use(sportsRouter);
 app.use(hlsProxyRouter);
 
@@ -1263,14 +1286,14 @@ function getVideoFile(torrent: Torrent, opts?: EpisodeLookupOpts): TorrentFile |
 const MAX_TORRENT_FILE_BYTES = 10 * 1024 * 1024; // 10 MB safety cap for .torrent downloads
 
 async function fetchTorrentBuffer(torrentUrl: string, timeoutMs = 6000): Promise<Buffer | null> {
-  if (!isSafePublicHttpUrl(torrentUrl)) return null;
+  if (!(await isSafePublicHttpUrlResolved(torrentUrl))) return null;
   try {
     const res = await fetch(torrentUrl, {
       headers: { 'User-Agent': 'ArvlFlix/1.0' },
       signal: AbortSignal.timeout(timeoutMs),
     });
     if (!res.ok) return null;
-    if (res.url && !isSafePublicHttpUrl(res.url)) return null;
+    if (res.url && !(await isSafePublicHttpUrlResolved(res.url))) return null;
     const contentLength = Number(res.headers.get('content-length') || 0);
     if (contentLength > MAX_TORRENT_FILE_BYTES) return null;
     const arrayBuf = await res.arrayBuffer();
@@ -1460,10 +1483,10 @@ function waitForTorrentReady(
 }
 
 // Health check
-app.get('/api/health', (_req: Request, res: Response) => {
+app.get('/api/health', async (_req: Request, res: Response) => {
   const activeViewers = activeFiles.getTotalActiveViewers();
   const activeFfmpegJobs = transcodeManager.getActiveRunningCount();
-  const cacheBytes = computeDirectorySizeBytes(STREAM_CACHE_DIR);
+  const cacheBytes = await getCachedStreamCacheBytes();
   const activeTorrents = client.torrents.length;
   const atCapacity =
     activeViewers >= MAX_CONCURRENT_VIEWERS ||
@@ -1649,7 +1672,7 @@ async function prepareTorrentStream(
           }
 
           // Evict idle torrents only; never kick actively watched streams.
-          const hasSlot = ensureTorrentCapacity(undefined, 1);
+          const hasSlot = await ensureTorrentCapacity(undefined, 1);
           if (!hasSlot) {
             if (isPrefetch) {
               throw new Error('Server stream slots are busy; skipping background prefetch');
@@ -1806,13 +1829,44 @@ app.post('/api/stream', async (req: Request<unknown, unknown, StreamRequestBody>
 
     console.log(`Torrent ready: ${file.name} (${torrent.numPeers} peers)`);
 
-    // Wait briefly for opening bytes so ffprobe reliably detects AC3/EAC3/DTS audio
-    // and <video> begins playing immediately without cold-start stalling.
-    await waitForOpeningPieces(torrent, file, 4_000);
-    const probe = await probeTorrentMedia(torrent, file, resolvedFileIndex);
-    const hasFfmpeg = await ffmpegAvailablePromise;
-    const audioTranscoded = Boolean(probe.needsAudioTranscode && hasFfmpeg);
-    const mkvRemuxed = shouldRemuxMkvToMp4(torrent.infoHash, file, probe, hasFfmpeg);
+    const combinedName = `${torrent.name ?? ''} ${file.path ?? ''} ${file.name}`;
+    const isLikelyBrowserSafeMp4 =
+      MP4_LIKE_EXTENSIONS.test(file.name) &&
+      !UNSUPPORTED_AUDIO_FILENAME_RE.test(combinedName);
+
+    let probe: MediaProbeResult;
+    let audioTranscoded = false;
+    let mkvRemuxed = false;
+
+    if (isLikelyBrowserSafeMp4) {
+      // Fast path for standard H.264/AAC MP4s (e.g. YTS): wait briefly for piece 0 and
+      // return streamUrl immediately without blocking up to 10s on ffprobe.
+      await waitForOpeningPieces(torrent, file, 2_000);
+      const cachedProbe = mediaProbeCache.get(`${torrent.infoHash}:${file.path || file.name}`);
+      if (cachedProbe) {
+        probe = cachedProbe;
+        const hasFfmpeg = await ffmpegAvailablePromise;
+        audioTranscoded = Boolean(probe.needsAudioTranscode && hasFfmpeg);
+      } else {
+        void probeTorrentMedia(torrent, file, resolvedFileIndex);
+        probe = {
+          audioCodec: 'aac',
+          videoCodec: 'h264',
+          audioStreamIndex: 0,
+          durationSeconds: null,
+          needsAudioTranscode: false,
+          needsVideoTranscode: false,
+        };
+      }
+    } else {
+      // Wait briefly for opening bytes so ffprobe reliably detects AC3/EAC3/DTS audio
+      // and <video> begins playing immediately without cold-start stalling.
+      await waitForOpeningPieces(torrent, file, 4_000);
+      probe = await probeTorrentMedia(torrent, file, resolvedFileIndex);
+      const hasFfmpeg = await ffmpegAvailablePromise;
+      audioTranscoded = Boolean(probe.needsAudioTranscode && hasFfmpeg);
+      mkvRemuxed = shouldRemuxMkvToMp4(torrent.infoHash, file, probe, hasFfmpeg);
+    }
 
     if (audioTranscoded) {
       const useWebmContainer = probe.videoCodec === 'vp8' || probe.videoCodec === 'vp9';
@@ -2051,7 +2105,10 @@ app.get('/api/video/:infoHash', async (req: Request<{ infoHash: string }>, res: 
     return res.status(404).json({ error: 'No playable file found in torrent' });
   }
 
-  const isRawRequest = req.query.raw === '1';
+  const isRawRequest =
+    req.query.raw === '1' &&
+    typeof req.query.rawToken === 'string' &&
+    req.query.rawToken === INTERNAL_RAW_TOKEN;
 
   if (!isRawRequest && req.method !== 'HEAD') {
     if (activeFiles.getTotalActiveViewers() >= MAX_CONCURRENT_VIEWERS) {
@@ -2060,15 +2117,37 @@ app.get('/api/video/:infoHash', async (req: Request<{ infoHash: string }>, res: 
   }
 
   if (!isRawRequest) {
-    // Ensure piece 0 has arrived before probing if it wasn't already cached during /api/stream
     const cacheKey = `${torrent.infoHash}:${file.path || file.name}`;
-    if (!mediaProbeCache.has(cacheKey)) {
+    const combinedName = `${torrent.name ?? ''} ${file.path ?? ''} ${file.name}`;
+    const isLikelyBrowserSafeMp4 =
+      MP4_LIKE_EXTENSIONS.test(file.name) &&
+      !UNSUPPORTED_AUDIO_FILENAME_RE.test(combinedName);
+    const cachedProbe = mediaProbeCache.get(cacheKey);
+
+    let probe: MediaProbeResult;
+    let hasFfmpeg = false;
+    if (cachedProbe) {
+      probe = cachedProbe;
+      hasFfmpeg = await ffmpegAvailablePromise;
+    } else if (isLikelyBrowserSafeMp4) {
+      // Stream standard H.264/AAC MP4 immediately without blocking on ffprobe
+      void probeTorrentMedia(torrent, file, fileIndex);
+      probe = {
+        audioCodec: 'aac',
+        videoCodec: 'h264',
+        audioStreamIndex: 0,
+        durationSeconds: null,
+        needsAudioTranscode: false,
+        needsVideoTranscode: false,
+      };
+    } else {
+      // Ensure piece 0 has arrived before probing if it wasn't already cached during /api/stream
       await waitForOpeningPieces(torrent, file, 4_000);
+      [probe, hasFfmpeg] = await Promise.all([
+        probeTorrentMedia(torrent, file, fileIndex),
+        ffmpegAvailablePromise,
+      ]);
     }
-    const [probe, hasFfmpeg] = await Promise.all([
-      probeTorrentMedia(torrent, file, fileIndex),
-      ffmpegAvailablePromise,
-    ]);
 
     if (probe.needsAudioTranscode && hasFfmpeg) {
       const useWebmContainer = probe.videoCodec === 'vp8' || probe.videoCodec === 'vp9';
@@ -2091,7 +2170,7 @@ app.get('/api/video/:infoHash', async (req: Request<{ infoHash: string }>, res: 
         return res.end();
       }
 
-      const rawUrl = `http://127.0.0.1:${PORT}/api/video/${torrent.infoHash}?fileIndex=${fileIndex}&raw=1`;
+      const rawUrl = buildInternalRawVideoUrl(torrent.infoHash, fileIndex);
       const videoCodecArgs: string[] = probe.needsVideoTranscode
         ? ['-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '23', '-pix_fmt', 'yuv420p']
         : [
@@ -2182,7 +2261,7 @@ app.get('/api/video/:infoHash', async (req: Request<{ infoHash: string }>, res: 
         return res.end();
       }
 
-      const rawUrl = `http://127.0.0.1:${PORT}/api/video/${torrent.infoHash}?fileIndex=${fileIndex}&raw=1`;
+      const rawUrl = buildInternalRawVideoUrl(torrent.infoHash, fileIndex);
       const ffmpegArgs: string[] = [
         '-hide_banner',
         '-loglevel',
@@ -2409,6 +2488,11 @@ const stopSportsScheduler = startSportsScheduler();
 
 const server = app.listen(PORT, () => {
   console.log(`ArvlFlix Backend running on http://localhost:${PORT}`);
+  if (process.env.NODE_ENV === 'production' && ALLOWED_CORS_ORIGINS.length === 0) {
+    console.warn(
+      '[security] CORS_ORIGINS is not set in production; set CORS_ORIGINS to your frontend HTTPS origin to prevent third-party leeching.'
+    );
+  }
 });
 
 function shutdown(): void {

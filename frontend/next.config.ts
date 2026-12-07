@@ -112,6 +112,14 @@ const nextConfig: NextConfig = {
         source: "/api/sports/:path*",
         destination: `${backendUrl}/api/sports/:path*`,
       },
+      {
+        source: "/api/reports",
+        destination: `${backendUrl}/api/reports`,
+      },
+      {
+        source: "/api/reports/:path*",
+        destination: `${backendUrl}/api/reports/:path*`,
+      },
     ];
   },
 };

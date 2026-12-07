@@ -158,5 +158,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "No movies found" }, { status: 404 });
   }
 
-  return NextResponse.json(isSuggestion ? combined.slice(0, 6) : combined);
+  return NextResponse.json(isSuggestion ? combined.slice(0, 6) : combined, {
+    headers: { "Cache-Control": "public, s-maxage=180, stale-while-revalidate=300" },
+  });
 }

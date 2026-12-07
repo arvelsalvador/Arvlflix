@@ -675,7 +675,8 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
   const hasAnyAvailableSource =
     torrentAvailability === "available" || embedAvailability === "available";
   const isCheckingSources =
-    torrentAvailability === "loading" || embedAvailability === "loading";
+    torrentAvailability === "loading" ||
+    (torrentAvailability !== "available" && embedAvailability === "loading");
   const isEpisodeUnavailable =
     torrentAvailability === "unavailable" &&
     embedAvailability === "unavailable";

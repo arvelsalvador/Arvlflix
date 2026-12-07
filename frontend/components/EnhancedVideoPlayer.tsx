@@ -15,7 +15,7 @@ import {
 } from "@/lib/lowEndMode";
 
 /** Minimum torrent download progress (0-1) required before auto-starting playback */
-export const MIN_PLAYBACK_BUFFER_RATIO = 0.015;
+export const MIN_PLAYBACK_BUFFER_RATIO = 0.003;
 
 function isMobileTouch(): boolean {
   if (typeof window === "undefined") return false;
@@ -141,8 +141,8 @@ function EnhancedVideoPlayer({
   const isPreBuffering =
     downloadProgress !== undefined && !bufferGatePassed && autoPlay;
 
-  const attemptAutoPlay = (v: HTMLVideoElement | null) => {
-    if (!v || !autoPlay || !isPlaybackReady || userPausedRef.current) return;
+  const attemptAutoPlay = (v: HTMLVideoElement | null, forceReady = false) => {
+    if (!v || !autoPlay || (!isPlaybackReady && !forceReady) || userPausedRef.current) return;
     const playPromise = v.play();
     if (!playPromise || typeof playPromise.catch !== "function") return;
     playPromise.catch((err: unknown) => {
@@ -504,11 +504,13 @@ function EnhancedVideoPlayer({
         onWaiting={onWaiting}
         onStalled={onStalled}
         onCanPlay={(e) => {
-          attemptAutoPlay(e.currentTarget);
+          if (!bufferGatePassed) setBufferGatePassed(true);
+          attemptAutoPlay(e.currentTarget, true);
           onCanPlay?.(e);
         }}
         onCanPlayThrough={(e) => {
-          attemptAutoPlay(e.currentTarget);
+          if (!bufferGatePassed) setBufferGatePassed(true);
+          attemptAutoPlay(e.currentTarget, true);
           onCanPlayThrough?.(e);
         }}
         onPlay={() => {
@@ -584,7 +586,7 @@ function EnhancedVideoPlayer({
           <div className="flex items-center gap-2.5 rounded-full border border-[#2F6BFF]/40 bg-[#0B0F1E]/85 px-4 py-2 text-xs font-semibold text-white backdrop-blur-md shadow-lg">
             <span className="h-3.5 w-3.5 rounded-full border-2 border-[#4F8BFF] border-t-transparent animate-spin shrink-0" />
             <span className="tabular-nums">
-              Pre-buffering {Math.min(100, Math.max(0, (downloadProgress ?? 0) * 100)).toFixed(1)}% / {Math.round(MIN_PLAYBACK_BUFFER_RATIO * 100)}% before playback...
+              Pre-buffering {Math.min(100, Math.max(0, (downloadProgress ?? 0) * 100)).toFixed(1)}% / {(MIN_PLAYBACK_BUFFER_RATIO * 100).toFixed(1)}% before playback...
             </span>
           </div>
         </div>

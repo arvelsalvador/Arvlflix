@@ -1,0 +1,17 @@
+{
+  "reports": [
+    {
+      "id": "5d57f9f3-9802-4411-95b4-02d5085431c4",
+      "name": "arvel",
+      "contact": "fb",
+      "category": "loading",
+      "message": "tite ko malaki",
+      "pageUrl": "/",
+      "pageTitle": "ArvlFlix",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0",
+      "status": "open",
+      "createdAt": "2026-12-07T07:55:07.243Z",
+      "resolvedAt": null
+    }
+  ]
+}

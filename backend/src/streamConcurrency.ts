@@ -352,6 +352,32 @@ export function planIdleEvictions(
   };
 }
 
+/** Safely compute total byte size of a directory tree without blocking the event loop. */
+export async function computeDirectorySizeBytesAsync(dirPath: string): Promise<number> {
+  let total = 0;
+  let entries: fs.Dirent[];
+  try {
+    entries = await fs.promises.readdir(dirPath, { withFileTypes: true });
+  } catch {
+    return 0;
+  }
+
+  for (const entry of entries) {
+    const fullPath = path.join(dirPath, entry.name);
+    if (entry.isDirectory()) {
+      total += await computeDirectorySizeBytesAsync(fullPath);
+    } else if (entry.isFile()) {
+      try {
+        const stat = await fs.promises.stat(fullPath);
+        total += stat.size;
+      } catch {
+        // File may have been deleted concurrently
+      }
+    }
+  }
+  return total;
+}
+
 /** Safely compute total byte size of a directory tree, tolerating concurrent file deletions. */
 export function computeDirectorySizeBytes(dirPath: string): number {
   let total = 0;

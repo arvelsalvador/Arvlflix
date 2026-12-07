@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import {
-  fetchYtsFeaturedMovies,
   fetchYtsMovies,
   type YtsQueryParams,
 } from "@/lib/yts";
@@ -29,9 +28,12 @@ function dedupeById(movies: Movie[]): Movie[] {
   });
 }
 
+const CATALOG_CACHE_HEADER = "public, s-maxage=300, stale-while-revalidate=600";
+
 function jsonPaginated(movies: Movie[], hasMore: boolean, totalPages?: number) {
   const headers: Record<string, string> = {
     "X-Has-More": hasMore ? "true" : "false",
+    "Cache-Control": CATALOG_CACHE_HEADER,
   };
   if (typeof totalPages === "number" && Number.isFinite(totalPages) && totalPages >= 1) {
     headers["X-Total-Pages"] = String(Math.floor(totalPages));
@@ -108,13 +110,6 @@ export async function GET(request: Request) {
 
     if (genre) {
       if (category === "latest") {
-        const ytsFeaturedGenre = await fetchYtsFeaturedMovies(page, genre);
-        if (ytsFeaturedGenre.movies.length > 0) {
-          return jsonPaginated(
-            ytsFeaturedGenre.movies.slice(0, limit),
-            ytsFeaturedGenre.hasMore
-          );
-        }
         const ytsLatestGenre = await safeFetchYtsMovies({
           genre,
           sort_by: "date_added",
@@ -130,14 +125,6 @@ export async function GET(request: Request) {
         const ordered = filterAndSortPool(pool, "latest");
         const { pageItems, hasMore, totalPages } = slicePage(ordered, page, limit);
         return jsonPaginated(pageItems, hasMore, totalPages);
-      }
-
-      const ytsFeaturedGenre = await fetchYtsFeaturedMovies(page, genre);
-      if (ytsFeaturedGenre.movies.length > 0) {
-        return jsonPaginated(
-          ytsFeaturedGenre.movies.slice(0, limit),
-          ytsFeaturedGenre.hasMore
-        );
       }
 
       const ytsGenre = await safeFetchYtsMovies({
@@ -192,14 +179,6 @@ export async function GET(request: Request) {
     }
 
     if (category === "latest") {
-      const ytsFeatured = await fetchYtsFeaturedMovies(page);
-      if (ytsFeatured.movies.length > 0) {
-        return jsonPaginated(
-          ytsFeatured.movies.slice(0, limit),
-          ytsFeatured.hasMore
-        );
-      }
-
       const ytsLatest = await safeFetchYtsMovies({
         sort_by: "date_added",
         order_by: "desc",
@@ -222,14 +201,6 @@ export async function GET(request: Request) {
     }
 
     if (category === "all") {
-      const ytsFeatured = await fetchYtsFeaturedMovies(page);
-      if (ytsFeatured.movies.length > 0) {
-        return jsonPaginated(
-          ytsFeatured.movies.slice(0, limit),
-          ytsFeatured.hasMore
-        );
-      }
-
       const ytsAll = await safeFetchYtsMovies({
         sort_by: "date_added",
         order_by: "desc",
@@ -269,44 +240,7 @@ export async function GET(request: Request) {
     }
 
     // Default / category=home:
-    // Use YTS's curated `featured` catalog across Top 10, Trending, and New Releases
-    // so only famous/mainstream movies appear on the homepage (while all other movies
-    // remain searchable via /api/search).
-    const [featuredPage1, featuredPage2, featuredPage3] = await Promise.all([
-      fetchYtsFeaturedMovies(1),
-      fetchYtsFeaturedMovies(2),
-      fetchYtsFeaturedMovies(3),
-    ]);
-
-    const featuredCombined = dedupeById([
-      ...featuredPage1.movies,
-      ...featuredPage2.movies,
-      ...featuredPage3.movies,
-    ]);
-
-    if (featuredCombined.length > 0) {
-      // Top 10 today: strictly the latest famous movies from YTS Featured
-      // (newest release year first, preserving YTS Featured order within the same year)
-      const latestFeaturedFirst = [...featuredCombined].sort(
-        (a, b) => (b.year || 0) - (a.year || 0)
-      );
-      const topTen = latestFeaturedFirst.slice(0, 10);
-      const usedIds = new Set(topTen.map((m) => m.id));
-
-      // Trending this week: next 6 distinct curated famous movies
-      const remainingFeatured = featuredCombined.filter((m) => !usedIds.has(m.id));
-      const trending = remainingFeatured.slice(0, 6);
-      trending.forEach((m) => usedIds.add(m.id));
-
-      // New releases: next 18 distinct curated famous movies
-      const newReleases = latestFeaturedFirst
-        .filter((m) => !usedIds.has(m.id))
-        .slice(0, 18);
-
-      return NextResponse.json({ topTen, trending, newReleases });
-    }
-
-    // Fallback to YTS popular downloads/likes if Featured HTML is unreachable
+    // Query YTS JSON API directly (3 subrequests total instead of scraping 63+ HTML/API pages)
     const [topTenFallback, trendingFallback, newFallback] = await Promise.all([
       safeFetchYtsMovies({
         sort_by: "like_count",
@@ -343,7 +277,10 @@ export async function GET(request: Request) {
         .filter((m) => !usedIds.has(m.id))
         .slice(0, 18);
 
-      return NextResponse.json({ topTen, trending, newReleases });
+      return NextResponse.json(
+        { topTen, trending, newReleases },
+        { headers: { "Cache-Control": CATALOG_CACHE_HEADER } }
+      );
     }
 
     // Fallback to Cinemeta only if YTS is completely unreachable
@@ -382,7 +319,10 @@ export async function GET(request: Request) {
       newReleases = [...newReleases, ...prevYearFiltered].slice(0, 18);
     }
 
-    return NextResponse.json({ topTen, trending, newReleases });
+    return NextResponse.json(
+      { topTen, trending, newReleases },
+      { headers: { "Cache-Control": CATALOG_CACHE_HEADER } }
+    );
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Failed to load movies";

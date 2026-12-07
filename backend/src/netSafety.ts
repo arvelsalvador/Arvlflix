@@ -1,3 +1,5 @@
+import dns from 'node:dns';
+
 /**
  * SSRF protection helper: rejects localhost, loopback, link-local (including cloud
  * metadata 169.254.169.254), RFC1918 private IPv4 ranges, and private/link-local IPv6.
@@ -53,4 +55,32 @@ export function isSafePublicHttpUrl(rawUrl: string): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * Resolve DNS for the URL's hostname and verify every resolved IP is public,
+ * preventing DNS-rebinding or domains pointing at loopback/private/metadata IPs.
+ */
+export async function isSafePublicHttpUrlResolved(rawUrl: string): Promise<boolean> {
+  if (!isSafePublicHttpUrl(rawUrl)) return false;
+  try {
+    const parsed = new URL(rawUrl);
+    const records = await dns.promises.lookup(parsed.hostname, { all: true });
+    if (!records || records.length === 0) return false;
+    return records.every((rec) => !isBlockedHost(rec.address));
+  } catch {
+    return false;
+  }
+}
+
+export const ALLOWED_CORS_ORIGINS = (process.env.CORS_ORIGINS || '')
+  .split(',')
+  .map((o) => o.trim().replace(/\/$/, ''))
+  .filter(Boolean);
+
+export function resolveAllowedCorsOrigin(origin?: string): string | null {
+  if (ALLOWED_CORS_ORIGINS.length === 0) return '*';
+  if (!origin) return null;
+  const normalized = origin.replace(/\/$/, '');
+  return ALLOWED_CORS_ORIGINS.includes(normalized) ? origin : null;
 }

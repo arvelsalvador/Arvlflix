@@ -220,7 +220,14 @@ async function handleImdbMovieRequest(imdbCode: string, numericId: number) {
     return NextResponse.json({ error: "Movie not found." }, { status: 404 });
   }
 
-  return NextResponse.json(payload);
+  const hasTorrents = (payload.movie.torrents?.length ?? 0) > 0;
+  return NextResponse.json(payload, {
+    headers: {
+      "Cache-Control": hasTorrents
+        ? "public, s-maxage=300, stale-while-revalidate=600"
+        : "public, s-maxage=60, stale-while-revalidate=120",
+    },
+  });
 }
 
 export async function GET(
@@ -321,7 +328,14 @@ export async function GET(
       return NextResponse.json({ error: "Movie not found." }, { status: 404 });
     }
 
-    return NextResponse.json(payload);
+    const hasTorrents = (payload.movie.torrents?.length ?? 0) > 0;
+    return NextResponse.json(payload, {
+      headers: {
+        "Cache-Control": hasTorrents
+          ? "public, s-maxage=300, stale-while-revalidate=600"
+          : "public, s-maxage=60, stale-while-revalidate=120",
+      },
+    });
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Failed to load movie details.";

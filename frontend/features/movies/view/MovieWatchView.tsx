@@ -247,7 +247,8 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
   const selectedServer = selectedServerOverride ?? embed.defaultServerIndex;
 
   const isCheckingSources =
-    torrentAvailability === "loading" || embedAvailability === "loading";
+    torrentAvailability === "loading" ||
+    (torrentAvailability !== "available" && embedAvailability === "loading");
   const isMovieUnavailable =
     torrentAvailability === "unavailable" &&
     embedAvailability === "unavailable";

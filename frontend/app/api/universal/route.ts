@@ -189,7 +189,9 @@ function buildServerUrl(
 
 const PROBE_USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
-const PROBE_TIMEOUT_MS = 3500;
+const PROBE_TIMEOUT_MS = 2500;
+const PRIMARY_PROBE_BATCH_SIZE = 5;
+const SECONDARY_PROBE_BATCH_SIZE = 5;
 
 interface ProbeOutcome {
   available: boolean;
@@ -563,15 +565,46 @@ async function probeAllServers(
       tmdbId = await resolveTmdbId(imdbId, type);
     }
 
-    const checks = await Promise.all(
-      servers.map((entry) =>
-        probeSingleServer(entry, imdbId, type, season, episode, malId, tmdbId)
-      )
+    // Probe primary servers first (fits in 1 wave of Cloudflare Workers' 6-connection limit)
+    // instead of firing all 21 servers at once and waiting up to 14s for slow tail servers.
+    const primaryCount = Math.min(servers.length, PRIMARY_PROBE_BATCH_SIZE);
+    const primaryChecks = await Promise.all(
+      servers
+        .slice(0, primaryCount)
+        .map((entry) =>
+          probeSingleServer(entry, imdbId, type, season, episode, malId, tmdbId)
+        )
     );
 
     const availableServerIndices: number[] = [];
-    for (let i = 0; i < checks.length; i++) {
-      if (checks[i]) availableServerIndices.push(i);
+    for (let i = 0; i < primaryChecks.length; i++) {
+      if (primaryChecks[i]) availableServerIndices.push(i);
+    }
+
+    let probedUpTo = primaryCount;
+    if (availableServerIndices.length === 0 && servers.length > primaryCount) {
+      const secondaryEnd = Math.min(
+        servers.length,
+        primaryCount + SECONDARY_PROBE_BATCH_SIZE
+      );
+      const secondaryChecks = await Promise.all(
+        servers
+          .slice(primaryCount, secondaryEnd)
+          .map((entry) =>
+            probeSingleServer(entry, imdbId, type, season, episode, malId, tmdbId)
+          )
+      );
+      for (let i = 0; i < secondaryChecks.length; i++) {
+        if (secondaryChecks[i]) availableServerIndices.push(primaryCount + i);
+      }
+      probedUpTo = secondaryEnd;
+    }
+
+    // Keep unprobed fallback servers selectable in the switcher when the title is available
+    if (availableServerIndices.length > 0 && probedUpTo < servers.length) {
+      for (let i = probedUpTo; i < servers.length; i++) {
+        availableServerIndices.push(i);
+      }
     }
 
     let outcome: ProbeOutcome;
@@ -676,15 +709,22 @@ export async function GET(request: Request) {
   const outcome = await probeAllServers(servers, imdbId, type, season, episode);
 
   if (outcome.available) {
-    return NextResponse.json({
-      success: true,
-      available: true,
-      url: outcome.url,
-      server: outcome.server,
-      serverIndex: outcome.serverIndex,
-      serverName: outcome.serverName,
-      availableServerIndices: outcome.availableServerIndices,
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        available: true,
+        url: outcome.url,
+        server: outcome.server,
+        serverIndex: outcome.serverIndex,
+        serverName: outcome.serverName,
+        availableServerIndices: outcome.availableServerIndices,
+      },
+      {
+        headers: {
+          'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
+        },
+      }
+    );
   }
 
   const mediaLabel =
@@ -697,6 +737,11 @@ export async function GET(request: Request) {
       availableServerIndices: [],
       error: `This ${mediaLabel} is not available on any server.`,
     },
-    { status: checkOnly ? 200 : 404 }
+    {
+      status: checkOnly ? 200 : 404,
+      headers: {
+        'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=120',
+      },
+    }
   );
 }

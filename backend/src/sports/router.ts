@@ -67,9 +67,11 @@ function isLoopbackIp(ip?: string): boolean {
 function checkIngestKey(req: Request, res: Response): boolean {
   const expected = process.env.INGEST_KEY?.trim();
   if (!expected) {
-    // Without INGEST_KEY configured, only allow direct loopback TCP connections
-    if (!isLoopbackIp(req.socket.remoteAddress)) {
-      res.status(403).json({ error: 'Internal endpoints require INGEST_KEY or localhost access' });
+    // Without INGEST_KEY configured, only allow direct (non-proxied) loopback TCP connections.
+    // Behind nginx (proxy_pass http://127.0.0.1:3001), external traffic sets x-forwarded-for / req.ip.
+    const forwarded = Boolean(req.header('x-forwarded-for') || req.header('cf-connecting-ip'));
+    if (forwarded || !isLoopbackIp(req.ip) || !isLoopbackIp(req.socket.remoteAddress)) {
+      res.status(403).json({ error: 'Internal endpoints require INGEST_KEY or direct localhost access' });
       return false;
     }
     return true;

@@ -2,7 +2,11 @@ import crypto from 'node:crypto';
 import { Readable } from 'node:stream';
 import type { ReadableStream as NodeWebReadableStream } from 'node:stream/web';
 import { Router, type Request, type Response } from 'express';
-import { isBlockedHost } from '../netSafety.js';
+import {
+  isBlockedHost,
+  isSafePublicHttpUrlResolved,
+  resolveAllowedCorsOrigin,
+} from '../netSafety.js';
 import { sportsStore } from './store.js';
 
 export interface HlsChannelConfig {
@@ -206,6 +210,11 @@ async function proxyUpstreamUrl(
   req.on('close', onClose);
 
   try {
+    if (!(await isSafePublicHttpUrlResolved(upstreamUrl))) {
+      res.status(403).json({ error: 'Blocked upstream host' });
+      return;
+    }
+
     const headers: Record<string, string> = { 'User-Agent': UA };
     if (referer) headers.Referer = referer;
     if (typeof req.headers.range === 'string') {
@@ -218,10 +227,21 @@ async function proxyUpstreamUrl(
       signal: controller.signal,
     });
 
-    res.setHeader('Access-Control-Allow-Origin', '*');
+    const allowedOrigin = resolveAllowedCorsOrigin(req.headers.origin);
+    if (allowedOrigin) {
+      res.setHeader('Access-Control-Allow-Origin', allowedOrigin);
+      if (allowedOrigin !== '*') {
+        res.setHeader('Vary', 'Origin');
+      }
+    }
 
     const contentType = upstream.headers.get('content-type') ?? undefined;
     const finalUrl = upstream.url || upstreamUrl;
+    if (finalUrl !== upstreamUrl && !(await isSafePublicHttpUrlResolved(finalUrl))) {
+      await upstream.body?.cancel().catch(() => {});
+      res.status(403).json({ error: 'Blocked upstream redirect' });
+      return;
+    }
 
     if (!upstream.ok) {
       await upstream.body?.cancel().catch(() => {});

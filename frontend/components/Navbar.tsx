@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import logoMark from "@/public/icons/logo-mark.png";
 import NavLinks from "@/components/nav-links";
+import ReportProblemModal from "@/components/ReportProblemModal";
 import SavedListOverlay from "@/components/SavedListOverlay";
 import SearchCommandOverlay from "@/components/SearchCommandOverlay";
 import { useLowEndMode } from "@/lib/lowEndMode";
@@ -35,6 +36,7 @@ export default function Navbar({
   const pathname = usePathname();
   const [searchOpen, setSearchOpen] = useState(false);
   const [savedListOpen, setSavedListOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const { lowEndMode, toggleLowEndMode } = useLowEndMode();
 
@@ -124,6 +126,29 @@ export default function Navbar({
             </svg>
             <span className="hidden sm:inline">Low end devices</span>
             <span className="sm:hidden">Low end</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setReportOpen(true)}
+            aria-label="Report a problem"
+            title="Report a problem"
+            className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.04] px-2.5 py-1 text-[11px] font-semibold text-slate-300 hover:bg-white/[0.12] hover:text-white transition-colors duration-200 cursor-pointer"
+          >
+            <svg
+              className="h-3.5 w-3.5 shrink-0"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
+              <line x1="4" y1="22" x2="4" y2="15" />
+            </svg>
+            <span className="hidden lg:inline">Report</span>
           </button>
 
           <button
@@ -259,6 +284,10 @@ export default function Navbar({
     <SavedListOverlay
       isOpen={savedListOpen}
       onClose={() => setSavedListOpen(false)}
+    />
+    <ReportProblemModal
+      open={reportOpen}
+      onClose={() => setReportOpen(false)}
     />
     </>
   );
