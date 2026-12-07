@@ -120,7 +120,8 @@ export async function GET(request: Request) {
         const tmdbGenre = await fetchTmdbMoviesByGenrePage(
           genre,
           page,
-          category === "latest" ? "primary_release_date.desc" : "popularity.desc"
+          category === "latest" ? "primary_release_date.desc" : "popularity.desc",
+          limit
         );
         if (tmdbGenre.movies.length > 0) {
           return jsonPaginated(
@@ -174,7 +175,7 @@ export async function GET(request: Request) {
     if (category === "popular") {
       const targetLimit = Math.max(limit, 24);
       if (isTmdbConfigured()) {
-        const tmdbPopular = await fetchTmdbTrendingMoviesPage("week", page);
+        const tmdbPopular = await fetchTmdbTrendingMoviesPage("week", page, targetLimit);
         if (tmdbPopular.movies.length > 0) {
           return jsonPaginated(
             tmdbPopular.movies.slice(0, targetLimit),
@@ -211,7 +212,7 @@ export async function GET(request: Request) {
 
     if (category === "latest") {
       if (isTmdbConfigured()) {
-        const tmdbLatest = await fetchTmdbNowPlayingMoviesPage(page);
+        const tmdbLatest = await fetchTmdbNowPlayingMoviesPage(page, limit);
         if (tmdbLatest.movies.length > 0) {
           return jsonPaginated(
             tmdbLatest.movies.slice(0, limit),
@@ -243,7 +244,7 @@ export async function GET(request: Request) {
 
     if (category === "all") {
       if (isTmdbConfigured()) {
-        const tmdbAll = await fetchTmdbTrendingMoviesPage("week", page);
+        const tmdbAll = await fetchTmdbTrendingMoviesPage("week", page, limit);
         if (tmdbAll.movies.length > 0) {
           return jsonPaginated(
             tmdbAll.movies.slice(0, limit),

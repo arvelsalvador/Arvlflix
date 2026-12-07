@@ -59,10 +59,11 @@ export async function GET(request: Request) {
           ? await fetchTmdbSeriesDiscoverPage({
               genre: genre || undefined,
               page,
+              limit,
               sortBy:
                 sort === "newest" ? "first_air_date.desc" : "popularity.desc",
             })
-          : await fetchTmdbTrendingSeriesPage("week", page);
+          : await fetchTmdbTrendingSeriesPage("week", page, limit);
 
       if (tmdbResult.items.length > 0) {
         return NextResponse.json(tmdbResult.items.slice(0, limit), {

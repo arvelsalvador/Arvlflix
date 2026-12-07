@@ -305,6 +305,63 @@ function normalizeTmdbListItem(raw: TmdbMovieListItem): Movie | null {
   };
 }
 
+const TMDB_PAGE_SIZE = 20;
+
+async function fetchTmdbSlice<T extends { id: number }>(
+  fetchSinglePage: (
+    tmdbPage: number
+  ) => Promise<{ items: T[]; totalPages: number }>,
+  page: number,
+  limit: number
+): Promise<{ items: T[]; hasMore: boolean; totalPages: number }> {
+  const safePage = Math.max(1, Math.floor(page));
+  const safeLimit = Math.max(1, Math.min(50, Math.floor(limit)));
+  const startIndex = (safePage - 1) * safeLimit;
+  const endIndex = startIndex + safeLimit - 1;
+  const firstTmdbPage = Math.floor(startIndex / TMDB_PAGE_SIZE) + 1;
+  const lastTmdbPage = Math.min(500, Math.floor(endIndex / TMDB_PAGE_SIZE) + 1);
+
+  if (firstTmdbPage > 500) {
+    return { items: [], hasMore: false, totalPages: 1 };
+  }
+
+  const pageNums: number[] = [];
+  for (let p = firstTmdbPage; p <= lastTmdbPage; p++) {
+    pageNums.push(p);
+  }
+
+  const responses = await Promise.all(pageNums.map((p) => fetchSinglePage(p)));
+  const tmdbTotalPages = Math.min(
+    500,
+    Math.max(1, responses[0]?.totalPages ?? 1)
+  );
+
+  // Dedupe while preserving order across adjacent TMDB pages
+  const combined: T[] = [];
+  const seen = new Set<number>();
+  for (const r of responses) {
+    for (const item of r.items) {
+      if (!seen.has(item.id)) {
+        seen.add(item.id);
+        combined.push(item);
+      }
+    }
+  }
+
+  const offsetInCombined = startIndex - (firstTmdbPage - 1) * TMDB_PAGE_SIZE;
+  const sliced = combined.slice(offsetInCombined, offsetInCombined + safeLimit);
+  const totalPages = Math.max(
+    1,
+    Math.floor((tmdbTotalPages * TMDB_PAGE_SIZE) / safeLimit)
+  );
+
+  return {
+    items: sliced,
+    hasMore: safePage < totalPages && sliced.length >= safeLimit,
+    totalPages,
+  };
+}
+
 /**
  * Fetch TMDB's official global trending movies (1 fast JSON request).
  * Returns an empty array when TMDB_API_KEY is not configured.
@@ -312,78 +369,105 @@ function normalizeTmdbListItem(raw: TmdbMovieListItem): Movie | null {
 export async function fetchTmdbTrendingMovies(
   window: "day" | "week" = "week"
 ): Promise<Movie[]> {
-  const result = await fetchTmdbTrendingMoviesPage(window, 1);
+  const result = await fetchTmdbTrendingMoviesPage(window, 1, 20);
   return result.movies;
 }
 
 export async function fetchTmdbTrendingMoviesPage(
   window: "day" | "week" = "week",
-  page = 1
+  page = 1,
+  limit = 24
 ): Promise<{ movies: Movie[]; hasMore: boolean; totalPages: number }> {
-  const safePage = Math.max(1, Math.min(500, Math.floor(page)));
-  const data = await fetchTmdbJson<TmdbPagedResponse<TmdbMovieListItem>>(
-    `/trending/movie/${window}`,
-    { language: "en-US", page: String(safePage) }
+  const result = await fetchTmdbSlice(
+    async (tmdbPage) => {
+      const data = await fetchTmdbJson<TmdbPagedResponse<TmdbMovieListItem>>(
+        `/trending/movie/${window}`,
+        { language: "en-US", page: String(tmdbPage) }
+      );
+      const items = Array.isArray(data?.results)
+        ? data.results
+            .map(normalizeTmdbListItem)
+            .filter((m): m is Movie => Boolean(m))
+        : [];
+      return { items, totalPages: Number(data?.total_pages) || 1 };
+    },
+    page,
+    limit
   );
-  if (!Array.isArray(data?.results)) {
-    return { movies: [], hasMore: false, totalPages: 1 };
-  }
-  const movies = data.results
-    .map(normalizeTmdbListItem)
-    .filter((m): m is Movie => Boolean(m));
-  const totalPages = Math.min(500, Math.max(1, Number(data.total_pages) || 1));
-  return { movies, hasMore: safePage < totalPages, totalPages };
+  return {
+    movies: result.items,
+    hasMore: result.hasMore,
+    totalPages: result.totalPages,
+  };
 }
 
 export async function fetchTmdbNowPlayingMoviesPage(
-  page = 1
+  page = 1,
+  limit = 24
 ): Promise<{ movies: Movie[]; hasMore: boolean; totalPages: number }> {
-  const safePage = Math.max(1, Math.min(500, Math.floor(page)));
-  const data = await fetchTmdbJson<TmdbPagedResponse<TmdbMovieListItem>>(
-    "/movie/now_playing",
-    { language: "en-US", page: String(safePage) }
+  const result = await fetchTmdbSlice(
+    async (tmdbPage) => {
+      const data = await fetchTmdbJson<TmdbPagedResponse<TmdbMovieListItem>>(
+        "/movie/now_playing",
+        { language: "en-US", page: String(tmdbPage) }
+      );
+      const items = Array.isArray(data?.results)
+        ? data.results
+            .map(normalizeTmdbListItem)
+            .filter((m): m is Movie => Boolean(m))
+        : [];
+      return { items, totalPages: Number(data?.total_pages) || 1 };
+    },
+    page,
+    limit
   );
-  if (!Array.isArray(data?.results)) {
-    return { movies: [], hasMore: false, totalPages: 1 };
-  }
-  const movies = data.results
-    .map(normalizeTmdbListItem)
-    .filter((m): m is Movie => Boolean(m));
-  const totalPages = Math.min(500, Math.max(1, Number(data.total_pages) || 1));
-  return { movies, hasMore: safePage < totalPages, totalPages };
+  return {
+    movies: result.items,
+    hasMore: result.hasMore,
+    totalPages: result.totalPages,
+  };
 }
 
 export async function fetchTmdbMoviesByGenrePage(
   genre: string,
   page = 1,
-  sortBy: "popularity.desc" | "primary_release_date.desc" = "popularity.desc"
+  sortBy: "popularity.desc" | "primary_release_date.desc" = "popularity.desc",
+  limit = 24
 ): Promise<{ movies: Movie[]; hasMore: boolean; totalPages: number }> {
   const genreId = TMDB_GENRE_ID_BY_NAME[genre.trim().toLowerCase()];
   if (!genreId) return { movies: [], hasMore: false, totalPages: 1 };
-  const safePage = Math.max(1, Math.min(500, Math.floor(page)));
-  const params: Record<string, string> = {
-    language: "en-US",
-    page: String(safePage),
-    with_genres: String(genreId),
-    sort_by: sortBy,
-    include_adult: "false",
-  };
-  if (sortBy === "primary_release_date.desc") {
-    params["vote_count.gte"] = "20";
-    params["primary_release_date.lte"] = new Date().toISOString().slice(0, 10);
-  }
-  const data = await fetchTmdbJson<TmdbPagedResponse<TmdbMovieListItem>>(
-    "/discover/movie",
-    params
+  const result = await fetchTmdbSlice(
+    async (tmdbPage) => {
+      const params: Record<string, string> = {
+        language: "en-US",
+        page: String(tmdbPage),
+        with_genres: String(genreId),
+        sort_by: sortBy,
+        include_adult: "false",
+      };
+      if (sortBy === "primary_release_date.desc") {
+        params["vote_count.gte"] = "20";
+        params["primary_release_date.lte"] = new Date().toISOString().slice(0, 10);
+      }
+      const data = await fetchTmdbJson<TmdbPagedResponse<TmdbMovieListItem>>(
+        "/discover/movie",
+        params
+      );
+      const items = Array.isArray(data?.results)
+        ? data.results
+            .map(normalizeTmdbListItem)
+            .filter((m): m is Movie => Boolean(m))
+        : [];
+      return { items, totalPages: Number(data?.total_pages) || 1 };
+    },
+    page,
+    limit
   );
-  if (!Array.isArray(data?.results)) {
-    return { movies: [], hasMore: false, totalPages: 1 };
-  }
-  const movies = data.results
-    .map(normalizeTmdbListItem)
-    .filter((m): m is Movie => Boolean(m));
-  const totalPages = Math.min(500, Math.max(1, Number(data.total_pages) || 1));
-  return { movies, hasMore: safePage < totalPages, totalPages };
+  return {
+    movies: result.items,
+    hasMore: result.hasMore,
+    totalPages: result.totalPages,
+  };
 }
 
 function normalizeTmdbTvListItem(raw: TmdbTvListItem): SeriesShow | null {
@@ -423,57 +507,68 @@ function normalizeTmdbTvListItem(raw: TmdbTvListItem): SeriesShow | null {
 
 export async function fetchTmdbTrendingSeriesPage(
   window: "day" | "week" = "week",
-  page = 1
+  page = 1,
+  limit = 24
 ): Promise<{ items: SeriesShow[]; hasMore: boolean; totalPages: number }> {
-  const safePage = Math.max(1, Math.min(500, Math.floor(page)));
-  const data = await fetchTmdbJson<TmdbPagedResponse<TmdbTvListItem>>(
-    `/trending/tv/${window}`,
-    { language: "en-US", page: String(safePage) }
+  return fetchTmdbSlice(
+    async (tmdbPage) => {
+      const data = await fetchTmdbJson<TmdbPagedResponse<TmdbTvListItem>>(
+        `/trending/tv/${window}`,
+        { language: "en-US", page: String(tmdbPage) }
+      );
+      const items = Array.isArray(data?.results)
+        ? data.results
+            .map(normalizeTmdbTvListItem)
+            .filter((s): s is SeriesShow => Boolean(s))
+        : [];
+      return { items, totalPages: Number(data?.total_pages) || 1 };
+    },
+    page,
+    limit
   );
-  if (!Array.isArray(data?.results)) {
-    return { items: [], hasMore: false, totalPages: 1 };
-  }
-  const items = data.results
-    .map(normalizeTmdbTvListItem)
-    .filter((s): s is SeriesShow => Boolean(s));
-  const totalPages = Math.min(500, Math.max(1, Number(data.total_pages) || 1));
-  return { items, hasMore: safePage < totalPages, totalPages };
 }
 
 export async function fetchTmdbSeriesDiscoverPage(options: {
   genre?: string;
   page?: number;
+  limit?: number;
   sortBy?: "popularity.desc" | "first_air_date.desc";
 }): Promise<{ items: SeriesShow[]; hasMore: boolean; totalPages: number }> {
-  const safePage = Math.max(1, Math.min(500, Math.floor(options.page ?? 1)));
   const sortBy = options.sortBy ?? "popularity.desc";
-  const params: Record<string, string> = {
-    language: "en-US",
-    page: String(safePage),
-    sort_by: sortBy,
-    include_adult: "false",
-  };
+  let genreId: number | undefined;
   if (options.genre) {
-    const genreId = TMDB_TV_GENRE_ID_BY_NAME[options.genre.trim().toLowerCase()];
+    genreId = TMDB_TV_GENRE_ID_BY_NAME[options.genre.trim().toLowerCase()];
     if (!genreId) return { items: [], hasMore: false, totalPages: 1 };
-    params.with_genres = String(genreId);
   }
-  if (sortBy === "first_air_date.desc") {
-    params["vote_count.gte"] = "15";
-    params["first_air_date.lte"] = new Date().toISOString().slice(0, 10);
-  }
-  const data = await fetchTmdbJson<TmdbPagedResponse<TmdbTvListItem>>(
-    "/discover/tv",
-    params
+  return fetchTmdbSlice(
+    async (tmdbPage) => {
+      const params: Record<string, string> = {
+        language: "en-US",
+        page: String(tmdbPage),
+        sort_by: sortBy,
+        include_adult: "false",
+      };
+      if (genreId) {
+        params.with_genres = String(genreId);
+      }
+      if (sortBy === "first_air_date.desc") {
+        params["vote_count.gte"] = "15";
+        params["first_air_date.lte"] = new Date().toISOString().slice(0, 10);
+      }
+      const data = await fetchTmdbJson<TmdbPagedResponse<TmdbTvListItem>>(
+        "/discover/tv",
+        params
+      );
+      const items = Array.isArray(data?.results)
+        ? data.results
+            .map(normalizeTmdbTvListItem)
+            .filter((s): s is SeriesShow => Boolean(s))
+        : [];
+      return { items, totalPages: Number(data?.total_pages) || 1 };
+    },
+    options.page ?? 1,
+    options.limit ?? 24
   );
-  if (!Array.isArray(data?.results)) {
-    return { items: [], hasMore: false, totalPages: 1 };
-  }
-  const items = data.results
-    .map(normalizeTmdbTvListItem)
-    .filter((s): s is SeriesShow => Boolean(s));
-  const totalPages = Math.min(500, Math.max(1, Number(data.total_pages) || 1));
-  return { items, hasMore: safePage < totalPages, totalPages };
 }
 
 export async function fetchTmdbSeriesDetails(
