@@ -4,6 +4,13 @@ import {
   searchSeries,
   type SeriesSortMode,
 } from "@/lib/series";
+import {
+  fetchTmdbSeriesDiscoverPage,
+  fetchTmdbTrendingSeriesPage,
+  isTmdbConfigured,
+} from "@/lib/tmdb";
+
+const SERIES_CACHE_HEADER = "public, s-maxage=300, stale-while-revalidate=600";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -38,8 +45,34 @@ export async function GET(request: Request) {
         headers: {
           "X-Has-More": hasMore ? "true" : "false",
           "X-Total-Pages": String(totalPages),
+          "Cache-Control": "public, s-maxage=180, stale-while-revalidate=300",
         },
       });
+    }
+
+    if (
+      isTmdbConfigured() &&
+      (sort === "all" || sort === "popular" || sort === "newest")
+    ) {
+      const tmdbResult =
+        genre || sort === "newest"
+          ? await fetchTmdbSeriesDiscoverPage({
+              genre: genre || undefined,
+              page,
+              sortBy:
+                sort === "newest" ? "first_air_date.desc" : "popularity.desc",
+            })
+          : await fetchTmdbTrendingSeriesPage("week", page);
+
+      if (tmdbResult.items.length > 0) {
+        return NextResponse.json(tmdbResult.items.slice(0, limit), {
+          headers: {
+            "X-Has-More": tmdbResult.hasMore ? "true" : "false",
+            "X-Total-Pages": String(tmdbResult.totalPages),
+            "Cache-Control": SERIES_CACHE_HEADER,
+          },
+        });
+      }
     }
 
     const { items, hasMore, totalPages } = await fetchPopularSeriesPage(
@@ -52,6 +85,7 @@ export async function GET(request: Request) {
       headers: {
         "X-Has-More": hasMore ? "true" : "false",
         "X-Total-Pages": String(totalPages),
+        "Cache-Control": SERIES_CACHE_HEADER,
       },
     });
   } catch (error) {

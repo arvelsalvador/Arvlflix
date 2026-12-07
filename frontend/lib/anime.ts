@@ -294,7 +294,7 @@ export async function fetchPopularAnimePage(
         ? ["SCORE_DESC", "POPULARITY_DESC"]
         : filter === "newest"
           ? ["START_DATE_DESC", "POPULARITY_DESC"]
-          : ["POPULARITY_DESC"];
+          : ["TRENDING_DESC", "POPULARITY_DESC"];
 
   const statusFilter = filter === "airing" ? "RELEASING" : undefined;
   const genreFilter = genre?.trim() || undefined;

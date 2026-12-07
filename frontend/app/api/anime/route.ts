@@ -35,6 +35,9 @@ export async function GET(request: Request) {
 
     const headers: Record<string, string> = {
       "X-Has-More": hasMore ? "true" : "false",
+      "Cache-Control": query
+        ? "public, s-maxage=180, stale-while-revalidate=300"
+        : "public, s-maxage=300, stale-while-revalidate=600",
     };
     if (typeof totalPages === "number" && totalPages >= 1) {
       headers["X-Total-Pages"] = String(totalPages);

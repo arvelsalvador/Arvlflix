@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { fetchSeriesDetails } from "@/lib/series";
+import { fetchTmdbSeriesDetails, movieIdToTmdbId } from "@/lib/tmdb";
 
 export async function GET(
   _request: Request,
@@ -13,12 +14,19 @@ export async function GET(
   }
 
   try {
-    const details = await fetchSeriesDetails(showId);
+    const tmdbId = movieIdToTmdbId(showId);
+    const details = tmdbId
+      ? await fetchTmdbSeriesDetails(tmdbId)
+      : await fetchSeriesDetails(showId);
     if (!details) {
       return NextResponse.json({ error: "Series not found." }, { status: 404 });
     }
 
-    return NextResponse.json(details);
+    return NextResponse.json(details, {
+      headers: {
+        "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600",
+      },
+    });
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Failed to load series details.";

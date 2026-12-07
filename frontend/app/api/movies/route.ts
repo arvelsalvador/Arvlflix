@@ -9,7 +9,13 @@ import {
   fetchCinemetaMoviesByYear,
   fetchCinemetaTopMovies,
 } from "@/lib/cinemeta";
-import { fetchTmdbTrendingMovies, isTmdbConfigured } from "@/lib/tmdb";
+import {
+  fetchTmdbMoviesByGenrePage,
+  fetchTmdbNowPlayingMoviesPage,
+  fetchTmdbTrendingMovies,
+  fetchTmdbTrendingMoviesPage,
+  isTmdbConfigured,
+} from "@/lib/tmdb";
 import type { Movie } from "@/types/movie";
 
 async function safeFetchYtsMovies(params: YtsQueryParams): Promise<Movie[]> {
@@ -110,6 +116,21 @@ export async function GET(request: Request) {
     }
 
     if (genre) {
+      if (isTmdbConfigured()) {
+        const tmdbGenre = await fetchTmdbMoviesByGenrePage(
+          genre,
+          page,
+          category === "latest" ? "primary_release_date.desc" : "popularity.desc"
+        );
+        if (tmdbGenre.movies.length > 0) {
+          return jsonPaginated(
+            tmdbGenre.movies.slice(0, limit),
+            tmdbGenre.hasMore,
+            tmdbGenre.totalPages
+          );
+        }
+      }
+
       if (category === "latest") {
         const ytsLatestGenre = await safeFetchYtsMovies({
           genre,
@@ -152,6 +173,16 @@ export async function GET(request: Request) {
 
     if (category === "popular") {
       const targetLimit = Math.max(limit, 24);
+      if (isTmdbConfigured()) {
+        const tmdbPopular = await fetchTmdbTrendingMoviesPage("week", page);
+        if (tmdbPopular.movies.length > 0) {
+          return jsonPaginated(
+            tmdbPopular.movies.slice(0, targetLimit),
+            tmdbPopular.hasMore,
+            tmdbPopular.totalPages
+          );
+        }
+      }
       const ytsPopular = await safeFetchYtsMovies({
         sort_by: "seeds",
         order_by: "desc",
@@ -179,6 +210,16 @@ export async function GET(request: Request) {
     }
 
     if (category === "latest") {
+      if (isTmdbConfigured()) {
+        const tmdbLatest = await fetchTmdbNowPlayingMoviesPage(page);
+        if (tmdbLatest.movies.length > 0) {
+          return jsonPaginated(
+            tmdbLatest.movies.slice(0, limit),
+            tmdbLatest.hasMore,
+            tmdbLatest.totalPages
+          );
+        }
+      }
       const ytsLatest = await safeFetchYtsMovies({
         sort_by: "date_added",
         order_by: "desc",
@@ -201,6 +242,16 @@ export async function GET(request: Request) {
     }
 
     if (category === "all") {
+      if (isTmdbConfigured()) {
+        const tmdbAll = await fetchTmdbTrendingMoviesPage("week", page);
+        if (tmdbAll.movies.length > 0) {
+          return jsonPaginated(
+            tmdbAll.movies.slice(0, limit),
+            tmdbAll.hasMore,
+            tmdbAll.totalPages
+          );
+        }
+      }
       const ytsAll = await safeFetchYtsMovies({
         sort_by: "date_added",
         order_by: "desc",

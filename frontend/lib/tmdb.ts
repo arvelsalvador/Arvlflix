@@ -1,4 +1,10 @@
 import type { CastMember, Movie } from "@/types/movie";
+import type {
+  SeriesCastMember,
+  SeriesDetailResponse,
+  SeriesEpisode,
+  SeriesShow,
+} from "@/types/series";
 
 const TMDB_API_BASE = "https://api.themoviedb.org/3";
 const TMDB_IMAGE_BASE = "https://image.tmdb.org/t/p";
@@ -46,6 +52,119 @@ const TMDB_GENRE_MAP: Record<number, string> = {
   10752: "War",
   37: "Western",
 };
+
+const TMDB_GENRE_ID_BY_NAME: Record<string, number> = {
+  action: 28,
+  adventure: 12,
+  animation: 16,
+  comedy: 35,
+  crime: 80,
+  documentary: 99,
+  drama: 18,
+  family: 10751,
+  fantasy: 14,
+  history: 36,
+  horror: 27,
+  music: 10402,
+  mystery: 9648,
+  romance: 10749,
+  "sci-fi": 878,
+  "science fiction": 878,
+  thriller: 53,
+  war: 10752,
+  western: 37,
+};
+
+const TMDB_TV_GENRE_MAP: Record<number, string> = {
+  10759: "Action & Adventure",
+  16: "Animation",
+  35: "Comedy",
+  80: "Crime",
+  99: "Documentary",
+  18: "Drama",
+  10751: "Family",
+  10762: "Kids",
+  9648: "Mystery",
+  10763: "News",
+  10764: "Reality",
+  10765: "Sci-Fi & Fantasy",
+  10766: "Soap",
+  10767: "Talk",
+  10768: "War & Politics",
+  37: "Western",
+};
+
+const TMDB_TV_GENRE_ID_BY_NAME: Record<string, number> = {
+  action: 10759,
+  adventure: 10759,
+  "action & adventure": 10759,
+  animation: 16,
+  comedy: 35,
+  crime: 80,
+  documentary: 99,
+  drama: 18,
+  family: 10751,
+  fantasy: 10765,
+  horror: 9648,
+  mystery: 9648,
+  romance: 18,
+  "sci-fi": 10765,
+  "science-fiction": 10765,
+  "sci-fi & fantasy": 10765,
+  thriller: 80,
+  war: 10768,
+  western: 37,
+};
+
+interface TmdbPagedResponse<T> {
+  page?: number;
+  total_pages?: number;
+  results?: T[];
+}
+
+interface TmdbTvListItem {
+  id?: number;
+  name?: string;
+  original_name?: string;
+  overview?: string;
+  first_air_date?: string;
+  vote_average?: number;
+  poster_path?: string | null;
+  backdrop_path?: string | null;
+  genre_ids?: number[];
+  original_language?: string;
+}
+
+interface TmdbTvDetailResponse extends TmdbTvListItem {
+  status?: string | null;
+  episode_run_time?: number[];
+  genres?: { id?: number; name?: string }[];
+  networks?: { name?: string }[];
+  seasons?: { season_number?: number; episode_count?: number }[];
+  external_ids?: { imdb_id?: string | null };
+  credits?: {
+    cast?: {
+      name?: string;
+      character?: string;
+      profile_path?: string | null;
+    }[];
+  };
+}
+
+interface TmdbTvSeasonResponse {
+  season_number?: number;
+  episodes?: {
+    id?: number;
+    name?: string;
+    season_number?: number;
+    episode_number?: number;
+    air_date?: string | null;
+    runtime?: number | null;
+    vote_average?: number | null;
+    overview?: string | null;
+    still_path?: string | null;
+  }[];
+}
 
 interface TmdbMovieListItem {
   id?: number;
@@ -193,14 +312,268 @@ function normalizeTmdbListItem(raw: TmdbMovieListItem): Movie | null {
 export async function fetchTmdbTrendingMovies(
   window: "day" | "week" = "week"
 ): Promise<Movie[]> {
-  const data = await fetchTmdbJson<{ results?: TmdbMovieListItem[] }>(
+  const result = await fetchTmdbTrendingMoviesPage(window, 1);
+  return result.movies;
+}
+
+export async function fetchTmdbTrendingMoviesPage(
+  window: "day" | "week" = "week",
+  page = 1
+): Promise<{ movies: Movie[]; hasMore: boolean; totalPages: number }> {
+  const safePage = Math.max(1, Math.min(500, Math.floor(page)));
+  const data = await fetchTmdbJson<TmdbPagedResponse<TmdbMovieListItem>>(
     `/trending/movie/${window}`,
-    { language: "en-US", page: "1" }
+    { language: "en-US", page: String(safePage) }
   );
-  if (!Array.isArray(data?.results)) return [];
-  return data.results
+  if (!Array.isArray(data?.results)) {
+    return { movies: [], hasMore: false, totalPages: 1 };
+  }
+  const movies = data.results
     .map(normalizeTmdbListItem)
     .filter((m): m is Movie => Boolean(m));
+  const totalPages = Math.min(500, Math.max(1, Number(data.total_pages) || 1));
+  return { movies, hasMore: safePage < totalPages, totalPages };
+}
+
+export async function fetchTmdbNowPlayingMoviesPage(
+  page = 1
+): Promise<{ movies: Movie[]; hasMore: boolean; totalPages: number }> {
+  const safePage = Math.max(1, Math.min(500, Math.floor(page)));
+  const data = await fetchTmdbJson<TmdbPagedResponse<TmdbMovieListItem>>(
+    "/movie/now_playing",
+    { language: "en-US", page: String(safePage) }
+  );
+  if (!Array.isArray(data?.results)) {
+    return { movies: [], hasMore: false, totalPages: 1 };
+  }
+  const movies = data.results
+    .map(normalizeTmdbListItem)
+    .filter((m): m is Movie => Boolean(m));
+  const totalPages = Math.min(500, Math.max(1, Number(data.total_pages) || 1));
+  return { movies, hasMore: safePage < totalPages, totalPages };
+}
+
+export async function fetchTmdbMoviesByGenrePage(
+  genre: string,
+  page = 1,
+  sortBy: "popularity.desc" | "primary_release_date.desc" = "popularity.desc"
+): Promise<{ movies: Movie[]; hasMore: boolean; totalPages: number }> {
+  const genreId = TMDB_GENRE_ID_BY_NAME[genre.trim().toLowerCase()];
+  if (!genreId) return { movies: [], hasMore: false, totalPages: 1 };
+  const safePage = Math.max(1, Math.min(500, Math.floor(page)));
+  const params: Record<string, string> = {
+    language: "en-US",
+    page: String(safePage),
+    with_genres: String(genreId),
+    sort_by: sortBy,
+    include_adult: "false",
+  };
+  if (sortBy === "primary_release_date.desc") {
+    params["vote_count.gte"] = "20";
+    params["primary_release_date.lte"] = new Date().toISOString().slice(0, 10);
+  }
+  const data = await fetchTmdbJson<TmdbPagedResponse<TmdbMovieListItem>>(
+    "/discover/movie",
+    params
+  );
+  if (!Array.isArray(data?.results)) {
+    return { movies: [], hasMore: false, totalPages: 1 };
+  }
+  const movies = data.results
+    .map(normalizeTmdbListItem)
+    .filter((m): m is Movie => Boolean(m));
+  const totalPages = Math.min(500, Math.max(1, Number(data.total_pages) || 1));
+  return { movies, hasMore: safePage < totalPages, totalPages };
+}
+
+function normalizeTmdbTvListItem(raw: TmdbTvListItem): SeriesShow | null {
+  const showId = tmdbIdToMovieId(raw.id);
+  const name = (raw.name || raw.original_name || "").trim();
+  if (!showId || !name) return null;
+
+  const year = parseReleaseYear(raw.first_air_date);
+  const rating =
+    typeof raw.vote_average === "number" && Number.isFinite(raw.vote_average)
+      ? Math.round(raw.vote_average * 10) / 10
+      : 0;
+  const poster = raw.poster_path ? `${TMDB_IMAGE_BASE}/w500${raw.poster_path}` : "";
+  const backdrop = raw.backdrop_path
+    ? `${TMDB_IMAGE_BASE}/w1280${raw.backdrop_path}`
+    : poster;
+  const genres = Array.isArray(raw.genre_ids)
+    ? raw.genre_ids
+        .map((id) => TMDB_TV_GENRE_MAP[id])
+        .filter((g): g is string => Boolean(g))
+    : [];
+
+  return {
+    id: showId,
+    name,
+    premiered: raw.first_air_date || undefined,
+    year,
+    rating,
+    language: raw.original_language || undefined,
+    genres,
+    summary: raw.overview || "",
+    imdb_id: String(raw.id),
+    poster,
+    backdrop,
+  };
+}
+
+export async function fetchTmdbTrendingSeriesPage(
+  window: "day" | "week" = "week",
+  page = 1
+): Promise<{ items: SeriesShow[]; hasMore: boolean; totalPages: number }> {
+  const safePage = Math.max(1, Math.min(500, Math.floor(page)));
+  const data = await fetchTmdbJson<TmdbPagedResponse<TmdbTvListItem>>(
+    `/trending/tv/${window}`,
+    { language: "en-US", page: String(safePage) }
+  );
+  if (!Array.isArray(data?.results)) {
+    return { items: [], hasMore: false, totalPages: 1 };
+  }
+  const items = data.results
+    .map(normalizeTmdbTvListItem)
+    .filter((s): s is SeriesShow => Boolean(s));
+  const totalPages = Math.min(500, Math.max(1, Number(data.total_pages) || 1));
+  return { items, hasMore: safePage < totalPages, totalPages };
+}
+
+export async function fetchTmdbSeriesDiscoverPage(options: {
+  genre?: string;
+  page?: number;
+  sortBy?: "popularity.desc" | "first_air_date.desc";
+}): Promise<{ items: SeriesShow[]; hasMore: boolean; totalPages: number }> {
+  const safePage = Math.max(1, Math.min(500, Math.floor(options.page ?? 1)));
+  const sortBy = options.sortBy ?? "popularity.desc";
+  const params: Record<string, string> = {
+    language: "en-US",
+    page: String(safePage),
+    sort_by: sortBy,
+    include_adult: "false",
+  };
+  if (options.genre) {
+    const genreId = TMDB_TV_GENRE_ID_BY_NAME[options.genre.trim().toLowerCase()];
+    if (!genreId) return { items: [], hasMore: false, totalPages: 1 };
+    params.with_genres = String(genreId);
+  }
+  if (sortBy === "first_air_date.desc") {
+    params["vote_count.gte"] = "15";
+    params["first_air_date.lte"] = new Date().toISOString().slice(0, 10);
+  }
+  const data = await fetchTmdbJson<TmdbPagedResponse<TmdbTvListItem>>(
+    "/discover/tv",
+    params
+  );
+  if (!Array.isArray(data?.results)) {
+    return { items: [], hasMore: false, totalPages: 1 };
+  }
+  const items = data.results
+    .map(normalizeTmdbTvListItem)
+    .filter((s): s is SeriesShow => Boolean(s));
+  const totalPages = Math.min(500, Math.max(1, Number(data.total_pages) || 1));
+  return { items, hasMore: safePage < totalPages, totalPages };
+}
+
+export async function fetchTmdbSeriesDetails(
+  tmdbId: number
+): Promise<SeriesDetailResponse | null> {
+  const data = await fetchTmdbJson<TmdbTvDetailResponse>(`/tv/${tmdbId}`, {
+    language: "en-US",
+    append_to_response: "external_ids,credits",
+  });
+  if (!data || !data.id) return null;
+
+  const base = normalizeTmdbTvListItem(data);
+  if (!base) return null;
+
+  const rawImdb = (data.external_ids?.imdb_id || "").trim().toLowerCase();
+  const imdbId = /^tt\d{5,9}$/i.test(rawImdb) ? rawImdb : String(tmdbId);
+
+  const genres = Array.isArray(data.genres)
+    ? data.genres
+        .map((g) => g?.name?.trim())
+        .filter((g): g is string => Boolean(g))
+    : base.genres;
+
+  const cast: SeriesCastMember[] | undefined = Array.isArray(data.credits?.cast)
+    ? data.credits.cast
+        .filter((c) => Boolean(c?.name?.trim()))
+        .slice(0, 8)
+        .map((c) => ({
+          name: c.name!.trim(),
+          character: c.character?.trim() || undefined,
+          image: c.profile_path
+            ? `${TMDB_IMAGE_BASE}/w185${c.profile_path}`
+            : undefined,
+        }))
+    : undefined;
+
+  const show: SeriesShow = {
+    ...base,
+    imdb_id: imdbId,
+    status: data.status || undefined,
+    runtime: data.episode_run_time?.[0] ?? null,
+    genres,
+    network: data.networks?.[0]?.name || undefined,
+    cast,
+  };
+
+  const seasonNumbers = (data.seasons ?? [])
+    .map((s) => s.season_number)
+    .filter(
+      (n): n is number =>
+        typeof n === "number" && Number.isInteger(n) && n > 0
+    )
+    .sort((a, b) => a - b)
+    .slice(0, 15);
+
+  const seasonPayloads = await Promise.all(
+    seasonNumbers.map((sn) =>
+      fetchTmdbJson<TmdbTvSeasonResponse>(`/tv/${tmdbId}/season/${sn}`, {
+        language: "en-US",
+      })
+    )
+  );
+
+  const episodes: SeriesEpisode[] = [];
+  for (const seasonData of seasonPayloads) {
+    if (!Array.isArray(seasonData?.episodes)) continue;
+    for (const ep of seasonData.episodes) {
+      if (
+        typeof ep.season_number !== "number" ||
+        typeof ep.episode_number !== "number" ||
+        ep.season_number <= 0 ||
+        ep.episode_number <= 0
+      ) {
+        continue;
+      }
+      episodes.push({
+        id: ep.id ?? ep.season_number * 10000 + ep.episode_number,
+        name: ep.name?.trim() || `Episode ${ep.episode_number}`,
+        season: ep.season_number,
+        number: ep.episode_number,
+        airdate: ep.air_date || undefined,
+        runtime: ep.runtime ?? null,
+        rating:
+          typeof ep.vote_average === "number" && ep.vote_average > 0
+            ? Math.round(ep.vote_average * 10) / 10
+            : null,
+        summary: ep.overview?.trim() || undefined,
+        image: ep.still_path
+          ? `${TMDB_IMAGE_BASE}/w500${ep.still_path}`
+          : undefined,
+        torrents: [],
+      });
+    }
+  }
+
+  const seasons = Array.from(new Set(episodes.map((e) => e.season))).sort(
+    (a, b) => a - b
+  );
+
+  return { show, episodes, seasons };
 }
 
 /**
