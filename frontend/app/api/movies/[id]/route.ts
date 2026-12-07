@@ -12,6 +12,7 @@ import {
   imdbIdToMovieId,
   movieIdToImdbId,
 } from "@/lib/cinemeta";
+import { fetchTmdbMovieDetails, movieIdToTmdbId } from "@/lib/tmdb";
 import type { Movie, Torrent } from "@/types/movie";
 
 const YTS_TIMEOUT_MS = 2200;
@@ -230,6 +231,117 @@ async function handleImdbMovieRequest(imdbCode: string, numericId: number) {
   });
 }
 
+async function handleTmdbMovieRequest(tmdbId: number, numericId: number) {
+  const payload = await runWithCacheAndDedupe(`tmdb:${tmdbId}`, async () => {
+    const tmdbData = await fetchTmdbMovieDetails(tmdbId);
+    if (!tmdbData) return null;
+
+    const { movie: tmdbMovie, imdbCode } = tmdbData;
+    const title = tmdbMovie.title_english || tmdbMovie.title || "";
+    const year = tmdbMovie.year;
+
+    // Fetch YTS, Torrentio, and Pirate Bay torrents in parallel using IMDb ID (or title+year)
+    const [ytsMatches, torrentioTorrents, tpbTorrents] = await Promise.all([
+      imdbCode
+        ? withTimeout(
+            fetchYtsMovies({ query_term: imdbCode, limit: 1 }),
+            [] as Movie[],
+            YTS_TIMEOUT_MS
+          )
+        : title
+          ? withTimeout(
+              fetchYtsMovies({ query_term: title, limit: 4 }),
+              [] as Movie[],
+              YTS_TIMEOUT_MS
+            )
+          : Promise.resolve([] as Movie[]),
+      imdbCode
+        ? withTimeout(
+            fetchTorrentioMovieTorrents(imdbCode, 6),
+            [] as Torrent[],
+            FALLBACK_TIMEOUT_MS
+          )
+        : Promise.resolve([] as Torrent[]),
+      withTimeout(
+        fetchPirateBayMovieTorrents({ imdbCode, title, year, limit: 5 }),
+        [] as Torrent[],
+        FALLBACK_TIMEOUT_MS
+      ),
+    ]);
+
+    const ytsMovie = imdbCode
+      ? ytsMatches.find(
+          (m) => (m.imdb_code || "").toLowerCase() === imdbCode.toLowerCase()
+        )
+      : ytsMatches.find(
+          (m) =>
+            m.year === year &&
+            (m.title_english || m.title || "").toLowerCase() === title.toLowerCase()
+        );
+
+    const primaryTorrents = mergeUniqueTorrents(
+      ytsMovie?.torrents,
+      torrentioTorrents,
+      tpbTorrents
+    );
+    const wellSeededCount = primaryTorrents.filter((t) => (t.seeds ?? 0) >= 10).length;
+
+    const [nyaaTorrents, suggestions] = await Promise.all([
+      wellSeededCount >= 2 || !title
+        ? Promise.resolve([] as Torrent[])
+        : withTimeout(
+            fetchNyaaMovieFallbackTorrents(title, year),
+            [] as Torrent[],
+            NYAA_TIMEOUT_MS
+          ),
+      withTimeout(
+        ytsMovie?.id
+          ? fetchYtsMovieSuggestions(ytsMovie.id).catch(() => [])
+          : tmdbMovie.genres?.[0]
+            ? fetchYtsMovies({
+                genre: tmdbMovie.genres[0],
+                sort_by: "seeds",
+                order_by: "desc",
+                limit: 6,
+              }).catch(() => [])
+            : Promise.resolve([] as Movie[]),
+        [] as Movie[],
+        SUGGESTIONS_TIMEOUT_MS
+      ),
+    ]);
+
+    const mergedTorrents = mergeUniqueTorrents(primaryTorrents, nyaaTorrents);
+
+    return {
+      movie: {
+        ...tmdbMovie,
+        id: numericId,
+        yt_trailer_code: tmdbMovie.yt_trailer_code || ytsMovie?.yt_trailer_code,
+        large_screenshot_image1: ytsMovie?.large_screenshot_image1,
+        large_screenshot_image2: ytsMovie?.large_screenshot_image2,
+        large_screenshot_image3: ytsMovie?.large_screenshot_image3,
+        torrents: mergedTorrents,
+      },
+      suggestions: suggestions
+        .filter((s) => !imdbCode || (s.imdb_code || "").toLowerCase() !== imdbCode.toLowerCase())
+        .slice(0, 4),
+    };
+  });
+
+  if (!payload) {
+    return NextResponse.json({ error: "Movie not found." }, { status: 404 });
+  }
+
+  const hasTorrents = (payload.movie.torrents?.length ?? 0) > 0;
+  return NextResponse.json(payload, {
+    headers: {
+      "Cache-Control": hasTorrents
+        ? "public, s-maxage=300, stale-while-revalidate=600"
+        : "public, s-maxage=60, stale-while-revalidate=120",
+    },
+  });
+}
+
 export async function GET(
   _request: Request,
   context: { params: Promise<{ id: string }> }
@@ -251,7 +363,13 @@ export async function GET(
     return NextResponse.json({ error: "Invalid movie ID." }, { status: 400 });
   }
 
-  // Option 1: Cinemeta / IMDb-encoded numeric ID (>= 1,000,000,000)
+  // Option 0: TMDB-encoded numeric ID (>= 2,000,000,000)
+  const decodedTmdb = movieIdToTmdbId(movieId);
+  if (decodedTmdb) {
+    return handleTmdbMovieRequest(decodedTmdb, movieId);
+  }
+
+  // Option 1: Cinemeta / IMDb-encoded numeric ID (1,000,000,000 .. 1,999,999,999)
   const decodedImdb = movieIdToImdbId(movieId);
   if (decodedImdb) {
     return handleImdbMovieRequest(decodedImdb, movieId);

@@ -9,6 +9,7 @@ import {
   fetchCinemetaMoviesByYear,
   fetchCinemetaTopMovies,
 } from "@/lib/cinemeta";
+import { fetchTmdbTrendingMovies, isTmdbConfigured } from "@/lib/tmdb";
 import type { Movie } from "@/types/movie";
 
 async function safeFetchYtsMovies(params: YtsQueryParams): Promise<Movie[]> {
@@ -152,9 +153,8 @@ export async function GET(request: Request) {
     if (category === "popular") {
       const targetLimit = Math.max(limit, 24);
       const ytsPopular = await safeFetchYtsMovies({
-        sort_by: "like_count",
+        sort_by: "seeds",
         order_by: "desc",
-        minimum_rating: 6,
         limit: targetLimit,
         page,
       });
@@ -240,42 +240,132 @@ export async function GET(request: Request) {
     }
 
     // Default / category=home:
-    // Query YTS JSON API directly (3 subrequests total instead of scraping 63+ HTML/API pages)
-    const [topTenFallback, trendingFallback, newFallback] = await Promise.all([
+    // Best weekly lineup in just 3 fast parallel requests (cached at Cloudflare edge):
+    // 1) TMDB official Weekly Trending (if TMDB_API_KEY is set), else Cinemeta global trending
+    // 2) YTS live top-seeded torrents right now (hottest downloads this week)
+    // 3) YTS newest uploads (this month's new releases, ranked by year + live seeds)
+    const currentYear = new Date().getFullYear();
+    const [primaryTrending, ytsHotNow, ytsRecent] = await Promise.all([
+      (async () => {
+        if (isTmdbConfigured()) {
+          const tmdb = await fetchTmdbTrendingMovies("week");
+          if (tmdb.length > 0) return tmdb;
+        }
+        return fetchCinemetaTopMovies(40).catch(() => [] as Movie[]);
+      })(),
       safeFetchYtsMovies({
-        sort_by: "like_count",
+        sort_by: "seeds",
         order_by: "desc",
-        minimum_rating: 6,
-        limit: 12,
-      }),
-      safeFetchYtsMovies({
-        sort_by: "download_count",
-        order_by: "desc",
-        minimum_rating: 6,
-        limit: 18,
+        limit: 40,
       }),
       safeFetchYtsMovies({
         sort_by: "date_added",
         order_by: "desc",
-        minimum_rating: 6,
-        limit: 36,
+        limit: 50,
       }),
     ]);
 
+    const getMaxSeeds = (m: Movie) =>
+      (m.torrents ?? []).reduce((max, t) => Math.max(max, t.seeds ?? 0), 0);
+    const normalizeTitleYear = (m: Movie) => {
+      const clean = (m.title_english || m.title || "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, " ")
+        .trim();
+      return clean ? `${clean}:${m.year || 0}` : "";
+    };
+
+    // Index YTS movies by IMDb code and normalized (title+year) so TMDB/Cinemeta
+    // trending titles automatically get YTS torrents pre-attached when available
+    const ytsByImdb = new Map<string, Movie>();
+    const ytsByTitleYear = new Map<string, Movie>();
+    for (const m of [...ytsHotNow, ...ytsRecent]) {
+      const code = (m.imdb_code || "").trim().toLowerCase();
+      if (code && !ytsByImdb.has(code)) {
+        ytsByImdb.set(code, m);
+      }
+      const ty = normalizeTitleYear(m);
+      if (ty && !ytsByTitleYear.has(ty)) {
+        ytsByTitleYear.set(ty, m);
+      }
+    }
+
+    const enrichedCinemetaTop = dedupeById(
+      primaryTrending.map((m) => {
+        const code = (m.imdb_code || "").trim().toLowerCase();
+        const ty = normalizeTitleYear(m);
+        return (
+          (code && ytsByImdb.get(code)) ||
+          (ty && ytsByTitleYear.get(ty)) ||
+          m
+        );
+      })
+    );
+
+    const ytsHotUnique = dedupeById(ytsHotNow);
+    const recentYtsHot = ytsHotUnique.filter((m) => (m.year || 0) >= currentYear - 1);
+    const olderYtsHot = ytsHotUnique.filter((m) => (m.year || 0) < currentYear - 1);
+
     if (
-      topTenFallback.length > 0 ||
-      trendingFallback.length > 0 ||
-      newFallback.length > 0
+      enrichedCinemetaTop.length > 0 ||
+      ytsHotUnique.length > 0 ||
+      ytsRecent.length > 0
     ) {
-      const topTen = dedupeById(topTenFallback).slice(0, 10);
-      const usedIds = new Set(topTen.map((m) => m.id));
-      const trending = dedupeById(trendingFallback)
-        .filter((m) => !usedIds.has(m.id))
-        .slice(0, 6);
-      trending.forEach((m) => usedIds.add(m.id));
-      const newReleases = dedupeById(newFallback)
-        .filter((m) => !usedIds.has(m.id))
-        .slice(0, 18);
+      const usedIds = new Set<number>();
+      const usedImdb = new Set<string>();
+      const markUsed = (m: Movie) => {
+        usedIds.add(m.id);
+        const code = (m.imdb_code || "").trim().toLowerCase();
+        if (code) usedImdb.add(code);
+      };
+      const isUnused = (m: Movie) => {
+        if (usedIds.has(m.id)) return false;
+        const code = (m.imdb_code || "").trim().toLowerCase();
+        return !code || !usedImdb.has(code);
+      };
+
+      // Top 10 today: this week's biggest global trending hits (Cinemeta top, YTS-enriched)
+      const topPool = dedupeById([
+        ...enrichedCinemetaTop,
+        ...recentYtsHot,
+        ...olderYtsHot,
+      ]);
+      const topTen: Movie[] = [];
+      for (const m of topPool) {
+        if (!isUnused(m)) continue;
+        topTen.push(m);
+        markUsed(m);
+        if (topTen.length >= 10) break;
+      }
+
+      // Trending this week: hottest live-seeded recent YTS movies, then remaining global trending
+      const trendingPool = dedupeById([
+        ...recentYtsHot,
+        ...enrichedCinemetaTop,
+        ...olderYtsHot,
+      ]);
+      const trending: Movie[] = [];
+      for (const m of trendingPool) {
+        if (!isUnused(m)) continue;
+        trending.push(m);
+        markUsed(m);
+        if (trending.length >= 6) break;
+      }
+
+      // New releases: newest YTS uploads from this month, newest year & highest live seeds first
+      const recentSorted = dedupeById(ytsRecent).sort(
+        (a, b) =>
+          (b.year || 0) - (a.year || 0) ||
+          getMaxSeeds(b) - getMaxSeeds(a) ||
+          (b.rating || 0) - (a.rating || 0)
+      );
+      const newReleases: Movie[] = [];
+      for (const m of [...recentSorted, ...enrichedCinemetaTop]) {
+        if (!isUnused(m)) continue;
+        newReleases.push(m);
+        markUsed(m);
+        if (newReleases.length >= 18) break;
+      }
 
       return NextResponse.json(
         { topTen, trending, newReleases },
@@ -283,8 +373,7 @@ export async function GET(request: Request) {
       );
     }
 
-    // Fallback to Cinemeta only if YTS is completely unreachable
-    const currentYear = new Date().getFullYear();
+    // Fallback to Cinemeta year catalog only if everything above returned empty
     const [topRaw, yearRaw] = await Promise.all([
       fetchCinemetaTopMovies(50),
       fetchCinemetaMoviesByYear(currentYear, 50),

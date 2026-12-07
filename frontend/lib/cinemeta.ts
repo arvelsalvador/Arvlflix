@@ -10,6 +10,7 @@ const REQUEST_TIMEOUT_MS = 7000;
  * numbers for Movie.id, My List, MovieGrid fallback gradients, and /movie/[id] routes.
  */
 export const IMDB_MOVIE_ID_OFFSET = 1_000_000_000;
+const IMDB_MOVIE_ID_MAX_EXCLUSIVE = 2_000_000_000;
 
 export function imdbIdToMovieId(imdbId?: string | null): number | null {
   if (!imdbId) return null;
@@ -21,7 +22,11 @@ export function imdbIdToMovieId(imdbId?: string | null): number | null {
 }
 
 export function movieIdToImdbId(movieId: number): string | null {
-  if (!Number.isInteger(movieId) || movieId <= IMDB_MOVIE_ID_OFFSET) {
+  if (
+    !Number.isInteger(movieId) ||
+    movieId <= IMDB_MOVIE_ID_OFFSET ||
+    movieId >= IMDB_MOVIE_ID_MAX_EXCLUSIVE
+  ) {
     return null;
   }
   const numeric = movieId - IMDB_MOVIE_ID_OFFSET;
@@ -31,7 +36,11 @@ export function movieIdToImdbId(movieId: number): string | null {
 }
 
 export function isImdbMovieId(movieId: number): boolean {
-  return Number.isInteger(movieId) && movieId > IMDB_MOVIE_ID_OFFSET;
+  return (
+    Number.isInteger(movieId) &&
+    movieId > IMDB_MOVIE_ID_OFFSET &&
+    movieId < IMDB_MOVIE_ID_MAX_EXCLUSIVE
+  );
 }
 
 interface CinemetaRawMeta {
