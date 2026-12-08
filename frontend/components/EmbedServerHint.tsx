@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 interface EmbedServerHintProps {
   servers: readonly string[];
@@ -19,6 +19,8 @@ export default function EmbedServerHint({
   onSelectServer,
   disabled = false,
 }: EmbedServerHintProps) {
+  const anchorRef = useRef<HTMLSpanElement | null>(null);
+  const [playerWidth, setPlayerWidth] = useState(0);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [showButtonCallout, setShowButtonCallout] = useState(false);
   const [calloutDismissed, setCalloutDismissed] = useState(false);
@@ -27,6 +29,31 @@ export default function EmbedServerHint({
 
   const isBingeApi =
     (servers[selectedServer] ?? "").trim().toLowerCase() === "bingeapi";
+
+  // Track the player container width so the BingeAPI arrow scales with the player
+  useEffect(() => {
+    const parent = anchorRef.current?.parentElement;
+    if (!parent) return;
+
+    const updateWidth = () => {
+      const next = Math.round(parent.getBoundingClientRect().width);
+      if (next > 0) setPlayerWidth(next);
+    };
+
+    updateWidth();
+
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", updateWidth);
+      return () => window.removeEventListener("resize", updateWidth);
+    }
+
+    const observer = new ResizeObserver((entries) => {
+      const width = Math.round(entries[0]?.contentRect.width ?? 0);
+      if (width > 0) setPlayerWidth(width);
+    });
+    observer.observe(parent);
+    return () => observer.disconnect();
+  }, [isBingeApi]);
 
   const usableServers = useMemo(() => {
     const deadSet = new Set(deadServerIndices);
@@ -92,6 +119,34 @@ export default function EmbedServerHint({
 
   const featuredServers = usableServers.slice(0, 3);
 
+  // Scale the BingeAPI tooltip + arrow position linearly with the player width
+  const effectivePlayerWidth = playerWidth > 0 ? playerWidth : 430;
+  const isCompactPlayer = effectivePlayerWidth < 640;
+  const bingeTooltipWidth = isCompactPlayer ? 220 : 255;
+  const bingeArrowHalf = isCompactPlayer ? 8 : 9;
+  const bingeArrowCenterFromRight = Math.min(
+    240,
+    Math.max(92, Math.round(60 + effectivePlayerWidth * 0.104)),
+  );
+  const bingeTooltipRight = Math.max(
+    isCompactPlayer ? 8 : 12,
+    Math.min(
+      Math.max(8, effectivePlayerWidth - bingeTooltipWidth - 8),
+      Math.round(bingeArrowCenterFromRight - bingeTooltipWidth * 0.5),
+    ),
+  );
+  const bingeArrowRightInTooltip = Math.min(
+    bingeTooltipWidth - 22,
+    Math.max(
+      14,
+      bingeArrowCenterFromRight - bingeTooltipRight - bingeArrowHalf,
+    ),
+  );
+  const bingeTooltipBottom = Math.min(
+    84,
+    Math.max(50, Math.round(48 + effectivePlayerWidth * 0.022)),
+  );
+
   const handleSeeAll = () => {
     setPickerOpen(false);
     const el = document.getElementById("embed-server-picker");
@@ -102,6 +157,7 @@ export default function EmbedServerHint({
 
   return (
     <>
+      <span ref={anchorRef} className="hidden" aria-hidden="true" />
       {/* Top-right floating button + appearing side callout with arrow */}
       {!pickerOpen && (
         <div className="pointer-events-none absolute left-2 right-2 top-2 z-20 flex items-center justify-end gap-1.5 sm:left-3 sm:right-3 sm:top-3 sm:gap-2">
@@ -202,7 +258,12 @@ export default function EmbedServerHint({
         <div
           role="status"
           aria-live="polite"
-          className="pointer-events-auto absolute bottom-12 right-2 z-20 max-w-[220px] rounded-xl border border-[#3B62C4]/75 bg-[#0E1630]/95 px-2.5 py-2 text-left shadow-[0_14px_36px_rgba(0,0,0,0.75),0_0_24px_rgba(47,107,255,0.28)] backdrop-blur-md animate-[fadeIn_200ms_ease-out] sm:bottom-14 sm:right-3 sm:max-w-[255px] sm:px-3 sm:py-2"
+          style={{
+            bottom: `${bingeTooltipBottom}px`,
+            right: `${bingeTooltipRight}px`,
+            width: `${bingeTooltipWidth}px`,
+          }}
+          className="pointer-events-auto absolute z-20 rounded-xl border border-[#3B62C4]/75 bg-[#0E1630]/95 px-2.5 py-2 text-left shadow-[0_14px_36px_rgba(0,0,0,0.75),0_0_24px_rgba(47,107,255,0.28)] backdrop-blur-md animate-[fadeIn_200ms_ease-out] sm:px-3 sm:py-2"
         >
           <div className="flex items-center justify-between gap-2">
             <p className="text-[9px] font-bold uppercase tracking-[0.08em] text-[#7CA8FF] sm:text-[10px]">
@@ -258,10 +319,11 @@ export default function EmbedServerHint({
             <strong className="font-semibold text-[#7CA8FF]">HD / 4K</strong>.
           </p>
 
-          {/* Downward arrow pointing toward the player's server icon */}
+          {/* Downward arrow dynamically aligned with the player's server icon */}
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute -bottom-5 right-[88px] flex items-center justify-center text-[#5B9BFF] drop-shadow-[0_0_8px_rgba(47,107,255,0.9)] animate-bounce sm:right-[96px]"
+            style={{ right: `${bingeArrowRightInTooltip}px` }}
+            className="pointer-events-none absolute -bottom-5 flex items-center justify-center text-[#5B9BFF] drop-shadow-[0_0_8px_rgba(47,107,255,0.9)] animate-bounce"
           >
             <svg
               className="h-4 w-4 sm:h-[18px] sm:w-[18px]"
