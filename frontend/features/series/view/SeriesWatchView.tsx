@@ -50,7 +50,7 @@ import type {
 
 const AUTOPLAY_STORAGE_KEY = "arvlflix_series_autoplay";
 const PREFERRED_MODE_STORAGE_KEY = "arvlflix_preferred_watch_mode";
-const MAIN_TV_EMBED_SERVER_COUNT = 2;
+const MAIN_TV_EMBED_SERVER_COUNT = 1;
 
 const TV_EMBED_SERVERS = [
   "BingeAPI",

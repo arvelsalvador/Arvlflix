@@ -15,7 +15,7 @@ export interface EmbedServer {
 
 const DEFAULT_SUBTITLE_LANG = 'en';
 
-// Main ad-free sources first (BingeAPI, VidCore), followed by EmbedWave & fallback options
+// Main ad-free source first (BingeAPI), followed by VidCore, EmbedWave & fallback options
 const MOVIE_SERVERS: EmbedServer[] = [
   { name: 'BingeAPI', url: 'https://bingeapi.st/embed/movie', idType: 'tmdb_or_imdb' },
   { name: 'VidCore', url: 'https://vidcore.org/embed/movie', idType: 'tmdb' },

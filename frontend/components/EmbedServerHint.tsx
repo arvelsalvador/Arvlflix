@@ -22,6 +22,11 @@ export default function EmbedServerHint({
   const [pickerOpen, setPickerOpen] = useState(false);
   const [showButtonCallout, setShowButtonCallout] = useState(false);
   const [calloutDismissed, setCalloutDismissed] = useState(false);
+  const [showBingeGuide, setShowBingeGuide] = useState(false);
+  const [bingeGuideDismissed, setBingeGuideDismissed] = useState(false);
+
+  const isBingeApi =
+    (servers[selectedServer] ?? "").trim().toLowerCase() === "bingeapi";
 
   const usableServers = useMemo(() => {
     const deadSet = new Set(deadServerIndices);
@@ -32,6 +37,27 @@ export default function EmbedServerHint({
       ? live
       : servers.map((name, index) => ({ name, index }));
   }, [servers, deadServerIndices]);
+
+  // Show a glowing guide over BingeAPI's built-in server & resolution icon
+  useEffect(() => {
+    if (!isBingeApi || pickerOpen || bingeGuideDismissed) {
+      setShowBingeGuide(false);
+      return;
+    }
+
+    let hideTimer: ReturnType<typeof setTimeout> | null = null;
+    const showTimer = setTimeout(() => {
+      setShowBingeGuide(true);
+      hideTimer = setTimeout(() => {
+        setShowBingeGuide(false);
+      }, 12_000);
+    }, 2_000);
+
+    return () => {
+      clearTimeout(showTimer);
+      if (hideTimer) clearTimeout(hideTimer);
+    };
+  }, [isBingeApi, pickerOpen, bingeGuideDismissed, selectedServer]);
 
   // Periodically pop up the helper callout next to the Switch Server button
   useEffect(() => {
@@ -51,14 +77,16 @@ export default function EmbedServerHint({
       }, delayMs);
     };
 
-    const initialDelay = 5_000 + Math.floor(Math.random() * 4_000);
+    const initialDelay = isBingeApi
+      ? 16_000 + Math.floor(Math.random() * 4_000)
+      : 5_000 + Math.floor(Math.random() * 4_000);
     scheduleShow(initialDelay);
 
     return () => {
       if (hideTimer) clearTimeout(hideTimer);
       if (nextTimer) clearTimeout(nextTimer);
     };
-  }, [pickerOpen, calloutDismissed, selectedServer]);
+  }, [pickerOpen, calloutDismissed, selectedServer, isBingeApi]);
 
   if (usableServers.length === 0) return null;
 
@@ -76,25 +104,25 @@ export default function EmbedServerHint({
     <>
       {/* Top-right floating button + appearing side callout with arrow */}
       {!pickerOpen && (
-        <div className="pointer-events-none absolute right-3 top-3 z-20 flex items-center gap-2.5 sm:right-4 sm:top-4">
+        <div className="pointer-events-none absolute left-2 right-2 top-2 z-20 flex items-center justify-end gap-1.5 sm:left-3 sm:right-3 sm:top-3 sm:gap-2">
           {showButtonCallout && !calloutDismissed && (
-            <div className="pointer-events-auto relative flex items-center gap-2 rounded-xl border border-[#2F6BFF]/50 bg-[#0E1630]/95 px-3 py-2 text-left shadow-[0_12px_32px_rgba(0,0,0,0.65),0_0_20px_rgba(47,107,255,0.25)] backdrop-blur-md animate-[fadeIn_200ms_ease-out]">
+            <div className="pointer-events-auto relative flex max-w-[calc(100%-108px)] items-center gap-1.5 rounded-lg border border-[#2F6BFF]/50 bg-[#0E1630]/95 px-2 py-1 text-left shadow-[0_10px_24px_rgba(0,0,0,0.65),0_0_16px_rgba(47,107,255,0.22)] backdrop-blur-md animate-[fadeIn_200ms_ease-out] sm:max-w-none sm:rounded-xl sm:px-2.5 sm:py-1.5">
               <button
                 type="button"
                 onClick={() => {
                   setShowButtonCallout(false);
                   setPickerOpen(true);
                 }}
-                className="flex items-center gap-2 text-left cursor-pointer"
+                className="flex items-center gap-1.5 text-left cursor-pointer"
               >
-                <span className="text-[11.5px] leading-snug text-slate-200 sm:text-xs">
+                <span className="text-[10px] leading-tight text-slate-200 sm:text-[11px]">
                   Can&apos;t play the video? Feeling stuck? Laggy?{" "}
                   <strong className="font-semibold text-[#7CA8FF] underline decoration-[#7CA8FF]/50 underline-offset-2">
                     Click here
                   </strong>
                 </span>
                 <svg
-                  className="h-4 w-4 shrink-0 text-[#5B9BFF] animate-pulse"
+                  className="h-3 w-3 shrink-0 text-[#5B9BFF] animate-pulse sm:h-3.5 sm:w-3.5"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
@@ -115,10 +143,10 @@ export default function EmbedServerHint({
                   setShowButtonCallout(false);
                 }}
                 aria-label="Dismiss tip"
-                className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-slate-400 transition hover:bg-white/10 hover:text-white cursor-pointer"
+                className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded text-slate-400 transition hover:bg-white/10 hover:text-white cursor-pointer sm:h-5 sm:w-5"
               >
                 <svg
-                  className="h-3 w-3"
+                  className="h-2.5 w-2.5 sm:h-3 sm:w-3"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
@@ -135,7 +163,7 @@ export default function EmbedServerHint({
               {/* Right-pointing caret aimed directly at the button */}
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute -right-[5px] top-1/2 h-2.5 w-2.5 -translate-y-1/2 rotate-45 border-r border-t border-[#2F6BFF]/50 bg-[#0E1630]"
+                className="pointer-events-none absolute -right-[4px] top-1/2 h-2 w-2 -translate-y-1/2 rotate-45 border-r border-t border-[#2F6BFF]/50 bg-[#0E1630]"
               />
             </div>
           )}
@@ -147,10 +175,10 @@ export default function EmbedServerHint({
               setPickerOpen(true);
             }}
             title="Switch server"
-            className="pointer-events-auto inline-flex items-center gap-1.5 rounded-xl border border-[#2F6BFF]/55 bg-[#0F1836]/90 px-3 py-2 text-xs font-semibold text-white shadow-[0_8px_24px_rgba(0,0,0,0.6),0_0_16px_rgba(47,107,255,0.28)] backdrop-blur-md transition hover:border-[#5B9BFF] hover:bg-[#192857] cursor-pointer"
+            className="pointer-events-auto inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-[#2F6BFF]/55 bg-[#0F1836]/90 px-2 py-1 text-[10.5px] font-semibold text-white shadow-[0_6px_18px_rgba(0,0,0,0.6),0_0_12px_rgba(47,107,255,0.25)] backdrop-blur-md transition hover:border-[#5B9BFF] hover:bg-[#192857] cursor-pointer sm:gap-1.5 sm:rounded-xl sm:px-2.5 sm:py-1.5 sm:text-xs"
           >
             <svg
-              className="h-3.5 w-3.5 text-[#7CA8FF]"
+              className="h-3 w-3 shrink-0 text-[#7CA8FF] sm:h-3.5 sm:w-3.5"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -169,25 +197,109 @@ export default function EmbedServerHint({
         </div>
       )}
 
+      {/* BingeAPI built-in server & resolution instruction tooltip */}
+      {isBingeApi && !pickerOpen && showBingeGuide && !bingeGuideDismissed && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="pointer-events-auto absolute bottom-12 right-2 z-20 max-w-[220px] rounded-xl border border-[#3B62C4]/75 bg-[#0E1630]/95 px-2.5 py-2 text-left shadow-[0_14px_36px_rgba(0,0,0,0.75),0_0_24px_rgba(47,107,255,0.28)] backdrop-blur-md animate-[fadeIn_200ms_ease-out] sm:bottom-14 sm:right-3 sm:max-w-[255px] sm:px-3 sm:py-2"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[9px] font-bold uppercase tracking-[0.08em] text-[#7CA8FF] sm:text-[10px]">
+              Server &amp; Quality
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setBingeGuideDismissed(true);
+                setShowBingeGuide(false);
+              }}
+              aria-label="Dismiss server and quality tip"
+              className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded text-slate-400 transition hover:bg-white/10 hover:text-white cursor-pointer"
+            >
+              <svg
+                className="h-2.5 w-2.5 sm:h-3 sm:w-3"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M18 6 6 18" />
+                <path d="m6 6 12 12" />
+              </svg>
+            </button>
+          </div>
+          <p className="mt-1 text-[10.5px] leading-snug text-slate-200 sm:text-xs">
+            Tap{" "}
+            <span
+              aria-label="server"
+              className="mx-0.5 inline-flex items-center justify-center rounded border border-[#4F8BFF]/80 bg-[#2F6BFF]/25 px-1 py-0.5 align-middle text-[#9CC0FF] shadow-[0_0_10px_rgba(47,107,255,0.65)]"
+            >
+              <svg
+                className="h-3 w-3 sm:h-3.5 sm:w-3.5"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <rect width="20" height="8" x="2" y="2" rx="2" ry="2" />
+                <rect width="20" height="8" x="2" y="14" rx="2" ry="2" />
+                <line x1="6" x2="6.01" y1="6" y2="6" />
+                <line x1="6" x2="6.01" y1="18" y2="18" />
+              </svg>
+            </span>{" "}
+            below to change server or{" "}
+            <strong className="font-semibold text-[#7CA8FF]">HD / 4K</strong>.
+          </p>
+
+          {/* Downward arrow pointing toward the player's server icon */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-5 right-[88px] flex items-center justify-center text-[#5B9BFF] drop-shadow-[0_0_8px_rgba(47,107,255,0.9)] animate-bounce sm:right-[96px]"
+          >
+            <svg
+              className="h-4 w-4 sm:h-[18px] sm:w-[18px]"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M12 5v14" />
+              <path d="m18 13-6 6-6-6" />
+            </svg>
+          </span>
+        </div>
+      )}
+
       {/* "Not playing right?" server-picker modal */}
       {pickerOpen && (
         <div
           role="dialog"
           aria-label="Not playing right? Switch embed server"
-          className="absolute inset-0 z-20 flex items-center justify-center overflow-y-auto bg-black/60 p-3 backdrop-blur-sm sm:p-5"
+          className="absolute inset-0 z-20 flex items-center justify-center overflow-y-auto bg-black/60 p-2 backdrop-blur-sm sm:p-4"
         >
-          <div className="my-auto w-full max-w-[430px] rounded-2xl border border-[#2A3C6E]/80 bg-[#0F1733]/95 p-4 shadow-[0_24px_64px_rgba(0,0,0,0.8)] sm:p-6">
+          <div className="my-auto w-full max-w-[330px] rounded-xl border border-[#2A3C6E]/80 bg-[#0F1733]/95 p-2.5 shadow-[0_20px_50px_rgba(0,0,0,0.8)] sm:max-w-[370px] sm:rounded-2xl sm:p-4">
             {/* Header */}
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex items-start justify-between gap-2">
               <div>
-                <h2 className="text-base font-bold tracking-tight text-white sm:text-lg">
+                <h2 className="text-xs font-bold tracking-tight text-white sm:text-sm">
                   Not playing right?
                 </h2>
-                <p className="mt-1 text-xs leading-relaxed text-slate-300/90 sm:text-[13px]">
+                <p className="mt-0.5 text-[10px] leading-snug text-slate-300/90 sm:text-xs">
                   Try these servers one by one.
-                  {mainServerCount > 0
-                    ? " We start you off with the ad-free ones."
-                    : " Pick the one that plays best for you."}
+                  {mainServerCount === 1
+                    ? " We start you off with the ad-free one."
+                    : mainServerCount > 1
+                      ? " We start you off with the ad-free ones."
+                      : " Pick the one that plays best for you."}
                 </p>
               </div>
 
@@ -196,10 +308,10 @@ export default function EmbedServerHint({
                 onClick={() => setPickerOpen(false)}
                 aria-label="Close pop-up"
                 title="Close"
-                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-white/10 hover:text-white cursor-pointer"
+                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-400 transition hover:bg-white/10 hover:text-white cursor-pointer sm:h-7 sm:w-7"
               >
                 <svg
-                  className="h-4 w-4"
+                  className="h-3.5 w-3.5"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
@@ -215,7 +327,7 @@ export default function EmbedServerHint({
             </div>
 
             {/* Featured server cards */}
-            <div className="mt-4 space-y-2.5">
+            <div className="mt-2 space-y-1.5 sm:mt-3 sm:space-y-2">
               {featuredServers.map(({ name: serverName, index }) => {
                 const isMain = index < mainServerCount;
                 const isCurrent = selectedServer === index;
@@ -224,7 +336,7 @@ export default function EmbedServerHint({
                 return (
                   <div
                     key={serverName}
-                    className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 transition ${
+                    className={`flex items-center justify-between gap-2 rounded-lg border px-2 py-1.5 transition sm:gap-2.5 sm:rounded-xl sm:px-3 sm:py-2 ${
                       isMain
                         ? "border-emerald-500/35 bg-emerald-950/35"
                         : isCurrent
@@ -232,19 +344,19 @@ export default function EmbedServerHint({
                           : "border-[#2A3B6B]/60 bg-[#131D3D]/70"
                     }`}
                   >
-                    <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
                       <span
                         aria-hidden="true"
-                        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#1A2C63] text-sm font-bold text-white"
+                        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#1A2C63] text-[11px] font-bold text-white sm:h-7 sm:w-7 sm:rounded-lg sm:text-xs"
                       >
                         {initial}
                       </span>
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-white">
+                        <p className="truncate text-xs font-semibold leading-tight text-white sm:text-[13px]">
                           {serverName}
                         </p>
                         <p
-                          className={`text-[11.5px] font-medium ${
+                          className={`text-[10px] font-medium leading-tight sm:text-[11px] ${
                             isMain
                               ? "text-emerald-400"
                               : isCurrent
@@ -264,7 +376,7 @@ export default function EmbedServerHint({
                     </div>
 
                     {isCurrent ? (
-                      <span className="inline-flex shrink-0 items-center justify-center rounded-xl border border-[#3B5599]/80 bg-[#131E3E] px-4 py-1.5 text-xs font-semibold text-white">
+                      <span className="inline-flex shrink-0 items-center justify-center rounded-lg border border-[#3B5599]/80 bg-[#131E3E] px-2.5 py-1 text-[10.5px] font-semibold text-white sm:px-3 sm:text-xs">
                         Current
                       </span>
                     ) : (
@@ -275,7 +387,7 @@ export default function EmbedServerHint({
                           onSelectServer(index);
                           setPickerOpen(false);
                         }}
-                        className="inline-flex shrink-0 items-center justify-center rounded-xl bg-[#2F6BFF] px-4 py-1.5 text-xs font-semibold text-white shadow-[0_0_16px_rgba(47,107,255,0.35)] transition hover:bg-[#3B78FF] disabled:opacity-50 cursor-pointer"
+                        className="inline-flex shrink-0 items-center justify-center rounded-lg bg-[#2F6BFF] px-2.5 py-1 text-[10.5px] font-semibold text-white shadow-[0_0_12px_rgba(47,107,255,0.35)] transition hover:bg-[#3B78FF] disabled:opacity-50 cursor-pointer sm:px-3 sm:text-xs"
                       >
                         Switch
                       </button>
@@ -286,11 +398,11 @@ export default function EmbedServerHint({
             </div>
 
             {/* Footer */}
-            <div className="mt-4 flex items-center justify-between gap-3 pt-0.5">
+            <div className="mt-2 flex items-center justify-between gap-2 sm:mt-3">
               <button
                 type="button"
                 onClick={handleSeeAll}
-                className="text-xs font-medium text-[#5B9BFF] transition hover:text-[#8BB8FF] cursor-pointer"
+                className="text-[10.5px] font-medium text-[#5B9BFF] transition hover:text-[#8BB8FF] cursor-pointer sm:text-xs"
               >
                 See all {usableServers.length} servers
               </button>
@@ -298,7 +410,7 @@ export default function EmbedServerHint({
               <button
                 type="button"
                 onClick={() => setPickerOpen(false)}
-                className="rounded-xl border border-[#2D4073] bg-transparent px-4 py-2 text-xs font-semibold text-slate-200 transition hover:bg-white/[0.06] hover:text-white cursor-pointer"
+                className="rounded-lg border border-[#2D4073] bg-transparent px-2.5 py-1 text-[10.5px] font-semibold text-slate-200 transition hover:bg-white/[0.06] hover:text-white cursor-pointer sm:px-3 sm:py-1.5 sm:text-xs"
               >
                 Maybe later
               </button>

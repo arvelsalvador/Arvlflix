@@ -213,9 +213,9 @@ export default function WatchModeModal({
             disabled={TORRENT_MAINTENANCE || torrentAvailability !== "available"}
             aria-busy={torrentAvailability === "loading"}
             onClick={() => onSelectMode("torrent")}
-            className={`group flex flex-col text-left rounded-2xl border p-5 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 ${
+            className={`group flex h-full w-full flex-col text-left rounded-2xl border p-5 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 ${
               TORRENT_MAINTENANCE
-                ? "bg-[#171A22] border-white/[0.07] cursor-not-allowed"
+                ? "bg-[#171A22] border-white/[0.08] cursor-not-allowed"
                 : torrentAvailability === "available"
                 ? "bg-[#1A2136] hover:bg-[#1E2740] border-[#5B7CFF]/75 hover:border-[#7492FF] shadow-[0_0_24px_rgba(79,117,255,0.22)] cursor-pointer focus-visible:ring-[#5B7CFF]"
                 : torrentAvailability === "loading"
@@ -339,7 +339,7 @@ export default function WatchModeModal({
           {TORRENT_MAINTENANCE && (
             <div
               aria-label={isTl ? "Naka-maintenance ang Torrent" : "Torrent under maintenance"}
-              className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center overflow-hidden rounded-2xl bg-[#11151e]/45 backdrop-blur-[2px]"
+              className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center overflow-hidden rounded-2xl border border-white/[0.08] bg-[#11151e]/45 backdrop-blur-[2px]"
             >
               <span className="-rotate-12 whitespace-nowrap text-center text-sm font-black uppercase tracking-[0.05em] text-white/75 drop-shadow-[0_3px_14px_rgba(0,0,0,0.9)] sm:text-base">
                 {isTl ? "Maintenance" : "Under Maintenance"}
