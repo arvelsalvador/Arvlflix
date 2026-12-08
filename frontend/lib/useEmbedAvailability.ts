@@ -18,12 +18,14 @@ interface EmbedProbeResult {
   key: string;
   status: "available" | "unavailable";
   availableServerIndices: number[];
+  deadServerIndices: number[];
   defaultServerIndex: number;
 }
 
 export interface EmbedAvailability {
   availability: SourceAvailability;
   availableServerIndices: number[];
+  deadServerIndices: number[];
   defaultServerIndex: number;
 }
 
@@ -86,11 +88,15 @@ export function useEmbedAvailability({
           success?: boolean;
           serverIndex?: number;
           availableServerIndices?: number[];
+          deadServerIndices?: number[];
         }) => {
           if (!active) return;
           const isAvailable = Boolean(data?.available ?? data?.success);
           const indices = Array.isArray(data?.availableServerIndices)
             ? data.availableServerIndices
+            : EMPTY_INDICES;
+          const deadIndices = Array.isArray(data?.deadServerIndices)
+            ? data.deadServerIndices
             : EMPTY_INDICES;
           const defaultIndex =
             typeof data?.serverIndex === "number" && data.serverIndex >= 0
@@ -101,6 +107,7 @@ export function useEmbedAvailability({
             key,
             status: isAvailable ? "available" : "unavailable",
             availableServerIndices: indices,
+            deadServerIndices: deadIndices,
             defaultServerIndex: defaultIndex,
           });
         }
@@ -112,6 +119,7 @@ export function useEmbedAvailability({
           key,
           status: "unavailable",
           availableServerIndices: EMPTY_INDICES,
+          deadServerIndices: EMPTY_INDICES,
           defaultServerIndex: 0,
         });
       });
@@ -127,6 +135,7 @@ export function useEmbedAvailability({
       return {
         availability: detailsLoading ? "loading" : "unavailable",
         availableServerIndices: EMPTY_INDICES,
+        deadServerIndices: EMPTY_INDICES,
         defaultServerIndex: 0,
       };
     }
@@ -134,12 +143,14 @@ export function useEmbedAvailability({
       return {
         availability: probe.status,
         availableServerIndices: probe.availableServerIndices,
+        deadServerIndices: probe.deadServerIndices,
         defaultServerIndex: probe.defaultServerIndex,
       };
     }
     return {
       availability: "loading",
       availableServerIndices: EMPTY_INDICES,
+      deadServerIndices: EMPTY_INDICES,
       defaultServerIndex: 0,
     };
   }, [ready, detailsLoading, probe, key]);

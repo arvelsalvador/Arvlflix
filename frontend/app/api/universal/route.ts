@@ -15,11 +15,11 @@ export interface EmbedServer {
 
 const DEFAULT_SUBTITLE_LANG = 'en';
 
-// Main ad-free sources first, followed by secondary clean & fallback options
+// Main ad-free sources first (BingeAPI, VidCore), followed by EmbedWave & fallback options
 const MOVIE_SERVERS: EmbedServer[] = [
-  { name: 'EmbedWave', url: 'https://embedwave.cc/embed/movie', idType: 'tmdb' },
   { name: 'BingeAPI', url: 'https://bingeapi.st/embed/movie', idType: 'tmdb_or_imdb' },
   { name: 'VidCore', url: 'https://vidcore.org/embed/movie', idType: 'tmdb' },
+  { name: 'EmbedWave', url: 'https://embedwave.cc/embed/movie', idType: 'tmdb' },
   { name: 'CineSrc', url: 'https://cinesrc.st/embed/movie', idType: 'tmdb_or_imdb' },
   { name: 'VidLink', url: 'https://vidlink.pro/movie', idType: 'tmdb', subtitleParam: 'ds_lang' },
   { name: 'VidRock', url: 'https://vidrock.net/movie', idType: 'tmdb' },
@@ -46,9 +46,9 @@ const MOVIE_SERVERS: EmbedServer[] = [
 ];
 
 const TV_SERVERS: EmbedServer[] = [
-  { name: 'EmbedWave', url: 'https://embedwave.cc/embed/tv', idType: 'tmdb', episodeSep: '/' },
   { name: 'BingeAPI', url: 'https://bingeapi.st/embed/tv', idType: 'tmdb_or_imdb', episodeSep: '/' },
   { name: 'VidCore', url: 'https://vidcore.org/embed/tv', idType: 'tmdb', episodeSep: '/' },
+  { name: 'EmbedWave', url: 'https://embedwave.cc/embed/tv', idType: 'tmdb', episodeSep: '/' },
   {
     name: 'CineSrc',
     url: 'https://cinesrc.st/embed/tv',
@@ -189,9 +189,88 @@ function buildServerUrl(
 
 const PROBE_USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
+const PROBE_ACCEPT_HEADER =
+  'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8';
 const PROBE_TIMEOUT_MS = 2500;
+const HOST_HEALTH_TIMEOUT_MS = 2500;
+const HOST_HEALTH_BATCH_SIZE = 5;
 const PRIMARY_PROBE_BATCH_SIZE = 5;
 const SECONDARY_PROBE_BATCH_SIZE = 5;
+
+interface HostHealthEntry {
+  alive: boolean;
+  expiresAt: number;
+}
+
+const HOST_HEALTH_TTL_ALIVE_MS = 15 * 60 * 1000;
+const HOST_HEALTH_TTL_DEAD_MS = 5 * 60 * 1000;
+const HOST_HEALTH_CACHE = new Map<string, HostHealthEntry>();
+const IN_FLIGHT_HOST_HEALTH = new Map<string, Promise<boolean>>();
+
+async function isHostAlive(rawUrl: string): Promise<boolean> {
+  let origin: string;
+  try {
+    origin = new URL(rawUrl).origin;
+  } catch {
+    return false;
+  }
+
+  const cached = HOST_HEALTH_CACHE.get(origin);
+  if (cached) {
+    if (Date.now() < cached.expiresAt) return cached.alive;
+    HOST_HEALTH_CACHE.delete(origin);
+  }
+
+  const existing = IN_FLIGHT_HOST_HEALTH.get(origin);
+  if (existing) return existing;
+
+  const promise = (async (): Promise<boolean> => {
+    try {
+      const res = await fetch(`${origin}/`, {
+        method: 'HEAD',
+        redirect: 'manual',
+        cache: 'no-store',
+        headers: {
+          'User-Agent': PROBE_USER_AGENT,
+          Accept: PROBE_ACCEPT_HEADER,
+        },
+        signal: AbortSignal.timeout(HOST_HEALTH_TIMEOUT_MS),
+      });
+      return res.status < 500;
+    } catch {
+      return false;
+    }
+  })();
+
+  IN_FLIGHT_HOST_HEALTH.set(origin, promise);
+  try {
+    const alive = await promise;
+    HOST_HEALTH_CACHE.set(origin, {
+      alive,
+      expiresAt:
+        Date.now() + (alive ? HOST_HEALTH_TTL_ALIVE_MS : HOST_HEALTH_TTL_DEAD_MS),
+    });
+    return alive;
+  } finally {
+    if (IN_FLIGHT_HOST_HEALTH.get(origin) === promise) {
+      IN_FLIGHT_HOST_HEALTH.delete(origin);
+    }
+  }
+}
+
+async function checkServersHostHealth(servers: EmbedServer[]): Promise<boolean[]> {
+  const results = new Array<boolean>(servers.length).fill(true);
+  for (let i = 0; i < servers.length; i += HOST_HEALTH_BATCH_SIZE) {
+    const batch = servers.slice(i, i + HOST_HEALTH_BATCH_SIZE);
+    const batchResults = await Promise.all(
+      batch.map((entry) => isHostAlive(entry.url))
+    );
+    for (let j = 0; j < batchResults.length; j++) {
+      results[i + j] = batchResults[j];
+    }
+  }
+  return results;
+}
 
 interface ProbeOutcome {
   available: boolean;
@@ -200,6 +279,7 @@ interface ProbeOutcome {
   serverIndex: number;
   serverName: string;
   availableServerIndices: number[];
+  deadServerIndices: number[];
 }
 
 interface ProbeCacheEntry {
@@ -475,7 +555,10 @@ async function probeSingleServer(
   if (!url) return false;
   try {
     const response = await fetch(url, {
-      headers: { 'User-Agent': PROBE_USER_AGENT },
+      headers: {
+        'User-Agent': PROBE_USER_AGENT,
+        Accept: PROBE_ACCEPT_HEADER,
+      },
       cache: 'no-store',
       signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
     });
@@ -557,6 +640,7 @@ async function probeAllServers(
           serverIndex: -1,
           serverName: '',
           availableServerIndices: [],
+          deadServerIndices: [],
         };
         setCachedProbe(cacheKey, unavailableOutcome);
         return unavailableOutcome;
@@ -600,16 +684,33 @@ async function probeAllServers(
       probedUpTo = secondaryEnd;
     }
 
-    // Keep unprobed fallback servers selectable in the switcher when the title is available
+    // Keep unprobed fallback servers selectable in the switcher when the title is available,
+    // excluding hosts that fail DNS/TLS/reachability checks (cached per host).
+    const hostHealth = await checkServersHostHealth(servers);
+    const allFailedHealth = hostHealth.every((alive) => !alive);
+    const deadServerIndices: number[] = [];
+    if (!allFailedHealth) {
+      for (let i = 0; i < hostHealth.length; i++) {
+        if (!hostHealth[i]) deadServerIndices.push(i);
+      }
+    }
+    const deadSet = new Set(deadServerIndices);
+
     if (availableServerIndices.length > 0 && probedUpTo < servers.length) {
       for (let i = probedUpTo; i < servers.length; i++) {
-        availableServerIndices.push(i);
+        if (!deadSet.has(i)) {
+          availableServerIndices.push(i);
+        }
       }
     }
 
+    const healthyAvailableIndices = availableServerIndices.filter(
+      (idx) => !deadSet.has(idx)
+    );
+
     let outcome: ProbeOutcome;
-    if (availableServerIndices.length > 0) {
-      const firstIdx = availableServerIndices[0];
+    if (healthyAvailableIndices.length > 0) {
+      const firstIdx = healthyAvailableIndices[0];
       const entry = servers[firstIdx];
       outcome = {
         available: true,
@@ -617,7 +718,8 @@ async function probeAllServers(
         server: entry.url,
         serverIndex: firstIdx,
         serverName: entry.name,
-        availableServerIndices,
+        availableServerIndices: healthyAvailableIndices,
+        deadServerIndices,
       };
     } else {
       outcome = {
@@ -627,6 +729,7 @@ async function probeAllServers(
         serverIndex: -1,
         serverName: '',
         availableServerIndices: [],
+        deadServerIndices,
       };
     }
 
@@ -694,6 +797,20 @@ export async function GET(request: Request) {
           { status: 404 }
         );
       }
+      const alive = await isHostAlive(pickedUrl);
+      if (!alive) {
+        return NextResponse.json(
+          {
+            success: false,
+            available: false,
+            deadServer: true,
+            serverIndex: idx,
+            serverName: picked.name,
+            error: `${picked.name} is currently offline or unreachable. Please choose another server below.`,
+          },
+          { status: 503 }
+        );
+      }
       return NextResponse.json({
         success: true,
         available: true,
@@ -718,6 +835,7 @@ export async function GET(request: Request) {
         serverIndex: outcome.serverIndex,
         serverName: outcome.serverName,
         availableServerIndices: outcome.availableServerIndices,
+        deadServerIndices: outcome.deadServerIndices,
       },
       {
         headers: {
@@ -735,6 +853,7 @@ export async function GET(request: Request) {
       success: false,
       available: false,
       availableServerIndices: [],
+      deadServerIndices: outcome.deadServerIndices,
       error: `This ${mediaLabel} is not available on any server.`,
     },
     {

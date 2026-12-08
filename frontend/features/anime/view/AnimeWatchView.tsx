@@ -15,6 +15,7 @@ import SubtitleControls from "@/components/SubtitleControls";
 import TrailerButton from "@/components/TrailerButton";
 import RelatedTitles from "@/components/RelatedTitles";
 import TvRemoteNavigation from "@/components/TvRemoteNavigation";
+import EmbedServerHint from "@/components/EmbedServerHint";
 import EmbedShieldNotice, {
   EMBED_SANDBOX,
   usePopupShield,
@@ -112,6 +113,7 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
     number | null
   >(null);
   const [streamUrl, setStreamUrl] = useState<string | null>(null);
+  const [runtimeDeadServers, setRuntimeDeadServers] = useState<number[]>([]);
   const [infoHash, setInfoHash] = useState<string | null>(null);
   const [streamStats, setStreamStats] = useState<StreamStats | null>(null);
   const [streamLoading, setStreamLoading] = useState(false);
@@ -428,10 +430,17 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
           success?: boolean;
           url?: string;
           serverIndex?: number;
+          deadServer?: boolean;
           error?: string;
         };
 
         if (!res.ok || !data?.success || !data?.url) {
+          if (data?.deadServer && typeof serverIndex === "number") {
+            setRuntimeDeadServers((prev) =>
+              prev.includes(serverIndex) ? prev : [...prev, serverIndex]
+            );
+            setEmbedUrl(null);
+          }
           setStreamError(
             data?.error || "Embed server failed. Try another server or Torrent mode."
           );
@@ -692,6 +701,10 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
         : playerMode;
 
   const selectedServer = selectedServerOverride ?? embed.defaultServerIndex;
+  const deadServerIndices = useMemo(
+    () => Array.from(new Set([...embed.deadServerIndices, ...runtimeDeadServers])),
+    [embed.deadServerIndices, runtimeDeadServers]
+  );
   const animeResolutionEntries = useMemo(
     () => buildTorrentResolutionOptions(activeTorrents, (t) => t.size || ""),
     [activeTorrents]
@@ -734,9 +747,13 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
       } catch {
         // ignore storage errors
       }
+      if (mode === "embed") {
+        void startEmbed(selectedEpisode);
+        return;
+      }
       setResolutionModalMode(mode);
     },
-    [rememberChoice]
+    [rememberChoice, selectedEpisode, startEmbed]
   );
 
   const handleSelectResolution = useCallback(
@@ -946,16 +963,28 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
               {/* 16:9 Player Frame */}
               <div className="relative aspect-video w-full rounded-2xl overflow-hidden bg-black border border-white/[0.1] shadow-[0_24px_70px_rgba(0,0,0,0.75)]">
                 {embedUrl ? (
-                  <iframe
-                    key={`${embedUrl}-${popupShield ? "shield" : "open"}`}
-                    src={embedUrl}
-                    title={anime.title}
-                    className="absolute top-0 left-0 h-full w-full border-0 bg-black"
-                    allowFullScreen
-                    allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-                    sandbox={popupShield ? EMBED_SANDBOX : undefined}
-                    scrolling="no"
-                  />
+                  <>
+                    <iframe
+                      key={`${embedUrl}-${popupShield ? "shield" : "open"}`}
+                      src={embedUrl}
+                      title={anime.title}
+                      className="absolute top-0 left-0 h-full w-full border-0 bg-black"
+                      allowFullScreen
+                      allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+                      sandbox={popupShield ? EMBED_SANDBOX : undefined}
+                      scrolling="no"
+                    />
+                    <EmbedServerHint
+                      servers={ANIME_EMBED_SERVERS}
+                      selectedServer={selectedServer}
+                      deadServerIndices={deadServerIndices}
+                      disabled={streamLoading}
+                      onSelectServer={(index) => {
+                        setSelectedServerOverride(index);
+                        void startEmbed(selectedEpisode, index);
+                      }}
+                    />
+                  </>
                 ) : streamUrl ? (
                   <EnhancedVideoPlayer
                     videoRef={videoRef}
@@ -1463,31 +1492,48 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                     </div>
                   ) : effectivePlayerMode === "embed" &&
                     embedAvailability === "available" ? (
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    <div
+                      id="embed-server-picker"
+                      className="flex flex-wrap items-center gap-1.5"
+                    >
                       <span className="text-[11px] text-slate-500 mr-1 hidden sm:inline">
                         Server:
                       </span>
-                      {ANIME_EMBED_SERVERS.map((serverName, index) => {
-                        const isSelected = selectedServer === index;
-                        return (
-                          <button
-                            key={serverName}
-                            type="button"
-                            disabled={streamLoading}
-                            onClick={() => {
-                              setSelectedServerOverride(index);
-                              void startEmbed(selectedEpisode, index);
-                            }}
-                            className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer disabled:opacity-50 ${
-                              isSelected
-                                ? "bg-[#2F6BFF] text-white shadow-[0_0_12px_rgba(47,107,255,0.4)]"
-                                : "bg-white/[0.06] text-slate-300 hover:bg-white/[0.14] hover:text-white"
-                            }`}
-                          >
-                            {serverName}
-                          </button>
-                        );
-                      })}
+                      {(() => {
+                        const deadSet = new Set(deadServerIndices);
+                        const visible = ANIME_EMBED_SERVERS.map((serverName, index) => ({
+                          serverName,
+                          index,
+                        })).filter(({ index }) => !deadSet.has(index));
+                        const list =
+                          visible.length > 0
+                            ? visible
+                            : ANIME_EMBED_SERVERS.map((serverName, index) => ({
+                                serverName,
+                                index,
+                              }));
+                        return list.map(({ serverName, index }) => {
+                          const isSelected = selectedServer === index;
+                          return (
+                            <button
+                              key={serverName}
+                              type="button"
+                              disabled={streamLoading}
+                              onClick={() => {
+                                setSelectedServerOverride(index);
+                                void startEmbed(selectedEpisode, index);
+                              }}
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer disabled:opacity-50 ${
+                                isSelected
+                                  ? "bg-[#2F6BFF] text-white shadow-[0_0_12px_rgba(47,107,255,0.4)]"
+                                  : "bg-white/[0.06] text-slate-300 hover:bg-white/[0.14] hover:text-white"
+                              }`}
+                            >
+                              {serverName}
+                            </button>
+                          );
+                        });
+                      })()}
                     </div>
                   ) : null}
 
