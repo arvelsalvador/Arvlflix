@@ -4,6 +4,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import LivePlayer from "@/components/LivePlayer";
+import EmbedShieldNotice, {
+  EMBED_SANDBOX,
+  usePopupShield,
+} from "@/components/EmbedShieldNotice";
 import WatchHelpButton from "@/components/WatchHelpButton";
 import {
   fetchSportplusMatchDetailClient,
@@ -795,9 +799,14 @@ function DetailSkeleton() {
 
 function MatchDetailCard({ detail }: { detail: SportplusMatchDetail }) {
   const [activeStreamIdx, setActiveStreamIdx] = useState(0);
+  const { popupShield, togglePopupShield } = usePopupShield();
   const hlsStreams = detail.in_region ? detail.hls_streams ?? [] : [];
-  const canPlayLive = detail.in_region && detail.player_available && hlsStreams.length > 0;
+  const embedStreams = detail.embed_streams ?? [];
+  const canPlayHls = detail.in_region && detail.player_available && hlsStreams.length > 0;
+  const canPlayEmbed = !canPlayHls && embedStreams.length > 0;
+  const canPlayLive = canPlayHls || canPlayEmbed;
   const currentStream = hlsStreams[activeStreamIdx] ?? hlsStreams[0] ?? null;
+  const currentEmbed = embedStreams[activeStreamIdx] ?? embedStreams[0] ?? null;
   const hasScores = detail.home_score !== null && detail.away_score !== null;
 
   useEffect(() => {
@@ -882,7 +891,7 @@ function MatchDetailCard({ detail }: { detail: SportplusMatchDetail }) {
       </div>
 
       {/* Ad-free proxied HLS player — only rendered when in-region & streams exist */}
-      {canPlayLive && currentStream && (
+      {canPlayHls && currentStream && (
         <div className="space-y-3">
           <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-black shadow-2xl">
             <LivePlayer
@@ -911,6 +920,55 @@ function MatchDetailCard({ detail }: { detail: SportplusMatchDetail }) {
               ))}
             </div>
           )}
+        </div>
+      )}
+
+      {/* Third-party embed player fallback when backend/HLS proxy is offline */}
+      {canPlayEmbed && currentEmbed && (
+        <div className="space-y-3">
+          <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-white/[0.08] bg-black shadow-2xl">
+            <iframe
+              key={`${currentEmbed.url}-${popupShield ? "shield" : "open"}`}
+              src={currentEmbed.url}
+              title={`${detail.name} — ${currentEmbed.label}`}
+              className="h-full w-full border-0"
+              allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+              sandbox={popupShield ? EMBED_SANDBOX : undefined}
+              allowFullScreen
+              referrerPolicy="origin"
+            />
+          </div>
+          <EmbedShieldNotice
+            popupShield={popupShield}
+            onTogglePopupShield={togglePopupShield}
+            adFreeAlternative="an HLS stream (when backend is online)"
+          />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5">
+              {embedStreams.map((stream, idx) => (
+                <button
+                  key={stream.url}
+                  type="button"
+                  onClick={() => setActiveStreamIdx(idx)}
+                  className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold transition ${
+                    idx === activeStreamIdx
+                      ? "bg-[#4F8BFF] text-white shadow-[0_0_18px_rgba(79,139,255,0.45)]"
+                      : "border border-white/10 bg-[#0b1428]/90 text-slate-300 hover:border-white/25 hover:text-white"
+                  }`}
+                >
+                  <span>{stream.label}</span>
+                </button>
+              ))}
+            </div>
+            <a
+              href={currentEmbed.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded-full border border-white/15 px-3 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-white/30 hover:text-white"
+            >
+              Open in new tab ↗
+            </a>
+          </div>
         </div>
       )}
 

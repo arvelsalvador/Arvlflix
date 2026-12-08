@@ -1,3 +1,9 @@
+import {
+  getFallbackSportplusMatchDetail,
+  getFallbackSportplusMatches,
+  getFallbackSportplusSidebar,
+} from "./sportplusFallback";
+
 export interface SportplusTournament {
   id: number;
   name: string;
@@ -78,6 +84,13 @@ export interface SportplusHlsStream {
   label: string;
 }
 
+export interface SportplusEmbedStream {
+  label: string;
+  url: string;
+  quality?: "HD" | "SD";
+  language?: string;
+}
+
 export interface SportplusMatchDetail extends SportplusFixture {
   end: string | null;
   uri: string | null;
@@ -86,6 +99,7 @@ export interface SportplusMatchDetail extends SportplusFixture {
   main_odds: SportplusOddEntry[];
   bookmaker_links: SportplusBookmakerLink[];
   hls_streams: SportplusHlsStream[];
+  embed_streams?: SportplusEmbedStream[];
   regions: SportplusRegion[];
   detected_cc: string | null;
   viewer_cc: string | null;
@@ -108,20 +122,29 @@ function getServerApiBase(): string {
   ).replace(/\/$/, "");
 }
 
+const BACKEND_SPORTPLUS_TIMEOUT_MS = 3_500;
+
 export async function getSportplusSidebar(
   lang = "en"
 ): Promise<SportplusSidebarSport[]> {
   try {
     const res = await fetch(
       `${getServerApiBase()}/api/sports/sportplus/sidebar?lang=${encodeURIComponent(lang)}`,
-      { cache: "no-store" }
+      {
+        cache: "no-store",
+        signal: AbortSignal.timeout(BACKEND_SPORTPLUS_TIMEOUT_MS),
+      }
     );
-    if (!res.ok) return [];
-    const data = await res.json();
-    return Array.isArray(data) ? (data as SportplusSidebarSport[]) : [];
+    if (res.ok) {
+      const data = await res.json();
+      if (Array.isArray(data) && data.length > 0) {
+        return data as SportplusSidebarSport[];
+      }
+    }
   } catch {
-    return [];
+    // Backend unreachable — fall back to third-party Global Sports embeds
   }
+  return getFallbackSportplusSidebar();
 }
 
 export async function getSportplusMatchesServer(opts?: {
@@ -137,13 +160,56 @@ export async function getSportplusMatchesServer(opts?: {
   try {
     const res = await fetch(
       `${getServerApiBase()}/api/sports/sportplus/matches?${params.toString()}`,
-      { cache: "no-store" }
+      {
+        cache: "no-store",
+        signal: AbortSignal.timeout(BACKEND_SPORTPLUS_TIMEOUT_MS),
+      }
     );
-    if (!res.ok) return { items: [], shard: "", source: "empty" };
-    return (await res.json()) as SportplusMatchesResponse;
+    if (res.ok) {
+      const data = (await res.json()) as SportplusMatchesResponse;
+      if (Array.isArray(data?.items) && data.items.length > 0) {
+        return data;
+      }
+    }
   } catch {
-    return { items: [], shard: "", source: "empty" };
+    // Backend unreachable — fall back to third-party Global Sports embeds
   }
+  return getFallbackSportplusMatches({
+    sportId: opts?.sportId,
+    tournamentId: opts?.tournamentId,
+  });
+}
+
+export async function getSportplusMatchDetailServer(opts: {
+  id: number;
+  sportId?: number;
+  tournamentId?: number;
+  lang?: string;
+  pbp?: string | null;
+}): Promise<SportplusMatchDetail | null> {
+  const params = new URLSearchParams({ lang: opts.lang ?? "en" });
+  if (opts.sportId) params.set("sport_id", String(opts.sportId));
+  if (opts.tournamentId) params.set("tournament_id", String(opts.tournamentId));
+  if (opts.pbp) params.set("pbp", opts.pbp);
+
+  try {
+    const res = await fetch(
+      `${getServerApiBase()}/api/sports/sportplus/matches/${opts.id}?${params.toString()}`,
+      {
+        cache: "no-store",
+        signal: AbortSignal.timeout(BACKEND_SPORTPLUS_TIMEOUT_MS),
+      }
+    );
+    if (res.ok) {
+      const data = (await res.json()) as SportplusMatchDetail;
+      if (data && typeof data === "object") {
+        return data;
+      }
+    }
+  } catch {
+    // Backend unreachable — fall back to third-party embed detail
+  }
+  return getFallbackSportplusMatchDetail(opts.id);
 }
 
 export async function fetchSportplusSidebarClient(
