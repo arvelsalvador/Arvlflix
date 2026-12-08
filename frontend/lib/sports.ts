@@ -1,3 +1,9 @@
+import {
+  getFallbackMirrorsForEvent,
+  getFallbackSportsEvent,
+  getFallbackSportsEvents,
+} from "./sportsFallback";
+
 export interface SportsMirror {
   id?: string | number;
   name?: string;
@@ -179,42 +185,68 @@ function getSportsApiBaseUrl(): string {
   ).replace(/\/$/, "");
 }
 
+const BACKEND_SPORTS_TIMEOUT_MS = 3_500;
+
 export async function getSportsEvents(league?: string): Promise<SportsEvent[]> {
   const apiUrl = getSportsApiBaseUrl();
-  if (!apiUrl) return [];
-
   const normalizedLeague = league?.trim().toLowerCase();
   const qs =
     normalizedLeague && normalizedLeague !== "all"
       ? `?league=${encodeURIComponent(normalizedLeague)}`
       : "";
-  try {
-    const res = await fetch(`${apiUrl}/api/sports/events${qs}`, {
-      cache: "no-store",
-    });
-    if (!res.ok) return [];
-    const data = await res.json();
-    return Array.isArray(data) ? data : [];
-  } catch {
-    return [];
+
+  if (apiUrl) {
+    try {
+      const res = await fetch(`${apiUrl}/api/sports/events${qs}`, {
+        cache: "no-store",
+        signal: AbortSignal.timeout(BACKEND_SPORTS_TIMEOUT_MS),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data) && data.length > 0) {
+          return data;
+        }
+      }
+    } catch {
+      // Backend unreachable (e.g. torrent/backend server is down) — fall through to third-party embeds
+    }
   }
+
+  return getFallbackSportsEvents(league);
 }
 
 export async function getSportsEvent(slug: string): Promise<SportsEvent | null> {
   const apiUrl = getSportsApiBaseUrl();
-  if (!apiUrl) return null;
-
-  try {
-    const res = await fetch(
-      `${apiUrl}/api/sports/events/${encodeURIComponent(slug)}`,
-      { cache: "no-store" }
-    );
-    if (!res.ok) return null;
-    const data = await res.json();
-    return data && typeof data === "object" ? (data as SportsEvent) : null;
-  } catch {
-    return null;
+  if (apiUrl) {
+    try {
+      const res = await fetch(
+        `${apiUrl}/api/sports/events/${encodeURIComponent(slug)}`,
+        {
+          cache: "no-store",
+          signal: AbortSignal.timeout(BACKEND_SPORTS_TIMEOUT_MS),
+        }
+      );
+      if (res.ok) {
+        const data = await res.json();
+        if (data && typeof data === "object") {
+          const event = data as SportsEvent;
+          const existingMirrors = getEventMirrors(event);
+          if (existingMirrors.length > 0 || event.status === "post") {
+            return event;
+          }
+          const fallbackMirrors = await getFallbackMirrorsForEvent(event);
+          if (fallbackMirrors.length > 0) {
+            return { ...event, mirrors: fallbackMirrors };
+          }
+          return event;
+        }
+      }
+    } catch {
+      // Backend unreachable — fall through to third-party embeds
+    }
   }
+
+  return getFallbackSportsEvent(slug);
 }
 
 export async function getSportsEventAnalytics(
@@ -226,7 +258,10 @@ export async function getSportsEventAnalytics(
   try {
     const res = await fetch(
       `${apiUrl}/api/sports/events/${encodeURIComponent(slug)}/analytics`,
-      { cache: "no-store" }
+      {
+        cache: "no-store",
+        signal: AbortSignal.timeout(BACKEND_SPORTS_TIMEOUT_MS),
+      }
     );
     if (!res.ok) return null;
     const data = await res.json();
