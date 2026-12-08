@@ -145,9 +145,9 @@ const UI_COPY: Record<
     troubleshootSports:
       "1) Try another mirror → 2) Switch Player (JW / Clappr) → 3) Toggle Popup Shield Off or use Open in new tab ↗.",
     troubleshootMedia:
-      "1) Try a green No-Ads server → 2) Switch to Torrent mode → 3) On backup servers, toggle Popup Shield Off.",
+      "1) Try a green No-Ads server → 2) Try another embed server → 3) On backup servers, toggle Popup Shield Off.",
     quickTipSportsHub:
-      "Tap the golden Trophy button (or right sidebar on desktop) for Win/Loss results, tap Stats for quick analytics, or tap any matchup card to watch live or highlights.",
+      "Tap the golden Trophy button (or right sidebar on desktop) for Win/Loss results, or tap any matchup card to watch live or highlights.",
     quickTipGlobalFixtures:
       "Pick Top Live or any sport → toggle the red live pill for active games → tap Watch to open Match Center (scores auto-refresh every 20–30s).",
     quickTipWatchMode:
@@ -194,9 +194,9 @@ const UI_COPY: Record<
     troubleshootSports:
       "1) Subukan ang ibang mirror → 2) Palitan ang Player (JW / Clappr) → 3) I-Off ang Popup Shield o pindutin ang Open in new tab ↗.",
     troubleshootMedia:
-      "1) Piliin ang berdeng No-Ads server → 2) Lumipat sa Torrent mode → 3) Sa backup server, i-Off muna ang Popup Shield.",
+      "1) Piliin ang berdeng No-Ads server → 2) Subukan ang ibang embed server → 3) Sa backup server, i-Off muna ang Popup Shield.",
     quickTipSportsHub:
-      "Pindutin ang gintong Trophy button (o ang kanang sidebar sa desktop) para sa Win/Loss results, Stats para sa analytics, o kahit anong laro para manood ng live o highlights.",
+      "Pindutin ang gintong Trophy button (o ang kanang sidebar sa desktop) para sa Win/Loss results, o kahit anong laro para manood ng live o highlights.",
     quickTipGlobalFixtures:
       "Piliin ang Top Live o isang sport → pindutin ang pulang live pill para sa mga live na laro → pindutin ang Watch para buksan ang Match Center (kusang nag-a-update bawat 20–30s).",
     quickTipWatchMode:
@@ -821,16 +821,16 @@ function getHelpItems(variant: WatchHelpVariant, lang: HelpLang): HelpItem[] {
         id: "match-center-player",
         category: "watching",
         title: isTl
-          ? "Match Center at Ad-Free Live Streams"
-          : "Match Center & Ad-Free Live Streams",
-        badge: isTl ? "Walang Ads" : "Ad-Free HLS",
+          ? "Match Center at Live Streams"
+          : "Match Center & Live Streams",
+        badge: isTl ? "Live Player" : "Live Player",
         badgeTone: "emerald",
         description: isTl
-          ? "Pindutin kahit anong fixture card o ang asul na Watch / Open button para buksan ang fullscreen Match Center (pindutin ang ← Fixtures, ✕, o Esc para isara). Kapag available ang live video sa iyong rehiyon, lalabas agad ang Ad-Free proxied HLS player sa loob nito kasama ang kumpletong period scoreboard at odds."
-          : "Tap any fixture card or its blue Watch / Open button to launch the fullscreen Match Center (use ← Fixtures, ✕, or Esc to close). Whenever live video is active in your region, an Ad-Free proxied HLS player loads directly inside alongside the full period scoreboard and odds.",
+          ? "Pindutin kahit anong fixture card o ang asul na Watch / Open button para buksan ang fullscreen Match Center (pindutin ang ← Fixtures, ✕, o Esc para isara). Kapag available ang live video, lalabas agad ang embed player sa loob nito kasama ang kumpletong period scoreboard at odds."
+          : "Tap any fixture card or its blue Watch / Open button to launch the fullscreen Match Center (use ← Fixtures, ✕, or Esc to close). Whenever live video is active, the embed player loads directly inside alongside the full period scoreboard and odds.",
         tip: isTl
-          ? "Kapag may higit sa isang feed, gamitin ang Stream 1 / Stream 2 pills sa ibaba ng player para lumipat ng stream."
-          : "When multiple feeds exist, tap the Stream 1 / Stream 2 pills below the video player to switch streams.",
+          ? "Kapag may higit sa isang feed, gamitin ang mga stream pill sa ibaba ng player para lumipat ng stream."
+          : "When multiple feeds exist, tap the stream pills below the video player to switch streams.",
         iconTone: "emerald",
         icon: (
           <svg
@@ -887,13 +887,13 @@ function getHelpItems(variant: WatchHelpVariant, lang: HelpLang): HelpItem[] {
         id: "mirrors",
         category: "sources",
         title: isTl
-          ? "Mga Live Mirror at Ad-Free HLS"
-          : "Live Mirrors & Ad-Free HLS",
-        badge: isTl ? "Unang Pinipili" : "Auto-Prioritized",
+          ? "Mga Live Mirror"
+          : "Live Mirrors",
+        badge: isTl ? "Maraming Server" : "Multi-Mirror",
         badgeTone: "emerald",
         description: isTl
-          ? "Bawat live na laban ay pwedeng may iba't ibang stream mirror. Awtomatikong inuuna ang mga walang ads na HLS mirror. Kapag nag-buffer o nag-lag, pindutin lang ang ibang mirror sa ibaba ng player."
-          : "Each live match can have multiple stream mirrors. Ad-free proxied HLS mirrors are automatically placed first. If a stream buffers or freezes, simply tap another mirror button below the player.",
+          ? "Bawat live na laban ay pwedeng may iba't ibang stream mirror. Kapag nag-buffer o nag-lag, pindutin lang ang ibang mirror sa ibaba ng player."
+          : "Each live match can have multiple stream mirrors. If a stream buffers or freezes, simply tap another mirror button below the player.",
         tip: isTl
           ? "Mas tipid sa data at mas smooth ang SD mirrors kapag mabagal ang internet."
           : "SD mirrors use less data and can be smoother on slower connections.",
@@ -1033,48 +1033,17 @@ function getHelpItems(variant: WatchHelpVariant, lang: HelpLang): HelpItem[] {
       ),
     },
     {
-      id: "torrent-vs-embed",
-      category: "sources",
-      title: "Torrent vs. Embed",
-      badge: isTl ? "2 Paraan ng Panonood" : "2 Watch Modes",
-      badgeTone: "blue",
-      description: isTl
-        ? "Mabilis mag-start ang Embed gamit ang mga web server. Ang Torrent naman ay walang ads, malinaw (1080p / 720p / 4K), at may kumpletong kontrol sa subtitles."
-        : "Embed starts instantly from external web servers. Torrent streams ad-free directly through peers in high quality (1080p / 720p / 4K) with full subtitle controls.",
-      tip: isTl
-        ? "Sa Torrent mode, mas maraming seeds = mas mabilis mag-load at mas smooth i-forward."
-        : "In Torrent mode, higher seed count = faster startup and smoother seeking.",
-      iconTone: "blue",
-      icon: (
-        <svg
-          className="size-4"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M16 3h5v5" />
-          <path d="M4 20 21 3" />
-          <path d="M21 16v5h-5" />
-          <path d="M15 15 21 21" />
-          <path d="M4 4l5 5" />
-        </svg>
-      ),
-    },
-    {
       id: "servers",
       category: "sources",
-      title: isTl ? "Mga Server at Kalidad (Quality)" : "Servers & Quality Picker",
+      title: isTl ? "Mga Embed Server" : "Embed Servers",
       badge: isTl ? "Berde = Walang Ads" : "Green = No-Ads",
       badgeTone: "emerald",
       description: isTl
-        ? "Sa Embed mode, ang mga berdeng server (No-Ads) ay malinis na main source, at ang gray ay backup servers. Kapag mabagal o ayaw mag-load ng isa, pumili lang ng ibang server."
-        : "In Embed mode, green-bordered servers (No-Ads) are clean main sources and gray buttons are backup servers. If one server buffers or fails, tap another server button.",
+        ? "Ang mga berdeng server (No-Ads) ay malinis na main source, at ang gray ay backup servers. Kapag mabagal o ayaw mag-load ng isa, pumili lang ng ibang server."
+        : "Green-bordered servers (No-Ads) are clean main sources and gray buttons are backup servers. If one server buffers or fails, tap another server button.",
       tip: isTl
-        ? "Sa Torrent mode, pwede ka ring pumili ng ibang resolution (hal. 720p o 1080p) kung mabagal mag-buffer."
-        : "In Torrent mode, you can also switch resolutions if a high-bitrate file is slow to buffer.",
+        ? "Kapag ayaw mag-play ng backup server, subukan i-Off ang Popup Shield o lumipat sa ibang server."
+        : "If a backup server refuses to play, try toggling Popup Shield Off or picking another server.",
       iconTone: "emerald",
       icon: (
         <svg
@@ -1150,14 +1119,11 @@ function getHelpItems(variant: WatchHelpVariant, lang: HelpLang): HelpItem[] {
       id: "subtitles",
       category: "controls",
       title: "Subtitles (CC)",
-      badge: isTl ? "Sync at Upload" : "Sync & Upload",
+      badge: isTl ? "Built-In CC" : "Built-In CC",
       badgeTone: "blue",
       description: isTl
-        ? "Pumili ng subtitle, i-adjust ang timing kung nauuna o nahuhuli ang text, palakihin o paliitin ang font, o mag-upload ng sariling .srt / .vtt file."
-        : "Pick bundled or online subtitles, shift subtitle timing forward/backward if captions are out of sync, adjust text size, or upload your own .srt / .vtt file.",
-      tip: isTl
-        ? "Gumagana ang custom CC sa Torrent mode; sa Embed mode, gamitin ang sariling CC button sa loob ng video player."
-        : "Custom CC controls apply to Torrent playback; Embed servers use their own built-in CC button inside the player.",
+        ? "Gamitin ang sariling CC / Subtitle button sa loob ng video player para magbukas o pumili ng subtitle."
+        : "Use the built-in CC / Subtitle button inside the embed video player to enable or switch captions.",
       iconTone: "amber",
       icon: (
         <svg

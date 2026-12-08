@@ -49,7 +49,6 @@ export function usePopupShield() {
 interface EmbedShieldNoticeProps {
   popupShield: boolean;
   onTogglePopupShield: () => void;
-  adFreeAlternative?: string;
   isMainAdFreeServer?: boolean;
   serverName?: string;
 }
@@ -57,7 +56,6 @@ interface EmbedShieldNoticeProps {
 export default function EmbedShieldNotice({
   popupShield,
   onTogglePopupShield,
-  adFreeAlternative = "Torrent",
   isMainAdFreeServer = false,
   serverName,
 }: EmbedShieldNoticeProps) {
@@ -120,8 +118,7 @@ export default function EmbedShieldNotice({
             </strong>{" "}
             If clicking the player opens another app, tab, or redirects you
             away, please close it or go back to this page. Switch to a{" "}
-            <strong className="text-emerald-300">No-Ads</strong> main server or{" "}
-            <strong className="text-white">{adFreeAlternative}</strong> for
+            <strong className="text-emerald-300">No-Ads</strong> main server for
             ad-free playback.
           </p>
         )}
