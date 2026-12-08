@@ -502,36 +502,45 @@ async function fetchPpvData(): Promise<{
   combatEvents: SportsEvent[];
 }> {
   const hosts = await getPpvHosts();
+  const attempts: Array<Promise<Record<string, unknown>>> = [
+    ...hosts.slice(0, 3).map(async (base) => {
+      const res = await fetch(`${base}/api/streams`, {
+        headers: {
+          "User-Agent": UA,
+          Referer: refererForApiOrigin(base),
+          Accept: "application/json",
+        },
+        cache: "no-store",
+        signal: AbortSignal.timeout(4_500),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const parsed = tryParseJson(await res.text());
+      if (!parsed || !Array.isArray(parsed.streams)) {
+        throw new Error("Invalid PPV payload");
+      }
+      return parsed;
+    }),
+    (async () => {
+      const fallbackBase = hosts[0] ?? "https://api.ppv.st";
+      const relay = await fetch(`https://r.jina.ai/${fallbackBase}/api/streams`, {
+        headers: { "X-Return-Format": "text", "X-No-Cache": "true" },
+        cache: "no-store",
+        signal: AbortSignal.timeout(6_000),
+      });
+      if (!relay.ok) throw new Error(`Relay HTTP ${relay.status}`);
+      const parsed = tryParseJson(await relay.text());
+      if (!parsed || !Array.isArray(parsed.streams)) {
+        throw new Error("Invalid relay PPV payload");
+      }
+      return parsed;
+    })(),
+  ];
+
   let json: Record<string, unknown> | null = null;
-
-  for (const base of hosts.slice(0, 4)) {
-    const res = await fetch(`${base}/api/streams`, {
-      headers: {
-        "User-Agent": UA,
-        Referer: refererForApiOrigin(base),
-        Accept: "application/json",
-      },
-      cache: "no-store",
-      signal: AbortSignal.timeout(7_000),
-    }).catch(() => null);
-    if (!res?.ok) continue;
-    const parsed = tryParseJson(await res.text());
-    if (parsed) {
-      json = parsed;
-      break;
-    }
-  }
-
-  if (!json) {
-    const fallbackBase = hosts[0] ?? "https://api.ppv.st";
-    const relay = await fetch(`https://r.jina.ai/${fallbackBase}/api/streams`, {
-      headers: { "X-Return-Format": "text", "X-No-Cache": "true" },
-      cache: "no-store",
-      signal: AbortSignal.timeout(10_000),
-    }).catch(() => null);
-    if (relay?.ok) {
-      json = tryParseJson(await relay.text());
-    }
+  try {
+    json = await Promise.any(attempts);
+  } catch {
+    json = null;
   }
 
   if (!json) return { candidates: [], combatEvents: [] };

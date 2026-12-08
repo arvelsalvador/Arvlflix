@@ -231,8 +231,43 @@ export default function SportplusHub({
     void loadMatches(sportId, tournamentId);
   };
 
+  const buildEmbedDetailFromFixture = useCallback(
+    (fixture: SportplusFixture): SportplusMatchDetail | null => {
+      if (!fixture.embed_streams || fixture.embed_streams.length === 0) {
+        return null;
+      }
+      return {
+        ...fixture,
+        end: null,
+        uri: null,
+        sport_name:
+          fixture.sport_name ?? sportNameById.get(fixture.sport_id) ?? null,
+        tournament_name:
+          fixture.tournament_name ??
+          tournamentNameById.get(fixture.tournament_id) ??
+          null,
+        main_odds: [],
+        bookmaker_links: [],
+        hls_streams: [],
+        embed_streams: fixture.embed_streams,
+        regions: [],
+        detected_cc: null,
+        viewer_cc: null,
+        in_region: true,
+        player_available: true,
+        shard: "ppv-embed",
+      };
+    },
+    [sportNameById, tournamentNameById]
+  );
+
   const loadDetail = useCallback(
     async (fixture: SportplusFixture, silent = false) => {
+      const instant = buildEmbedDetailFromFixture(fixture);
+      if (instant) {
+        setDetail(instant);
+        return;
+      }
       if (!silent) setLoadingDetail(true);
       try {
         const pbp =
@@ -245,16 +280,22 @@ export default function SportplusHub({
           tournamentId: fixture.tournament_id,
           pbp,
         });
-        setDetail(d);
+        if (d) setDetail(d);
       } finally {
         if (!silent) setLoadingDetail(false);
       }
     },
-    []
+    [buildEmbedDetailFromFixture]
   );
 
   const handleOpenFixture = (fixture: SportplusFixture) => {
     setSelectedFixture(fixture);
+    const instant = buildEmbedDetailFromFixture(fixture);
+    if (instant) {
+      setDetail(instant);
+      setLoadingDetail(false);
+      return;
+    }
     setDetail(null);
     void loadDetail(fixture);
   };

@@ -185,7 +185,7 @@ function getSportsApiBaseUrl(): string {
   ).replace(/\/$/, "");
 }
 
-const BACKEND_SPORTS_TIMEOUT_MS = 3_500;
+const BACKEND_SPORTS_TIMEOUT_MS = 1_800;
 
 export async function getSportsEvents(league?: string): Promise<SportsEvent[]> {
   const apiUrl = getSportsApiBaseUrl();

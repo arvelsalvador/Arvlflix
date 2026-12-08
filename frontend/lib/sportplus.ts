@@ -65,6 +65,9 @@ export interface SportplusFixture {
   away_score: number | null;
   odds: SportplusOddsBlock | null;
   has_chan: boolean;
+  sport_name?: string | null;
+  tournament_name?: string | null;
+  embed_streams?: SportplusEmbedStream[];
 }
 
 export interface SportplusBookmakerLink {
@@ -122,7 +125,7 @@ function getServerApiBase(): string {
   ).replace(/\/$/, "");
 }
 
-const BACKEND_SPORTPLUS_TIMEOUT_MS = 3_500;
+const BACKEND_SPORTPLUS_TIMEOUT_MS = 1_800;
 
 export async function getSportplusSidebar(
   lang = "en"
@@ -238,11 +241,15 @@ export async function fetchSportplusMatchesClient(opts?: {
     params.set("sport_id", String(opts.sportId));
     params.set("tournament_id", String(opts.tournamentId));
   }
-  const res = await fetch(`/api/sports/sportplus/matches?${params.toString()}`, {
-    cache: "no-store",
-  });
-  if (!res.ok) return { items: [], shard: "", source: "empty" };
-  return (await res.json()) as SportplusMatchesResponse;
+  try {
+    const res = await fetch(`/api/sports/sportplus/matches?${params.toString()}`, {
+      cache: "no-store",
+    });
+    if (!res.ok) return { items: [], shard: "", source: "empty" };
+    return (await res.json()) as SportplusMatchesResponse;
+  } catch {
+    return { items: [], shard: "", source: "empty" };
+  }
 }
 
 export async function fetchSportplusMatchDetailClient(opts: {
@@ -258,10 +265,14 @@ export async function fetchSportplusMatchDetailClient(opts: {
     lang: opts.lang ?? "en",
   });
   if (opts.pbp) params.set("pbp", opts.pbp);
-  const res = await fetch(
-    `/api/sports/sportplus/matches/${opts.id}?${params.toString()}`,
-    { cache: "no-store" }
-  );
-  if (!res.ok) return null;
-  return (await res.json()) as SportplusMatchDetail;
+  try {
+    const res = await fetch(
+      `/api/sports/sportplus/matches/${opts.id}?${params.toString()}`,
+      { cache: "no-store" }
+    );
+    if (!res.ok) return null;
+    return (await res.json()) as SportplusMatchDetail;
+  } catch {
+    return null;
+  }
 }

@@ -149,39 +149,44 @@ function formatEmbedLabel(sourceTag?: string | null, quality?: "HD" | "SD"): str
 }
 
 async function fetchPpvRaw(): Promise<PpvCategoryBlock[]> {
-  let json: Record<string, unknown> | null = null;
+  const attempts: Array<Promise<PpvCategoryBlock[]>> = [
+    ...DEFAULT_PPV_DOMAINS.slice(0, 3).map(async (domain) => {
+      const res = await fetch(`https://api.${domain}/api/streams`, {
+        headers: {
+          "User-Agent": UA,
+          Referer: `https://${domain}/`,
+          Accept: "application/json",
+        },
+        cache: "no-store",
+        signal: AbortSignal.timeout(4_500),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const parsed = tryParseJson(await res.text());
+      if (!parsed || !Array.isArray(parsed.streams)) {
+        throw new Error("Invalid PPV payload");
+      }
+      return parsed.streams as PpvCategoryBlock[];
+    }),
+    (async () => {
+      const res = await fetch("https://r.jina.ai/https://api.ppv.st/api/streams", {
+        headers: { "X-Return-Format": "text", "X-No-Cache": "true" },
+        cache: "no-store",
+        signal: AbortSignal.timeout(6_000),
+      });
+      if (!res.ok) throw new Error(`Relay HTTP ${res.status}`);
+      const parsed = tryParseJson(await res.text());
+      if (!parsed || !Array.isArray(parsed.streams)) {
+        throw new Error("Invalid relay PPV payload");
+      }
+      return parsed.streams as PpvCategoryBlock[];
+    })(),
+  ];
 
-  for (const domain of DEFAULT_PPV_DOMAINS.slice(0, 4)) {
-    const res = await fetch(`https://api.${domain}/api/streams`, {
-      headers: {
-        "User-Agent": UA,
-        Referer: `https://${domain}/`,
-        Accept: "application/json",
-      },
-      cache: "no-store",
-      signal: AbortSignal.timeout(6_000),
-    }).catch(() => null);
-    if (!res?.ok) continue;
-    const parsed = tryParseJson(await res.text());
-    if (parsed) {
-      json = parsed;
-      break;
-    }
+  try {
+    return await Promise.any(attempts);
+  } catch {
+    return [];
   }
-
-  if (!json) {
-    const relay = await fetch("https://r.jina.ai/https://api.ppv.st/api/streams", {
-      headers: { "X-Return-Format": "text", "X-No-Cache": "true" },
-      cache: "no-store",
-      signal: AbortSignal.timeout(10_000),
-    }).catch(() => null);
-    if (relay?.ok) {
-      json = tryParseJson(await relay.text());
-    }
-  }
-
-  if (!json || !Array.isArray(json.streams)) return [];
-  return json.streams as PpvCategoryBlock[];
 }
 
 async function buildGlobalSnapshot(): Promise<GlobalSportsSnapshot> {
@@ -281,6 +286,9 @@ async function buildGlobalSnapshot(): Promise<GlobalSportsSnapshot> {
         away_score: null,
         odds: null,
         has_chan: true,
+        sport_name: sportName,
+        tournament_name: tournamentName,
+        embed_streams: embedStreams,
       };
 
       allFixtures.push(fixture);
