@@ -4,15 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Navbar, { type NavTab } from "@/components/Navbar";
-import ResolutionPickerModal, {
-  EMBED_RESOLUTION_OPTIONS,
-  buildTorrentResolutionOptions,
-  type ResolutionOption,
-} from "@/components/ResolutionPickerModal";
 import StreamLoader from "@/components/StreamLoader";
-import EnhancedVideoPlayer from "@/components/EnhancedVideoPlayer";
 import RelatedTitles from "@/components/RelatedTitles";
-import SubtitleControls from "@/components/SubtitleControls";
 import TrailerButton from "@/components/TrailerButton";
 import TvRemoteNavigation from "@/components/TvRemoteNavigation";
 import EmbedServerHint from "@/components/EmbedServerHint";
@@ -21,37 +14,27 @@ import EmbedShieldNotice, {
   usePopupShield,
 } from "@/components/EmbedShieldNotice";
 import WatchHelpButton from "@/components/WatchHelpButton";
-import WatchModeModal from "@/components/WatchModeModal";
 import DownloadPromptModal, {
   type DownloadableOption,
 } from "@/components/DownloadPromptModal";
 import { useMyList } from "@/lib/myList";
 import { upsertContinueWatching } from "@/lib/continueWatching";
-import type { SubtitleTrack } from "@/lib/subtitles";
-import { useSubtitles } from "@/lib/useSubtitles";
 import {
-  formatSpeed,
   getDownloadableTorrents,
   getMagnetLink,
   getTorrentDownloadUrl,
   pickBestTorrent,
-  rankTorrentsForStreaming,
 } from "@/lib/torrent";
 import {
   useEmbedAvailability,
   type SourceAvailability,
 } from "@/lib/useEmbedAvailability";
-import { resolveBackendUrlForHash } from "@/lib/backend";
-import { LOW_END_STATS_POLL_MS, useLowEndMode } from "@/lib/lowEndMode";
 import type {
   Movie,
   MovieDetailResponse,
-  StreamStats,
-  Torrent,
 } from "@/types/movie";
 
 const AUTOPLAY_STORAGE_KEY = "arvlflix_autoplay";
-const PREFERRED_MODE_STORAGE_KEY = "arvlflix_preferred_watch_mode";
 
 const MAIN_EMBED_SERVER_COUNT = 1;
 
@@ -128,7 +111,6 @@ function formatLanguage(code?: string): string {
 export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
   const router = useRouter();
   const { myList, isInMyList, toggleMyList } = useMyList();
-  const { lowEndMode } = useLowEndMode();
 
   const [movie, setMovie] = useState<Movie | null>(() =>
     readCachedMovie(movieId),
@@ -142,25 +124,16 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
   const [movieError, setMovieError] = useState<string | null>(null);
 
   // Player & streaming state
-  const [playerMode, setPlayerMode] = useState<"embed" | "torrent">("torrent");
   const { popupShield, togglePopupShield } = usePopupShield();
   const [embedUrl, setEmbedUrl] = useState<string | null>(null);
   const [selectedServerOverride, setSelectedServerOverride] = useState<
     number | null
   >(null);
   const [runtimeDeadServers, setRuntimeDeadServers] = useState<number[]>([]);
-  const [selectedTorrent, setSelectedTorrent] = useState<Torrent | null>(() => {
-    const cached = readCachedMovie(movieId);
-    return cached ? (pickBestTorrent(cached.torrents) ?? null) : null;
-  });
-  const [streamUrl, setStreamUrl] = useState<string | null>(null);
-  const [infoHash, setInfoHash] = useState<string | null>(null);
-  const [streamStats, setStreamStats] = useState<StreamStats | null>(null);
   const [streamLoading, setStreamLoading] = useState(false);
   const [streamStatusText, setStreamStatusText] = useState(
-    "Connecting to peers & preparing stream...",
+    "Finding fastest available server...",
   );
-  const [videoBuffering, setVideoBuffering] = useState(false);
   const [streamError, setStreamError] = useState<string | null>(null);
 
   // UI controls
@@ -169,48 +142,11 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
     if (typeof window === "undefined") return false;
     return window.localStorage.getItem(AUTOPLAY_STORAGE_KEY) === "true";
   });
-  const [showModeModal, setShowModeModal] = useState(false);
-  const [resolutionModalMode, setResolutionModalMode] = useState<
-    "torrent" | "embed" | null
-  >(null);
   const [showDownloadModal, setShowDownloadModal] = useState(false);
-  const [rememberChoice, setRememberChoice] = useState<boolean>(() => {
-    if (typeof window === "undefined") return false;
-    const saved = window.localStorage.getItem(PREFERRED_MODE_STORAGE_KEY);
-    return saved === "torrent" || saved === "embed";
-  });
 
   const rootRef = useRef<HTMLDivElement | null>(null);
-  const abortControllerRef = useRef<AbortController | null>(null);
   const autoPlayedRef = useRef(false);
-  const prefetchedHashRef = useRef<string | null>(null);
-  const videoRef = useRef<HTMLVideoElement | null>(null);
   const lastEmbedSaveAtRef = useRef(0);
-
-  const {
-    allSubtitles,
-    selectedSubtitleId,
-    activeSubtitleTrack,
-    activeVttUrl,
-    subtitlesLoadingList,
-    subtitleTrackLoading,
-    subtitleError,
-    subtitleOffset,
-    subtitleSize,
-    enableActiveTextTrack,
-    setTorrentSubtitles,
-    handleSelectSubtitle,
-    setSubtitleOffset,
-    handleChangeSubtitleSize,
-    handleUploadSubtitle,
-  } = useSubtitles({
-    scopeKey: `movie:${movieId}`,
-    imdbCode: movie?.imdb_code,
-    releaseHint:
-      movie?.torrents?.[0]?.title || movie?.torrents?.[0]?.quality || "",
-    videoRef,
-    streamUrl,
-  });
 
   const downloadableTorrents = useMemo(
     () => getDownloadableTorrents(movie?.torrents),
@@ -232,18 +168,11 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
   }, [movie, downloadableTorrents]);
 
   const loadingSources = loadedSourcesMovieId !== movieId;
-  const hasTorrent = Boolean(selectedTorrent);
   const embed = useEmbedAvailability({
     id: movie?.imdb_code,
     type: "movie",
     detailsLoading: loadingSources,
   });
-
-  const torrentAvailability: SourceAvailability = loadingSources
-    ? "loading"
-    : hasTorrent
-      ? "available"
-      : "unavailable";
 
   const embedAvailability: SourceAvailability = embed.availability;
   const selectedServer = selectedServerOverride ?? embed.defaultServerIndex;
@@ -252,23 +181,8 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
     [embed.deadServerIndices, runtimeDeadServers],
   );
 
-  const isCheckingSources =
-    torrentAvailability === "loading" ||
-    (torrentAvailability !== "available" && embedAvailability === "loading");
-  const isMovieUnavailable =
-    torrentAvailability === "unavailable" &&
-    embedAvailability === "unavailable";
-
-  const effectivePlayerMode: "embed" | "torrent" =
-    playerMode === "embed" &&
-    embedAvailability !== "available" &&
-    torrentAvailability === "available"
-      ? "torrent"
-      : playerMode === "torrent" &&
-          torrentAvailability !== "available" &&
-          embedAvailability === "available"
-        ? "embed"
-        : playerMode;
+  const isCheckingSources = embedAvailability === "loading";
+  const isMovieUnavailable = embedAvailability === "unavailable";
 
   // Fetch full movie details + suggestions
   useEffect(() => {
@@ -301,12 +215,6 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
         } catch {
           // ignore storage errors
         }
-        setSelectedTorrent((prev) => {
-          if (prev && data.movie.torrents?.some((t) => t.hash === prev.hash)) {
-            return prev;
-          }
-          return pickBestTorrent(data.movie.torrents) ?? null;
-        });
       } catch {
         if (active && !hasCached) {
           setMovieError("Network error while loading movie details.");
@@ -323,59 +231,14 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
 
     return () => {
       active = false;
-      abortControllerRef.current?.abort();
     };
   }, [movieId]);
 
-  // Poll live download speed & peer count while streaming (stops automatically once done)
-  useEffect(() => {
-    if (!infoHash) return;
-
-    let active = true;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const statusPath = streamUrl?.includes("fileIndex=")
-      ? `/api/status/${infoHash}?${new URLSearchParams({ fileIndex: new URL(streamUrl, "http://local").searchParams.get("fileIndex") || "" }).toString()}`
-      : `/api/status/${infoHash}`;
-
-    const fetchStats = async () => {
-      try {
-        const res = await fetch(resolveBackendUrlForHash(statusPath, infoHash));
-        if (!res.ok || !active) return;
-        const data = await res.json();
-        if (!active) return;
-        setStreamStats({
-          progress: data.progress ?? 0,
-          downloadSpeed: data.downloadSpeed ?? 0,
-          numPeers: data.numPeers ?? 0,
-        });
-        if (data.done) return;
-        const nextDelay = lowEndMode
-          ? LOW_END_STATS_POLL_MS
-          : (data.progress ?? 0) > 0.05
-            ? 5000
-            : 2000;
-        timer = setTimeout(fetchStats, nextDelay);
-      } catch {
-        if (active) {
-          timer = setTimeout(fetchStats, lowEndMode ? LOW_END_STATS_POLL_MS : 5000);
-        }
-      }
-    };
-
-    void fetchStats();
-    return () => {
-      active = false;
-      if (timer) clearTimeout(timer);
-    };
-  }, [infoHash, streamUrl, lowEndMode]);
-
-  // Escape key exits Focus mode, Watch Mode modal, or Download modal
+  // Escape key exits Focus mode or Download modal
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setFocusMode(false);
-        setShowModeModal(false);
-        setResolutionModalMode(null);
         setShowDownloadModal(false);
       }
     };
@@ -391,11 +254,6 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
         return;
       }
 
-      abortControllerRef.current?.abort();
-      abortControllerRef.current = null;
-      setStreamUrl(null);
-      setInfoHash(null);
-      setStreamStats(null);
       setEmbedUrl(null);
       setStreamError(null);
       setStreamLoading(true);
@@ -428,7 +286,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
           }
           setStreamError(
             data?.error ||
-              "All servers failed. Try another server or Torrent mode.",
+              "All servers failed. Please try another server.",
           );
           return;
         }
@@ -441,287 +299,18 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
         setStreamError("Network error while fetching embed server.");
       } finally {
         setStreamLoading(false);
-        setStreamStatusText("Connecting to peers & preparing stream...");
+        setStreamStatusText("Finding fastest available server...");
       }
     },
     [],
   );
 
-  const startStream = useCallback(
-    async (targetMovie: Movie, preferredTorrent?: Torrent) => {
-      const ranked = rankTorrentsForStreaming(targetMovie.torrents);
-      const firstTorrent = preferredTorrent ?? selectedTorrent ?? ranked[0];
-      if (!firstTorrent) {
-        setStreamError("No playable torrent is available for this movie.");
-        return;
-      }
-
-      // Try the requested/best quality first, then automatically fall back to other qualities / backup sources
-      const candidates: Torrent[] = [
-        firstTorrent,
-        ...ranked.filter(
-          (t) => (t.hash || t.url) !== (firstTorrent.hash || firstTorrent.url),
-        ),
-      ].slice(0, 4);
-
-      abortControllerRef.current?.abort();
-      const controller = new AbortController();
-      abortControllerRef.current = controller;
-
-      setEmbedUrl(null);
-      setStreamUrl(null);
-      setInfoHash(null);
-      setStreamStats(null);
-      setStreamError(null);
-      setStreamLoading(true);
-
-      let lastServerError = "No active peers found for this movie right now.";
-
-      try {
-        for (let i = 0; i < candidates.length; i++) {
-          const candidate = candidates[i];
-          const prevCandidate = i > 0 ? candidates[i - 1] : null;
-
-          setSelectedTorrent(candidate);
-          setStreamStatusText(
-            prevCandidate
-              ? `No active peers for ${prevCandidate.quality || "stream"} — trying ${candidate.quality || "next quality"}...`
-              : "Connecting to peers & preparing stream...",
-          );
-
-          const magnetLink = getMagnetLink(targetMovie, candidate);
-          const torrentUrl = getTorrentDownloadUrl(candidate);
-          const shardKey = candidate.hash || candidate.url || magnetLink;
-          const res = await fetch(
-            resolveBackendUrlForHash("/api/stream", shardKey),
-            {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ magnetLink, torrentUrl }),
-              signal: controller.signal,
-            },
-          );
-
-          let data: {
-            streamUrl?: string;
-            infoHash?: string;
-            subtitles?: SubtitleTrack[];
-            error?: string;
-            code?: string;
-          } | null = null;
-          try {
-            data = await res.json();
-          } catch {
-            // Non-JSON response (e.g. proxy timeout)
-          }
-
-          if (res.ok && data?.streamUrl) {
-            const resolvedHash = data.infoHash ?? shardKey;
-            setStreamUrl(resolveBackendUrlForHash(data.streamUrl, resolvedHash));
-            setVideoBuffering(true);
-            setInfoHash(data.infoHash ?? null);
-            setTorrentSubtitles(
-              Array.isArray(data.subtitles)
-                ? data.subtitles.map((sub) => ({
-                    ...sub,
-                    url: resolveBackendUrlForHash(sub.url, resolvedHash),
-                  }))
-                : [],
-            );
-            return;
-          }
-
-          if (res.status === 503 || data?.code === "SERVER_BUSY") {
-            if (targetMovie.imdb_code?.trim()) {
-              setPlayerMode("embed");
-              setStreamStatusText(
-                "Direct stream server is busy — switching to Embed server...",
-              );
-              await startEmbed(targetMovie);
-              return;
-            }
-            setStreamError(
-              data?.error ||
-                "The direct streaming server is currently full. Please try again in a moment.",
-            );
-            return;
-          }
-
-          if (res.status === 429) {
-            setStreamError(
-              data?.error ||
-                "Too many stream requests. Please wait a moment and try again.",
-            );
-            return;
-          }
-
-          // Non-JSON 5xx from Next.js proxy means the backend on port 3001 is down/unreachable
-          if (!data && res.status >= 500) {
-            setStreamError(
-              "The streaming server is temporarily unavailable. Please try again in a moment or switch to Embed mode.",
-            );
-            return;
-          }
-
-          lastServerError =
-            data?.error ||
-            (res.status === 504
-              ? `Timed out finding active peers for ${candidate.quality || "this stream"}.`
-              : `Failed to start ${candidate.quality || "video"} stream.`);
-        }
-
-        setStreamError(
-          candidates.length > 1
-            ? `Tried ${candidates.map((c) => c.quality || "HD").join(" & ")} — no active peers responded right now.`
-            : lastServerError,
-        );
-      } catch (err) {
-        if (err instanceof Error && err.name === "AbortError") {
-          return;
-        }
-        setStreamError(
-          "Could not reach the streaming server. Please check your connection and try again.",
-        );
-      } finally {
-        if (abortControllerRef.current === controller) {
-          abortControllerRef.current = null;
-          setStreamLoading(false);
-          setStreamStatusText("Connecting to peers & preparing stream...");
-        }
-      }
-    },
-    [selectedTorrent, setTorrentSubtitles, startEmbed],
-  );
-
   const handlePlay = useCallback(
     (targetMovie: Movie) => {
-      if (effectivePlayerMode === "embed") {
-        void startEmbed(targetMovie);
-      } else {
-        void startStream(targetMovie);
-      }
+      void startEmbed(targetMovie);
     },
-    [effectivePlayerMode, startEmbed, startStream],
+    [startEmbed],
   );
-
-  const movieResolutionEntries = useMemo(
-    () =>
-      movie?.torrents
-        ? buildTorrentResolutionOptions(movie.torrents, (t) => t.size || "")
-        : [],
-    [movie],
-  );
-
-  const handleChooseWatchMode = useCallback(
-    (mode: "torrent" | "embed") => {
-      setShowModeModal(false);
-      setPlayerMode(mode);
-      setStreamError(null);
-      try {
-        if (rememberChoice) {
-          window.localStorage.setItem(PREFERRED_MODE_STORAGE_KEY, mode);
-        } else {
-          window.localStorage.removeItem(PREFERRED_MODE_STORAGE_KEY);
-        }
-      } catch {
-        // ignore storage errors
-      }
-      if (mode === "embed") {
-        if (movie) void startEmbed(movie);
-        return;
-      }
-      setResolutionModalMode(mode);
-    },
-    [rememberChoice, movie, startEmbed],
-  );
-
-  const handleSelectResolution = useCallback(
-    (option: ResolutionOption) => {
-      const mode = resolutionModalMode;
-      setResolutionModalMode(null);
-      if (!movie || !mode) return;
-      if (mode === "torrent") {
-        const match = movieResolutionEntries.find(
-          (e) => e.option.id === option.id,
-        );
-        const target = match?.torrent ?? selectedTorrent;
-        setSelectedTorrent(target ?? null);
-        void startStream(movie, target ?? undefined);
-      } else {
-        void startEmbed(movie);
-      }
-    },
-    [
-      resolutionModalMode,
-      movie,
-      movieResolutionEntries,
-      selectedTorrent,
-      startStream,
-      startEmbed,
-    ],
-  );
-
-  // Keyboard shortcuts (1 = Torrent, 2 = Embed) while Watch Mode modal is open
-  useEffect(() => {
-    if (!showModeModal || !movie) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "1" && torrentAvailability === "available") {
-        e.preventDefault();
-        handleChooseWatchMode("torrent");
-      } else if (e.key === "2" && embedAvailability === "available") {
-        e.preventDefault();
-        handleChooseWatchMode("embed");
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [
-    showModeModal,
-    movie,
-    torrentAvailability,
-    embedAvailability,
-    handleChooseWatchMode,
-  ]);
-
-  // Pre-warm the selected torrent in the background when in torrent mode
-  // so peers connect and the opening ~1.5 MB buffers before the user even clicks Play
-  useEffect(() => {
-    if (
-      effectivePlayerMode !== "torrent" ||
-      !movie ||
-      !selectedTorrent ||
-      streamUrl ||
-      streamLoading ||
-      autoPlay
-    ) {
-      return;
-    }
-    const key = selectedTorrent.hash || selectedTorrent.url;
-    if (!key || prefetchedHashRef.current === key) return;
-    prefetchedHashRef.current = key;
-
-    const controller = new AbortController();
-    fetch(resolveBackendUrlForHash("/api/prefetch", key), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        magnetLink: getMagnetLink(movie, selectedTorrent),
-        torrentUrl: getTorrentDownloadUrl(selectedTorrent),
-      }),
-      signal: controller.signal,
-    }).catch(() => {
-      // Silent best-effort prefetch
-    });
-
-    return () => controller.abort();
-  }, [
-    effectivePlayerMode,
-    movie,
-    selectedTorrent,
-    streamUrl,
-    streamLoading,
-    autoPlay,
-  ]);
 
   // Track Continue Watching for Embed playback (cross-origin iframe)
   useEffect(() => {
@@ -766,17 +355,13 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
   // If user enabled Auto Play, start playing automatically once movie loads
   useEffect(() => {
     const canAutoPlay =
-      !isCheckingSources &&
-      (effectivePlayerMode === "embed"
-        ? embedAvailability === "available"
-        : torrentAvailability === "available");
+      !isCheckingSources && embedAvailability === "available";
     if (
       autoPlay &&
       movie &&
       canAutoPlay &&
       !autoPlayedRef.current &&
       !embedUrl &&
-      !streamUrl &&
       !streamLoading &&
       !streamError
     ) {
@@ -786,20 +371,15 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
   }, [
     autoPlay,
     isCheckingSources,
-    effectivePlayerMode,
     embedAvailability,
-    torrentAvailability,
     movie,
     embedUrl,
-    streamUrl,
     streamLoading,
     streamError,
     handlePlay,
   ]);
 
   const handleCancelStream = () => {
-    abortControllerRef.current?.abort();
-    abortControllerRef.current = null;
     setStreamLoading(false);
     setStreamError(null);
   };
@@ -844,10 +424,8 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
   const ratingPct = movie?.rating
     ? Math.min(100, Math.max(0, (movie.rating / 10) * 100))
     : 0;
-  const progressPct = streamStats
-    ? Math.min(100, Math.max(0, streamStats.progress * 100))
-    : 0;
-  const activeQualityLabel = selectedTorrent?.quality || "HD";
+  const bestTorrent = pickBestTorrent(movie?.torrents);
+  const activeQualityLabel = bestTorrent?.quality || "HD";
 
   return (
     <div
@@ -966,107 +544,6 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                         }}
                       />
                     </>
-                  ) : streamUrl ? (
-                    <EnhancedVideoPlayer
-                      videoRef={videoRef}
-                      src={streamUrl}
-                      downloadProgress={streamStats?.progress ?? 0}
-                      poster={backdropUrl || undefined}
-                      title={movie.title_english || movie.title}
-                      subtitleSizeClass={`sub-size-${subtitleSize}`}
-                      onLoadedMetadata={enableActiveTextTrack}
-                      onLoadStart={() => setVideoBuffering(true)}
-                      onWaiting={() => setVideoBuffering(true)}
-                      onStalled={(e) => {
-                        const v = e.currentTarget;
-                        if (!v.paused && v.readyState < 3) {
-                          setVideoBuffering(true);
-                        }
-                      }}
-                      onCanPlay={() => setVideoBuffering(false)}
-                      onCanPlayThrough={() => setVideoBuffering(false)}
-                      onSeeked={(e) => {
-                        if (e.currentTarget.readyState >= 2) {
-                          setVideoBuffering(false);
-                        }
-                      }}
-                      onPlaying={() => {
-                        setVideoBuffering(false);
-                        const v = videoRef.current;
-                        if (movie && v) {
-                          upsertContinueWatching({
-                            key: `movie-${movie.id}`,
-                            id: movie.id,
-                            kind: "movie",
-                            title: movie.title_english || movie.title || "Movie",
-                            poster: movie.large_cover_image || movie.medium_cover_image || "",
-                            backdrop: movie.background_image || movie.large_cover_image,
-                            year: movie.year,
-                            genre: movie.genres?.[0],
-                            rating: movie.rating,
-                            href: `/movie/${movie.id}`,
-                            currentTime: v.currentTime || 0,
-                            duration: Number.isFinite(v.duration) ? v.duration : (movie.runtime ? movie.runtime * 60 : 0),
-                            progress: v.duration > 0 ? (v.currentTime / v.duration) * 100 : 5,
-                          });
-                        }
-                      }}
-                      onTimeUpdate={() => {
-                        const v = videoRef.current;
-                        if (v && !v.paused && v.readyState >= 3) {
-                          setVideoBuffering(false);
-                        }
-                        if (!movie || !v || !Number.isFinite(v.duration) || v.duration <= 0) return;
-                        if (Math.floor(v.currentTime) % 5 !== 0) return;
-                        upsertContinueWatching({
-                          key: `movie-${movie.id}`,
-                          id: movie.id,
-                          kind: "movie",
-                          title: movie.title_english || movie.title || "Movie",
-                          poster: movie.large_cover_image || movie.medium_cover_image || "",
-                          backdrop: movie.background_image || movie.large_cover_image,
-                          year: movie.year,
-                          genre: movie.genres?.[0],
-                          rating: movie.rating,
-                          href: `/movie/${movie.id}`,
-                          currentTime: v.currentTime,
-                          duration: v.duration,
-                        });
-                      }}
-                      onError={() => {
-                        setVideoBuffering(false);
-                        setStreamUrl(null);
-                        setInfoHash(null);
-                        setStreamStats(null);
-                        setStreamError(
-                          "Your browser could not play this torrent format or the stream dropped. Try another quality or switch to Embed mode.",
-                        );
-                      }}
-                      overlay={
-                        videoBuffering ? (
-                          <StreamLoader
-                            overlay
-                            label="Buffering stream..."
-                            sublabel={
-                              streamStats
-                                ? `${formatSpeed(streamStats.downloadSpeed)} · ${streamStats.numPeers} peer${streamStats.numPeers === 1 ? "" : "s"} · ${progressPct.toFixed(1)}% buffered`
-                                : `${activeQualityLabel}${selectedTorrent?.size ? ` · ${selectedTorrent.size}` : ""}`
-                            }
-                          />
-                        ) : null
-                      }
-                    >
-                      {activeVttUrl && activeSubtitleTrack && (
-                        <track
-                          key={activeVttUrl}
-                          kind="subtitles"
-                          src={activeVttUrl}
-                          srcLang={activeSubtitleTrack.lang}
-                          label={activeSubtitleTrack.label}
-                          default
-                        />
-                      )}
-                    </EnhancedVideoPlayer>
                   ) : (
                     <>
                       {/* Backdrop artwork */}
@@ -1087,15 +564,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                         {streamLoading ? (
                           <StreamLoader
                             label={streamStatusText}
-                            sublabel={[
-                              activeQualityLabel,
-                              selectedTorrent?.size,
-                              typeof selectedTorrent?.seeds === "number"
-                                ? `${selectedTorrent.seeds} seeds`
-                                : null,
-                            ]
-                              .filter(Boolean)
-                              .join(" · ")}
+                            sublabel={activeQualityLabel}
                             onCancel={handleCancelStream}
                           />
                         ) : streamError ? (
@@ -1140,8 +609,8 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                                 This movie is not available
                               </p>
                               <p className="text-xs leading-relaxed text-slate-300/90">
-                                No torrent or embed streams are available across
-                                all servers, sources, and resolutions right now.
+                                No embed streams are available across
+                                all servers right now.
                               </p>
                             </div>
                           </div>
@@ -1161,34 +630,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                         ) : (
                           <button
                             type="button"
-                            onClick={() => {
-                              try {
-                                const savedMode = window.localStorage.getItem(
-                                  PREFERRED_MODE_STORAGE_KEY,
-                                );
-                                if (
-                                  savedMode === "torrent" &&
-                                  torrentAvailability === "available"
-                                ) {
-                                  setPlayerMode("torrent");
-                                  setStreamError(null);
-                                  void startStream(movie);
-                                  return;
-                                }
-                                if (
-                                  savedMode === "embed" &&
-                                  embedAvailability === "available"
-                                ) {
-                                  setPlayerMode("embed");
-                                  setStreamError(null);
-                                  void startEmbed(movie);
-                                  return;
-                                }
-                              } catch {
-                                // ignore storage errors
-                              }
-                              setShowModeModal(true);
-                            }}
+                            onClick={() => handlePlay(movie)}
                             className="group flex flex-col items-center gap-3 focus:outline-none cursor-pointer"
                           >
                             <span className="h-16 w-16 sm:h-20 sm:w-20 rounded-full bg-[#2F6BFF] group-hover:bg-[#3B7BFF] group-hover:scale-105 text-white flex items-center justify-center shadow-[0_0_45px_rgba(47,107,255,0.65)] ring-4 ring-white/15 transition-all duration-200">
@@ -1219,11 +661,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                         ) : (
                           <span className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/70 backdrop-blur-md border border-amber-400/35 text-xs font-semibold text-amber-300">
                             <span>★</span>
-                            <span>
-                              {selectedTorrent?.type
-                                ? `${selectedTorrent.type.toUpperCase()} · ${activeQualityLabel}`
-                                : activeQualityLabel}
-                            </span>
+                            <span>{activeQualityLabel}</span>
                           </span>
                         )}
                       </div>
@@ -1231,139 +669,19 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                   )}
                 </div>
 
-                {/* Live torrent buffer bar (when streaming) */}
-                {streamUrl && streamStats && (
-                  <div className="mt-3 rounded-xl bg-[#101424]/90 border border-white/[0.08] px-4 py-2.5 space-y-1.5">
-                    <div className="h-1.5 w-full rounded-full bg-white/[0.08] overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-gradient-to-r from-[#2F6BFF] to-[#7C3AED] transition-all duration-500"
-                        style={{ width: `${progressPct}%` }}
-                      />
-                    </div>
-                    <div className="flex items-center justify-between text-xs text-slate-400">
-                      <span>
-                        Speed:{" "}
-                        <strong className="text-slate-200">
-                          {formatSpeed(streamStats.downloadSpeed)}
-                        </strong>{" "}
-                        · {streamStats.numPeers} peer
-                        {streamStats.numPeers === 1 ? "" : "s"}
-                      </span>
-                      <span>
-                        Buffered:{" "}
-                        <strong className="text-slate-200">
-                          {progressPct.toFixed(1)}%
-                        </strong>
-                      </span>
-                    </div>
-                  </div>
-                )}
-
                 {embedUrl && (
                   <EmbedShieldNotice
                     popupShield={popupShield}
                     onTogglePopupShield={togglePopupShield}
-                    adFreeAlternative="Torrent"
                     isMainAdFreeServer={selectedServer < MAIN_EMBED_SERVER_COUNT}
                     serverName={EMBED_SERVERS[selectedServer]}
                   />
                 )}
 
-                {/* Player Utility & Quality Control Bar (matches screenshot bottom bar) */}
+                {/* Player Utility & Server Control Bar */}
                 <div className="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl bg-[#101424]/85 border border-white/[0.08] px-4 py-3">
                   <div className="flex flex-col gap-2.5 flex-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                    {/* Player Source Toggle: Torrent (ad-free) vs Embed */}
-                    <div className="inline-flex items-center rounded-lg bg-white/[0.05] p-0.5 border border-white/[0.08]">
-                      <button
-                        type="button"
-                        disabled={torrentAvailability !== "available"}
-                        aria-busy={torrentAvailability === "loading"}
-                        title={
-                          torrentAvailability === "loading"
-                            ? "Checking torrent sources..."
-                            : torrentAvailability === "unavailable"
-                              ? "Torrent is not available for this movie"
-                              : "Ad-free direct torrent stream"
-                        }
-                        onClick={() => {
-                          setPlayerMode("torrent");
-                          setStreamError(null);
-                          if (embedUrl) {
-                            setEmbedUrl(null);
-                            void startStream(movie);
-                          }
-                        }}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition ${
-                          torrentAvailability !== "available"
-                            ? torrentAvailability === "loading"
-                              ? "text-slate-300 cursor-wait"
-                              : "text-slate-500 cursor-not-allowed"
-                            : effectivePlayerMode === "torrent"
-                              ? "bg-[#2F6BFF] text-white shadow-[0_0_12px_rgba(47,107,255,0.4)] cursor-pointer"
-                              : "text-slate-300 hover:text-white cursor-pointer"
-                        }`}
-                      >
-                        {torrentAvailability === "loading" && (
-                          <span className="h-2.5 w-2.5 rounded-full border-[1.5px] border-[#9AB5FF] border-t-transparent animate-spin" />
-                        )}
-                        <span>Torrent</span>
-                        {torrentAvailability === "loading" && (
-                          <span className="text-[10px] font-medium text-[#9AB5FF]/85">
-                            Loading
-                          </span>
-                        )}
-                        {torrentAvailability === "unavailable" && (
-                          <span className="text-[10px] font-medium text-red-300/90">
-                            Not available
-                          </span>
-                        )}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={embedAvailability !== "available"}
-                        aria-busy={embedAvailability === "loading"}
-                        title={
-                          embedAvailability === "loading"
-                            ? "Checking embed sources..."
-                            : embedAvailability === "unavailable"
-                              ? "Embed is not available for this movie"
-                              : "External embed server (sometimes shows ads)"
-                        }
-                        onClick={() => {
-                          setPlayerMode("embed");
-                          setStreamError(null);
-                          if (streamUrl || embedUrl) {
-                            void startEmbed(movie);
-                          }
-                        }}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition ${
-                          embedAvailability !== "available"
-                            ? embedAvailability === "loading"
-                              ? "text-slate-300 cursor-wait"
-                              : "text-slate-500 cursor-not-allowed"
-                            : effectivePlayerMode === "embed"
-                              ? "bg-[#2F6BFF] text-white shadow-[0_0_12px_rgba(47,107,255,0.4)] cursor-pointer"
-                              : "text-slate-300 hover:text-white cursor-pointer"
-                        }`}
-                      >
-                        {embedAvailability === "loading" && (
-                          <span className="h-2.5 w-2.5 rounded-full border-[1.5px] border-emerald-300 border-t-transparent animate-spin" />
-                        )}
-                        <span>Embed</span>
-                        {embedAvailability === "loading" && (
-                          <span className="text-[10px] font-medium text-emerald-300/80">
-                            Loading
-                          </span>
-                        )}
-                        {embedAvailability === "unavailable" && (
-                          <span className="text-[10px] font-medium text-red-300/90">
-                            Not available
-                          </span>
-                        )}
-                      </button>
-                    </div>
-
                     {/* Focus Mode */}
                     <button
                       type="button"
@@ -1408,21 +726,6 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                       </svg>
                       <span>Auto Play: {autoPlay ? "On" : "Off"}</span>
                     </button>
-
-                    {/* Subtitles (CC) — Bundled Torrent + OpenSubtitles v3 + Local .srt */}
-                    <SubtitleControls
-                      tracks={allSubtitles}
-                      selectedTrackId={selectedSubtitleId}
-                      loadingList={subtitlesLoadingList}
-                      loadingTrack={subtitleTrackLoading}
-                      error={subtitleError}
-                      offsetSeconds={subtitleOffset}
-                      subtitleSize={subtitleSize}
-                      onSelectTrack={handleSelectSubtitle}
-                      onChangeOffset={setSubtitleOffset}
-                      onChangeSize={handleChangeSubtitleSize}
-                      onUploadFile={handleUploadSubtitle}
-                    />
                     </div>
 
                     {/* Unavailability Notice or Embed Server Picker */}
@@ -1430,24 +733,15 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                       <div className="inline-flex items-center gap-2 rounded-lg bg-red-500/10 border border-red-400/25 px-3 py-1.5 text-xs font-medium text-red-300 w-fit">
                         <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-red-400" />
                         <span>
-                          This movie is not available on any server, source, or
-                          resolution.
+                          This movie is not available on any server right now.
                         </span>
                       </div>
                     ) : isCheckingSources ? (
                       <div className="inline-flex items-center gap-2 text-[11px] font-medium text-slate-400">
                         <span className="h-3 w-3 rounded-full border-[1.5px] border-emerald-300 border-t-transparent animate-spin" />
-                        <span>
-                          {embedAvailability === "loading" &&
-                          torrentAvailability === "loading"
-                            ? "Checking embed servers & torrent sources..."
-                            : embedAvailability === "loading"
-                              ? "Checking embed servers..."
-                              : "Checking torrent sources..."}
-                        </span>
+                        <span>Checking embed servers...</span>
                       </div>
-                    ) : effectivePlayerMode === "embed" &&
-                      embedAvailability === "available" ? (
+                    ) : embedAvailability === "available" ? (
                       <div
                         id="embed-server-picker"
                         className="flex flex-wrap items-center gap-1.5"
@@ -1510,62 +804,6 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                         })()}
                       </div>
                     ) : null}
-
-                    {/* Quality / Torrent Selector (only in Torrent mode) */}
-                    {!isCheckingSources &&
-                      effectivePlayerMode === "torrent" &&
-                      movie.torrents &&
-                      movie.torrents.length > 0 && (
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-[11px] text-slate-500 mr-1 hidden sm:inline">
-                            Quality:
-                          </span>
-                          {rankTorrentsForStreaming(movie.torrents)
-                            .slice(0, 6)
-                            .map((t) => {
-                              const isSelected = selectedTorrent?.hash === t.hash;
-                              const sourceTag =
-                                t.type === "torrentio"
-                                  ? "TIO"
-                                  : t.type === "tpb"
-                                    ? "TPB"
-                                    : t.type === "nyaa"
-                                      ? "NYAA"
-                                      : null;
-                              return (
-                                <button
-                                  key={`${t.hash}-${t.quality}-${t.type ?? ""}`}
-                                  type="button"
-                                  disabled={streamLoading}
-                                  title={`${t.quality || "HD"}${sourceTag ? ` · ${sourceTag}` : ""}${t.size ? ` · ${t.size}` : ""}${typeof t.seeds === "number" ? ` · ${t.seeds} seeds` : ""}${t.title ? `\n${t.title}` : ""}`}
-                                  onClick={() => {
-                                    setSelectedTorrent(t);
-                                    if (streamUrl) {
-                                      startStream(movie, t);
-                                    }
-                                  }}
-                                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer disabled:opacity-50 ${
-                                    isSelected
-                                      ? "bg-[#2F6BFF] text-white shadow-[0_0_12px_rgba(47,107,255,0.4)]"
-                                      : "bg-white/[0.06] text-slate-300 hover:bg-white/[0.14] hover:text-white"
-                                  }`}
-                                >
-                                  {t.quality || "HD"}
-                                  {sourceTag ? (
-                                    <span className="ml-1 opacity-80 text-[10px] uppercase">
-                                      {sourceTag}
-                                    </span>
-                                  ) : null}
-                                  {t.size ? (
-                                    <span className="ml-1 opacity-70 font-normal">
-                                      {t.size}
-                                    </span>
-                                  ) : null}
-                                </button>
-                              );
-                            })}
-                        </div>
-                      )}
                   </div>
 
                   {/* Watch Trailer button — anchored at the very end of the bar */}
@@ -1862,48 +1100,6 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
         )}
       </main>
 
-      {/* Choose How to Watch Modal */}
-      <WatchModeModal
-        open={Boolean(showModeModal && movie)}
-        titleId="watch-mode-modal-title"
-        title={movie ? movie.title_english || movie.title || "Movie" : ""}
-        mediaKind="movie"
-        torrentAvailability={torrentAvailability}
-        embedAvailability={embedAvailability}
-        rememberChoice={rememberChoice}
-        onToggleRememberChoice={() => {
-          const next = !rememberChoice;
-          setRememberChoice(next);
-          if (!next) {
-            try {
-              window.localStorage.removeItem(PREFERRED_MODE_STORAGE_KEY);
-            } catch {
-              // ignore storage errors
-            }
-          }
-        }}
-        onSelectMode={handleChooseWatchMode}
-        onClose={() => setShowModeModal(false)}
-      />
-
-      {/* Resolution Picker Modal */}
-      <ResolutionPickerModal
-        open={Boolean(resolutionModalMode && movie)}
-        mode={resolutionModalMode ?? "embed"}
-        title={movie ? movie.title_english || movie.title || "Movie" : ""}
-        options={
-          resolutionModalMode === "torrent"
-            ? movieResolutionEntries.map((e) => e.option)
-            : EMBED_RESOLUTION_OPTIONS
-        }
-        onSelect={handleSelectResolution}
-        onBack={() => {
-          setResolutionModalMode(null);
-          setShowModeModal(true);
-        }}
-        onClose={() => setResolutionModalMode(null)}
-      />
-
       {/* Top-right download reminder & resolution picker modal */}
       {movie && (
         <DownloadPromptModal
@@ -1916,12 +1112,9 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
             !isCheckingSources &&
             !isMovieUnavailable &&
             !streamLoading &&
-            !streamUrl &&
             !embedUrl
           }
-          suppressPrompt={
-            focusMode || showModeModal || Boolean(resolutionModalMode)
-          }
+          suppressPrompt={focusMode}
           modalOpen={showDownloadModal}
           onModalOpenChange={setShowDownloadModal}
         />

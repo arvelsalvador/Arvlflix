@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import LivePlayer from "@/components/LivePlayer";
 import EmbedShieldNotice, {
   EMBED_SANDBOX,
   usePopupShield,
@@ -841,12 +840,9 @@ function DetailSkeleton() {
 function MatchDetailCard({ detail }: { detail: SportplusMatchDetail }) {
   const [activeStreamIdx, setActiveStreamIdx] = useState(0);
   const { popupShield, togglePopupShield } = usePopupShield();
-  const hlsStreams = detail.in_region ? detail.hls_streams ?? [] : [];
   const embedStreams = detail.embed_streams ?? [];
-  const canPlayHls = detail.in_region && detail.player_available && hlsStreams.length > 0;
-  const canPlayEmbed = !canPlayHls && embedStreams.length > 0;
-  const canPlayLive = canPlayHls || canPlayEmbed;
-  const currentStream = hlsStreams[activeStreamIdx] ?? hlsStreams[0] ?? null;
+  const canPlayEmbed = embedStreams.length > 0;
+  const canPlayLive = canPlayEmbed;
   const currentEmbed = embedStreams[activeStreamIdx] ?? embedStreams[0] ?? null;
   const hasScores = detail.home_score !== null && detail.away_score !== null;
 
@@ -931,40 +927,7 @@ function MatchDetailCard({ detail }: { detail: SportplusMatchDetail }) {
         </div>
       </div>
 
-      {/* Ad-free proxied HLS player — only rendered when in-region & streams exist */}
-      {canPlayHls && currentStream && (
-        <div className="space-y-3">
-          <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-black shadow-2xl">
-            <LivePlayer
-              key={currentStream.id}
-              streamId={currentStream.id}
-              title={currentStream.label}
-              proxyBaseUrl=""
-              proxyPathPrefix="/api/proxy"
-            />
-          </div>
-          {hlsStreams.length > 1 && (
-            <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5">
-              {hlsStreams.map((stream, idx) => (
-                <button
-                  key={stream.id}
-                  type="button"
-                  onClick={() => setActiveStreamIdx(idx)}
-                  className={`shrink-0 cursor-pointer rounded-full px-4 py-2 text-xs font-bold transition ${
-                    idx === activeStreamIdx
-                      ? "bg-[#4F8BFF] text-white shadow-[0_0_18px_rgba(79,139,255,0.45)]"
-                      : "border border-white/10 bg-[#0b1428]/90 text-slate-300 hover:border-white/25 hover:text-white"
-                  }`}
-                >
-                  Stream {idx + 1}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Third-party embed player fallback when backend/HLS proxy is offline */}
+      {/* Third-party embed player */}
       {canPlayEmbed && currentEmbed && (
         <div className="space-y-3">
           <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-white/[0.08] bg-black shadow-2xl">
@@ -982,7 +945,6 @@ function MatchDetailCard({ detail }: { detail: SportplusMatchDetail }) {
           <EmbedShieldNotice
             popupShield={popupShield}
             onTogglePopupShield={togglePopupShield}
-            adFreeAlternative="an HLS stream (when backend is online)"
           />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5">

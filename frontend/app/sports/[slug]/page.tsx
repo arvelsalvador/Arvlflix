@@ -4,12 +4,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import SportsNavbar from "@/components/SportsNavbar";
 import SportsPlayer from "@/components/SportsPlayer";
-import MatchAnalyticsPanel from "@/components/MatchAnalyticsPanel";
 import WatchHelpButton from "@/components/WatchHelpButton";
 import {
   getEventMirrors,
   getSportsEvent,
-  getSportsEventAnalytics,
 } from "@/lib/sports";
 
 async function SportsEventDetail({
@@ -18,10 +16,7 @@ async function SportsEventDetail({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const [event, analytics] = await Promise.all([
-    getSportsEvent(slug),
-    getSportsEventAnalytics(slug),
-  ]);
+  const event = await getSportsEvent(slug);
 
   if (!event) {
     notFound();
@@ -145,14 +140,6 @@ async function SportsEventDetail({
           youtubeHighlights={event.youtube_highlights ?? []}
           status={event.status}
           startsAt={event.starts_at}
-        />
-      </div>
-
-      <div className="mt-6 sm:mt-8">
-        <MatchAnalyticsPanel
-          slug={event.slug}
-          initialAnalytics={analytics}
-          autoRefreshLive={isLive}
         />
       </div>
     </div>

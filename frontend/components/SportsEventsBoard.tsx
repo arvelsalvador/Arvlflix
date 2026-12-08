@@ -8,8 +8,6 @@ import ScrollableFilterRow from "@/components/ScrollableFilterRow";
 import SportsSidebarTables, {
   WinLossTriggerButton,
 } from "@/components/SportsSidebarTables";
-import MatchAnalyticsDrawer from "@/components/MatchAnalyticsDrawer";
-import CombatHighlightsSection from "@/components/CombatHighlightsSection";
 import WatchHelpButton from "@/components/WatchHelpButton";
 import {
   SPORTS_LEAGUES,
@@ -223,10 +221,8 @@ function TeamEmblem({
 
 function SportsEventCard({
   event: e,
-  onInspectAnalytics,
 }: {
   event: SportsEvent;
-  onInspectAnalytics: (event: SportsEvent) => void;
 }) {
   const mirrorCount = getMirrorCount(e);
   const isLive = e.status === "in";
@@ -340,34 +336,6 @@ function SportsEventCard({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={(ev) => {
-              ev.preventDefault();
-              ev.stopPropagation();
-              onInspectAnalytics(e);
-            }}
-            title={`View analytics for ${e.home} vs ${e.away}`}
-            aria-label={`View analytics for ${e.home} vs ${e.away}`}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/12 bg-white/[0.04] px-2 py-1.5 text-[11px] font-semibold text-slate-300 transition hover:border-[#4F8BFF]/55 hover:bg-[#4F8BFF]/15 hover:text-white"
-          >
-            <svg
-              className="size-3.5"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M3 3v18h18" />
-              <path d="M18 17V9" />
-              <path d="M13 17V5" />
-              <path d="M8 17v-3" />
-            </svg>
-            <span className="hidden sm:inline">Stats</span>
-          </button>
-
           {isLive ? (
             <span className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#4F8BFF] px-3 py-1.5 text-xs font-semibold text-white transition group-hover:bg-[#3B7BFF]">
               Watch live
@@ -481,10 +449,6 @@ export default function SportsEventsBoard({
   >("all");
   const [nextLiveFilter, setNextLiveFilter] = useState<string>("all");
   const [finishedFilter, setFinishedFilter] = useState<string>("all");
-  const [inspectedEvent, setInspectedEvent] = useState<SportsEvent | null>(
-    null
-  );
-  const [returnToWinLoss, setReturnToWinLoss] = useState(false);
   const [mobileWinLossOpen, setMobileWinLossOpen] = useState(false);
   const [prevSyncKey, setPrevSyncKey] = useState({ initialEvents, league });
 
@@ -923,7 +887,6 @@ export default function SportsEventsBoard({
                         <SportsEventCard
                           key={e.id}
                           event={e}
-                          onInspectAnalytics={setInspectedEvent}
                         />
                       ))}
                     </div>
@@ -993,7 +956,6 @@ export default function SportsEventsBoard({
                                 <SportsEventCard
                                   key={e.id}
                                   event={e}
-                                  onInspectAnalytics={setInspectedEvent}
                                 />
                               ))}
                             </div>
@@ -1042,7 +1004,6 @@ export default function SportsEventsBoard({
                           <SportsEventCard
                             key={e.id}
                             event={e}
-                            onInspectAnalytics={setInspectedEvent}
                           />
                         ))}
                       </div>
@@ -1070,33 +1031,9 @@ export default function SportsEventsBoard({
             finishedEvents={sidebarFinishedEvents}
             mobileOpen={mobileWinLossOpen}
             onMobileOpenChange={setMobileWinLossOpen}
-            onInspectAnalytics={(ev, fromMobilePopup) => {
-              setReturnToWinLoss(Boolean(fromMobilePopup));
-              setInspectedEvent(ev);
-            }}
           />
         </div>
       )}
-
-      {(activeLeague === "boxing" || activeLeague === "ufc") && (
-        <CombatHighlightsSection key={activeLeague} league={activeLeague} />
-      )}
-
-      <MatchAnalyticsDrawer
-        event={inspectedEvent}
-        onClose={() => {
-          setInspectedEvent(null);
-          setReturnToWinLoss(false);
-        }}
-        onBack={() => {
-          const shouldReopen = returnToWinLoss;
-          setInspectedEvent(null);
-          setReturnToWinLoss(false);
-          if (shouldReopen) {
-            setMobileWinLossOpen(true);
-          }
-        }}
-      />
     </div>
   );
 }

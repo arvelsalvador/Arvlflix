@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import LivePlayer from "@/components/LivePlayer";
 import TvRemoteNavigation from "@/components/TvRemoteNavigation";
 import EmbedShieldNotice, {
   EMBED_SANDBOX,
@@ -39,14 +38,6 @@ function formatCountdown(msRemaining: number): string {
   return `Starts in ${Math.max(1, minutes)}m`;
 }
 
-function isHlsMirror(mirror: SportsMirror): boolean {
-  return (
-    Boolean(mirror.is_hls) ||
-    mirror.url.startsWith("/api/proxy/") ||
-    /\.m3u8(\?|$)/i.test(mirror.url)
-  );
-}
-
 export default function SportsPlayer({
   slug,
   title,
@@ -63,15 +54,7 @@ export default function SportsPlayer({
   const [nowMs, setNowMs] = useState<number | null>(null);
   const { popupShield, togglePopupShield } = usePopupShield();
   const rootRef = useRef<HTMLDivElement | null>(null);
-
-  // Prioritize ad-free proxied HLS mirrors ahead of external iframe embeds
-  const sortedMirrors = useMemo(() => {
-    return [...mirrors].sort((a, b) => {
-      const aHls = isHlsMirror(a) && a.id !== undefined ? 1 : 0;
-      const bHls = isHlsMirror(b) && b.id !== undefined ? 1 : 0;
-      return bHls - aHls;
-    });
-  }, [mirrors]);
+  const sortedMirrors = mirrors;
 
   const isOnThisMatchPage = pathname === `/sports/${slug}`;
 
@@ -282,8 +265,6 @@ export default function SportsPlayer({
     );
   }
 
-  const isProxiedHls = isHlsMirror(currentMirror);
-
   const iframeSrc =
     playerEngine === "clappr"
       ? `${currentMirror.url.split("#")[0]}#player=clappr`
@@ -292,36 +273,26 @@ export default function SportsPlayer({
   return (
     <div ref={rootRef} className="space-y-4">
       <TvRemoteNavigation rootRef={rootRef} />
-      {isOnThisMatchPage && isProxiedHls && currentMirror.id !== undefined ? (
-        <LivePlayer
-          streamId={String(currentMirror.id)}
-          title={currentMirror.label || currentMirror.name || title}
-          proxyBaseUrl=""
-          proxyPathPrefix="/api/proxy"
-        />
-      ) : (
-        <div>
-          <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-white/10 bg-black">
-            {isOnThisMatchPage && (
-              <iframe
-                key={`${iframeSrc}-${popupShield ? "shield" : "open"}`}
-                src={iframeSrc}
-                title={`${title} — ${currentMirror.label || currentMirror.name || `Mirror ${activeMirrorIndex + 1}`}`}
-                className="h-full w-full border-0"
-                allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-                sandbox={popupShield ? EMBED_SANDBOX : undefined}
-                allowFullScreen
-                referrerPolicy="origin"
-              />
-            )}
-          </div>
-          <EmbedShieldNotice
-            popupShield={popupShield}
-            onTogglePopupShield={togglePopupShield}
-            adFreeAlternative="an HLS mirror (when available)"
-          />
+      <div>
+        <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-white/10 bg-black">
+          {isOnThisMatchPage && (
+            <iframe
+              key={`${iframeSrc}-${popupShield ? "shield" : "open"}`}
+              src={iframeSrc}
+              title={`${title} — ${currentMirror.label || currentMirror.name || `Mirror ${activeMirrorIndex + 1}`}`}
+              className="h-full w-full border-0"
+              allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+              sandbox={popupShield ? EMBED_SANDBOX : undefined}
+              allowFullScreen
+              referrerPolicy="origin"
+            />
+          )}
         </div>
-      )}
+        <EmbedShieldNotice
+          popupShield={popupShield}
+          onTogglePopupShield={togglePopupShield}
+        />
+      </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -358,33 +329,31 @@ export default function SportsPlayer({
           })}
         </div>
 
-        {!isProxiedHls && (
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-zinc-500">Player:</span>
-            {(["jw", "clappr"] as const).map((engine) => (
-              <button
-                key={engine}
-                type="button"
-                onClick={() => setPlayerEngine(engine)}
-                className={`cursor-pointer rounded-full border px-2.5 py-1 text-[11px] font-medium uppercase transition ${
-                  playerEngine === engine
-                    ? "border-accent bg-accent/20 text-blue-300"
-                    : "border-white/15 text-zinc-400 hover:border-white/30 hover:text-white"
-                }`}
-              >
-                {engine}
-              </button>
-            ))}
-            <a
-              href={iframeSrc}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="rounded-full border border-white/15 px-3 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-white/30 hover:text-white"
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-zinc-500">Player:</span>
+          {(["jw", "clappr"] as const).map((engine) => (
+            <button
+              key={engine}
+              type="button"
+              onClick={() => setPlayerEngine(engine)}
+              className={`cursor-pointer rounded-full border px-2.5 py-1 text-[11px] font-medium uppercase transition ${
+                playerEngine === engine
+                  ? "border-accent bg-accent/20 text-blue-300"
+                  : "border-white/15 text-zinc-400 hover:border-white/30 hover:text-white"
+              }`}
             >
-              Open in new tab ↗
-            </a>
-          </div>
-        )}
+              {engine}
+            </button>
+          ))}
+          <a
+            href={iframeSrc}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="rounded-full border border-white/15 px-3 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-white/30 hover:text-white"
+          >
+            Open in new tab ↗
+          </a>
+        </div>
       </div>
     </div>
   );

@@ -12,7 +12,6 @@ import {
 
 interface SportsSidebarTablesProps {
   finishedEvents: SportsEvent[];
-  onInspectAnalytics: (event: SportsEvent, fromMobilePopup?: boolean) => void;
   mobileOpen: boolean;
   onMobileOpenChange: (open: boolean) => void;
 }
@@ -74,55 +73,16 @@ function MiniTeamLogo({
   );
 }
 
-function AnalyticsIconButton({
-  event,
-  onInspect,
-}: {
-  event: SportsEvent;
-  onInspect: (event: SportsEvent) => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={(e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        onInspect(event);
-      }}
-      title={`View analytics for ${event.home} vs ${event.away}`}
-      aria-label={`View analytics for ${event.home} vs ${event.away}`}
-      className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-slate-400 transition hover:border-[#4F8BFF]/50 hover:bg-[#4F8BFF]/15 hover:text-[#7BA8FF]"
-    >
-      <svg
-        className="size-3.5"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="M3 3v18h18" />
-        <path d="M18 17V9" />
-        <path d="M13 17V5" />
-        <path d="M8 17v-3" />
-      </svg>
-    </button>
-  );
-}
-
 function WinLossCardContent({
   finishedEvents,
   selectedSport,
   onSelectSport,
-  onInspectAnalytics,
   onClose,
   scrollClassName,
 }: {
   finishedEvents: SportsEvent[];
   selectedSport: string;
   onSelectSport: (sport: string) => void;
-  onInspectAnalytics: (event: SportsEvent) => void;
   onClose?: () => void;
   scrollClassName: string;
 }) {
@@ -240,8 +200,7 @@ function WinLossCardContent({
             <thead className="sticky top-0 z-10 bg-[#081228]/95 backdrop-blur-sm">
               <tr className="border-b border-white/[0.07] text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
                 <th className="py-2 pl-3.5 pr-2">Won / Lost</th>
-                <th className="px-2 py-2 text-right">Score</th>
-                <th className="py-2 pl-2 pr-3 text-right">Stats</th>
+                <th className="py-2 pl-2 pr-3.5 text-right">Score</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/[0.05]">
@@ -351,16 +310,6 @@ function WinLossCardContent({
                         ))}
                       </div>
                     </td>
-
-                    <td className="py-2.5 pl-2 pr-3 text-right align-middle">
-                      <AnalyticsIconButton
-                        event={e}
-                        onInspect={(ev) => {
-                          onClose?.();
-                          onInspectAnalytics(ev);
-                        }}
-                      />
-                    </td>
                   </tr>
                 );
               })}
@@ -458,7 +407,6 @@ export function WinLossTriggerButton({
 
 export default function SportsSidebarTables({
   finishedEvents,
-  onInspectAnalytics,
   mobileOpen,
   onMobileOpenChange,
 }: SportsSidebarTablesProps) {
@@ -490,7 +438,6 @@ export default function SportsSidebarTables({
           finishedEvents={finishedEvents}
           selectedSport={selectedSport}
           onSelectSport={setSelectedSport}
-          onInspectAnalytics={(ev) => onInspectAnalytics(ev, false)}
           scrollClassName="max-h-[calc(100vh-225px)]"
         />
       </aside>
@@ -514,7 +461,6 @@ export default function SportsSidebarTables({
                 finishedEvents={finishedEvents}
                 selectedSport={selectedSport}
                 onSelectSport={setSelectedSport}
-                onInspectAnalytics={(ev) => onInspectAnalytics(ev, true)}
                 onClose={() => onMobileOpenChange(false)}
                 scrollClassName="max-h-[380px]"
               />

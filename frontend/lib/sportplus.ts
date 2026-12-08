@@ -117,36 +117,10 @@ export interface SportplusMatchesResponse {
   source: string;
 }
 
-function getServerApiBase(): string {
-  return (
-    process.env.API_URL ||
-    process.env.BACKEND_URL ||
-    "http://127.0.0.1:3001"
-  ).replace(/\/$/, "");
-}
-
-const BACKEND_SPORTPLUS_TIMEOUT_MS = 1_800;
-
 export async function getSportplusSidebar(
   lang = "en"
 ): Promise<SportplusSidebarSport[]> {
-  try {
-    const res = await fetch(
-      `${getServerApiBase()}/api/sports/sportplus/sidebar?lang=${encodeURIComponent(lang)}`,
-      {
-        cache: "no-store",
-        signal: AbortSignal.timeout(BACKEND_SPORTPLUS_TIMEOUT_MS),
-      }
-    );
-    if (res.ok) {
-      const data = await res.json();
-      if (Array.isArray(data) && data.length > 0) {
-        return data as SportplusSidebarSport[];
-      }
-    }
-  } catch {
-    // Backend unreachable — fall back to third-party Global Sports embeds
-  }
+  void lang;
   return getFallbackSportplusSidebar();
 }
 
@@ -155,28 +129,6 @@ export async function getSportplusMatchesServer(opts?: {
   tournamentId?: number;
   lang?: string;
 }): Promise<SportplusMatchesResponse> {
-  const params = new URLSearchParams({ lang: opts?.lang ?? "en" });
-  if (opts?.sportId && opts?.tournamentId) {
-    params.set("sport_id", String(opts.sportId));
-    params.set("tournament_id", String(opts.tournamentId));
-  }
-  try {
-    const res = await fetch(
-      `${getServerApiBase()}/api/sports/sportplus/matches?${params.toString()}`,
-      {
-        cache: "no-store",
-        signal: AbortSignal.timeout(BACKEND_SPORTPLUS_TIMEOUT_MS),
-      }
-    );
-    if (res.ok) {
-      const data = (await res.json()) as SportplusMatchesResponse;
-      if (Array.isArray(data?.items) && data.items.length > 0) {
-        return data;
-      }
-    }
-  } catch {
-    // Backend unreachable — fall back to third-party Global Sports embeds
-  }
   return getFallbackSportplusMatches({
     sportId: opts?.sportId,
     tournamentId: opts?.tournamentId,
@@ -190,28 +142,6 @@ export async function getSportplusMatchDetailServer(opts: {
   lang?: string;
   pbp?: string | null;
 }): Promise<SportplusMatchDetail | null> {
-  const params = new URLSearchParams({ lang: opts.lang ?? "en" });
-  if (opts.sportId) params.set("sport_id", String(opts.sportId));
-  if (opts.tournamentId) params.set("tournament_id", String(opts.tournamentId));
-  if (opts.pbp) params.set("pbp", opts.pbp);
-
-  try {
-    const res = await fetch(
-      `${getServerApiBase()}/api/sports/sportplus/matches/${opts.id}?${params.toString()}`,
-      {
-        cache: "no-store",
-        signal: AbortSignal.timeout(BACKEND_SPORTPLUS_TIMEOUT_MS),
-      }
-    );
-    if (res.ok) {
-      const data = (await res.json()) as SportplusMatchDetail;
-      if (data && typeof data === "object") {
-        return data;
-      }
-    }
-  } catch {
-    // Backend unreachable — fall back to third-party embed detail
-  }
   return getFallbackSportplusMatchDetail(opts.id);
 }
 

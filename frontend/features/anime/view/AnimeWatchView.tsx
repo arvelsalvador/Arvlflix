@@ -4,14 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import Navbar, { type NavTab } from "@/components/Navbar";
-import ResolutionPickerModal, {
-  EMBED_RESOLUTION_OPTIONS,
-  buildTorrentResolutionOptions,
-  type ResolutionOption,
-} from "@/components/ResolutionPickerModal";
 import StreamLoader from "@/components/StreamLoader";
-import EnhancedVideoPlayer from "@/components/EnhancedVideoPlayer";
-import SubtitleControls from "@/components/SubtitleControls";
 import TrailerButton from "@/components/TrailerButton";
 import RelatedTitles from "@/components/RelatedTitles";
 import TvRemoteNavigation from "@/components/TvRemoteNavigation";
@@ -21,7 +14,6 @@ import EmbedShieldNotice, {
   usePopupShield,
 } from "@/components/EmbedShieldNotice";
 import WatchHelpButton from "@/components/WatchHelpButton";
-import WatchModeModal from "@/components/WatchModeModal";
 import DownloadPromptModal, {
   type DownloadableOption,
 } from "@/components/DownloadPromptModal";
@@ -31,16 +23,10 @@ import {
   createAnimeContinueWatchingEntry,
   selectAnimeEpisodeForResume,
 } from "@/lib/continueWatchingRoutes";
-import { useSubtitles } from "@/lib/useSubtitles";
-import type { SubtitleTrack } from "@/lib/subtitles";
-import { formatSpeed } from "@/lib/torrent";
 import {
   useEmbedAvailability,
   type SourceAvailability,
 } from "@/lib/useEmbedAvailability";
-import { resolveBackendUrlForHash } from "@/lib/backend";
-import { LOW_END_STATS_POLL_MS, useLowEndMode } from "@/lib/lowEndMode";
-import type { StreamStats } from "@/types/movie";
 import type {
   AnimeDetailResponse,
   AnimeEpisode,
@@ -50,7 +36,6 @@ import type {
 } from "@/types/anime";
 
 const AUTOPLAY_STORAGE_KEY = "arvlflix_anime_autoplay";
-const PREFERRED_MODE_STORAGE_KEY = "arvlflix_preferred_watch_mode";
 const ANIME_EMBED_SERVERS = [
   "VidSrc CC",
   "VidSrc ICU",
@@ -81,7 +66,6 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
   const searchParams = useSearchParams();
   const resumeEpisode = searchParams.get("episode");
   const { myList } = useMyList();
-  const { lowEndMode } = useLowEndMode();
 
   const [anime, setAnime] = useState<AnimeShow | null>(() =>
     readCachedAnime(animeId)
@@ -92,9 +76,6 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
   const [selectedEpisode, setSelectedEpisode] = useState<AnimeEpisode | null>(
     null
   );
-  const [selectedTorrent, setSelectedTorrent] = useState<AnimeTorrent | null>(
-    null
-  );
 
   const [loading, setLoading] = useState<boolean>(
     () => !readCachedAnime(animeId)
@@ -102,25 +83,18 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
   const [error, setError] = useState<string | null>(null);
   const [detailsLoading, setDetailsLoading] = useState(true);
   const [detailsError, setDetailsError] = useState<string | null>(null);
-  const [sourcesLoading, setSourcesLoading] = useState(false);
-  const selectedEpNumRef = useRef<number | null>(null);
 
   // Streaming state
-  const [playerMode, setPlayerMode] = useState<"embed" | "torrent">("torrent");
   const { popupShield, togglePopupShield } = usePopupShield();
   const [embedUrl, setEmbedUrl] = useState<string | null>(null);
   const [selectedServerOverride, setSelectedServerOverride] = useState<
     number | null
   >(null);
-  const [streamUrl, setStreamUrl] = useState<string | null>(null);
   const [runtimeDeadServers, setRuntimeDeadServers] = useState<number[]>([]);
-  const [infoHash, setInfoHash] = useState<string | null>(null);
-  const [streamStats, setStreamStats] = useState<StreamStats | null>(null);
   const [streamLoading, setStreamLoading] = useState(false);
   const [streamStatusText, setStreamStatusText] = useState(
-    "Connecting to peers & preparing stream..."
+    "Finding fastest available server..."
   );
-  const [videoBuffering, setVideoBuffering] = useState(false);
   const [streamError, setStreamError] = useState<string | null>(null);
 
   const [focusMode, setFocusMode] = useState(false);
@@ -129,20 +103,8 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
     return window.localStorage.getItem(AUTOPLAY_STORAGE_KEY) === "true";
   });
   const [copied, setCopied] = useState(false);
-  const [showModeModal, setShowModeModal] = useState(false);
-  const [resolutionModalMode, setResolutionModalMode] = useState<
-    "torrent" | "embed" | null
-  >(null);
-  const [rememberChoice, setRememberChoice] = useState<boolean>(() => {
-    if (typeof window === "undefined") return false;
-    const saved = window.localStorage.getItem(PREFERRED_MODE_STORAGE_KEY);
-    return saved === "torrent" || saved === "embed";
-  });
 
-  const abortControllerRef = useRef<AbortController | null>(null);
-  const prefetchedKeyRef = useRef<string | null>(null);
   const autoPlayedEpRef = useRef<string | null>(null);
-  const videoRef = useRef<HTMLVideoElement | null>(null);
 
   const saveContinueWatching = useCallback(
     (currentTime: number, duration: number) => {
@@ -157,60 +119,6 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
       );
     },
     [anime, selectedEpisode]
-  );
-
-  const {
-    allSubtitles,
-    selectedSubtitleId,
-    activeSubtitleTrack,
-    activeVttUrl,
-    subtitlesLoadingList,
-    subtitleTrackLoading,
-    subtitleError,
-    subtitleOffset,
-    subtitleSize,
-    enableActiveTextTrack,
-    setTorrentSubtitles,
-    handleSelectSubtitle,
-    setSubtitleOffset,
-    handleChangeSubtitleSize,
-    handleUploadSubtitle,
-  } = useSubtitles({
-    scopeKey: `anime:${animeId}:${selectedEpisode?.number ?? 0}`,
-    imdbCode: null,
-    videoRef,
-    streamUrl,
-  });
-
-  const lookupEpisodeTorrents = useCallback(
-    (title: string, epNumber: number) => {
-      selectedEpNumRef.current = epNumber;
-      setSourcesLoading(true);
-      fetch(
-        `/api/anime/episode?title=${encodeURIComponent(title)}&ep=${epNumber}`
-      )
-        .then((r) => (r.ok ? r.json() : []))
-        .then((found: AnimeTorrent[]) => {
-          if (selectedEpNumRef.current !== epNumber) return;
-          if (!Array.isArray(found) || found.length === 0) return;
-          setEpisodes((prev) =>
-            prev.map((item) =>
-              item.number === epNumber ? { ...item, torrents: found } : item
-            )
-          );
-          setSelectedEpisode((cur) =>
-            cur && cur.number === epNumber ? { ...cur, torrents: found } : cur
-          );
-          setSelectedTorrent(found[0]);
-        })
-        .catch(() => {
-          // keep fallback batch torrents
-        })
-        .finally(() => {
-          if (selectedEpNumRef.current === epNumber) setSourcesLoading(false);
-        });
-    },
-    []
   );
 
   useEffect(() => {
@@ -247,17 +155,6 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
           resumeEpisode
         );
         setSelectedEpisode(selectedResumeEpisode);
-        setSelectedTorrent(
-          selectedResumeEpisode?.torrents[0] ?? torrents[0] ?? null
-        );
-        if (
-          selectedResumeEpisode &&
-          selectedResumeEpisode.torrents.length === 0 &&
-          data.anime.type?.toLowerCase() !== "movie" &&
-          data.anime.title
-        ) {
-          lookupEpisodeTorrents(data.anime.title, selectedResumeEpisode.number);
-        }
       } catch {
         if (active) setDetailsError("Network error while loading episodes.");
         if (active && !hasCached) {
@@ -274,9 +171,8 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
     loadAnime();
     return () => {
       active = false;
-      abortControllerRef.current?.abort();
     };
-  }, [animeId, resumeEpisode, lookupEpisodeTorrents]);
+  }, [animeId, resumeEpisode]);
 
   useEffect(() => {
     if (!embedUrl || !anime) return;
@@ -295,94 +191,10 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
     };
   }, [anime, embedUrl, saveContinueWatching]);
 
-  // Pre-warm the selected anime release in the background when in torrent mode
-  useEffect(() => {
-    if (
-      playerMode !== "torrent" ||
-      !anime ||
-      !selectedTorrent ||
-      streamUrl ||
-      streamLoading ||
-      autoPlay
-    ) {
-      return;
-    }
-    const epNum =
-      anime.type.toLowerCase() === "movie" ? undefined : selectedEpisode?.number;
-    const key = `${selectedTorrent.infoHash}:${epNum ?? "movie"}`;
-    if (prefetchedKeyRef.current === key) return;
-    prefetchedKeyRef.current = key;
-
-    const controller = new AbortController();
-    fetch(
-      resolveBackendUrlForHash(
-        "/api/prefetch",
-        selectedTorrent.infoHash || selectedTorrent.magnet_url || selectedTorrent.torrent_url
-      ),
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          magnetLink: selectedTorrent.magnet_url,
-          torrentUrl: selectedTorrent.torrent_url,
-          episodeNumber: epNum,
-        }),
-        signal: controller.signal,
-      }
-    ).catch(() => {
-      // Silent best-effort prefetch
-    });
-
-    return () => controller.abort();
-  }, [playerMode, anime, selectedEpisode, selectedTorrent, streamUrl, streamLoading, autoPlay]);
-
-  // Poll live torrent stats (stops automatically once done)
-  useEffect(() => {
-    if (!infoHash) return;
-    let active = true;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const statusPath = streamUrl?.includes("fileIndex=")
-      ? `/api/status/${infoHash}?${new URLSearchParams({ fileIndex: new URL(streamUrl, "http://local").searchParams.get("fileIndex") || "" }).toString()}`
-      : `/api/status/${infoHash}`;
-
-    const fetchStats = async () => {
-      try {
-        const res = await fetch(resolveBackendUrlForHash(statusPath, infoHash));
-        if (!res.ok || !active) return;
-        const data = await res.json();
-        if (!active) return;
-        setStreamStats({
-          progress: data.progress ?? 0,
-          downloadSpeed: data.downloadSpeed ?? 0,
-          numPeers: data.numPeers ?? 0,
-        });
-        if (data.done) return;
-        const nextDelay = lowEndMode
-          ? LOW_END_STATS_POLL_MS
-          : (data.progress ?? 0) > 0.05
-            ? 5000
-            : 2000;
-        timer = setTimeout(fetchStats, nextDelay);
-      } catch {
-        if (active) {
-          timer = setTimeout(fetchStats, lowEndMode ? LOW_END_STATS_POLL_MS : 5000);
-        }
-      }
-    };
-
-    void fetchStats();
-    return () => {
-      active = false;
-      if (timer) clearTimeout(timer);
-    };
-  }, [infoHash, streamUrl, lowEndMode]);
-
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setFocusMode(false);
-        setShowModeModal(false);
-        setResolutionModalMode(null);
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -393,16 +205,11 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
     async (episode: AnimeEpisode | null, serverIndex?: number) => {
       if (!anime?.id) {
         setStreamError(
-          "Embed playback is unavailable for this anime. Try Torrent mode."
+          "Embed playback is unavailable for this anime."
         );
         return;
       }
 
-      abortControllerRef.current?.abort();
-      abortControllerRef.current = null;
-      setStreamUrl(null);
-      setInfoHash(null);
-      setStreamStats(null);
       setEmbedUrl(null);
       setStreamError(null);
       setStreamLoading(true);
@@ -442,7 +249,7 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
             setEmbedUrl(null);
           }
           setStreamError(
-            data?.error || "Embed server failed. Try another server or Torrent mode."
+            data?.error || "Embed server failed. Please try another server."
           );
           return;
         }
@@ -455,176 +262,21 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
         setStreamError("Network error while fetching embed server.");
       } finally {
         setStreamLoading(false);
-        setStreamStatusText("Connecting to peers & preparing stream...");
+        setStreamStatusText("Finding fastest available server...");
       }
     },
     [anime]
   );
 
-  const startStream = useCallback(
-    async (episode: AnimeEpisode | null, preferred?: AnimeTorrent) => {
-      const pool = episode?.torrents.length ? episode.torrents : allTorrents;
-      const first = preferred ?? selectedTorrent ?? pool[0];
-      if (!first) {
-        setStreamError("No Nyaa torrent stream found for this episode yet.");
-        return;
-      }
-
-      const candidates = [
-        first,
-        ...pool.filter((t) => t.infoHash !== first.infoHash),
-      ].slice(0, 3);
-
-      abortControllerRef.current?.abort();
-      const controller = new AbortController();
-      abortControllerRef.current = controller;
-
-      setEmbedUrl(null);
-      setStreamUrl(null);
-      setInfoHash(null);
-      setStreamStats(null);
-      setStreamError(null);
-      setStreamLoading(true);
-
-      let lastErr = "No active peers found for this anime stream right now.";
-
-      try {
-        for (let i = 0; i < candidates.length; i++) {
-          const candidate = candidates[i];
-          const prev = i > 0 ? candidates[i - 1] : null;
-          setSelectedTorrent(candidate);
-          setStreamStatusText(
-            prev
-              ? `No active peers for ${prev.quality} — trying next release...`
-              : `Connecting to peers${episode ? ` for Episode ${episode.number}` : ""}...`
-          );
-
-          const shardKey =
-            candidate.infoHash || candidate.magnet_url || candidate.torrent_url;
-          const res = await fetch(
-            resolveBackendUrlForHash("/api/stream", shardKey),
-            {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                magnetLink: candidate.magnet_url,
-                torrentUrl: candidate.torrent_url,
-                episodeNumber:
-                  anime?.type?.toLowerCase() === "movie"
-                    ? undefined
-                    : episode?.number,
-              }),
-              signal: controller.signal,
-            }
-          );
-
-          let data: {
-            streamUrl?: string;
-            infoHash?: string;
-            subtitles?: SubtitleTrack[];
-            error?: string;
-            code?: string;
-          } | null = null;
-          try {
-            data = await res.json();
-          } catch {
-            // ignore non-JSON
-          }
-
-          if (res.ok && data?.streamUrl) {
-            const resolvedHash = data.infoHash ?? shardKey;
-            setStreamUrl(resolveBackendUrlForHash(data.streamUrl, resolvedHash));
-            setVideoBuffering(true);
-            setInfoHash(data.infoHash ?? null);
-            setTorrentSubtitles(
-              Array.isArray(data.subtitles)
-                ? data.subtitles.map((sub) => ({
-                    ...sub,
-                    url: resolveBackendUrlForHash(sub.url, resolvedHash),
-                  }))
-                : []
-            );
-            return;
-          }
-
-          if (res.status === 503 || data?.code === "SERVER_BUSY") {
-            if (anime?.id) {
-              setPlayerMode("embed");
-              setStreamStatusText(
-                "Direct stream server is busy — switching to Embed server..."
-              );
-              await startEmbed(episode);
-              return;
-            }
-            setStreamError(
-              data?.error ||
-                "The direct streaming server is currently full. Please try again in a moment."
-            );
-            return;
-          }
-
-          if (res.status === 429) {
-            setStreamError(
-              data?.error ||
-                "Too many stream requests. Please wait a moment and try again."
-            );
-            return;
-          }
-
-          // Non-JSON 5xx from Next.js proxy means the backend on port 3001 is down/unreachable
-          if (!data && res.status >= 500) {
-            setStreamError(
-              "The streaming server is temporarily unavailable. Please try again in a moment or switch to Embed mode."
-            );
-            return;
-          }
-
-          lastErr =
-            data?.error || "Timed out finding active peers for this release.";
-        }
-
-        setStreamError(lastErr);
-      } catch (err) {
-        if (err instanceof Error && err.name === "AbortError") return;
-        setStreamError(
-          "Could not reach the streaming server. Please check your connection and try again."
-        );
-      } finally {
-        if (abortControllerRef.current === controller) {
-          abortControllerRef.current = null;
-          setStreamLoading(false);
-          setStreamStatusText("Connecting to peers & preparing stream...");
-        }
-      }
-    },
-    [allTorrents, anime, selectedTorrent, setTorrentSubtitles, startEmbed]
-  );
-
   const handleSelectEpisode = (ep: AnimeEpisode) => {
-    abortControllerRef.current?.abort();
-    abortControllerRef.current = null;
     setSelectedEpisode(ep);
-    setSelectedTorrent(ep.torrents[0] ?? allTorrents[0] ?? null);
     setSelectedServerOverride(null);
     setEmbedUrl(null);
-    setStreamUrl(null);
-    setInfoHash(null);
-    setStreamStats(null);
     setStreamError(null);
     setStreamLoading(false);
-    setVideoBuffering(false);
-
-    // If this episode had no direct match in the initial RSS results, look it up on demand
-    selectedEpNumRef.current = ep.number;
-    setSourcesLoading(false);
-    if (ep.torrents.length === 0 && anime?.title) {
-      lookupEpisodeTorrents(anime.title, ep.number);
-    }
   };
 
   const handleCancelStream = () => {
-    abortControllerRef.current?.abort();
-    abortControllerRef.current = null;
     setStreamLoading(false);
     setStreamError(null);
   };
@@ -646,9 +298,6 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
     else router.push(`/?tab=${tab}`);
   };
 
-  const progressPct = streamStats
-    ? Math.min(100, Math.max(0, streamStats.progress * 100))
-    : 0;
   const ratingPct = anime?.rating
     ? Math.min(100, Math.max(0, (anime.rating / 10) * 100))
     : 0;
@@ -661,7 +310,6 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
     [selectedEpisode, allTorrents]
   );
 
-  // Pre-flight source availability (mirrors the movie watch page).
   const embedEpisode =
     anime?.type?.toLowerCase() === "movie"
       ? 1
@@ -673,41 +321,16 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
     detailsLoading,
   });
 
-  const torrentAvailability: SourceAvailability =
-    detailsLoading || sourcesLoading
-      ? "loading"
-      : activeTorrents.length > 0
-        ? "available"
-        : "unavailable";
   const embedAvailability: SourceAvailability = embed.availability;
 
-  const hasAnyAvailableSource =
-    torrentAvailability === "available" || embedAvailability === "available";
-  const isCheckingSources =
-    torrentAvailability === "loading" ||
-    (torrentAvailability !== "available" && embedAvailability === "loading");
-  const isEpisodeUnavailable =
-    torrentAvailability === "unavailable" &&
-    embedAvailability === "unavailable";
-  const effectivePlayerMode: "embed" | "torrent" =
-    playerMode === "embed" &&
-    embedAvailability !== "available" &&
-    torrentAvailability === "available"
-      ? "torrent"
-      : playerMode === "torrent" &&
-          torrentAvailability !== "available" &&
-          embedAvailability === "available"
-        ? "embed"
-        : playerMode;
+  const hasAnyAvailableSource = embedAvailability === "available";
+  const isCheckingSources = embedAvailability === "loading";
+  const isEpisodeUnavailable = embedAvailability === "unavailable";
 
   const selectedServer = selectedServerOverride ?? embed.defaultServerIndex;
   const deadServerIndices = useMemo(
     () => Array.from(new Set([...embed.deadServerIndices, ...runtimeDeadServers])),
     [embed.deadServerIndices, runtimeDeadServers]
-  );
-  const animeResolutionEntries = useMemo(
-    () => buildTorrentResolutionOptions(activeTorrents, (t) => t.size || ""),
-    [activeTorrents]
   );
 
   const downloadOptions = useMemo<DownloadableOption[]>(() => {
@@ -733,82 +356,6 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
       : `EP ${selectedEpisode.number}`
     : "ANIME";
 
-  const handleChooseWatchMode = useCallback(
-    (mode: "torrent" | "embed") => {
-      setShowModeModal(false);
-      setPlayerMode(mode);
-      setStreamError(null);
-      try {
-        if (rememberChoice) {
-          window.localStorage.setItem(PREFERRED_MODE_STORAGE_KEY, mode);
-        } else {
-          window.localStorage.removeItem(PREFERRED_MODE_STORAGE_KEY);
-        }
-      } catch {
-        // ignore storage errors
-      }
-      if (mode === "embed") {
-        void startEmbed(selectedEpisode);
-        return;
-      }
-      setResolutionModalMode(mode);
-    },
-    [rememberChoice, selectedEpisode, startEmbed]
-  );
-
-  const handleSelectResolution = useCallback(
-    (option: ResolutionOption) => {
-      const mode = resolutionModalMode;
-      setResolutionModalMode(null);
-      if (!anime || !mode) return;
-      if (mode === "torrent") {
-        const match = animeResolutionEntries.find(
-          (e) => e.option.id === option.id
-        );
-        const target =
-          match?.torrent ?? selectedTorrent ?? activeTorrents[0];
-        if (target) {
-          setSelectedTorrent(target);
-          void startStream(selectedEpisode, target);
-        }
-      } else {
-        void startEmbed(selectedEpisode);
-      }
-    },
-    [
-      resolutionModalMode,
-      anime,
-      animeResolutionEntries,
-      selectedTorrent,
-      activeTorrents,
-      selectedEpisode,
-      startStream,
-      startEmbed,
-    ]
-  );
-
-  // Keyboard shortcuts (1 = Torrent, 2 = Embed) while Watch Mode modal is open
-  useEffect(() => {
-    if (!showModeModal || !anime) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "1" && torrentAvailability === "available") {
-        e.preventDefault();
-        handleChooseWatchMode("torrent");
-      } else if (e.key === "2" && embedAvailability === "available") {
-        e.preventDefault();
-        handleChooseWatchMode("embed");
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [
-    showModeModal,
-    anime,
-    torrentAvailability,
-    embedAvailability,
-    handleChooseWatchMode,
-  ]);
-
   const handleToggleAutoPlay = () => {
     const next = !autoPlay;
     setAutoPlay(next);
@@ -824,7 +371,6 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
       !autoPlay ||
       !anime ||
       embedUrl ||
-      streamUrl ||
       streamLoading ||
       streamError ||
       isEpisodeUnavailable ||
@@ -836,21 +382,10 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
     const epKey = `${anime.id}:${selectedEpisode?.number ?? "movie"}`;
     if (autoPlayedEpRef.current === epKey) return;
 
-    if (effectivePlayerMode === "embed" && embedAvailability === "available") {
+    if (embedAvailability === "available") {
       autoPlayedEpRef.current = epKey;
       const timer = window.setTimeout(() => {
         void startEmbed(selectedEpisode);
-      }, 0);
-      return () => window.clearTimeout(timer);
-    } else if (
-      effectivePlayerMode === "torrent" &&
-      torrentAvailability === "available" &&
-      (selectedTorrent || activeTorrents[0])
-    ) {
-      autoPlayedEpRef.current = epKey;
-      const target = selectedTorrent ?? activeTorrents[0];
-      const timer = window.setTimeout(() => {
-        void startStream(selectedEpisode, target);
       }, 0);
       return () => window.clearTimeout(timer);
     }
@@ -858,19 +393,13 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
     autoPlay,
     anime,
     selectedEpisode,
-    effectivePlayerMode,
     embedAvailability,
-    torrentAvailability,
     isEpisodeUnavailable,
     isCheckingSources,
-    selectedTorrent,
-    activeTorrents,
     embedUrl,
-    streamUrl,
     streamLoading,
     streamError,
     startEmbed,
-    startStream,
   ]);
 
   return (
@@ -985,84 +514,6 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                       }}
                     />
                   </>
-                ) : streamUrl ? (
-                  <EnhancedVideoPlayer
-                    videoRef={videoRef}
-                    src={streamUrl}
-                    downloadProgress={streamStats?.progress ?? 0}
-                    poster={backdropUrl || undefined}
-                    title={selectedEpisode && anime.type.toLowerCase() !== "movie" ? `${anime.title} · Ep ${selectedEpisode.number}` : anime.title}
-                    subtitleSizeClass={`sub-size-${subtitleSize}`}
-                    onLoadedMetadata={enableActiveTextTrack}
-                    onLoadStart={() => setVideoBuffering(true)}
-                    onWaiting={() => setVideoBuffering(true)}
-                    onStalled={(e) => {
-                      const v = e.currentTarget;
-                      if (!v.paused && v.readyState < 3) {
-                        setVideoBuffering(true);
-                      }
-                    }}
-                    onCanPlay={() => setVideoBuffering(false)}
-                    onCanPlayThrough={() => setVideoBuffering(false)}
-                    onPlaying={(e) => {
-                      setVideoBuffering(false);
-                      const video = e.currentTarget;
-                      saveContinueWatching(video.currentTime, video.duration);
-                    }}
-                    onSeeked={(e) => {
-                      if (e.currentTarget.readyState >= 2) {
-                        setVideoBuffering(false);
-                      }
-                    }}
-                    onTimeUpdate={(e) => {
-                      const v = e.currentTarget;
-                      if (!v.paused && v.readyState >= 3) {
-                        setVideoBuffering(false);
-                      }
-                      if (
-                        !Number.isFinite(v.currentTime) ||
-                        !Number.isFinite(v.duration) ||
-                        v.duration <= 0 ||
-                        Math.floor(v.currentTime) % 5 !== 0
-                      ) {
-                        return;
-                      }
-                      saveContinueWatching(v.currentTime, v.duration);
-                    }}
-                    onError={() => {
-                      setVideoBuffering(false);
-                      setStreamUrl(null);
-                      setInfoHash(null);
-                      setStreamStats(null);
-                      setStreamError(
-                        "Your browser could not play this torrent format or the stream dropped. Try another release or switch to Embed mode."
-                      );
-                    }}
-                    overlay={
-                      videoBuffering ? (
-                        <StreamLoader
-                          overlay
-                          label={`Buffering ${epLabel}...`}
-                          sublabel={
-                            streamStats
-                              ? `${formatSpeed(streamStats.downloadSpeed)} · ${streamStats.numPeers} peer${streamStats.numPeers === 1 ? "" : "s"} · ${progressPct.toFixed(1)}% buffered`
-                              : selectedTorrent?.quality || undefined
-                          }
-                        />
-                      ) : null
-                    }
-                  >
-                    {activeVttUrl && activeSubtitleTrack && (
-                      <track
-                        key={activeVttUrl}
-                        kind="subtitles"
-                        src={activeVttUrl}
-                        srcLang={activeSubtitleTrack.lang}
-                        label={activeSubtitleTrack.label}
-                        default
-                      />
-                    )}
-                  </EnhancedVideoPlayer>
                 ) : (
                   <>
                     {backdropUrl && (
@@ -1079,7 +530,7 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                     <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center">
                       {detailsLoading && !selectedEpisode ? (
                         <StreamLoader
-                          label={sourcesLoading ? `Finding sources for ${epLabel}...` : "Loading episodes..."}
+                          label="Loading episodes..."
                           sublabel="Please wait a moment"
                         />
                       ) : detailsError && !selectedEpisode ? (
@@ -1090,17 +541,6 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                       ) : streamLoading ? (
                         <StreamLoader
                           label={streamStatusText}
-                          sublabel={
-                            playerMode === "torrent" && selectedTorrent
-                              ? [
-                                  selectedTorrent.quality,
-                                  selectedTorrent.size,
-                                  `${selectedTorrent.seeds} seeds`,
-                                ]
-                                  .filter(Boolean)
-                                  .join(" · ")
-                              : undefined
-                          }
                           onCancel={handleCancelStream}
                         />
                       ) : streamError ? (
@@ -1109,48 +549,11 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                           <div className="flex flex-wrap items-center justify-center gap-2">
                             <button
                               type="button"
-                              onClick={() => {
-                                if (
-                                  effectivePlayerMode === "embed" &&
-                                  embedAvailability === "available"
-                                ) {
-                                  void startEmbed(selectedEpisode);
-                                } else if (
-                                  torrentAvailability === "available"
-                                ) {
-                                  void startStream(selectedEpisode);
-                                }
-                              }}
+                              onClick={() => void startEmbed(selectedEpisode)}
                               className="px-5 py-2 rounded-full bg-[#2F6BFF] hover:bg-[#2558DB] text-xs font-semibold text-white transition cursor-pointer"
                             >
                               Try Again
                             </button>
-                            {playerMode === "torrent" &&
-                              embedAvailability === "available" && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setPlayerMode("embed");
-                                    void startEmbed(selectedEpisode);
-                                  }}
-                                  className="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold text-white transition cursor-pointer"
-                                >
-                                  Switch to Embed
-                                </button>
-                              )}
-                            {playerMode === "embed" &&
-                              torrentAvailability === "available" && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setPlayerMode("torrent");
-                                    void startStream(selectedEpisode);
-                                  }}
-                                  className="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold text-white transition cursor-pointer"
-                                >
-                                  Switch to Torrent
-                                </button>
-                              )}
                           </div>
                         </div>
                       ) : isEpisodeUnavailable ? (
@@ -1182,9 +585,8 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                               This anime is not available
                             </p>
                             <p className="text-xs leading-relaxed text-slate-300/90">
-                              No torrent or embed streams are available for{" "}
-                              {epLabel} across all servers, sources, and
-                              resolutions right now.
+                              No embed streams are available for{" "}
+                              {epLabel} across all servers right now.
                             </p>
                           </div>
                         </div>
@@ -1204,34 +606,7 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                       ) : (
                         <button
                           type="button"
-                          onClick={() => {
-                            try {
-                              const savedMode = window.localStorage.getItem(
-                                PREFERRED_MODE_STORAGE_KEY
-                              );
-                              if (
-                                savedMode === "torrent" &&
-                                torrentAvailability === "available"
-                              ) {
-                                setPlayerMode("torrent");
-                                setStreamError(null);
-                                void startStream(selectedEpisode);
-                                return;
-                              }
-                              if (
-                                savedMode === "embed" &&
-                                embedAvailability === "available"
-                              ) {
-                                setPlayerMode("embed");
-                                setStreamError(null);
-                                void startEmbed(selectedEpisode);
-                                return;
-                              }
-                            } catch {
-                              // ignore storage errors
-                            }
-                            setShowModeModal(true);
-                          }}
+                          onClick={() => void startEmbed(selectedEpisode)}
                           disabled={!hasAnyAvailableSource}
                           className="group flex flex-col items-center gap-3 focus:outline-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                         >
@@ -1263,151 +638,24 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                           <span className="h-1.5 w-1.5 rounded-full bg-red-400" />
                           <span>Not Available</span>
                         </span>
-                      ) : selectedTorrent ? (
-                        <span className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/70 backdrop-blur-md border border-amber-400/35 text-xs font-semibold text-amber-300">
-                          <span>★</span>
-                          <span>
-                            NYAA · {selectedTorrent.quality}
-                          </span>
-                        </span>
                       ) : null}
                     </div>
                   </>
                 )}
               </div>
 
-              {/* Live buffer bar */}
-              {streamUrl && streamStats && (
-                <div className="mt-3 rounded-xl bg-[#101424]/90 border border-white/[0.08] px-4 py-2.5 space-y-1.5">
-                  <div className="h-1.5 w-full rounded-full bg-white/[0.08] overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-[#2F6BFF] to-[#60A5FA] transition-all duration-500"
-                      style={{ width: `${progressPct}%` }}
-                    />
-                  </div>
-                  <div className="flex items-center justify-between text-xs text-slate-400 tabular-nums">
-                    <span>
-                      Speed:{" "}
-                      <strong className="text-slate-200">
-                        {formatSpeed(streamStats.downloadSpeed)}
-                      </strong>{" "}
-                      · {streamStats.numPeers} peer
-                      {streamStats.numPeers === 1 ? "" : "s"}
-                    </span>
-                    <span>
-                      Buffered:{" "}
-                      <strong className="text-slate-200">
-                        {progressPct.toFixed(1)}%
-                      </strong>
-                    </span>
-                  </div>
-                </div>
-              )}
-
               {embedUrl && (
                 <EmbedShieldNotice
                   popupShield={popupShield}
                   onTogglePopupShield={togglePopupShield}
-                  adFreeAlternative="Torrent"
                   serverName={ANIME_EMBED_SERVERS[selectedServer]}
                 />
               )}
 
-              {/* Utility & Quality Bar (matches Movie & Series watch views) */}
+              {/* Utility & Server Bar */}
               <div className="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl bg-[#101424]/85 border border-white/[0.08] px-4 py-3">
                 <div className="flex flex-col gap-2.5 flex-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                    {/* Player Source Toggle: Torrent (ad-free) vs Embed */}
-                    <div className="inline-flex items-center rounded-lg bg-white/[0.05] p-0.5 border border-white/[0.08]">
-                      <button
-                        type="button"
-                        disabled={torrentAvailability !== "available"}
-                        aria-busy={torrentAvailability === "loading"}
-                        title={
-                          torrentAvailability === "loading"
-                            ? "Checking torrent sources..."
-                            : torrentAvailability === "unavailable"
-                              ? "Torrent is not available for this anime"
-                              : "Ad-free direct torrent stream"
-                        }
-                        onClick={() => {
-                          setPlayerMode("torrent");
-                          setStreamError(null);
-                          if (embedUrl) {
-                            setEmbedUrl(null);
-                            void startStream(selectedEpisode);
-                          }
-                        }}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition ${
-                          torrentAvailability !== "available"
-                            ? torrentAvailability === "loading"
-                              ? "text-slate-300 cursor-wait"
-                              : "text-slate-500 cursor-not-allowed"
-                            : effectivePlayerMode === "torrent"
-                              ? "bg-[#2F6BFF] text-white shadow-[0_0_12px_rgba(47,107,255,0.4)] cursor-pointer"
-                              : "text-slate-300 hover:text-white cursor-pointer"
-                        }`}
-                      >
-                        {torrentAvailability === "loading" && (
-                          <span className="h-2.5 w-2.5 rounded-full border-[1.5px] border-[#9AB5FF] border-t-transparent animate-spin" />
-                        )}
-                        <span>Torrent</span>
-                        {torrentAvailability === "loading" && (
-                          <span className="text-[10px] font-medium text-[#9AB5FF]/85">
-                            Loading
-                          </span>
-                        )}
-                        {torrentAvailability === "unavailable" && (
-                          <span className="text-[10px] font-medium text-red-300/90">
-                            Not available
-                          </span>
-                        )}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={embedAvailability !== "available"}
-                        aria-busy={embedAvailability === "loading"}
-                        title={
-                          embedAvailability === "loading"
-                            ? "Checking embed sources..."
-                            : embedAvailability === "unavailable"
-                              ? "Embed is not available for this anime"
-                              : "External embed server (sometimes shows ads)"
-                        }
-                        onClick={() => {
-                          setPlayerMode("embed");
-                          setStreamError(null);
-                          if (streamUrl || embedUrl) {
-                            void startEmbed(selectedEpisode);
-                          }
-                        }}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition ${
-                          embedAvailability !== "available"
-                            ? embedAvailability === "loading"
-                              ? "text-slate-300 cursor-wait"
-                              : "text-slate-500 cursor-not-allowed"
-                            : effectivePlayerMode === "embed"
-                              ? "bg-[#2F6BFF] text-white shadow-[0_0_12px_rgba(47,107,255,0.4)] cursor-pointer"
-                              : "text-slate-300 hover:text-white cursor-pointer"
-                        }`}
-                      >
-                        {embedAvailability === "loading" && (
-                          <span className="h-2.5 w-2.5 rounded-full border-[1.5px] border-emerald-300 border-t-transparent animate-spin" />
-                        )}
-                        <span>Embed</span>
-                        {embedAvailability === "loading" && (
-                          <span className="text-[10px] font-medium text-emerald-300/80">
-                            Loading
-                          </span>
-                        )}
-                        {embedAvailability === "unavailable" && (
-                          <span className="text-[10px] font-medium text-red-300/90">
-                            Not available
-                          </span>
-                        )}
-                      </button>
-                    </div>
-
                     {/* Focus Mode */}
                     <button
                       type="button"
@@ -1452,21 +700,6 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                       </svg>
                       <span>Auto Play: {autoPlay ? "On" : "Off"}</span>
                     </button>
-
-                    {/* Subtitles (CC) — Bundled Torrent + Local .srt */}
-                    <SubtitleControls
-                      tracks={allSubtitles}
-                      selectedTrackId={selectedSubtitleId}
-                      loadingList={subtitlesLoadingList}
-                      loadingTrack={subtitleTrackLoading}
-                      error={subtitleError}
-                      offsetSeconds={subtitleOffset}
-                      subtitleSize={subtitleSize}
-                      onSelectTrack={handleSelectSubtitle}
-                      onChangeOffset={setSubtitleOffset}
-                      onChangeSize={handleChangeSubtitleSize}
-                      onUploadFile={handleUploadSubtitle}
-                    />
                   </div>
 
                   {/* Unavailability Notice or Embed Server Picker */}
@@ -1474,24 +707,15 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                     <div className="inline-flex items-center gap-2 rounded-lg bg-red-500/10 border border-red-400/25 px-3 py-1.5 text-xs font-medium text-red-300 w-fit">
                       <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-red-400" />
                       <span>
-                        This anime is not available on any server, source, or
-                        resolution.
+                        This anime is not available on any server right now.
                       </span>
                     </div>
                   ) : isCheckingSources ? (
                     <div className="inline-flex items-center gap-2 text-[11px] font-medium text-slate-400">
                       <span className="h-3 w-3 rounded-full border-[1.5px] border-emerald-300 border-t-transparent animate-spin" />
-                      <span>
-                        {embedAvailability === "loading" &&
-                        torrentAvailability === "loading"
-                          ? "Checking embed servers & torrent sources..."
-                          : embedAvailability === "loading"
-                            ? "Checking embed servers..."
-                            : "Checking torrent sources..."}
-                      </span>
+                      <span>Checking embed servers...</span>
                     </div>
-                  ) : effectivePlayerMode === "embed" &&
-                    embedAvailability === "available" ? (
+                  ) : embedAvailability === "available" ? (
                     <div
                       id="embed-server-picker"
                       className="flex flex-wrap items-center gap-1.5"
@@ -1536,50 +760,6 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                       })()}
                     </div>
                   ) : null}
-
-                  {/* Quality / Release Selector (only in Torrent mode) */}
-                  {!isCheckingSources &&
-                    effectivePlayerMode === "torrent" &&
-                    activeTorrents.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[11px] text-slate-500 mr-1 hidden sm:inline">
-                        Quality:
-                      </span>
-                      {activeTorrents.slice(0, 6).map((t) => {
-                        const isSelected =
-                          selectedTorrent?.infoHash === t.infoHash;
-                        return (
-                          <button
-                            key={t.infoHash}
-                            type="button"
-                            disabled={streamLoading}
-                            title={`${t.title} (${t.seeds} seeds)`}
-                            onClick={() => {
-                              setSelectedTorrent(t);
-                              if (streamUrl) {
-                                startStream(selectedEpisode, t);
-                              }
-                            }}
-                            className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer disabled:opacity-50 ${
-                              isSelected
-                                ? "bg-[#2F6BFF] text-white shadow-[0_0_12px_rgba(47,107,255,0.4)]"
-                                : "bg-white/[0.06] text-slate-300 hover:bg-white/[0.14] hover:text-white"
-                            }`}
-                          >
-                            {t.quality}
-                            {t.size ? (
-                              <span className="ml-1 opacity-75 font-normal">
-                                {t.size}
-                              </span>
-                            ) : null}
-                            <span className="ml-1 text-emerald-300/90 font-normal">
-                              · {t.seeds}s
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
                 </div>
 
                 {/* Watch Trailer button — anchored at the very end of the bar */}
@@ -1874,55 +1054,6 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
         )}
       </main>
 
-      {/* Choose How to Watch Modal */}
-      <WatchModeModal
-        open={Boolean(showModeModal && anime)}
-        titleId="anime-watch-mode-modal-title"
-        title={
-          anime
-            ? `${anime.title}${selectedEpisode && anime.type.toLowerCase() !== "movie" ? ` ${epLabel}` : ""}`
-            : ""
-        }
-        mediaKind="anime"
-        torrentAvailability={torrentAvailability}
-        embedAvailability={embedAvailability}
-        rememberChoice={rememberChoice}
-        onToggleRememberChoice={() => {
-          const next = !rememberChoice;
-          setRememberChoice(next);
-          if (!next) {
-            try {
-              window.localStorage.removeItem(PREFERRED_MODE_STORAGE_KEY);
-            } catch {
-              // ignore storage errors
-            }
-          }
-        }}
-        onSelectMode={handleChooseWatchMode}
-        onClose={() => setShowModeModal(false)}
-      />
-
-      {/* Resolution Picker Modal */}
-      <ResolutionPickerModal
-        open={Boolean(resolutionModalMode && anime)}
-        mode={resolutionModalMode ?? "embed"}
-        title={
-          anime
-            ? `${anime.title}${selectedEpisode && anime.type.toLowerCase() !== "movie" ? ` ${epLabel}` : ""}`
-            : ""
-        }
-        options={
-          resolutionModalMode === "torrent"
-            ? animeResolutionEntries.map((e) => e.option)
-            : EMBED_RESOLUTION_OPTIONS
-        }
-        onSelect={handleSelectResolution}
-        onBack={() => {
-          setResolutionModalMode(null);
-          setShowModeModal(true);
-        }}
-        onClose={() => setResolutionModalMode(null)}
-      />
       {/* Top-right download reminder & resolution picker modal */}
       {anime && (
         <DownloadPromptModal
@@ -1940,12 +1071,9 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
             !isCheckingSources &&
             !isEpisodeUnavailable &&
             !streamLoading &&
-            !streamUrl &&
             !embedUrl
           }
-          suppressPrompt={
-            focusMode || showModeModal || Boolean(resolutionModalMode)
-          }
+          suppressPrompt={focusMode}
         />
       )}
     </div>
