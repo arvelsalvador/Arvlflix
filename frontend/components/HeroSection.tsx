@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, memo, RefObject, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Movie } from "@/types/movie";
 import RatingBadge from "@/components/RatingBadge";
@@ -343,7 +344,31 @@ function HeroSection({
               <p className="text-center lg:text-left text-[11px] sm:text-[11.5px] font-medium tracking-wide text-slate-500">
                 Sit back, relax — the movies are on us.
               </p>
-              <InstallAppButton />
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <InstallAppButton />
+                <Link
+                  href="/tv"
+                  aria-label="Download ArvlFlix Android TV App (APK)"
+                  title="Download ArvlFlix Android TV App (APK)"
+                  className="group inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-3.5 py-1.5 text-xs font-semibold text-emerald-200 backdrop-blur-md shadow-[0_6px_20px_rgba(16,185,129,0.18)] transition-all duration-200 hover:border-emerald-300/60 hover:bg-emerald-500/25 hover:text-white active:scale-[0.98]"
+                >
+                  <svg
+                    className="h-3.5 w-3.5 text-emerald-300 transition-transform duration-200 group-hover:scale-105"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.1"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <rect x="2" y="4" width="20" height="14" rx="2" />
+                    <path d="M8 20h8" />
+                    <path d="M12 18v2" />
+                  </svg>
+                  <span>TV App</span>
+                </Link>
+              </div>
             </div>
           </div>
         </div>
