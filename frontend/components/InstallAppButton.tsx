@@ -153,11 +153,11 @@ export default function InstallAppButton() {
           aria-modal="true"
           aria-labelledby="install-app-modal-title"
           onClick={() => setShowGuideModal(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+          className="animate-arvl-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm max-h-[88dvh] overflow-y-auto rounded-2xl border border-white/[0.12] bg-[#0D1326] p-5 text-left text-white shadow-[0_24px_70px_rgba(0,0,0,0.8)]"
+            className="animate-arvl-popover-in w-full max-w-sm max-h-[88dvh] overflow-y-auto rounded-2xl border border-white/[0.12] bg-[#0D1326] p-5 text-left text-white shadow-[0_24px_70px_rgba(0,0,0,0.8)]"
           >
             <div className="flex items-start justify-between gap-3">
               <div>

@@ -682,6 +682,62 @@ html[data-arvl-player-fullscreen="true"] nav {
   animation: arvl-backdrop-in 0.2s ease-out both;
 }
 
+/* One-shot reaction entrance animations (pages, tab/filter switches, drawers) */
+@keyframes arvl-page-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes arvl-section-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes arvl-drawer-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(28px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-arvl-page-in {
+  animation: arvl-page-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-arvl-section-in {
+  animation: arvl-section-in 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-arvl-drawer-in {
+  animation: arvl-drawer-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-arvl-page-in,
+  .animate-arvl-section-in,
+  .animate-arvl-drawer-in,
+  .animate-arvl-popover-in,
+  .animate-arvl-backdrop-in {
+    animation: none !important;
+  }
+}
+
 /* Top-right download reminder in/out animations */
 @keyframes arvl-download-in {
   0% {
@@ -740,4 +796,14 @@ html[data-low-end-mode="true"] .arvl-poster-hover:hover,
 html[data-low-end-mode="true"] .group:hover .arvl-poster-hover {
   transform: none !important;
   box-shadow: none !important;
+}
+
+html[data-low-end-mode="true"] .animate-arvl-page-in,
+html[data-low-end-mode="true"] .animate-arvl-section-in,
+html[data-low-end-mode="true"] .animate-arvl-drawer-in,
+html[data-low-end-mode="true"] .animate-arvl-popover-in,
+html[data-low-end-mode="true"] .animate-arvl-backdrop-in,
+html[data-low-end-mode="true"] .arvl-featured-next,
+html[data-low-end-mode="true"] .arvl-featured-prev {
+  animation: none !important;
 }

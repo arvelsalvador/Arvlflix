@@ -51,7 +51,7 @@ export default function SportsPage({
   return (
     <div className="flex min-h-screen flex-col bg-transparent text-white">
       <SportsNavbar />
-      <main className="relative z-20 flex-1 pt-4 sm:pt-5">
+      <main className="animate-arvl-page-in relative z-20 flex-1 pt-4 sm:pt-5">
         <Suspense fallback={<SportsEventsSkeleton />}>
           <SportsEventsSection searchParams={searchParams} />
         </Suspense>

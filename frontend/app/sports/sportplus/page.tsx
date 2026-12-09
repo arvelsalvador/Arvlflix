@@ -41,7 +41,7 @@ export default function SportplusPage() {
   return (
     <div className="flex min-h-screen flex-col bg-transparent text-white">
       <SportsNavbar />
-      <main className="relative z-20 flex-1 pt-2 sm:pt-4">
+      <main className="animate-arvl-page-in relative z-20 flex-1 pt-2 sm:pt-4">
         <Suspense fallback={<SportplusSkeleton />}>
           <SportplusContent />
         </Suspense>

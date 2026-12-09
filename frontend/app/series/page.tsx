@@ -28,7 +28,7 @@ export default function SeriesPage() {
         onSelectTab={controller.handleSelectTab}
       />
 
-      <main className="relative z-20 flex-1 pt-2.5 sm:pt-5">
+      <main className="animate-arvl-page-in relative z-20 flex-1 pt-2.5 sm:pt-5">
         <div className="w-full max-w-[1460px] mx-auto px-3.5 sm:px-8 lg:px-14 xl:px-20">
           {/* Catalog heading, search, and genre filter */}
           <section className="w-full pb-3 sm:pb-5">

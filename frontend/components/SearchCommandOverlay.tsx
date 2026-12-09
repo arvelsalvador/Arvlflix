@@ -178,11 +178,11 @@ function SearchCommandDialog({ onClose }: { onClose: () => void }) {
       data-tv-focus-scope=""
       aria-label="Quick search"
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/70 backdrop-blur-sm px-3 pt-4 sm:px-4 sm:pt-[12vh]"
+      className="animate-arvl-backdrop-in fixed inset-0 z-50 flex items-start justify-center bg-black/70 backdrop-blur-sm px-3 pt-4 sm:px-4 sm:pt-[12vh]"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-xl rounded-2xl bg-[#0D1224]/95 border border-white/[0.12] shadow-[0_24px_70px_rgba(0,0,0,0.75)] overflow-hidden"
+        className="animate-arvl-popover-in w-full max-w-xl rounded-2xl bg-[#0D1224]/95 border border-white/[0.12] shadow-[0_24px_70px_rgba(0,0,0,0.75)] overflow-hidden"
       >
         {/* Search Input Row */}
         <div className="flex items-center gap-2.5 sm:gap-3 px-3.5 py-3 sm:px-4 sm:py-3.5 border-b border-white/[0.08]">

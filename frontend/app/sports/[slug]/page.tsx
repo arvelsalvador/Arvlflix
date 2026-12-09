@@ -28,7 +28,7 @@ async function SportsEventDetail({
   const isEnded = event.status === "post";
 
   return (
-    <div className="mx-auto max-w-5xl px-3.5 sm:px-6 py-4 sm:py-8">
+    <div className="animate-arvl-page-in mx-auto max-w-5xl px-3.5 sm:px-6 py-4 sm:py-8">
       <div className="flex items-center justify-between gap-2">
         <Link
           href="/sports"

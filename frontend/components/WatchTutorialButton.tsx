@@ -214,7 +214,12 @@ export default function WatchTutorialButton({
     return window.matchMedia?.("(max-width: 767px)").matches ? "phone" : "pc";
   });
   const [downloadSubStep, setDownloadSubStep] = useState(-1);
-  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const [slideDir, setSlideDir] = useState<"next" | "prev" | null>(null);
+  const [dragOffsetX, setDragOffsetX] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+  const touchStartRef = useRef<{ x: number; y: number; locked?: "x" | "y" } | null>(
+    null
+  );
   const [lang, setLang] = useState<TutorialLang>(() => {
     if (typeof window === "undefined") return "en";
     try {
@@ -237,6 +242,9 @@ export default function WatchTutorialButton({
   const handleOpen = () => {
     setStep(0);
     setDownloadSubStep(-1);
+    setSlideDir(null);
+    setDragOffsetX(0);
+    setIsDragging(false);
     setOpen(true);
     try {
       window.history.pushState(
@@ -265,6 +273,7 @@ export default function WatchTutorialButton({
       : PHONE_DOWNLOAD_STEP_COUNT) - 1;
 
   const handleNext = useCallback(() => {
+    setSlideDir("next");
     if (step < TAB_IDS.length - 1) {
       const nextTab = step + 1;
       setStep(nextTab);
@@ -281,6 +290,7 @@ export default function WatchTutorialButton({
   }, [step, downloadSubStep, maxDownloadSubStep, handleClose]);
 
   const handleBack = useCallback(() => {
+    setSlideDir("prev");
     if (step === TAB_IDS.length - 1 && downloadSubStep >= 0) {
       setDownloadSubStep((prev) => prev - 1);
       return;
@@ -330,13 +340,35 @@ export default function WatchTutorialButton({
     const touch = e.touches[0];
     if (!touch) return;
     touchStartRef.current = { x: touch.clientX, y: touch.clientY };
+    setIsDragging(true);
+  };
+
+  const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    const start = touchStartRef.current;
+    const touch = e.touches[0];
+    if (!start || !touch) return;
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+
+    if (!start.locked) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      start.locked = Math.abs(dx) > Math.abs(dy) * 1.15 ? "x" : "y";
+    }
+    if (start.locked !== "x") return;
+
+    // Gentle rubber-band resistance at first/last page boundaries
+    const atBoundary = (dx < 0 && isLast) || (dx > 0 && isFirst);
+    const damped = atBoundary ? dx * 0.25 : dx * 0.72;
+    setDragOffsetX(Math.max(-110, Math.min(110, damped)));
   };
 
   const handleTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
     const start = touchStartRef.current;
     touchStartRef.current = null;
+    setIsDragging(false);
+    setDragOffsetX(0);
     const touch = e.changedTouches[0];
-    if (!start || !touch) return;
+    if (!start || !touch || start.locked === "y") return;
     const dx = touch.clientX - start.x;
     const dy = touch.clientY - start.y;
     if (Math.abs(dx) < 48 || Math.abs(dx) <= Math.abs(dy) * 1.25) return;
@@ -346,6 +378,20 @@ export default function WatchTutorialButton({
       handleBack();
     }
   };
+
+  const handleTouchCancel = () => {
+    touchStartRef.current = null;
+    setIsDragging(false);
+    setDragOffsetX(0);
+  };
+
+  const slideKey = `${step}:${downloadSubStep}:${downloadDevice}`;
+  const slideAnimClass =
+    slideDir === "next"
+      ? "arvl-featured-next"
+      : slideDir === "prev"
+        ? "arvl-featured-prev"
+        : "";
 
   return (
     <>
@@ -374,11 +420,11 @@ export default function WatchTutorialButton({
             aria-modal="true"
             aria-labelledby="arvlflix-tutorial-title"
             onClick={handleClose}
-            className="fixed inset-0 z-[110] flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto"
+            className="animate-arvl-backdrop-in fixed inset-0 z-[110] flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto"
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="my-auto w-full max-w-[740px] max-h-[90dvh] flex flex-col overflow-hidden rounded-2xl border border-[#2B3D70]/75 bg-[#0B1228] text-white shadow-[0_28px_90px_rgba(0,0,0,0.85)]"
+              className="animate-arvl-popover-in my-auto w-full max-w-[740px] max-h-[90dvh] flex flex-col overflow-hidden rounded-2xl border border-[#2B3D70]/75 bg-[#0B1228] text-white shadow-[0_28px_90px_rgba(0,0,0,0.85)]"
             >
               {/* Header */}
               <div className="flex items-start justify-between gap-2.5 px-4 pt-3.5 pb-2 sm:px-5 sm:pt-4 sm:pb-2.5">
@@ -465,6 +511,7 @@ export default function WatchTutorialButton({
                         role="tab"
                         aria-selected={active}
                         onClick={() => {
+                          setSlideDir(idx >= step ? "next" : "prev");
                           setStep(idx);
                           if (idx === TAB_IDS.length - 1) {
                             setDownloadSubStep(-1);
@@ -486,9 +533,28 @@ export default function WatchTutorialButton({
               {/* Body (swipe left/right on mobile to navigate steps) */}
               <div
                 onTouchStart={handleTouchStart}
+                onTouchMove={handleTouchMove}
                 onTouchEnd={handleTouchEnd}
-                className="flex-1 overflow-y-auto touch-pan-y px-4 pb-3 sm:px-5 sm:pb-4"
+                onTouchCancel={handleTouchCancel}
+                className="flex-1 overflow-y-auto overflow-x-hidden touch-pan-y px-4 pb-3 sm:px-5 sm:pb-4"
               >
+                <div
+                  key={slideKey}
+                  style={{
+                    transform:
+                      dragOffsetX !== 0
+                        ? `translateX(${dragOffsetX}px)`
+                        : undefined,
+                    opacity:
+                      dragOffsetX !== 0
+                        ? Math.max(0.55, 1 - Math.abs(dragOffsetX) / 220)
+                        : undefined,
+                    transition: isDragging
+                      ? "none"
+                      : "transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease",
+                  }}
+                  className={slideAnimClass}
+                >
                 {step === 0 && (
                   <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-start">
                     {/* Left Visual Card */}
@@ -946,13 +1012,18 @@ export default function WatchTutorialButton({
                     lang={lang}
                     device={downloadDevice}
                     onSelectDevice={(next, enterSteps) => {
+                      setSlideDir("next");
                       setDownloadDevice(next);
                       setDownloadSubStep(enterSteps ? 0 : -1);
                     }}
                     subStep={downloadSubStep}
-                    onSelectSubStep={setDownloadSubStep}
+                    onSelectSubStep={(nextSub) => {
+                      setSlideDir(nextSub >= downloadSubStep ? "next" : "prev");
+                      setDownloadSubStep(nextSub);
+                    }}
                   />
                 )}
+                </div>
               </div>
 
               {/* Footer */}

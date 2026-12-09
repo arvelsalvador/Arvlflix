@@ -448,7 +448,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
         />
       </div>
 
-      <main className="relative z-20 flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-5 pb-12 sm:pb-16">
+      <main className="animate-arvl-page-in relative z-20 flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-5 pb-12 sm:pb-16">
         {/* Back / Return + Help row */}
         <div className="mb-3 sm:mb-4 flex items-center justify-between gap-2">
           <button

@@ -802,7 +802,7 @@ export default function SportplusHub({
             role="dialog"
             aria-modal="true"
             aria-label={`${selectedFixture.home.name} vs ${selectedFixture.away.name}`}
-            className="fixed inset-0 z-[100] flex flex-col overflow-y-auto bg-[#050b1f] text-white"
+            className="animate-arvl-page-in fixed inset-0 z-[100] flex flex-col overflow-y-auto bg-[#050b1f] text-white"
           >
             <div className="sticky top-0 z-20 border-b border-white/[0.08] bg-[#050b1f]/95 backdrop-blur-md">
               <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3 sm:px-6">

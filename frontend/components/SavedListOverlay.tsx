@@ -71,11 +71,11 @@ function SavedListDrawer({ onClose }: { onClose: () => void }) {
         type="button"
         aria-label="Close saved list"
         onClick={onClose}
-        className="fixed inset-0 bg-black/65 backdrop-blur-sm transition-opacity cursor-pointer"
+        className="animate-arvl-backdrop-in fixed inset-0 bg-black/65 backdrop-blur-sm transition-opacity cursor-pointer"
       />
 
       {/* Slide-over drawer */}
-      <div className="relative z-10 flex h-full w-full max-w-md flex-col border-l border-white/10 bg-[#080d1e]/95 text-white shadow-2xl backdrop-blur-xl">
+      <div className="animate-arvl-drawer-in relative z-10 flex h-full w-full max-w-md flex-col border-l border-white/10 bg-[#080d1e]/95 text-white shadow-2xl backdrop-blur-xl">
         <div className="flex items-center justify-between border-b border-white/10 px-4 py-3 sm:px-5 sm:py-4">
           <div className="flex items-center gap-2 sm:gap-2.5">
             <svg
