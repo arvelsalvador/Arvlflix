@@ -233,7 +233,7 @@ function SportsEventCard({
   return (
     <Link
       href={`/sports/${e.slug}`}
-      className="arvl-poster-hover group flex flex-col justify-between overflow-hidden rounded-xl sm:rounded-2xl border border-white/[0.09] bg-[#0a152e]/95 sm:bg-[#0a152e]/75 p-3 sm:p-4 sm:backdrop-blur-md hover:bg-[#0d1c3d]/85"
+      className="arvl-poster-hover group flex flex-col justify-between overflow-hidden rounded-xl sm:rounded-2xl border border-white/[0.09] bg-[#0a152e]/95 p-3 sm:p-4 hover:bg-[#0d1c3d]/95"
     >
       {/* Top Row: League pill + Time / Status */}
       <div className="flex items-center justify-between gap-2">

@@ -55,7 +55,9 @@ export default function SportsPlayer({
 
   useEffect(() => {
     const initTimer = window.setTimeout(() => setNowMs(Date.now()), 0);
-    const timer = window.setInterval(() => setNowMs(Date.now()), 30_000);
+    const timer = window.setInterval(() => {
+      if (!document.hidden) setNowMs(Date.now());
+    }, 30_000);
     return () => {
       window.clearTimeout(initTimer);
       window.clearInterval(timer);

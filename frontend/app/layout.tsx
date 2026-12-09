@@ -10,23 +10,29 @@ const poppins = Poppins({
   variable: "--font-poppins",
   subsets: ["latin"],
   weight: ["600", "700", "800"],
+  display: "swap",
 });
 
-// Condensed display font for Top 10 rank numerals
+// Condensed display font for Top 10 rank numerals (lazy-loaded, non-blocking)
 const barlowCondensed = Barlow_Condensed({
   variable: "--font-rank",
   subsets: ["latin"],
   weight: ["700", "800"],
+  display: "swap",
+  preload: false,
 });
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
   subsets: ["latin"],
+  display: "swap",
 });
 
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+  display: "swap",
+  preload: false,
 });
 
 const SITE_URL =

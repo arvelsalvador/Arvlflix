@@ -393,6 +393,27 @@ function getHelpItems(variant: WatchHelpVariant, lang: HelpLang): HelpItem[] {
         ),
       },
       {
+        id: "brave-browser-home",
+        category: "controls",
+        title: isTl ? "Brave Browser (Rekomendado)" : "Brave Browser (Recommended)",
+        badge: isTl ? "Walang Pop-Up" : "Blocks Ads",
+        badgeTone: "amber",
+        description: isTl
+          ? "Buksan ang ArvlFlix sa Brave Browser para mas mabilis ang performance at awtomatikong maharang ang mga pop-up ads mula sa mga video server."
+          : "Open ArvlFlix in Brave Browser to maximize streaming performance and automatically block pop-up ads from external video servers.",
+        iconTone: "amber",
+        icon: (
+          /* eslint-disable-next-line @next/next/no-img-element */
+          <img
+            src="/icons/brave-logo.webp"
+            alt=""
+            width={18}
+            height={18}
+            className="size-4 object-contain"
+          />
+        ),
+      },
+      {
         id: "live-sports-bar",
         category: "navigation",
         title: isTl ? "Pulang Live Sports Bar" : "Live Sports Indicator Bar",
@@ -972,8 +993,8 @@ function getHelpItems(variant: WatchHelpVariant, lang: HelpLang): HelpItem[] {
         badge: isTl ? "Pang-Internasyonal" : "Global Leagues",
         badgeTone: "emerald",
         description: isTl
-          ? "Ang berdeng Global Fixtures & Odds ↗ pill sa league bar ay nagbubukas ng Global Sports hub para sa mga internasyonal na liga (Football, Tennis, Volleyball, Basketball, at iba pa) na may real-time scores, odds, at ad-free streams."
-          : "The green Global Fixtures & Odds ↗ pill in the league bar opens the Global Sports hub for international leagues (Football, Tennis, Volleyball, Basketball, and more) with real-time period scores, live odds, and ad-free streams.",
+          ? "Ang berdeng Global Fixtures & Odds ↗ pill sa league bar ay nagbubukas ng Global Sports hub para sa mga internasyonal na liga (Football, Tennis, Volleyball, Basketball, at iba pa) na may real-time scores, odds, at live streams."
+          : "The green Global Fixtures & Odds ↗ pill in the league bar opens the Global Sports hub for international leagues (Football, Tennis, Volleyball, Basketball, and more) with real-time period scores, live odds, and live streams.",
         iconTone: "emerald",
         icon: (
           <svg
@@ -1269,6 +1290,27 @@ function getHelpItems(variant: WatchHelpVariant, lang: HelpLang): HelpItem[] {
   const isEpisodic = variant === "series" || variant === "anime";
 
   return [
+    {
+      id: "brave-browser-media",
+      category: "sources",
+      title: isTl ? "Gamitin ang Brave Browser" : "Use Brave Browser",
+      badge: isTl ? "Rekomendado" : "Recommended",
+      badgeTone: "amber",
+      description: isTl
+        ? "Para sa mas mabilis na playback at walang pop-up ads sa kahit anong video server, buksan ang ArvlFlix gamit ang Brave Browser."
+        : "For smoother playback and zero pop-up ads on any embed server, open ArvlFlix in Brave Browser.",
+      iconTone: "amber",
+      icon: (
+        /* eslint-disable-next-line @next/next/no-img-element */
+        <img
+          src="/icons/brave-logo.webp"
+          alt=""
+          width={18}
+          height={18}
+          className="size-4 object-contain"
+        />
+      ),
+    },
     {
       id: "servers",
       category: "sources",

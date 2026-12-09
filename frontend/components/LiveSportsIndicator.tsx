@@ -29,10 +29,17 @@ export default function LiveSportsIndicator() {
     };
 
     void fetchLive();
-    const timer = window.setInterval(() => void fetchLive(), POLL_INTERVAL_MS);
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void fetchLive();
+    }, POLL_INTERVAL_MS);
+    const onVisibilityChange = () => {
+      if (!document.hidden) void fetchLive();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, []);
 

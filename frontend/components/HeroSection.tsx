@@ -36,7 +36,7 @@ export const TRUST_POINTS = [
   },
 ];
 
-const HERO_IMAGE_SRC = "/images/background/bg2-no-bg.png";
+const HERO_IMAGE_SRC = "/images/background/bg2-no-bg.webp";
 
 interface HeroSectionProps {
   query: string;
@@ -362,6 +362,7 @@ function HeroSection({
               src={HERO_IMAGE_SRC}
               alt="ArvlFlix"
               decoding="async"
+              fetchPriority="high"
               style={{
                 maskImage:
                   "linear-gradient(to bottom, #000 0%, #000 42%, rgba(0,0,0,0.85) 52%, rgba(0,0,0,0.55) 62%, rgba(0,0,0,0.22) 72%, rgba(0,0,0,0.06) 80%, transparent 88%)",

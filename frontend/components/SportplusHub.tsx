@@ -332,20 +332,24 @@ export default function SportplusHub({
     });
   }, [matches, liveOnly, searchQuery]);
 
-  // Auto-refresh live lists every 30s
+  // Auto-refresh live lists every 30s (paused while tab is hidden)
   useEffect(() => {
     if (!hasLiveInList) return;
     const timer = window.setInterval(() => {
-      void loadMatches(selectedSportId, selectedTournamentId, true);
+      if (!document.hidden) {
+        void loadMatches(selectedSportId, selectedTournamentId, true);
+      }
     }, 30_000);
     return () => window.clearInterval(timer);
   }, [hasLiveInList, loadMatches, selectedSportId, selectedTournamentId]);
 
-  // Auto-refresh live detail every 20s
+  // Auto-refresh live detail every 20s (paused while tab is hidden)
   useEffect(() => {
     if (!selectedFixture || !detail?.is_live) return;
     const timer = window.setInterval(() => {
-      void loadDetail(selectedFixture, true);
+      if (!document.hidden) {
+        void loadDetail(selectedFixture, true);
+      }
     }, 20_000);
     return () => window.clearInterval(timer);
   }, [selectedFixture, detail?.is_live, loadDetail]);
@@ -387,7 +391,7 @@ export default function SportplusHub({
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-3 py-1 text-[10px] font-bold tracking-wider text-emerald-300 uppercase">
               <span className="size-1.5 rounded-full bg-emerald-400" />
-              Ad-Free · Live Odds
+              Live Odds
             </span>
             <WatchHelpButton
               variant="global-fixtures"
@@ -401,7 +405,7 @@ export default function SportplusHub({
             Global <span className="text-[#4F8BFF]">Sports</span>
           </h1>
           <p className="mt-1.5 text-sm leading-relaxed text-slate-400">
-            Ad-free streams, real-time scores and odds across global leagues.
+            Live streams, real-time scores and odds across global leagues.
           </p>
         </div>
 
@@ -891,12 +895,6 @@ function MatchDetailCard({ detail }: { detail: SportplusMatchDetail }) {
               </span>
             )}
           </div>
-          {canPlayLive && (
-            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-emerald-300 uppercase">
-              <span className="size-1.5 animate-pulse rounded-full bg-emerald-400" />
-              Ad-Free
-            </span>
-          )}
         </div>
 
         <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-3">

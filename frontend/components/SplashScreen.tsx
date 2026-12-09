@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import logoMark from "@/public/icons/logo-mark.png";
+import { getLowEndModeSnapshot } from "@/lib/lowEndMode";
 
 const SPLASH_SEEN_KEY = "arvlflix_splash_seen_v1";
 
@@ -23,7 +24,7 @@ export default function SplashScreen() {
       // Ignore storage restrictions
     }
 
-    if (alreadySeen) {
+    if (alreadySeen || getLowEndModeSnapshot()) {
       const immediateTimer = window.setTimeout(() => {
         setVisible(false);
       }, 0);
@@ -32,11 +33,11 @@ export default function SplashScreen() {
 
     const fadeTimer = window.setTimeout(() => {
       setFading(true);
-    }, 950);
+    }, 320);
 
     const hideTimer = window.setTimeout(() => {
       setVisible(false);
-    }, 1350);
+    }, 540);
 
     return () => {
       window.clearTimeout(fadeTimer);
@@ -85,7 +86,7 @@ export default function SplashScreen() {
 
         {/* Sleek loading bar */}
         <div className="mt-3 h-1 w-32 overflow-hidden rounded-full bg-white/10">
-          <div className="h-full w-full origin-left rounded-full bg-gradient-to-r from-[#2F6BFF] via-[#60A5FA] to-[#93B8FF] animate-[arvl-splash-bar_950ms_cubic-bezier(0.22,1,0.36,1)_forwards]" />
+          <div className="h-full w-full origin-left rounded-full bg-gradient-to-r from-[#2F6BFF] via-[#60A5FA] to-[#93B8FF] animate-[arvl-splash-bar_320ms_cubic-bezier(0.22,1,0.36,1)_forwards]" />
         </div>
       </div>
     </div>

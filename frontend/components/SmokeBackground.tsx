@@ -1,7 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { usePathname } from "next/navigation";
 import { useLowEndMode } from "@/lib/lowEndMode";
+
+function isWatchPagePath(pathname: string | null): boolean {
+  if (!pathname) return false;
+  return (
+    pathname.startsWith("/movie/") ||
+    pathname.startsWith("/series/") ||
+    pathname.startsWith("/anime/") ||
+    pathname.startsWith("/sports/")
+  );
+}
 
 const WRAPPER_BASE_STYLE: CSSProperties = {
   position: "fixed",
@@ -36,10 +47,13 @@ const OVERLAY_STYLE: CSSProperties = {
 
 export default function SmokeBackground() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const pathname = usePathname();
   const { lowEndMode } = useLowEndMode();
   // Start with static fallback so mobile phones never mount/download the <video> on first paint.
   const [useStaticFallback, setUseStaticFallback] = useState(true);
-  const effectiveStaticFallback = lowEndMode || useStaticFallback;
+  // Also disable the background video on watch pages so GPU/video decoding goes 100% to the stream player.
+  const effectiveStaticFallback =
+    lowEndMode || useStaticFallback || isWatchPagePath(pathname);
 
   // Detect reduced-motion and mobile (<= 768px) in JS
   useEffect(() => {
