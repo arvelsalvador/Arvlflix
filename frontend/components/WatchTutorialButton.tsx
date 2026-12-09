@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import WatchTutorialDownloadTab, {
   PC_DOWNLOAD_STEP_COUNT,
@@ -104,46 +104,43 @@ const COPY: Record<
     cloudIconLabel: "Cloud icon",
     databaseIconLabel: "Database icon",
     controlsCaption:
-      "Different servers use different buttons. The server button is usually a cloud or a database icon.",
+      "Different servers use a server, cloud, or database icon.",
     controlsSteps: {
       resolutionTitle: "Resolution",
-      resolutionBody:
-        "This icon is for resolution — choose the picture quality (HD) you want to watch in.",
+      resolutionBody: "Pick the picture quality (HD).",
       subtitlesTitle: "Subtitles",
-      subtitlesBody:
-        "This icon is for subtitles — pick the subtitle language you need.",
+      subtitlesBody: "Pick your subtitle language.",
       serversTitle: "Servers",
       serversBody:
-        "Not working, laggy, not clear or just not good? Tap this icon to open the server list and pick another one (usually a server, cloud, or database icon).",
+        "Laggy or not working? Tap this icon to switch servers inside the player.",
       settingsTitle: "Settings",
-      settingsBody:
-        "This icon is for player settings — adjust playback speed and player options.",
+      settingsBody: "Adjust playback speed and player options.",
     },
     switchCaption: "Top right of the video player",
     switchSteps: [
       {
         n: 1,
         title: "Tap Switch Server",
-        body: "Not happy with the current servers? This button is at the top right of the player.",
+        body: "Located at the top right of the player.",
       },
       {
         n: 2,
-        title: "Choose from many servers",
-        body: "A list of many more servers opens. Pick any one to try it.",
+        title: "Pick another server",
+        body: "Opens the full server list — choose any one to try.",
       },
       {
         n: 3,
-        title: "Each one has more inside",
-        body: "Every multi-server has its own servers inside, so you can keep trying until one plays well.",
+        title: "More servers inside",
+        body: "Multi-servers have extra servers inside if one lags.",
       },
     ],
     tipLabel: "Tip:",
     switchTip:
-      "Switch Server is for changing the whole source. The server icon in the controls is for changing servers inside the current one.",
+      "Switch Server changes the whole source. The icon in controls changes servers inside the current one.",
     multiServerDesc:
-      "Has several server options inside. If one lags, try another option from the same name.",
+      "Multiple servers inside. If one lags, switch inside the player.",
     directDesc:
-      "One server only. There are no server options inside it.",
+      "Single server only — no extra servers inside.",
   },
   tl: {
     trigger: "Tutorial",
@@ -164,46 +161,43 @@ const COPY: Record<
     cloudIconLabel: "Icon ng Cloud",
     databaseIconLabel: "Icon ng Database",
     controlsCaption:
-      "Iba-iba ang button ng bawat server. Kadalasan ay icon ng cloud o database ang pindutan ng server.",
+      "Iba-iba ang icon: server, cloud, o database.",
     controlsSteps: {
       resolutionTitle: "Resolution (Linaw)",
-      resolutionBody:
-        "Ang icon na ito ay para sa resolution — piliin ang linaw ng video (HD) na gusto mong panoorin.",
+      resolutionBody: "Piliin ang linaw ng video (HD).",
       subtitlesTitle: "Subtitles",
-      subtitlesBody:
-        "Ang icon na ito ay para sa subtitles — piliin ang wikang kailangan mo.",
+      subtitlesBody: "Piliin ang subtitle na kailangan mo.",
       serversTitle: "Mga Server",
       serversBody:
-        "Ayaw mag-play, laggy, malabo, o hindi maganda? Pindutin ang icon na ito para pumili ng ibang server (kadalasan ay icon ng server, cloud, o database).",
+        "Laggy o ayaw mag-play? Pindutin ito para magpalit ng server sa loob.",
       settingsTitle: "Settings",
-      settingsBody:
-        "Ang icon na ito ay para sa player settings — ayusin ang bilis at iba pang option ng video.",
+      settingsBody: "Ayusin ang bilis at iba pang option ng player.",
     },
-    switchCaption: "Sa kanang itaas ng video player",
+    switchCaption: "Kanang itaas ng video player",
     switchSteps: [
       {
         n: 1,
         title: "Pindutin ang Switch Server",
-        body: "Hindi okay ang kasalukuyang server? Makikita ang button na ito sa kanang itaas ng player.",
+        body: "Makikita ito sa kanang itaas ng player.",
       },
       {
         n: 2,
-        title: "Pumili sa maraming server",
-        body: "Magbubukas ang listahan ng iba pang server. Pumili ng kahit alin para subukan.",
+        title: "Pumili ng ibang server",
+        body: "Magbubukas ang listahan — pumili ng kahit alin.",
       },
       {
         n: 3,
         title: "May iba pang server sa loob",
-        body: "Maraming server ang may sariling pagpipilian sa loob, kaya pwede kang magpalit hanggang makahanap ng smooth.",
+        body: "May sariling server sa loob ang Multi-Server kung mag-lag.",
       },
     ],
     tipLabel: "Tip:",
     switchTip:
-      "Ang Switch Server ay pang-palit ng buong source. Ang server icon sa controls ay pang-palit ng server sa loob ng kasalukuyang player.",
+      "Switch Server = palit ng buong source. Server icon sa controls = palit sa loob ng kasalukuyang player.",
     multiServerDesc:
-      "May ilang server sa loob. Kapag nag-lag ang isa, pumili lang ng ibang server sa loob nito.",
+      "Maraming server sa loob. Magpalit lang sa loob kapag nag-lag.",
     directDesc:
-      "Isang server lang. Walang ibang pagpipilian ng server sa loob nito.",
+      "Isang server lang — walang ibang pagpipilian sa loob.",
   },
 };
 
@@ -219,7 +213,8 @@ export default function WatchTutorialButton({
     if (typeof window === "undefined") return "pc";
     return window.matchMedia?.("(max-width: 767px)").matches ? "phone" : "pc";
   });
-  const [downloadSubStep, setDownloadSubStep] = useState(0);
+  const [downloadSubStep, setDownloadSubStep] = useState(-1);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const [lang, setLang] = useState<TutorialLang>(() => {
     if (typeof window === "undefined") return "en";
     try {
@@ -241,7 +236,7 @@ export default function WatchTutorialButton({
 
   const handleOpen = () => {
     setStep(0);
-    setDownloadSubStep(0);
+    setDownloadSubStep(-1);
     setOpen(true);
     try {
       window.history.pushState(
@@ -271,7 +266,11 @@ export default function WatchTutorialButton({
 
   const handleNext = useCallback(() => {
     if (step < TAB_IDS.length - 1) {
-      setStep((prev) => prev + 1);
+      const nextTab = step + 1;
+      setStep(nextTab);
+      if (nextTab === TAB_IDS.length - 1) {
+        setDownloadSubStep(-1);
+      }
       return;
     }
     if (downloadSubStep < maxDownloadSubStep) {
@@ -282,7 +281,7 @@ export default function WatchTutorialButton({
   }, [step, downloadSubStep, maxDownloadSubStep, handleClose]);
 
   const handleBack = useCallback(() => {
-    if (step === TAB_IDS.length - 1 && downloadSubStep > 0) {
+    if (step === TAB_IDS.length - 1 && downloadSubStep >= 0) {
       setDownloadSubStep((prev) => prev - 1);
       return;
     }
@@ -327,6 +326,27 @@ export default function WatchTutorialButton({
   const isLast =
     step === TAB_IDS.length - 1 && downloadSubStep >= maxDownloadSubStep;
 
+  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    const touch = e.touches[0];
+    if (!touch) return;
+    touchStartRef.current = { x: touch.clientX, y: touch.clientY };
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    const touch = e.changedTouches[0];
+    if (!start || !touch) return;
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    if (Math.abs(dx) < 48 || Math.abs(dx) <= Math.abs(dy) * 1.25) return;
+    if (dx < 0 && !isLast) {
+      handleNext();
+    } else if (dx > 0 && !isFirst) {
+      handleBack();
+    }
+  };
+
   return (
     <>
       <button
@@ -340,19 +360,6 @@ export default function WatchTutorialButton({
           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#60A5FA] opacity-85" />
           <span className="relative inline-flex size-2 rounded-full bg-[#93C5FD] shadow-[0_0_8px_#60A5FA]" />
         </span>
-        <svg
-          className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#93C5FD]"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
-          <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
-        </svg>
         <span>{t.trigger}</span>
         <span className="ml-0.5 rounded-full bg-[#2F6BFF] px-1.5 py-0.5 text-[9.5px] font-bold tracking-wide text-white shadow-[0_0_12px_rgba(47,107,255,0.85)] animate-pulse">
           {lang === "tl" ? "Pindutin" : "Click me"}
@@ -371,34 +378,34 @@ export default function WatchTutorialButton({
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="my-auto w-full max-w-[820px] max-h-[92dvh] flex flex-col overflow-hidden rounded-2xl sm:rounded-3xl border border-[#2B3D70]/75 bg-[#0B1228] text-white shadow-[0_28px_90px_rgba(0,0,0,0.85)]"
+              className="my-auto w-full max-w-[740px] max-h-[90dvh] flex flex-col overflow-hidden rounded-2xl border border-[#2B3D70]/75 bg-[#0B1228] text-white shadow-[0_28px_90px_rgba(0,0,0,0.85)]"
             >
               {/* Header */}
-              <div className="flex items-start justify-between gap-3 px-5 pt-5 pb-3 sm:px-7 sm:pt-6 sm:pb-4">
+              <div className="flex items-start justify-between gap-2.5 px-4 pt-3.5 pb-2 sm:px-5 sm:pt-4 sm:pb-2.5">
                 <div className="min-w-0">
                   <h2
                     id="arvlflix-tutorial-title"
-                    className="font-[family-name:var(--font-poppins)] text-lg sm:text-2xl font-bold tracking-tight text-white"
+                    className="font-[family-name:var(--font-poppins)] text-base sm:text-lg font-bold tracking-tight text-white leading-tight"
                   >
                     {t.title}
                   </h2>
-                  <p className="mt-1 text-xs sm:text-sm text-slate-400">
+                  <p className="mt-0.5 text-[11px] sm:text-xs text-slate-400">
                     {t.subtitle}
                   </p>
                 </div>
 
-                <div className="flex shrink-0 items-center gap-2">
+                <div className="flex shrink-0 items-center gap-1.5">
                   {/* Language Toggle (EN / Tagalog) */}
                   <div
                     role="group"
                     aria-label="Tutorial language"
-                    className="inline-flex items-center rounded-full border border-white/15 bg-white/[0.04] p-0.5 text-[11px] font-semibold"
+                    className="inline-flex items-center rounded-full border border-white/15 bg-white/[0.04] p-0.5 text-[10.5px] font-semibold"
                   >
                     <button
                       type="button"
                       onClick={() => handleSetLang("en")}
                       aria-pressed={lang === "en"}
-                      className={`rounded-full px-2.5 py-1 transition cursor-pointer ${
+                      className={`rounded-full px-2 py-0.5 transition cursor-pointer ${
                         lang === "en"
                           ? "bg-[#2F6BFF] text-white shadow-[0_0_12px_rgba(47,107,255,0.45)]"
                           : "text-slate-300 hover:text-white"
@@ -410,7 +417,7 @@ export default function WatchTutorialButton({
                       type="button"
                       onClick={() => handleSetLang("tl")}
                       aria-pressed={lang === "tl"}
-                      className={`rounded-full px-2.5 py-1 transition cursor-pointer ${
+                      className={`rounded-full px-2 py-0.5 transition cursor-pointer ${
                         lang === "tl"
                           ? "bg-[#2F6BFF] text-white shadow-[0_0_12px_rgba(47,107,255,0.45)]"
                           : "text-slate-300 hover:text-white"
@@ -424,10 +431,10 @@ export default function WatchTutorialButton({
                     type="button"
                     onClick={handleClose}
                     aria-label="Close tutorial"
-                    className="shrink-0 flex size-8 sm:size-9 items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-slate-300 transition hover:bg-white/[0.12] hover:text-white cursor-pointer"
+                    className="shrink-0 flex size-7 sm:size-8 items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-slate-300 transition hover:bg-white/[0.12] hover:text-white cursor-pointer"
                   >
                     <svg
-                      className="h-4 w-4"
+                      className="h-3.5 w-3.5"
                       viewBox="0 0 24 24"
                       fill="none"
                       stroke="currentColor"
@@ -443,11 +450,11 @@ export default function WatchTutorialButton({
               </div>
 
               {/* Filter / Page Tabs */}
-              <div className="px-5 pb-4 sm:px-7 sm:pb-5">
+              <div className="px-4 pb-2.5 sm:px-5 sm:pb-3">
                 <div
                   role="tablist"
                   aria-label="Tutorial sections"
-                  className="flex flex-wrap items-center gap-2"
+                  className="flex flex-wrap items-center gap-1.5"
                 >
                   {TAB_IDS.map((tabId, idx) => {
                     const active = idx === step;
@@ -457,10 +464,15 @@ export default function WatchTutorialButton({
                         type="button"
                         role="tab"
                         aria-selected={active}
-                        onClick={() => setStep(idx)}
-                        className={`rounded-full px-3.5 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-[13px] font-semibold transition cursor-pointer ${
+                        onClick={() => {
+                          setStep(idx);
+                          if (idx === TAB_IDS.length - 1) {
+                            setDownloadSubStep(-1);
+                          }
+                        }}
+                        className={`rounded-full px-3 py-1 sm:px-3.5 sm:py-1.5 text-[11px] sm:text-xs font-semibold transition cursor-pointer ${
                           active
-                            ? "bg-[#2F6BFF] text-white shadow-[0_0_22px_rgba(47,107,255,0.5)]"
+                            ? "bg-[#2F6BFF] text-white shadow-[0_0_18px_rgba(47,107,255,0.5)]"
                             : "border border-white/12 bg-white/[0.03] text-slate-300 hover:border-white/25 hover:bg-white/[0.07] hover:text-white"
                         }`}
                       >
@@ -471,26 +483,18 @@ export default function WatchTutorialButton({
                 </div>
               </div>
 
-              {/* Body */}
-              <div className="flex-1 overflow-y-auto px-5 pb-5 sm:px-7 sm:pb-6">
+              {/* Body (swipe left/right on mobile to navigate steps) */}
+              <div
+                onTouchStart={handleTouchStart}
+                onTouchEnd={handleTouchEnd}
+                className="flex-1 overflow-y-auto touch-pan-y px-4 pb-3 sm:px-5 sm:pb-4"
+              >
                 {step === 0 && (
-                  <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-start">
                     {/* Left Visual Card */}
-                    <div className="md:col-span-7 rounded-2xl border border-white/[0.08] bg-[#0E1733]/75 p-3.5 sm:p-4 space-y-3">
-                      {/* Mini Player Preview */}
-                      <div className="relative overflow-hidden rounded-xl border border-white/[0.08] bg-gradient-to-br from-[#071a14] via-[#0b331b] to-[#06101d] p-3 sm:p-3.5">
-                        <div className="space-y-0.5 pb-4">
-                          <p className="font-[family-name:var(--font-poppins)] text-lg sm:text-2xl font-black tracking-wide text-white/75 leading-none">
-                            THE ODYSSEY
-                          </p>
-                          <p className="text-[10px] italic text-slate-300/80">
-                            Defy the gods.
-                          </p>
-                          <p className="text-[9px] text-amber-300/90 font-medium">
-                            ★ 8.0 <span className="text-slate-400">· 2026 · 2h 53m</span>
-                          </p>
-                        </div>
-
+                    <div className="md:col-span-7 rounded-xl border border-white/[0.08] bg-[#0E1733]/75 p-2.5 sm:p-3 space-y-2">
+                      {/* Mini Player Preview (controls bar only) */}
+                      <div className="relative overflow-hidden rounded-lg border border-white/[0.08] bg-gradient-to-br from-[#071a14] via-[#0b331b] to-[#06101d] p-2.5">
                         {/* Scrubber */}
                         <div className="h-1 w-full rounded-full bg-white/15 overflow-hidden">
                           <div className="h-full w-1/4 rounded-full bg-white/60" />
@@ -501,15 +505,15 @@ export default function WatchTutorialButton({
                         </div>
 
                         {/* Bottom Controls Bar */}
-                        <div className="mt-1.5 flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 text-white/85">
-                            <span className="inline-flex size-5 items-center justify-center rounded-full bg-white text-black">
-                              <svg className="size-2.5 fill-current ml-0.5" viewBox="0 0 24 24">
+                        <div className="mt-1 flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5 text-white/85">
+                            <span className="inline-flex size-4 items-center justify-center rounded-full bg-white text-black">
+                              <svg className="size-2 fill-current ml-0.5" viewBox="0 0 24 24">
                                 <path d="M8 5v14l11-7z" />
                               </svg>
                             </span>
-                            <span className="text-[9px] font-semibold text-white/75">10</span>
-                            <span className="text-[9px] font-semibold text-white/75">10</span>
+                            <span className="text-[8.5px] font-semibold text-white/75">10</span>
+                            <span className="text-[8.5px] font-semibold text-white/75">10</span>
                             <svg className="size-3 text-white/80" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                               <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
                               <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
@@ -517,8 +521,8 @@ export default function WatchTutorialButton({
                           </div>
 
                           {/* Highlighted right-side icons */}
-                          <div className="flex items-center gap-1.5 rounded-lg border border-[#4F8BFF]/80 bg-black/50 px-2 py-1 shadow-[0_0_14px_rgba(79,139,255,0.45)]">
-                            <span className="rounded bg-white px-1 text-[8px] font-black text-black">
+                          <div className="flex items-center gap-1.5 rounded-md border border-[#4F8BFF]/80 bg-black/50 px-1.5 py-0.5 shadow-[0_0_12px_rgba(79,139,255,0.45)]">
+                            <span className="rounded bg-white px-1 text-[7.5px] font-black text-black">
                               HD
                             </span>
                             <svg className="size-3 text-white/90" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -541,34 +545,34 @@ export default function WatchTutorialButton({
                       </div>
 
                       {/* Zoomed-in numbered icon strip */}
-                      <div className="grid grid-cols-5 items-center gap-2 rounded-xl bg-black/90 px-2.5 py-3 border border-white/[0.06]">
+                      <div className="grid grid-cols-5 items-center gap-1.5 rounded-lg bg-black/90 px-2 py-2 border border-white/[0.06]">
                         {/* 1: HD */}
-                        <div className="relative flex items-center justify-center rounded-lg border-2 border-[#4F8BFF] bg-[#0B1228] py-2 shadow-[0_0_16px_rgba(79,139,255,0.45)]">
-                          <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 flex size-4 items-center justify-center rounded-full bg-white text-[10px] font-bold text-[#0B1228]">
+                        <div className="relative flex items-center justify-center rounded-md border-2 border-[#4F8BFF] bg-[#0B1228] py-1.5 shadow-[0_0_12px_rgba(79,139,255,0.45)]">
+                          <span className="absolute -top-2 left-1/2 -translate-x-1/2 flex size-3.5 items-center justify-center rounded-full bg-white text-[9px] font-bold text-[#0B1228]">
                             1
                           </span>
-                          <span className="rounded bg-white px-1.5 py-0.5 text-[11px] font-black text-black">
+                          <span className="rounded bg-white px-1 py-0.5 text-[10px] font-black text-black">
                             HD
                           </span>
                         </div>
 
                         {/* 2: Subtitles */}
-                        <div className="relative flex items-center justify-center rounded-lg border-2 border-[#4F8BFF] bg-[#0B1228] py-2 shadow-[0_0_16px_rgba(79,139,255,0.45)]">
-                          <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 flex size-4 items-center justify-center rounded-full bg-white text-[10px] font-bold text-[#0B1228]">
+                        <div className="relative flex items-center justify-center rounded-md border-2 border-[#4F8BFF] bg-[#0B1228] py-1.5 shadow-[0_0_12px_rgba(79,139,255,0.45)]">
+                          <span className="absolute -top-2 left-1/2 -translate-x-1/2 flex size-3.5 items-center justify-center rounded-full bg-white text-[9px] font-bold text-[#0B1228]">
                             2
                           </span>
-                          <svg className="size-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <svg className="size-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                             <rect x="2" y="4" width="20" height="16" rx="2" />
                             <path d="M7 15h4M15 15h2M7 11h2M13 11h4" />
                           </svg>
                         </div>
 
                         {/* 3: Servers (green highlight) */}
-                        <div className="relative flex items-center justify-center rounded-lg border-2 border-emerald-400 bg-emerald-950/40 py-2 shadow-[0_0_18px_rgba(52,211,153,0.45)]">
-                          <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 flex size-4 items-center justify-center rounded-full bg-white text-[10px] font-bold text-[#0B1228]">
+                        <div className="relative flex items-center justify-center rounded-md border-2 border-emerald-400 bg-emerald-950/40 py-1.5 shadow-[0_0_14px_rgba(52,211,153,0.45)]">
+                          <span className="absolute -top-2 left-1/2 -translate-x-1/2 flex size-3.5 items-center justify-center rounded-full bg-white text-[9px] font-bold text-[#0B1228]">
                             3
                           </span>
-                          <svg className="size-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <svg className="size-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                             <rect x="2" y="3" width="20" height="7" rx="2" />
                             <rect x="2" y="14" width="20" height="7" rx="2" />
                             <line x1="6" y1="6.5" x2="6.01" y2="6.5" />
@@ -577,182 +581,182 @@ export default function WatchTutorialButton({
                         </div>
 
                         {/* 4: Settings */}
-                        <div className="relative flex items-center justify-center rounded-lg border-2 border-[#4F8BFF] bg-[#0B1228] py-2 shadow-[0_0_16px_rgba(79,139,255,0.45)]">
-                          <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 flex size-4 items-center justify-center rounded-full bg-white text-[10px] font-bold text-[#0B1228]">
+                        <div className="relative flex items-center justify-center rounded-md border-2 border-[#4F8BFF] bg-[#0B1228] py-1.5 shadow-[0_0_12px_rgba(79,139,255,0.45)]">
+                          <span className="absolute -top-2 left-1/2 -translate-x-1/2 flex size-3.5 items-center justify-center rounded-full bg-white text-[9px] font-bold text-[#0B1228]">
                             4
                           </span>
-                          <svg className="size-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <svg className="size-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                             <circle cx="12" cy="12" r="3" />
                             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
                           </svg>
                         </div>
 
                         {/* Fullscreen */}
-                        <div className="flex items-center justify-center py-2 text-white/85">
-                          <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <div className="flex items-center justify-center py-1.5 text-white/85">
+                          <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                             <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3" />
                           </svg>
                         </div>
                       </div>
 
                       {/* 3 Server icon variants */}
-                      <div className="grid grid-cols-3 gap-2">
-                        <div className="flex flex-col items-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.02] p-2.5 text-center">
-                          <span className="flex size-8 items-center justify-center rounded-lg bg-[#1A2952] text-[#8AB4FF]">
-                            <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <div className="grid grid-cols-3 gap-1.5">
+                        <div className="flex flex-col items-center gap-1 rounded-lg border border-white/[0.08] bg-white/[0.02] p-1.5 text-center">
+                          <span className="flex size-6 items-center justify-center rounded-md bg-[#1A2952] text-[#8AB4FF]">
+                            <svg className="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                               <rect x="2" y="3" width="20" height="7" rx="2" />
                               <rect x="2" y="14" width="20" height="7" rx="2" />
                             </svg>
                           </span>
-                          <span className="text-[11px] font-medium text-slate-300">
+                          <span className="text-[10px] font-medium text-slate-300">
                             {t.serverIconLabel}
                           </span>
                         </div>
-                        <div className="flex flex-col items-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.02] p-2.5 text-center">
-                          <span className="flex size-8 items-center justify-center rounded-lg bg-[#1A2952] text-[#8AB4FF]">
-                            <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <div className="flex flex-col items-center gap-1 rounded-lg border border-white/[0.08] bg-white/[0.02] p-1.5 text-center">
+                          <span className="flex size-6 items-center justify-center rounded-md bg-[#1A2952] text-[#8AB4FF]">
+                            <svg className="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                               <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
                             </svg>
                           </span>
-                          <span className="text-[11px] font-medium text-slate-300">
+                          <span className="text-[10px] font-medium text-slate-300">
                             {t.cloudIconLabel}
                           </span>
                         </div>
-                        <div className="flex flex-col items-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.02] p-2.5 text-center">
-                          <span className="flex size-8 items-center justify-center rounded-lg bg-[#1A2952] text-[#8AB4FF]">
-                            <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <div className="flex flex-col items-center gap-1 rounded-lg border border-white/[0.08] bg-white/[0.02] p-1.5 text-center">
+                          <span className="flex size-6 items-center justify-center rounded-md bg-[#1A2952] text-[#8AB4FF]">
+                            <svg className="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                               <ellipse cx="12" cy="5" rx="9" ry="3" />
                               <path d="M3 5v14a9 3 0 0 0 18 0V5" />
                               <path d="M3 12a9 3 0 0 0 18 0" />
                             </svg>
                           </span>
-                          <span className="text-[11px] font-medium text-slate-300">
+                          <span className="text-[10px] font-medium text-slate-300">
                             {t.databaseIconLabel}
                           </span>
                         </div>
                       </div>
 
-                      <p className="text-[11px] leading-relaxed text-slate-400">
+                      <p className="text-[10.5px] leading-snug text-slate-400">
                         {t.controlsCaption}
                       </p>
                     </div>
 
                     {/* Right Numbered Steps with inline icons */}
-                    <ol className="md:col-span-5 space-y-4 pt-1">
+                    <ol className="md:col-span-5 space-y-2.5 pt-0.5">
                       {/* 1: Resolution */}
-                      <li className="flex items-start gap-3">
-                        <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-[#4F8BFF]/40 bg-[#182754] text-xs font-bold text-[#8AB4FF]">
+                      <li className="flex items-start gap-2.5">
+                        <span className="flex size-5 shrink-0 items-center justify-center rounded-full border border-[#4F8BFF]/40 bg-[#182754] text-[10px] font-bold text-[#8AB4FF]">
                           1
                         </span>
                         <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <p className="text-sm font-bold text-white leading-tight">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className="text-xs sm:text-[13px] font-bold text-white leading-tight">
                               {t.controlsSteps.resolutionTitle}
                             </p>
                             <span
                               aria-hidden="true"
-                              className="inline-flex items-center justify-center rounded border border-[#4F8BFF]/55 bg-[#122047] px-1.5 py-0.5 text-[9.5px] font-black text-white"
+                              className="inline-flex items-center justify-center rounded border border-[#4F8BFF]/55 bg-[#122047] px-1 py-0.5 text-[8.5px] font-black text-white"
                             >
                               HD
                             </span>
                           </div>
-                          <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                          <p className="mt-0.5 text-[11px] leading-snug text-slate-400">
                             {t.controlsSteps.resolutionBody}
                           </p>
                         </div>
                       </li>
 
                       {/* 2: Subtitles */}
-                      <li className="flex items-start gap-3">
-                        <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-[#4F8BFF]/40 bg-[#182754] text-xs font-bold text-[#8AB4FF]">
+                      <li className="flex items-start gap-2.5">
+                        <span className="flex size-5 shrink-0 items-center justify-center rounded-full border border-[#4F8BFF]/40 bg-[#182754] text-[10px] font-bold text-[#8AB4FF]">
                           2
                         </span>
                         <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <p className="text-sm font-bold text-white leading-tight">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className="text-xs sm:text-[13px] font-bold text-white leading-tight">
                               {t.controlsSteps.subtitlesTitle}
                             </p>
                             <span
                               aria-hidden="true"
-                              className="inline-flex size-6 items-center justify-center rounded-md border border-[#4F8BFF]/55 bg-[#122047] text-white"
+                              className="inline-flex size-5 items-center justify-center rounded border border-[#4F8BFF]/55 bg-[#122047] text-white"
                             >
-                              <svg className="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                              <svg className="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                                 <rect x="2" y="4" width="20" height="16" rx="2" />
                                 <path d="M7 15h4M15 15h2M7 11h2M13 11h4" />
                               </svg>
                             </span>
                           </div>
-                          <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                          <p className="mt-0.5 text-[11px] leading-snug text-slate-400">
                             {t.controlsSteps.subtitlesBody}
                           </p>
                         </div>
                       </li>
 
                       {/* 3: Servers */}
-                      <li className="flex items-start gap-3">
-                        <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-emerald-400/50 bg-emerald-950/60 text-xs font-bold text-emerald-300">
+                      <li className="flex items-start gap-2.5">
+                        <span className="flex size-5 shrink-0 items-center justify-center rounded-full border border-emerald-400/50 bg-emerald-950/60 text-[10px] font-bold text-emerald-300">
                           3
                         </span>
                         <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <p className="text-sm font-bold text-white leading-tight">
+                          <div className="flex flex-wrap items-center gap-1">
+                            <p className="text-xs sm:text-[13px] font-bold text-white leading-tight">
                               {t.controlsSteps.serversTitle}
                             </p>
                             <span
                               aria-hidden="true"
-                              className="inline-flex size-6 items-center justify-center rounded-md border border-emerald-400/55 bg-emerald-950/50 text-emerald-200"
+                              className="inline-flex size-5 items-center justify-center rounded border border-emerald-400/55 bg-emerald-950/50 text-emerald-200"
                             >
-                              <svg className="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                              <svg className="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                                 <rect x="2" y="3" width="20" height="7" rx="2" />
                                 <rect x="2" y="14" width="20" height="7" rx="2" />
                               </svg>
                             </span>
                             <span
                               aria-hidden="true"
-                              className="inline-flex size-6 items-center justify-center rounded-md border border-white/15 bg-[#122047] text-[#8AB4FF]"
+                              className="inline-flex size-5 items-center justify-center rounded border border-white/15 bg-[#122047] text-[#8AB4FF]"
                             >
-                              <svg className="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                              <svg className="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                                 <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
                               </svg>
                             </span>
                             <span
                               aria-hidden="true"
-                              className="inline-flex size-6 items-center justify-center rounded-md border border-white/15 bg-[#122047] text-[#8AB4FF]"
+                              className="inline-flex size-5 items-center justify-center rounded border border-white/15 bg-[#122047] text-[#8AB4FF]"
                             >
-                              <svg className="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                              <svg className="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                                 <ellipse cx="12" cy="5" rx="9" ry="3" />
                                 <path d="M3 5v14a9 3 0 0 0 18 0V5" />
                                 <path d="M3 12a9 3 0 0 0 18 0" />
                               </svg>
                             </span>
                           </div>
-                          <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                          <p className="mt-0.5 text-[11px] leading-snug text-slate-400">
                             {t.controlsSteps.serversBody}
                           </p>
                         </div>
                       </li>
 
                       {/* 4: Settings */}
-                      <li className="flex items-start gap-3">
-                        <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-[#4F8BFF]/40 bg-[#182754] text-xs font-bold text-[#8AB4FF]">
+                      <li className="flex items-start gap-2.5">
+                        <span className="flex size-5 shrink-0 items-center justify-center rounded-full border border-[#4F8BFF]/40 bg-[#182754] text-[10px] font-bold text-[#8AB4FF]">
                           4
                         </span>
                         <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <p className="text-sm font-bold text-white leading-tight">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className="text-xs sm:text-[13px] font-bold text-white leading-tight">
                               {t.controlsSteps.settingsTitle}
                             </p>
                             <span
                               aria-hidden="true"
-                              className="inline-flex size-6 items-center justify-center rounded-md border border-[#4F8BFF]/55 bg-[#122047] text-white"
+                              className="inline-flex size-5 items-center justify-center rounded border border-[#4F8BFF]/55 bg-[#122047] text-white"
                             >
-                              <svg className="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                              <svg className="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                                 <circle cx="12" cy="12" r="3" />
                                 <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
                               </svg>
                             </span>
                           </div>
-                          <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                          <p className="mt-0.5 text-[11px] leading-snug text-slate-400">
                             {t.controlsSteps.settingsBody}
                           </p>
                         </div>
@@ -762,35 +766,32 @@ export default function WatchTutorialButton({
                 )}
 
                 {step === 1 && (
-                  <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-start">
                     {/* Left Visual Card */}
-                    <div className="md:col-span-7 rounded-2xl border border-white/[0.08] bg-[#0E1733]/75 p-3.5 sm:p-4 space-y-3">
+                    <div className="md:col-span-7 rounded-xl border border-white/[0.08] bg-[#0E1733]/75 p-2.5 sm:p-3 space-y-2">
                       {/* Top-right of player preview */}
-                      <div className="relative overflow-hidden rounded-xl border border-white/[0.08] bg-gradient-to-br from-[#061812] via-[#0b331b] to-[#06101d] p-3 min-h-[112px] flex flex-col justify-between">
+                      <div className="relative overflow-hidden rounded-lg border border-white/[0.08] bg-gradient-to-br from-[#061812] via-[#0b331b] to-[#06101d] p-2.5 min-h-[76px] flex flex-col justify-between">
                         <div className="flex items-start justify-between gap-2">
-                          <span className="text-[10px] font-semibold text-white/80">
-                            The Odyssey
+                          <span className="text-[9.5px] font-semibold text-white/80">
+                            Player
                           </span>
-                          <div className="relative inline-flex items-center gap-1 rounded-lg border-2 border-[#4F8BFF] bg-[#0F1836]/95 px-2 py-0.5 text-[9.5px] font-semibold text-white shadow-[0_0_16px_rgba(79,139,255,0.55)]">
-                            <span className="absolute -left-2.5 -top-2 flex size-4 items-center justify-center rounded-full bg-white text-[9px] font-bold text-[#0B1228]">
+                          <div className="relative inline-flex items-center gap-1 rounded-md border-2 border-[#4F8BFF] bg-[#0F1836]/95 px-2 py-0.5 text-[9px] font-semibold text-white shadow-[0_0_12px_rgba(79,139,255,0.55)]">
+                            <span className="absolute -left-2 -top-1.5 flex size-3.5 items-center justify-center rounded-full bg-white text-[8.5px] font-bold text-[#0B1228]">
                               1
                             </span>
                             <span>Switch Server</span>
                           </div>
                         </div>
-                        <p className="font-[family-name:var(--font-poppins)] text-xl font-black tracking-wide text-white/30 leading-none select-none">
-                          THE
-                        </p>
                       </div>
 
                       {/* Zoomed-in Switch Server pill */}
-                      <div className="relative overflow-hidden rounded-xl border border-white/[0.08] bg-gradient-to-br from-[#061812] via-[#0b2b18] to-[#06101d] px-5 py-6 flex items-center justify-center">
-                        <div className="relative inline-flex items-center gap-2.5 rounded-xl border-2 border-[#4F8BFF] bg-[#0F1836]/95 px-5 py-3 text-base sm:text-lg font-bold text-white shadow-[0_0_26px_rgba(79,139,255,0.5)]">
-                          <span className="absolute -left-3 -top-3 flex size-6 items-center justify-center rounded-full bg-white text-xs font-bold text-[#0B1228] shadow">
+                      <div className="relative overflow-hidden rounded-lg border border-white/[0.08] bg-gradient-to-br from-[#061812] via-[#0b2b18] to-[#06101d] px-4 py-4 flex items-center justify-center">
+                        <div className="relative inline-flex items-center gap-2 rounded-xl border-2 border-[#4F8BFF] bg-[#0F1836]/95 px-4 py-2 text-sm sm:text-base font-bold text-white shadow-[0_0_20px_rgba(79,139,255,0.5)]">
+                          <span className="absolute -left-2.5 -top-2.5 flex size-5 items-center justify-center rounded-full bg-white text-[10px] font-bold text-[#0B1228] shadow">
                             1
                           </span>
                           <svg
-                            className="size-5 text-[#7CA8FF]"
+                            className="size-4 text-[#7CA8FF]"
                             viewBox="0 0 24 24"
                             fill="none"
                             stroke="currentColor"
@@ -807,31 +808,31 @@ export default function WatchTutorialButton({
                         </div>
                       </div>
 
-                      <p className="text-[11px] text-slate-400">
+                      <p className="text-[10.5px] text-slate-400">
                         {t.switchCaption}
                       </p>
                     </div>
 
                     {/* Right Numbered Steps + Tip */}
-                    <div className="md:col-span-5 flex flex-col justify-between gap-5 pt-1">
-                      <ol className="space-y-4">
+                    <div className="md:col-span-5 flex flex-col justify-between gap-3 pt-0.5">
+                      <ol className="space-y-2.5">
                         {t.switchSteps.map((item) => (
-                          <li key={item.n} className="flex items-start gap-3">
-                            <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-[#4F8BFF]/40 bg-[#182754] text-xs font-bold text-[#8AB4FF]">
+                          <li key={item.n} className="flex items-start gap-2.5">
+                            <span className="flex size-5 shrink-0 items-center justify-center rounded-full border border-[#4F8BFF]/40 bg-[#182754] text-[10px] font-bold text-[#8AB4FF]">
                               {item.n}
                             </span>
                             <div className="min-w-0">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <p className="text-sm font-bold text-white leading-tight">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <p className="text-xs sm:text-[13px] font-bold text-white leading-tight">
                                   {item.title}
                                 </p>
                                 {item.n === 1 && (
                                   <span
                                     aria-hidden="true"
-                                    className="inline-flex size-6 items-center justify-center rounded-md border border-[#4F8BFF]/55 bg-[#122047] text-[#7CA8FF]"
+                                    className="inline-flex size-5 items-center justify-center rounded border border-[#4F8BFF]/55 bg-[#122047] text-[#7CA8FF]"
                                   >
                                     <svg
-                                      className="size-3.5"
+                                      className="size-3"
                                       viewBox="0 0 24 24"
                                       fill="none"
                                       stroke="currentColor"
@@ -847,7 +848,7 @@ export default function WatchTutorialButton({
                                   </span>
                                 )}
                               </div>
-                              <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                              <p className="mt-0.5 text-[11px] leading-snug text-slate-400">
                                 {item.body}
                               </p>
                             </div>
@@ -855,7 +856,7 @@ export default function WatchTutorialButton({
                         ))}
                       </ol>
 
-                      <div className="rounded-xl border border-[#2B3D70]/80 bg-[#0E1733]/90 p-3.5 text-xs leading-relaxed text-slate-300">
+                      <div className="rounded-lg border border-[#2B3D70]/80 bg-[#0E1733]/90 p-2.5 text-[11px] leading-snug text-slate-300">
                         <strong className="font-semibold text-white">
                           {t.tipLabel}
                         </strong>{" "}
@@ -866,18 +867,18 @@ export default function WatchTutorialButton({
                 )}
 
                 {step === 2 && (
-                  <div className="space-y-4">
+                  <div className="space-y-2.5">
                     {/* Real control bar preview */}
-                    <div className="rounded-2xl border border-white/[0.08] bg-[#090F22] p-4 space-y-3">
-                      <div className="flex flex-wrap items-center gap-4 text-xs text-slate-400">
-                        <span className="inline-flex items-center gap-1.5">
-                          <svg className="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <div className="rounded-xl border border-white/[0.08] bg-[#090F22] p-3 space-y-2">
+                      <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
+                        <span className="inline-flex items-center gap-1">
+                          <svg className="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                             <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
                           </svg>
                           Focus
                         </span>
-                        <span className="inline-flex items-center gap-1.5">
-                          <svg className="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <span className="inline-flex items-center gap-1">
+                          <svg className="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                             <circle cx="12" cy="12" r="9" />
                             <path d="m10 8 6 4-6 4V8Z" fill="currentColor" />
                           </svg>
@@ -886,16 +887,16 @@ export default function WatchTutorialButton({
                       </div>
 
                       {/* Multi-Server highlighted row */}
-                      <div className="flex flex-wrap items-center gap-1.5 rounded-xl border-2 border-[#4F8BFF]/80 bg-[#0E1836]/80 px-2.5 py-2 shadow-[0_0_20px_rgba(79,139,255,0.28)]">
-                        <span className="text-[11px] font-semibold text-emerald-400 mr-1">
+                      <div className="flex flex-wrap items-center gap-1 rounded-lg border-2 border-[#4F8BFF]/80 bg-[#0E1836]/80 px-2 py-1.5 shadow-[0_0_16px_rgba(79,139,255,0.28)]">
+                        <span className="text-[10px] font-semibold text-emerald-400 mr-0.5">
                           Multi-Server:
                         </span>
                         {multiPreview.map((name, idx) => (
                           <span
                             key={name}
-                            className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
+                            className={`rounded-md px-2 py-0.5 text-[10px] font-semibold ${
                               idx === 0
-                                ? "bg-[#2F6BFF] text-white shadow-[0_0_12px_rgba(47,107,255,0.45)]"
+                                ? "bg-[#2F6BFF] text-white shadow-[0_0_10px_rgba(47,107,255,0.45)]"
                                 : "bg-white/[0.07] text-slate-300"
                             }`}
                           >
@@ -905,14 +906,14 @@ export default function WatchTutorialButton({
                       </div>
 
                       {/* Direct highlighted row */}
-                      <div className="inline-flex flex-wrap items-center gap-1.5 rounded-xl border-2 border-emerald-400/75 bg-emerald-950/20 px-2.5 py-2 shadow-[0_0_20px_rgba(52,211,153,0.22)]">
-                        <span className="text-[11px] font-semibold text-emerald-400 mr-1">
+                      <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border-2 border-emerald-400/75 bg-emerald-950/20 px-2 py-1.5 shadow-[0_0_16px_rgba(52,211,153,0.22)]">
+                        <span className="text-[10px] font-semibold text-emerald-400 mr-0.5">
                           Direct:
                         </span>
                         {directPreview.map((name) => (
                           <span
                             key={name}
-                            className="rounded-lg bg-white/[0.07] px-2.5 py-1 text-[11px] font-semibold text-slate-300"
+                            className="rounded-md bg-white/[0.07] px-2 py-0.5 text-[10px] font-semibold text-slate-300"
                           >
                             {name}
                           </span>
@@ -921,18 +922,18 @@ export default function WatchTutorialButton({
                     </div>
 
                     {/* Two comparison cards */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                      <div className="rounded-2xl border border-[#4F8BFF]/35 bg-[#0E1733]/75 p-4">
-                        <h3 className="text-sm font-bold text-white">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div className="rounded-xl border border-[#4F8BFF]/35 bg-[#0E1733]/75 p-3">
+                        <h3 className="text-xs font-bold text-white">
                           Multi-Server
                         </h3>
-                        <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
+                        <p className="mt-1 text-[11px] leading-snug text-slate-400">
                           {t.multiServerDesc}
                         </p>
                       </div>
-                      <div className="rounded-2xl border border-emerald-400/35 bg-[#0C1D28]/60 p-4">
-                        <h3 className="text-sm font-bold text-white">Direct</h3>
-                        <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
+                      <div className="rounded-xl border border-emerald-400/35 bg-[#0C1D28]/60 p-3">
+                        <h3 className="text-xs font-bold text-white">Direct</h3>
+                        <p className="mt-1 text-[11px] leading-snug text-slate-400">
                           {t.directDesc}
                         </p>
                       </div>
@@ -944,9 +945,9 @@ export default function WatchTutorialButton({
                   <WatchTutorialDownloadTab
                     lang={lang}
                     device={downloadDevice}
-                    onSelectDevice={(next) => {
+                    onSelectDevice={(next, enterSteps) => {
                       setDownloadDevice(next);
-                      setDownloadSubStep(0);
+                      setDownloadSubStep(enterSteps ? 0 : -1);
                     }}
                     subStep={downloadSubStep}
                     onSelectSubStep={setDownloadSubStep}
@@ -955,11 +956,11 @@ export default function WatchTutorialButton({
               </div>
 
               {/* Footer */}
-              <div className="flex items-center justify-between gap-3 border-t border-white/[0.08] px-5 py-4 sm:px-7">
+              <div className="flex items-center justify-between gap-2.5 border-t border-white/[0.08] px-4 py-2.5 sm:px-5 sm:py-3">
                 <button
                   type="button"
                   onClick={handleBack}
-                  className="rounded-full border border-white/15 bg-white/[0.03] hover:bg-white/[0.09] px-5 py-2 text-xs sm:text-sm font-semibold text-slate-200 transition cursor-pointer"
+                  className="rounded-full border border-white/15 bg-white/[0.03] hover:bg-white/[0.09] px-4 py-1.5 text-xs font-semibold text-slate-200 transition cursor-pointer"
                 >
                   {isFirst ? t.skip : t.back}
                 </button>
@@ -977,7 +978,7 @@ export default function WatchTutorialButton({
                       aria-label={`Go to ${t.tabs[idx]}`}
                       className={`h-1.5 rounded-full transition-all cursor-pointer ${
                         idx === step
-                          ? "w-6 bg-[#2F6BFF] shadow-[0_0_10px_rgba(47,107,255,0.65)]"
+                          ? "w-5 bg-[#2F6BFF] shadow-[0_0_10px_rgba(47,107,255,0.65)]"
                           : "w-1.5 bg-white/20 hover:bg-white/40"
                       }`}
                     />
@@ -987,7 +988,7 @@ export default function WatchTutorialButton({
                 <button
                   type="button"
                   onClick={handleNext}
-                  className="rounded-full bg-[#2F6BFF] hover:bg-[#3B7BFF] px-6 py-2 text-xs sm:text-sm font-semibold text-white shadow-[0_0_22px_rgba(47,107,255,0.5)] transition cursor-pointer"
+                  className="rounded-full bg-[#2F6BFF] hover:bg-[#3B7BFF] px-5 py-1.5 text-xs font-semibold text-white shadow-[0_0_18px_rgba(47,107,255,0.5)] transition cursor-pointer"
                 >
                   {isLast ? t.done : t.next}
                 </button>

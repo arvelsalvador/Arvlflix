@@ -1527,23 +1527,9 @@ export default function WatchHelpButton({
         className={`group relative inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold backdrop-blur-md transition-all duration-200 ${className} border border-[#60A5FA]/80 bg-gradient-to-r from-[#2563EB]/35 via-[#2F6BFF]/30 to-[#38BDF8]/25 hover:from-[#2563EB]/55 hover:to-[#38BDF8]/40 text-white shadow-[0_0_18px_rgba(47,107,255,0.5),inset_0_1px_0_rgba(255,255,255,0.22)] hover:shadow-[0_0_26px_rgba(79,139,255,0.8)] ring-1 ring-[#60A5FA]/40`}
       >
         <span className="relative flex size-1.5 shrink-0" aria-hidden="true">
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#60A5FA] opacity-85" />
-          <span className="relative inline-flex size-1.5 rounded-full bg-[#93C5FD] shadow-[0_0_8px_#60A5FA]" />
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-85" />
+          <span className="relative inline-flex size-1.5 rounded-full bg-emerald-300 shadow-[0_0_8px_#34D399]" />
         </span>
-        <svg
-          className="size-3.5 shrink-0 text-[#93C5FD]"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <circle cx="12" cy="12" r="10" />
-          <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
-          <path d="M12 17h.01" />
-        </svg>
         <span>Help</span>
       </button>
 

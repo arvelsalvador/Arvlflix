@@ -9,7 +9,7 @@ export const PHONE_DOWNLOAD_STEP_COUNT = 5;
 interface WatchTutorialDownloadTabProps {
   lang: DownloadLang;
   device: DownloadDevice;
-  onSelectDevice: (device: DownloadDevice) => void;
+  onSelectDevice: (device: DownloadDevice, enterSteps?: boolean) => void;
   subStep: number;
   onSelectSubStep: (step: number) => void;
 }
@@ -17,6 +17,13 @@ interface WatchTutorialDownloadTabProps {
 const DOWNLOAD_COPY: Record<
   DownloadLang,
   {
+    chooseTitle: string;
+    chooseSubtitle: string;
+    phoneCardTitle: string;
+    phoneCardSub: string;
+    pcCardTitle: string;
+    pcCardSub: string;
+    changeDevice: string;
     iamLabel: string;
     phoneUser: string;
     pcUser: string;
@@ -35,6 +42,13 @@ const DOWNLOAD_COPY: Record<
   }
 > = {
   en: {
+    chooseTitle: "Which device are you using?",
+    chooseSubtitle: "Tap your device and we will show the steps that fit it.",
+    phoneCardTitle: "Phone",
+    phoneCardSub: "Uses the Flud app · 5 steps",
+    pcCardTitle: "Laptop / PC",
+    pcCardSub: "Uses qBittorrent · 6 steps",
+    changeDevice: "Change device",
     iamLabel: "I'm a",
     phoneUser: "Phone user",
     pcUser: "PC user",
@@ -95,6 +109,13 @@ const DOWNLOAD_COPY: Record<
     ],
   },
   tl: {
+    chooseTitle: "Anong device ang gamit mo?",
+    chooseSubtitle: "Piliin ang device mo para makita ang tamang gabay.",
+    phoneCardTitle: "Phone",
+    phoneCardSub: "Gamit ang Flud app · 5 hakbang",
+    pcCardTitle: "Laptop / PC",
+    pcCardSub: "Gamit ang qBittorrent · 6 hakbang",
+    changeDevice: "Palit ng device",
     iamLabel: "Ako ay",
     phoneUser: "Phone user",
     pcUser: "PC user",
@@ -747,38 +768,182 @@ export default function WatchTutorialDownloadTab({
   const t = DOWNLOAD_COPY[lang];
   const steps = device === "pc" ? t.pcSteps : t.phoneSteps;
   const totalSteps = steps.length;
+
+  // Device chooser landing screen (subStep < 0)
+  if (subStep < 0) {
+    return (
+      <div className="space-y-3">
+        <div>
+          <h3 className="font-[family-name:var(--font-poppins)] text-base sm:text-lg font-bold text-white leading-tight">
+            {t.chooseTitle}
+          </h3>
+          <p className="mt-0.5 text-[11px] sm:text-xs text-slate-400">
+            {t.chooseSubtitle}
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {/* Phone card */}
+          <button
+            type="button"
+            onClick={() => onSelectDevice("phone", true)}
+            className={`group relative flex flex-col items-center justify-between rounded-2xl border p-4 text-center transition cursor-pointer ${
+              device === "phone"
+                ? "border-2 border-[#4F8BFF] bg-[#101C3F]/85 shadow-[0_0_24px_rgba(47,107,255,0.28)]"
+                : "border-white/12 bg-[#0E1733]/65 hover:border-[#4F8BFF]/55 hover:bg-[#101C3F]/75"
+            }`}
+          >
+            {/* Top-right checkmark */}
+            <span
+              aria-hidden="true"
+              className={`absolute right-3 top-3 flex size-6 items-center justify-center rounded-full border transition ${
+                device === "phone"
+                  ? "border-[#4F8BFF] bg-[#2F6BFF] text-white shadow-[0_0_12px_rgba(47,107,255,0.6)]"
+                  : "border-white/20 bg-white/[0.04] text-slate-400 group-hover:border-white/40 group-hover:text-white"
+              }`}
+            >
+              <svg className="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M20 6 9 17l-5-5" />
+              </svg>
+            </span>
+
+            {/* Phone bezel illustration with Flud mini screen */}
+            <div className="my-1 flex h-[136px] items-center justify-center">
+              <div className="flex h-[132px] w-[72px] flex-col overflow-hidden rounded-[14px] border-[2.5px] border-[#334678] bg-[#12151B] shadow-[0_10px_28px_rgba(0,0,0,0.65)]">
+                <div className="flex items-center justify-between border-b border-white/10 px-1.5 py-1 text-[5.5px] font-bold text-slate-200">
+                  <span>Flud</span>
+                  <span className="text-slate-400">⋮</span>
+                </div>
+                <div className="grid grid-cols-3 border-b border-white/10 text-center text-[4.5px] font-bold text-slate-400">
+                  <span className="border-b border-[#23C4C7] py-0.5 text-white">ALL</span>
+                  <span className="py-0.5">QUEUED</span>
+                  <span className="py-0.5">DONE</span>
+                </div>
+                <div className="flex-1 p-1.5 space-y-1 text-left">
+                  <div className="flex items-center gap-1 rounded bg-white/[0.05] p-1">
+                    <span className="size-2.5 shrink-0 rounded-full bg-white/15" />
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="h-1 w-full rounded bg-white/40" />
+                      <div className="h-0.5 w-2/3 rounded bg-[#23C4C7]" />
+                    </div>
+                  </div>
+                </div>
+                <div className="px-1.5 pb-1.5 flex items-center justify-between gap-1">
+                  <span className="truncate rounded bg-emerald-500/20 px-1 py-0.5 text-[4.5px] text-emerald-300">
+                    Added
+                  </span>
+                  <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[5px] font-bold text-white">
+                    +
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-2">
+              <p className="font-[family-name:var(--font-poppins)] text-sm sm:text-base font-bold text-white">
+                {t.phoneCardTitle}
+              </p>
+              <p className="mt-0.5 text-[11px] text-slate-400">
+                {t.phoneCardSub}
+              </p>
+            </div>
+          </button>
+
+          {/* Laptop / PC card */}
+          <button
+            type="button"
+            onClick={() => onSelectDevice("pc", true)}
+            className={`group relative flex flex-col items-center justify-between rounded-2xl border p-4 text-center transition cursor-pointer ${
+              device === "pc"
+                ? "border-2 border-[#4F8BFF] bg-[#101C3F]/85 shadow-[0_0_24px_rgba(47,107,255,0.28)]"
+                : "border-white/12 bg-[#0E1733]/65 hover:border-[#4F8BFF]/55 hover:bg-[#101C3F]/75"
+            }`}
+          >
+            {/* Top-right checkmark */}
+            <span
+              aria-hidden="true"
+              className={`absolute right-3 top-3 flex size-6 items-center justify-center rounded-full border transition ${
+                device === "pc"
+                  ? "border-[#4F8BFF] bg-[#2F6BFF] text-white shadow-[0_0_12px_rgba(47,107,255,0.6)]"
+                  : "border-white/20 bg-white/[0.04] text-slate-400 group-hover:border-white/40 group-hover:text-white"
+              }`}
+            >
+              <svg className="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M20 6 9 17l-5-5" />
+              </svg>
+            </span>
+
+            {/* Laptop bezel illustration with qBittorrent mini screen */}
+            <div className="my-1 flex h-[136px] flex-col items-center justify-center">
+              <div className="flex h-[112px] w-[176px] flex-col overflow-hidden rounded-t-[10px] border-[2.5px] border-[#334678] bg-[#181A1F] shadow-[0_10px_28px_rgba(0,0,0,0.65)]">
+                <div className="flex items-center gap-1 border-b border-white/10 bg-[#22252C] px-2 py-1">
+                  <span className="size-1.5 rounded-full bg-[#4F8BFF]" />
+                  <span className="size-1.5 rounded-full bg-emerald-400" />
+                  <span className="size-1.5 rounded-full bg-amber-400" />
+                  <span className="ml-1 text-[5.5px] font-semibold text-slate-300">
+                    qBittorrent
+                  </span>
+                </div>
+                <div className="grid flex-1 grid-cols-12">
+                  <div className="col-span-3 border-r border-white/[0.07] p-1 space-y-1">
+                    <div className="h-1 w-4/5 rounded bg-white/25" />
+                    <div className="h-1 w-full rounded bg-emerald-400/40" />
+                    <div className="h-1 w-3/4 rounded bg-white/15" />
+                    <div className="h-1 w-2/3 rounded bg-white/15" />
+                  </div>
+                  <div className="col-span-9 p-1.5 space-y-1.5">
+                    <div className="flex items-center gap-1 rounded bg-white/[0.06] px-1 py-1">
+                      <div className="h-1 w-1/3 rounded bg-emerald-300/75" />
+                      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-black/50">
+                        <div className="h-full w-3/4 bg-emerald-400" />
+                      </div>
+                    </div>
+                    <div className="space-y-1 pt-2 border-t border-white/[0.06]">
+                      <div className="h-1 w-3/4 rounded bg-white/15" />
+                      <div className="h-1 w-1/2 rounded bg-white/10" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+              {/* Laptop base */}
+              <div className="h-2.5 w-[204px] rounded-b-lg bg-gradient-to-b from-[#3B4E80] to-[#1F2D54] shadow-md" />
+            </div>
+
+            <div className="mt-2">
+              <p className="font-[family-name:var(--font-poppins)] text-sm sm:text-base font-bold text-white">
+                {t.pcCardTitle}
+              </p>
+              <p className="mt-0.5 text-[11px] text-slate-400">
+                {t.pcCardSub}
+              </p>
+            </div>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   const safeStep = Math.max(0, Math.min(totalSteps - 1, subStep));
   const current = steps[safeStep] ?? steps[0];
 
   return (
-    <div className="space-y-4">
-      {/* Device selector row: Phone user | PC user */}
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-medium text-slate-400 mr-0.5">
-          {t.iamLabel}
+    <div className="space-y-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => onSelectSubStep(-1)}
+          className="inline-flex items-center gap-1 rounded-full border border-white/12 bg-white/[0.03] hover:border-white/25 hover:bg-white/[0.08] px-3 py-1 text-[11px] font-semibold text-[#8AB4FF] hover:text-white transition cursor-pointer"
+        >
+          <span>← {t.changeDevice}</span>
+        </button>
+        <span className="text-[11px] font-semibold text-slate-400">
+          {device === "phone" ? t.phoneCardTitle : t.pcCardTitle}
         </span>
-        {(["phone", "pc"] as const).map((mode) => {
-          const active = device === mode;
-          return (
-            <button
-              key={mode}
-              type="button"
-              onClick={() => onSelectDevice(mode)}
-              className={`rounded-full px-3.5 py-1 text-xs font-semibold transition cursor-pointer ${
-                active
-                  ? "bg-[#2F6BFF] text-white shadow-[0_0_16px_rgba(47,107,255,0.45)]"
-                  : "border border-white/12 bg-white/[0.03] text-slate-300 hover:border-white/25 hover:text-white"
-              }`}
-            >
-              {mode === "phone" ? t.phoneUser : t.pcUser}
-            </button>
-          );
-        })}
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-start">
         {/* Left visual preview */}
-        <div className="md:col-span-7 rounded-2xl border border-white/[0.08] bg-[#0E1733]/75 p-3.5 sm:p-4">
+        <div className="md:col-span-7 rounded-xl border border-white/[0.08] bg-[#0E1733]/75 p-2.5 sm:p-3">
           {device === "pc" ? (
             <PcStepVisual step={safeStep} />
           ) : (
@@ -787,17 +952,17 @@ export default function WatchTutorialDownloadTab({
         </div>
 
         {/* Right step indicator + explanation */}
-        <div className="md:col-span-5 space-y-3.5 pt-0.5">
+        <div className="md:col-span-5 space-y-2.5 pt-0.5">
           {/* Segmented progress bar + Step X of N */}
-          <div className="flex items-center gap-3">
-            <div className="flex flex-1 items-center gap-1.5">
+          <div className="flex items-center gap-2.5">
+            <div className="flex flex-1 items-center gap-1">
               {Array.from({ length: totalSteps }).map((_, idx) => (
                 <button
                   key={idx}
                   type="button"
                   onClick={() => onSelectSubStep(idx)}
                   aria-label={t.stepOf(idx + 1, totalSteps)}
-                  className={`h-1.5 flex-1 rounded-full transition cursor-pointer ${
+                  className={`h-1 flex-1 rounded-full transition cursor-pointer ${
                     idx <= safeStep
                       ? "bg-[#2F6BFF] shadow-[0_0_8px_rgba(47,107,255,0.5)]"
                       : "bg-white/15 hover:bg-white/30"
@@ -805,16 +970,16 @@ export default function WatchTutorialDownloadTab({
                 />
               ))}
             </div>
-            <span className="shrink-0 text-[11px] font-medium text-slate-400">
+            <span className="shrink-0 text-[10.5px] font-medium text-slate-400">
               {t.stepOf(safeStep + 1, totalSteps)}
             </span>
           </div>
 
           <div>
-            <h3 className="font-[family-name:var(--font-poppins)] text-lg sm:text-xl font-bold text-white leading-snug">
+            <h3 className="font-[family-name:var(--font-poppins)] text-sm sm:text-base font-bold text-white leading-snug">
               {current.title}
             </h3>
-            <p className="mt-2 text-xs sm:text-[13px] leading-relaxed text-slate-300">
+            <p className="mt-1 text-[11.5px] sm:text-xs leading-snug text-slate-300">
               {current.body}
             </p>
           </div>
@@ -824,7 +989,7 @@ export default function WatchTutorialDownloadTab({
               href="https://www.qbittorrent.org/download"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#4F8BFF]/40 bg-[#2F6BFF]/15 hover:bg-[#2F6BFF]/25 px-3.5 py-1.5 text-xs font-semibold text-[#9AB8FF] hover:text-white transition"
+              className="inline-flex items-center gap-1 rounded-full border border-[#4F8BFF]/40 bg-[#2F6BFF]/15 hover:bg-[#2F6BFF]/25 px-3 py-1 text-[11px] font-semibold text-[#9AB8FF] hover:text-white transition"
             >
               <span>qbittorrent.org/download ↗</span>
             </a>
@@ -835,14 +1000,14 @@ export default function WatchTutorialDownloadTab({
               href="https://play.google.com/store/apps/details?id=com.delphicoder.flud"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#4F8BFF]/40 bg-[#2F6BFF]/15 hover:bg-[#2F6BFF]/25 px-3.5 py-1.5 text-xs font-semibold text-[#9AB8FF] hover:text-white transition"
+              className="inline-flex items-center gap-1 rounded-full border border-[#4F8BFF]/40 bg-[#2F6BFF]/15 hover:bg-[#2F6BFF]/25 px-3 py-1 text-[11px] font-semibold text-[#9AB8FF] hover:text-white transition"
             >
               <span>Flud on Play Store ↗</span>
             </a>
           )}
 
           {current.tip && (
-            <div className="rounded-xl border border-[#2B3D70]/80 bg-[#0E1733]/90 p-3.5 text-xs leading-relaxed text-slate-300">
+            <div className="rounded-lg border border-[#2B3D70]/80 bg-[#0E1733]/90 p-2.5 text-[11px] leading-snug text-slate-300">
               <strong className="font-semibold text-white">
                 {t.tipLabel}
               </strong>{" "}
