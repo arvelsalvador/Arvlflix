@@ -5,7 +5,7 @@ plugins {
 
 val appUrl = providers.gradleProperty("APP_URL")
     .orElse(providers.environmentVariable("APP_URL"))
-    .orElse("https://arvlflix-web.workers.dev")
+    .orElse("https://arvlflix.vercel.app")
 
 fun quoted(value: String) =
     "\"${value.replace("\\", "\\\\").replace("\"", "\\\"")}\""

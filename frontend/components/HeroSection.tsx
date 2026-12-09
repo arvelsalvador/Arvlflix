@@ -36,7 +36,7 @@ export const TRUST_POINTS = [
   },
 ];
 
-const HERO_IMAGE_SRC = "/images/background/bg2-no-bg.webp";
+const HERO_IMAGE_SRC = "/Images/background/bg2-no-bg.webp";
 
 interface HeroSectionProps {
   query: string;
