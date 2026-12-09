@@ -4,6 +4,10 @@ import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 export type WatchHelpVariant =
+  | "home"
+  | "movies-catalog"
+  | "series-catalog"
+  | "anime-catalog"
   | "movie"
   | "series"
   | "anime"
@@ -49,6 +53,10 @@ interface HelpItem {
 
 const VARIANT_LABELS: Record<HelpLang, Record<WatchHelpVariant, string>> = {
   en: {
+    home: "Home",
+    "movies-catalog": "Movies",
+    "series-catalog": "Series",
+    "anime-catalog": "Anime",
     movie: "Movies",
     series: "Series",
     anime: "Anime",
@@ -60,6 +68,10 @@ const VARIANT_LABELS: Record<HelpLang, Record<WatchHelpVariant, string>> = {
     "resolution-embed": "Embed Quality",
   },
   tl: {
+    home: "Home",
+    "movies-catalog": "Mga Pelikula",
+    "series-catalog": "Mga Serye",
+    "anime-catalog": "Anime",
     movie: "Pelikula",
     series: "Serye",
     anime: "Anime",
@@ -76,6 +88,22 @@ const BUTTON_META: Record<
   WatchHelpVariant,
   { title: string; ariaLabel: string }
 > = {
+  home: {
+    title: "How Low end devices, Saved Movies, Search, and Home sections work",
+    ariaLabel: "Open Homepage help guide",
+  },
+  "movies-catalog": {
+    title: "How Movie genres, sorting, ratings, and Saved Movies work",
+    ariaLabel: "Open Movies catalog help guide",
+  },
+  "series-catalog": {
+    title: "How Series genres, sorting, Continue Watching, and Auto Next work",
+    ariaLabel: "Open Series catalog help guide",
+  },
+  "anime-catalog": {
+    title: "How Anime filters, genres, Sub/Dub servers, and Auto Next work",
+    ariaLabel: "Open Anime catalog help guide",
+  },
   movie: {
     title: "How player controls and servers work",
     ariaLabel: "Open playback help guide",
@@ -126,9 +154,13 @@ const UI_COPY: Record<
     troubleshootMedia: string;
     quickTipSportsHub: string;
     quickTipGlobalFixtures: string;
+    quickTipHome: string;
+    quickTipCatalog: string;
     quickTipWatchMode: string;
     quickTipResolutionTorrent: string;
     quickTipResolutionEmbed: string;
+    tabsHome: Array<{ id: HelpCategory; label: string }>;
+    tabsCatalog: Array<{ id: HelpCategory; label: string }>;
     tabsMedia: Array<{ id: HelpCategory; label: string }>;
     tabsSports: Array<{ id: HelpCategory; label: string }>;
     tabsSportsHub: Array<{ id: HelpCategory; label: string }>;
@@ -150,12 +182,26 @@ const UI_COPY: Record<
       "Tap the golden Trophy button (or right sidebar on desktop) for Win/Loss results, or tap any matchup card to watch live or highlights.",
     quickTipGlobalFixtures:
       "Pick Top Live or any sport → toggle the red live pill for active games → tap Watch to open Match Center (scores auto-refresh every 20–30s).",
+    quickTipHome:
+      "Turn on Low end devices if your phone or browser lags, press Ctrl+K anytime to search everything, or tap the bookmark icon to view your Saved Movies.",
+    quickTipCatalog:
+      "Combine genre pills with sort filters to find hits faster, or type at least 2 letters in the search bar for instant live suggestions.",
     quickTipWatchMode:
       "Not sure? Pick Torrent for ad-free HD/4K and custom subtitles, or pick Embed if you want instant start on slower internet. You can switch anytime.",
     quickTipResolutionTorrent:
       "720p HD is the safest pick for smooth playback. Only pick 1080p or 4K if you have fast Wi-Fi/fiber and good seed count.",
     quickTipResolutionEmbed:
       "720p HD is recommended for most connections. Pick 480p SD on slow mobile data, or Auto Quality if your signal goes up and down.",
+    tabsHome: [
+      { id: "all", label: "All" },
+      { id: "controls", label: "Top Bar & App" },
+      { id: "navigation", label: "Sections & Live" },
+    ],
+    tabsCatalog: [
+      { id: "all", label: "All" },
+      { id: "navigation", label: "Filters & Sort" },
+      { id: "controls", label: "Tools & Saving" },
+    ],
     tabsMedia: [
       { id: "all", label: "All" },
       { id: "sources", label: "Sources" },
@@ -199,12 +245,26 @@ const UI_COPY: Record<
       "Pindutin ang gintong Trophy button (o ang kanang sidebar sa desktop) para sa Win/Loss results, o kahit anong laro para manood ng live o highlights.",
     quickTipGlobalFixtures:
       "Piliin ang Top Live o isang sport → pindutin ang pulang live pill para sa mga live na laro → pindutin ang Watch para buksan ang Match Center (kusang nag-a-update bawat 20–30s).",
+    quickTipHome:
+      "I-on ang Low end devices kung nagla-lag ang phone o browser mo, pindutin ang Ctrl+K para mag-search agad, o ang bookmark icon para makita ang mga naka-save mong movie.",
+    quickTipCatalog:
+      "Pagsamahin ang genre pills at sort filters para mas mabilis makahanap ng papanoorin, o mag-type ng kahit 2 letra sa search bar para sa mabilisang suggestions.",
     quickTipWatchMode:
       "Hindi sigurado? Piliin ang Torrent para sa walang ads at malinaw na HD/4K, o Embed kung gusto mo ng mabilis na start kahit mabagal ang internet. Pwede kang lumipat anumang oras.",
     quickTipResolutionTorrent:
       "720p HD ang pinaka-safe at smooth sa karamihan ng internet. Pumili lang ng 1080p o 4K kung mabilis ang Wi-Fi/fiber mo at maraming seeds.",
     quickTipResolutionEmbed:
       "720p HD ang inirerekomenda sa karamihan. Piliin ang 480p SD kung mabagal o naka-mobile data, o Auto Quality kung pabago-bago ang signal.",
+    tabsHome: [
+      { id: "all", label: "Lahat" },
+      { id: "controls", label: "Top Bar at App" },
+      { id: "navigation", label: "Mga Seksyon" },
+    ],
+    tabsCatalog: [
+      { id: "all", label: "Lahat" },
+      { id: "navigation", label: "Filter at Sort" },
+      { id: "controls", label: "Tools at Save" },
+    ],
     tabsMedia: [
       { id: "all", label: "Lahat" },
       { id: "sources", label: "Mga Source" },
@@ -256,6 +316,239 @@ const BADGE_TONE_CLASSES: Record<
 
 function getHelpItems(variant: WatchHelpVariant, lang: HelpLang): HelpItem[] {
   const isTl = lang === "tl";
+
+  if (variant === "home") {
+    return [
+      {
+        id: "low-end-mode",
+        category: "controls",
+        title: isTl ? "Low end devices (⚡)" : "Low end devices (⚡)",
+        badge: isTl ? "Mas Mabilis" : "Performance",
+        badgeTone: "blue",
+        description: isTl
+          ? "Binabawasan nito ang mga background effect, blur, animation, at auto-refresh para maging mas smooth at walang lag sa lumang phone, laptop, o mabagal na browser."
+          : "Reduces background smoke, blur effects, animations, and background polling so older phones, laptops, and slower browsers run smoothly without lag.",
+        tip: isTl
+          ? "I-on ito kung bumabagal ang scroll o umiinit ang phone habang nagba-browse."
+          : "Turn this On if scrolling feels choppy or your device heats up while browsing.",
+        iconTone: "blue",
+        icon: (
+          <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" />
+          </svg>
+        ),
+      },
+      {
+        id: "saved-movies",
+        category: "controls",
+        title: isTl ? "Saved Movies (Bookmark Icon)" : "Saved Movies (Bookmark Icon)",
+        badge: isTl ? "Watchlist Mo" : "Your Watchlist",
+        badgeTone: "purple",
+        description: isTl
+          ? "Binubuksan ng bookmark icon sa kanang itaas ang listahan ng mga pelikulang naka-save mo para panoorin mamaya. Naka-store ito mismo sa device mo — walang kailangang account."
+          : "Tap the bookmark icon in the top-right bar to open your personal Saved Movies watchlist. Everything is saved locally on your device — no sign-up required.",
+        tip: isTl
+          ? "May asul na numero sa bookmark icon na nagpapakita kung ilan ang naka-save mo."
+          : "The blue number badge on the bookmark icon shows how many titles you have saved.",
+        iconTone: "purple",
+        icon: (
+          <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+          </svg>
+        ),
+      },
+      {
+        id: "quick-search",
+        category: "controls",
+        title: isTl ? "Search Bar at Quick Search (Ctrl+K)" : "Search Bar & Quick Search (Ctrl+K)",
+        badge: isTl ? "Mabilisang Hanap" : "Instant Search",
+        badgeTone: "blue",
+        description: isTl
+          ? "Mag-type ng kahit 2 letra sa search bar para makakita agad ng live suggestions, o pindutin ang magnifying glass icon (o Ctrl+K) para maghanap sa Movies, Series, at Anime nang sabay."
+          : "Type at least 2 letters in the hero search bar for live suggestions, or click the magnifying glass icon (or press Ctrl+K) to search Movies, Series, and Anime together.",
+        iconTone: "blue",
+        icon: (
+          <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </svg>
+        ),
+      },
+      {
+        id: "download-app-btn",
+        category: "controls",
+        title: isTl ? "Download App (Hindi pang-Android TV)" : "Download App (Not for Android TV)",
+        badge: isTl ? "Android / PC / Mac" : "Android / PC / Mac",
+        badgeTone: "emerald",
+        description: isTl
+          ? "Ini-install ang ArvlFlix bilang full-screen web app sa iyong Android phone, Windows, o Mac. Hindi ito available na ma-download sa Android TV."
+          : "Installs ArvlFlix as a full-screen app on Android phones, Windows, and Mac. Note: this button cannot download the app on Android TV.",
+        iconTone: "emerald",
+        icon: (
+          <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 3v12" />
+            <path d="m7 10 5 5 5-5" />
+            <path d="M5 21h14" />
+          </svg>
+        ),
+      },
+      {
+        id: "live-sports-bar",
+        category: "navigation",
+        title: isTl ? "Pulang Live Sports Bar" : "Live Sports Indicator Bar",
+        badge: "LIVE",
+        badgeTone: "amber",
+        description: isTl
+          ? "Lumalabas kapag may live na NBA, NFL, o NHL game ngayon. Pindutin ang Watch live → para dumiretso agad sa live sports page."
+          : "Appears whenever NBA, NFL, or NHL games are live right now. Tap Watch live → to jump straight to the live streams.",
+        iconTone: "amber",
+        icon: (
+          <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="12" r="9" />
+            <polygon points="10 8 16 12 10 16 10 8" fill="currentColor" />
+          </svg>
+        ),
+      },
+      {
+        id: "continue-watching",
+        category: "navigation",
+        title: isTl ? "Continue Watching, Top 10 at New Releases" : "Continue Watching, Top 10 & New Releases",
+        badge: isTl ? "Auto-Save" : "Auto-Resume",
+        badgeTone: "emerald",
+        description: isTl
+          ? "Kusang tinatandaan ng Continue Watching ang huli mong pinanood (kasama ang Season at Episode sa Series/Anime). Ang New Releases ay nagpapakita lang ng mga bagong movie na may available nang stream."
+          : "Continue Watching automatically remembers what you started (including exact Season & Episode for Series/Anime). New Releases only shows newly released movies that are ready to stream.",
+        iconTone: "emerald",
+        icon: (
+          <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+            <path d="M3 3v5h5" />
+            <path d="M12 7v5l3 2" />
+          </svg>
+        ),
+      },
+    ];
+  }
+
+  if (
+    variant === "movies-catalog" ||
+    variant === "series-catalog" ||
+    variant === "anime-catalog"
+  ) {
+    const isAnime = variant === "anime-catalog";
+    const isSeries = variant === "series-catalog";
+    const kindEn = isAnime ? "anime" : isSeries ? "series" : "movies";
+    const kindTl = isAnime ? "anime" : isSeries ? "serye" : "pelikula";
+
+    return [
+      {
+        id: "catalog-genres",
+        category: "navigation",
+        title: isTl ? "Genre Filter Pills" : "Genre Filter Pills",
+        badge: isTl ? "Pili ng Kategorya" : "Categories",
+        badgeTone: "blue",
+        description: isTl
+          ? `Pumindot ng kahit anong genre (tulad ng Action, Comedy, Fantasy) para makita lang ang mga ${kindTl} sa kategoryang iyon.`
+          : `Tap any genre pill (like Action, Comedy, Sci-Fi, or Fantasy) to instantly filter ${kindEn} in that category.`,
+        iconTone: "blue",
+        icon: (
+          <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
+          </svg>
+        ),
+      },
+      {
+        id: "catalog-sort",
+        category: "navigation",
+        title: isAnime
+          ? isTl
+            ? "Mga Anime Filter (Popular, Airing, Movies)"
+            : "Anime Filters (Popular, Airing, Movies)"
+          : isTl
+            ? "Sort Options (Popular, Latest, Top Rated)"
+            : "Sort Options (Popular, Latest, Top Rated)",
+        badge: isTl ? "Ayos ng Listahan" : "Sorting",
+        badgeTone: "emerald",
+        description: isAnime
+          ? isTl
+            ? "Lumipat sa pagitan ng Popular, Currently Airing, Top Rated, at Anime Movies para mabilis makita ang gusto mong panoorin."
+            : "Switch between Popular, Currently Airing, Top Rated, and Anime Movies to browse seasonal or all-time favorites."
+          : isTl
+            ? "Ayusin ang listahan ayon sa Popular, Latest (pinakabagong pwedeng i-stream), Top Rated (7.5+), o Decent Rated (5.0–7.4)."
+            : "Sort the catalog by Popular, Latest (newest streamable releases), Top Rated (7.5+ score), or Decent Rated (5.0–7.4).",
+        iconTone: "emerald",
+        icon: (
+          <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M3 6h18M7 12h10M10 18h4" />
+          </svg>
+        ),
+      },
+      {
+        id: "catalog-search",
+        category: "navigation",
+        title: isTl ? "Instant Search at Suggestions" : "Instant Search & Suggestions",
+        badge: isTl ? "Live Suggest" : "Autosuggest",
+        badgeTone: "blue",
+        description: isTl
+          ? `Mag-type sa search bar para makita agad ang mga tugmang ${kindTl} bago mo pa pindutin ang Search. Pindutin ang Clear para bumalik sa buong listahan.`
+          : `Start typing in the search bar to see matching ${kindEn} instantly before pressing Search. Tap Clear to return to the full catalog.`,
+        iconTone: "blue",
+        icon: (
+          <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </svg>
+        ),
+      },
+      {
+        id: "catalog-low-end-save",
+        category: "controls",
+        title: isTl
+          ? "Low end devices (⚡) at Saved List (🔖)"
+          : "Low end devices (⚡) & Saved List (🔖)",
+        badge: isTl ? "Top Bar" : "Top Bar",
+        badgeTone: "purple",
+        description: isTl
+          ? "Gamitin ang ⚡ Low end devices sa itaas kung nagla-lag ang browser mo, at pindutin ang bookmark icon (🔖) para buksan ang mga naka-save mong pelikula."
+          : "Toggle ⚡ Low end devices in the top bar for smoother scrolling on older devices, and tap the bookmark icon (🔖) anytime to open your Saved list.",
+        iconTone: "purple",
+        icon: (
+          <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" />
+          </svg>
+        ),
+      },
+      {
+        id: "catalog-watch-features",
+        category: "controls",
+        title:
+          isSeries || isAnime
+            ? isTl
+              ? "Auto Next, Multi-Server at Free Download"
+              : "Auto Next, Multi-Server & Free Download"
+            : isTl
+              ? "Multi-Server, Free Download at Tutorial"
+              : "Multi-Server, Free Download & Tutorial",
+        badge: isTl ? "Sa Loob ng Player" : "Inside Player",
+        badgeTone: "amber",
+        description:
+          isSeries || isAnime
+            ? isTl
+              ? "Pag-click ng kahit anong title, may Auto Next para kusang lumipat sa susunod na episode, maraming server (Multi-Server at Direct), at glowing Tutorial button kung kailangan ng gabay."
+              : "Inside any title, you get Auto Next to roll into the next episode automatically, Multi-Server & Direct servers, free downloads, and a Tutorial button for step-by-step help."
+            : isTl
+              ? "Pag-click ng kahit anong movie, pwede kang pumili sa Multi-Server o Direct servers, mag-download nang libre, at buksan ang Tutorial button para sa gabay."
+              : "Inside any movie, you can switch between Multi-Server and Direct players, download for free offline viewing, or tap the Tutorial button for a step-by-step guide.",
+        iconTone: "amber",
+        icon: (
+          <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+            <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+          </svg>
+        ),
+      },
+    ];
+  }
 
   if (variant === "watch-mode") {
     return [
@@ -1168,19 +1461,29 @@ export default function WatchHelpButton({
       : items.filter((item) => item.category === category);
 
   const filterTabs =
-    variant === "sports"
-      ? copy.tabsSports
-      : variant === "sports-hub"
-        ? copy.tabsSportsHub
-        : variant === "global-fixtures"
-          ? copy.tabsGlobalFixtures
-          : variant === "watch-mode" ||
-              variant === "resolution-torrent" ||
-              variant === "resolution-embed"
-            ? copy.tabsPicker
-            : copy.tabsMedia;
+    variant === "home"
+      ? copy.tabsHome
+      : variant === "movies-catalog" ||
+          variant === "series-catalog" ||
+          variant === "anime-catalog"
+        ? copy.tabsCatalog
+        : variant === "sports"
+          ? copy.tabsSports
+          : variant === "sports-hub"
+            ? copy.tabsSportsHub
+            : variant === "global-fixtures"
+              ? copy.tabsGlobalFixtures
+              : variant === "watch-mode" ||
+                  variant === "resolution-torrent" ||
+                  variant === "resolution-embed"
+                ? copy.tabsPicker
+                : copy.tabsMedia;
 
   const isTipFooterVariant =
+    variant === "home" ||
+    variant === "movies-catalog" ||
+    variant === "series-catalog" ||
+    variant === "anime-catalog" ||
     variant === "sports-hub" ||
     variant === "global-fixtures" ||
     variant === "watch-mode" ||
@@ -1190,19 +1493,25 @@ export default function WatchHelpButton({
     ? copy.quickTipTitle
     : copy.troubleshootTitle;
   const footerBody =
-    variant === "sports"
-      ? copy.troubleshootSports
-      : variant === "sports-hub"
-        ? copy.quickTipSportsHub
-        : variant === "global-fixtures"
-          ? copy.quickTipGlobalFixtures
-          : variant === "watch-mode"
-            ? copy.quickTipWatchMode
-            : variant === "resolution-torrent"
-              ? copy.quickTipResolutionTorrent
-              : variant === "resolution-embed"
-                ? copy.quickTipResolutionEmbed
-                : copy.troubleshootMedia;
+    variant === "home"
+      ? copy.quickTipHome
+      : variant === "movies-catalog" ||
+          variant === "series-catalog" ||
+          variant === "anime-catalog"
+        ? copy.quickTipCatalog
+        : variant === "sports"
+          ? copy.troubleshootSports
+          : variant === "sports-hub"
+            ? copy.quickTipSportsHub
+            : variant === "global-fixtures"
+              ? copy.quickTipGlobalFixtures
+              : variant === "watch-mode"
+                ? copy.quickTipWatchMode
+                : variant === "resolution-torrent"
+                  ? copy.quickTipResolutionTorrent
+                  : variant === "resolution-embed"
+                    ? copy.quickTipResolutionEmbed
+                    : copy.troubleshootMedia;
 
   return (
     <>
@@ -1215,10 +1524,14 @@ export default function WatchHelpButton({
         }}
         title={buttonMeta.title}
         aria-label={buttonMeta.ariaLabel}
-        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/12 bg-white/[0.05] px-2.5 py-1.5 text-xs font-medium text-slate-300 transition hover:border-[#4F8BFF]/55 hover:bg-[#4F8BFF]/15 hover:text-white ${className}`}
+        className={`group relative inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold backdrop-blur-md transition-all duration-200 ${className} border border-[#60A5FA]/80 bg-gradient-to-r from-[#2563EB]/35 via-[#2F6BFF]/30 to-[#38BDF8]/25 hover:from-[#2563EB]/55 hover:to-[#38BDF8]/40 text-white shadow-[0_0_18px_rgba(47,107,255,0.5),inset_0_1px_0_rgba(255,255,255,0.22)] hover:shadow-[0_0_26px_rgba(79,139,255,0.8)] ring-1 ring-[#60A5FA]/40`}
       >
+        <span className="relative flex size-1.5 shrink-0" aria-hidden="true">
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#60A5FA] opacity-85" />
+          <span className="relative inline-flex size-1.5 rounded-full bg-[#93C5FD] shadow-[0_0_8px_#60A5FA]" />
+        </span>
         <svg
-          className="size-3.5 shrink-0 text-[#7BA8FF]"
+          className="size-3.5 shrink-0 text-[#93C5FD]"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"

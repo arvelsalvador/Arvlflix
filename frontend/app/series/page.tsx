@@ -37,6 +37,7 @@ export default function SeriesPage() {
               searchTitle="Search Series"
               subtitle="Top shows ready to stream"
               searchKind="series"
+              helpVariant="series-catalog"
               searchPlaceholder="Search series..."
               searchInput={controller.searchInput}
               submittedQuery={controller.submittedQuery}

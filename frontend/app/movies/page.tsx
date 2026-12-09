@@ -34,6 +34,7 @@ export default function MoviesPage() {
               searchTitle="Search Movies"
               subtitle="Top picks ready to stream"
               searchKind="movie"
+              helpVariant="movies-catalog"
               searchInput={controller.searchInput}
               submittedQuery={controller.submittedQuery}
               onSearchInputChange={controller.setSearchInput}

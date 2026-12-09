@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import type { Movie } from "@/types/movie";
 import RatingBadge from "@/components/RatingBadge";
 import InstallAppButton from "@/components/InstallAppButton";
+import WatchHelpButton from "@/components/WatchHelpButton";
 
 export const TRUST_POINTS = [
   {
@@ -155,6 +156,12 @@ function HeroSection({
 
   return (
     <section className="tv-hero relative w-full max-w-[1540px] mx-auto px-4 sm:px-8 lg:px-14 xl:px-20 pt-5 pb-3 sm:pt-5 lg:pt-3 lg:pb-4 overflow-x-clip">
+      <div className="absolute right-3 top-2 sm:right-6 sm:top-3 lg:right-14 xl:right-20 z-40">
+        <WatchHelpButton
+          variant="home"
+          className="rounded-full px-3 py-1.5 text-xs font-semibold backdrop-blur-md"
+        />
+      </div>
       <div className="relative flex flex-col lg:flex-row lg:items-center min-h-0 lg:min-h-[340px]">
         {/* Left copy + search + value strip (left-aligned beside portrait on mobile & desktop) */}
         <div className="relative z-30 w-full lg:w-[54%] max-w-2xl mx-auto lg:mx-0 flex flex-col items-start text-left py-1 sm:py-4 lg:pt-6 lg:pb-4">

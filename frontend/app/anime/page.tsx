@@ -37,6 +37,7 @@ export default function AnimePage() {
               searchTitle="Search Anime"
               subtitle="Top anime ready to stream"
               searchKind="anime"
+              helpVariant="anime-catalog"
               searchPlaceholder="Search anime..."
               searchInput={controller.searchInput}
               submittedQuery={controller.submittedQuery}
