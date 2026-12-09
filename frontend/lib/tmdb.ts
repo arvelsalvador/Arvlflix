@@ -173,10 +173,22 @@ interface TmdbMovieListItem {
   overview?: string;
   release_date?: string;
   vote_average?: number;
+  vote_count?: number;
   poster_path?: string | null;
   backdrop_path?: string | null;
   genre_ids?: number[];
   original_language?: string;
+}
+
+export interface TmdbReleaseDatesResponse {
+  id?: number;
+  results?: {
+    iso_3166_1?: string;
+    release_dates?: {
+      release_date?: string;
+      type?: number;
+    }[];
+  }[];
 }
 
 interface TmdbMovieDetailResponse extends TmdbMovieListItem {
@@ -219,7 +231,8 @@ export function isTmdbConfigured(): boolean {
 
 async function fetchTmdbJson<T>(
   endpointPath: string,
-  params?: Record<string, string>
+  params?: Record<string, string>,
+  timeoutMs = REQUEST_TIMEOUT_MS
 ): Promise<T | null> {
   const auth = getTmdbAuth();
   if (!auth) return null;
@@ -244,7 +257,7 @@ async function fetchTmdbJson<T>(
   try {
     const res = await fetch(url.toString(), {
       headers,
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
       next: { revalidate: 300 },
     });
     if (!res.ok) return null;
@@ -252,6 +265,144 @@ async function fetchTmdbJson<T>(
   } catch {
     return null;
   }
+}
+
+const DIGITAL_RELEASE_TYPES = new Set([4, 5, 6]); // 4=Digital, 5=Physical, 6=TV
+const RECENT_RELEASE_CHECK_WINDOW_DAYS = 45;
+const THEATRICAL_FALLBACK_BUFFER_DAYS = 30;
+const RELEASE_CHECK_TIMEOUT_MS = 1800;
+const RELEASE_STATUS_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+const MAX_RELEASE_STATUS_CACHE = 500;
+
+const RELEASE_STATUS_CACHE = new Map<
+  number,
+  { available: boolean; expiresAt: number }
+>();
+
+export function getTodayIsoDate(now = new Date()): string {
+  return now.toISOString().slice(0, 10);
+}
+
+export function daysSinceReleaseDate(
+  releaseDate?: string,
+  now = new Date()
+): number | null {
+  if (!releaseDate) return null;
+  const trimmed = releaseDate.trim();
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+  if (!match) return null;
+  const year = Number.parseInt(match[1], 10);
+  const month = Number.parseInt(match[2], 10);
+  const day = Number.parseInt(match[3], 10);
+  const releaseUtc = Date.UTC(year, month - 1, day);
+  if (!Number.isFinite(releaseUtc)) return null;
+  const todayUtc = Date.UTC(
+    now.getUTCFullYear(),
+    now.getUTCMonth(),
+    now.getUTCDate()
+  );
+  return Math.floor((todayUtc - releaseUtc) / 86_400_000);
+}
+
+export function hasDigitalReleaseOnOrBefore(
+  payload: TmdbReleaseDatesResponse | null,
+  todayIso: string
+): boolean {
+  if (!Array.isArray(payload?.results)) return false;
+  for (const country of payload.results) {
+    if (!Array.isArray(country?.release_dates)) continue;
+    for (const rd of country.release_dates) {
+      if (typeof rd?.type !== "number" || !DIGITAL_RELEASE_TYPES.has(rd.type)) {
+        continue;
+      }
+      const datePart = (rd.release_date || "").trim().slice(0, 10);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(datePart) && datePart <= todayIso) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+export function classifyTmdbMovieAvailability(
+  raw: Pick<TmdbMovieListItem, "release_date" | "vote_count">,
+  options?: { now?: Date; minVotes?: number }
+): "reject" | "accept" | "needs_digital_check" {
+  const now = options?.now ?? new Date();
+  const minVotes = options?.minVotes ?? 0;
+  const days = daysSinceReleaseDate(raw.release_date, now);
+  if (days === null || days < 0) return "reject";
+  if (
+    minVotes > 0 &&
+    typeof raw.vote_count === "number" &&
+    raw.vote_count < minVotes
+  ) {
+    return "reject";
+  }
+  if (days >= RECENT_RELEASE_CHECK_WINDOW_DAYS) return "accept";
+  return "needs_digital_check";
+}
+
+async function hasAvailableDigitalRelease(
+  tmdbId: number,
+  todayIso: string
+): Promise<boolean | null> {
+  const cached = RELEASE_STATUS_CACHE.get(tmdbId);
+  if (cached) {
+    if (Date.now() < cached.expiresAt) return cached.available;
+    RELEASE_STATUS_CACHE.delete(tmdbId);
+  }
+
+  const data = await fetchTmdbJson<TmdbReleaseDatesResponse>(
+    `/movie/${tmdbId}/release_dates`,
+    undefined,
+    RELEASE_CHECK_TIMEOUT_MS
+  );
+  if (!data) return null;
+
+  const available = hasDigitalReleaseOnOrBefore(data, todayIso);
+  if (RELEASE_STATUS_CACHE.size >= MAX_RELEASE_STATUS_CACHE) {
+    const oldestKey = RELEASE_STATUS_CACHE.keys().next().value;
+    if (oldestKey !== undefined) RELEASE_STATUS_CACHE.delete(oldestKey);
+  }
+  RELEASE_STATUS_CACHE.set(tmdbId, {
+    available,
+    expiresAt: Date.now() + RELEASE_STATUS_CACHE_TTL_MS,
+  });
+  return available;
+}
+
+async function filterAvailableTmdbMovies(
+  rawItems: TmdbMovieListItem[] | undefined,
+  options?: { minVotes?: number; now?: Date }
+): Promise<Movie[]> {
+  if (!Array.isArray(rawItems) || rawItems.length === 0) return [];
+  const now = options?.now ?? new Date();
+  const todayIso = getTodayIsoDate(now);
+
+  const decisions = await Promise.all(
+    rawItems.map(async (raw) => {
+      const verdict = classifyTmdbMovieAvailability(raw, options);
+      if (verdict === "reject") return null;
+      if (verdict === "accept") return normalizeTmdbListItem(raw);
+
+      // Recently released (< 45 days): verify it has an actual Digital/Physical/TV release
+      // so cinema-only movies with no streaming resources yet are excluded.
+      if (typeof raw.id === "number" && raw.id > 0) {
+        const hasDigital = await hasAvailableDigitalRelease(raw.id, todayIso);
+        if (hasDigital === true) return normalizeTmdbListItem(raw);
+        if (hasDigital === false) return null;
+      }
+
+      const days = daysSinceReleaseDate(raw.release_date, now);
+      if (days !== null && days >= THEATRICAL_FALLBACK_BUFFER_DAYS) {
+        return normalizeTmdbListItem(raw);
+      }
+      return null;
+    })
+  );
+
+  return decisions.filter((m): m is Movie => Boolean(m));
 }
 
 function parseReleaseYear(releaseDate?: string): number {
@@ -349,7 +500,20 @@ async function fetchTmdbSlice<T extends { id: number }>(
   }
 
   const offsetInCombined = startIndex - (firstTmdbPage - 1) * TMDB_PAGE_SIZE;
-  const sliced = combined.slice(offsetInCombined, offsetInCombined + safeLimit);
+  let sliced = combined.slice(offsetInCombined, offsetInCombined + safeLimit);
+
+  // If filtering (e.g. unreleased movies) shortened this page, top up from the next TMDB page.
+  if (sliced.length < safeLimit && lastTmdbPage < tmdbTotalPages) {
+    const extra = await fetchSinglePage(lastTmdbPage + 1);
+    for (const item of extra.items) {
+      if (!seen.has(item.id)) {
+        seen.add(item.id);
+        combined.push(item);
+      }
+    }
+    sliced = combined.slice(offsetInCombined, offsetInCombined + safeLimit);
+  }
+
   const totalPages = Math.max(
     1,
     Math.floor((tmdbTotalPages * TMDB_PAGE_SIZE) / safeLimit)
@@ -384,11 +548,9 @@ export async function fetchTmdbTrendingMoviesPage(
         `/trending/movie/${window}`,
         { language: "en-US", page: String(tmdbPage) }
       );
-      const items = Array.isArray(data?.results)
-        ? data.results
-            .map(normalizeTmdbListItem)
-            .filter((m): m is Movie => Boolean(m))
-        : [];
+      const items = await filterAvailableTmdbMovies(data?.results, {
+        minVotes: 15,
+      });
       return { items, totalPages: Number(data?.total_pages) || 1 };
     },
     page,
@@ -405,14 +567,31 @@ export async function fetchTmdbNowPlayingMoviesPage(
   page = 1,
   limit = 24
 ): Promise<{ movies: Movie[]; hasMore: boolean; totalPages: number }> {
+  const todayIso = getTodayIsoDate();
   const result = await fetchTmdbSlice(
     async (tmdbPage) => {
+      // Use /discover/movie filtered to Digital/Physical/TV releases (types 4|5|6)
+      // instead of /movie/now_playing so cinema-only and upcoming movies without
+      // streaming resources yet are never shown.
       const data = await fetchTmdbJson<TmdbPagedResponse<TmdbMovieListItem>>(
-        "/movie/now_playing",
-        { language: "en-US", page: String(tmdbPage) }
+        "/discover/movie",
+        {
+          language: "en-US",
+          page: String(tmdbPage),
+          sort_by: "primary_release_date.desc",
+          include_adult: "false",
+          "vote_count.gte": "15",
+          with_release_type: "4|5|6",
+          "release_date.lte": todayIso,
+          "primary_release_date.lte": todayIso,
+        }
       );
       const items = Array.isArray(data?.results)
         ? data.results
+            .filter(
+              (raw) =>
+                classifyTmdbMovieAvailability(raw, { minVotes: 15 }) !== "reject"
+            )
             .map(normalizeTmdbListItem)
             .filter((m): m is Movie => Boolean(m))
         : [];
@@ -436,6 +615,7 @@ export async function fetchTmdbMoviesByGenrePage(
 ): Promise<{ movies: Movie[]; hasMore: boolean; totalPages: number }> {
   const genreId = TMDB_GENRE_ID_BY_NAME[genre.trim().toLowerCase()];
   if (!genreId) return { movies: [], hasMore: false, totalPages: 1 };
+  const todayIso = getTodayIsoDate();
   const result = await fetchTmdbSlice(
     async (tmdbPage) => {
       const params: Record<string, string> = {
@@ -444,17 +624,18 @@ export async function fetchTmdbMoviesByGenrePage(
         with_genres: String(genreId),
         sort_by: sortBy,
         include_adult: "false",
+        with_release_type: "4|5|6",
+        "release_date.lte": todayIso,
+        "primary_release_date.lte": todayIso,
+        "vote_count.gte": sortBy === "primary_release_date.desc" ? "20" : "10",
       };
-      if (sortBy === "primary_release_date.desc") {
-        params["vote_count.gte"] = "20";
-        params["primary_release_date.lte"] = new Date().toISOString().slice(0, 10);
-      }
       const data = await fetchTmdbJson<TmdbPagedResponse<TmdbMovieListItem>>(
         "/discover/movie",
         params
       );
       const items = Array.isArray(data?.results)
         ? data.results
+            .filter((raw) => classifyTmdbMovieAvailability(raw) !== "reject")
             .map(normalizeTmdbListItem)
             .filter((m): m is Movie => Boolean(m))
         : [];
@@ -481,6 +662,7 @@ export async function fetchTmdbRatedMoviesPage(
     genreId = TMDB_GENRE_ID_BY_NAME[genre.trim().toLowerCase()];
     if (!genreId) return { movies: [], hasMore: false, totalPages: 1 };
   }
+  const todayIso = getTodayIsoDate();
   const result = await fetchTmdbSlice(
     async (tmdbPage) => {
       const params: Record<string, string> = {
@@ -489,6 +671,9 @@ export async function fetchTmdbRatedMoviesPage(
         sort_by: "vote_average.desc",
         "vote_count.gte": "200",
         include_adult: "false",
+        with_release_type: "4|5|6",
+        "release_date.lte": todayIso,
+        "primary_release_date.lte": todayIso,
       };
       if (genreId) {
         params.with_genres = String(genreId);
@@ -505,6 +690,7 @@ export async function fetchTmdbRatedMoviesPage(
       );
       const items = Array.isArray(data?.results)
         ? data.results
+            .filter((raw) => classifyTmdbMovieAvailability(raw) !== "reject")
             .map(normalizeTmdbListItem)
             .filter((m): m is Movie => Boolean(m))
         : [];
@@ -538,11 +724,9 @@ export async function searchTmdbMovies(
           page: String(tmdbPage),
         }
       );
-      const items = Array.isArray(data?.results)
-        ? data.results
-            .map(normalizeTmdbListItem)
-            .filter((m): m is Movie => Boolean(m))
-        : [];
+      const items = await filterAvailableTmdbMovies(data?.results, {
+        minVotes: 1,
+      });
       return { items, totalPages: Number(data?.total_pages) || 1 };
     },
     page,

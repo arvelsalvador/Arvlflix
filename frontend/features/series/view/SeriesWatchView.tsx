@@ -9,11 +9,8 @@ import TrailerButton from "@/components/TrailerButton";
 import RelatedTitles from "@/components/RelatedTitles";
 import TvRemoteNavigation from "@/components/TvRemoteNavigation";
 import EmbedServerHint from "@/components/EmbedServerHint";
-import EmbedShieldNotice, {
-  EMBED_SANDBOX,
-  usePopupShield,
-} from "@/components/EmbedShieldNotice";
 import WatchHelpButton from "@/components/WatchHelpButton";
+import WatchTutorialButton from "@/components/WatchTutorialButton";
 import DownloadPromptModal, {
   type DownloadableOption,
 } from "@/components/DownloadPromptModal";
@@ -28,6 +25,7 @@ import {
   useEmbedAvailability,
   type SourceAvailability,
 } from "@/lib/useEmbedAvailability";
+import { useEmbedAutoNext } from "@/lib/useEmbedAutoNext";
 import type {
   SeriesDetailResponse,
   SeriesEpisode,
@@ -35,30 +33,31 @@ import type {
 } from "@/types/series";
 
 const AUTOPLAY_STORAGE_KEY = "arvlflix_series_autoplay";
+const AUTONEXT_STORAGE_KEY = "arvlflix_series_autonext";
 const MAIN_TV_EMBED_SERVER_COUNT = 1;
+const MULTI_TV_EMBED_SERVER_COUNT = 8;
 
 const TV_EMBED_SERVERS = [
+  // Multi-Server players (built-in server selector inside player), best to last
   "BingeAPI",
-  "VidCore",
-  "EmbedWave",
+  "VidFast",
   "CineSrc",
-  "VidLink",
+  "EmbedWave",
   "VidRock",
-  "Videasy",
-  "VidKing",
-  "VidPlus",
-  "Embed.su",
+  "VixSrc",
+  "Vidora",
+  "MappleTV",
+  // Direct players (no built-in server selector), best to last
+  "VidLink",
   "VidSrc V2",
   "VidSrc V1",
-  "VidFast",
+  "VidCore",
+  "Rive",
+  "Embed.su",
+  "VidKing",
+  "VidSpark",
   "VidBolt",
   "VidRush",
-  "VidMoly",
-  "MappleTV",
-  "VixSrc",
-  "VidSpark",
-  "Vidora",
-  "Rive",
 ] as const;
 
 interface SeriesWatchViewProps {
@@ -101,7 +100,6 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
   const [detailsError, setDetailsError] = useState<string | null>(null);
 
   // Streaming state
-  const { popupShield, togglePopupShield } = usePopupShield();
   const [embedUrl, setEmbedUrl] = useState<string | null>(null);
   const [selectedServerOverride, setSelectedServerOverride] = useState<
     number | null
@@ -117,6 +115,11 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
   const [autoPlay, setAutoPlay] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
     return window.localStorage.getItem(AUTOPLAY_STORAGE_KEY) === "true";
+  });
+  const [autoNext, setAutoNext] = useState<boolean>(() => {
+    if (typeof window === "undefined") return true;
+    const stored = window.localStorage.getItem(AUTONEXT_STORAGE_KEY);
+    return stored === null ? true : stored === "true";
   });
   const [copied, setCopied] = useState(false);
 
@@ -346,6 +349,51 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
     }
   };
 
+  const handleToggleAutoNext = () => {
+    const next = !autoNext;
+    setAutoNext(next);
+    try {
+      window.localStorage.setItem(AUTONEXT_STORAGE_KEY, String(next));
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const nextEpisode = useMemo<SeriesEpisode | null>(() => {
+    if (!selectedEpisode || episodes.length === 0) return null;
+    const ordered = [...episodes].sort(
+      (a, b) => a.season - b.season || a.number - b.number
+    );
+    const idx = ordered.findIndex(
+      (ep) =>
+        ep.season === selectedEpisode.season &&
+        ep.number === selectedEpisode.number
+    );
+    return idx >= 0 && idx + 1 < ordered.length ? ordered[idx + 1] : null;
+  }, [episodes, selectedEpisode]);
+
+  const handlePlayNextEpisode = useCallback(() => {
+    if (!nextEpisode) return;
+    if (nextEpisode.season !== selectedSeason) {
+      setSelectedSeason(nextEpisode.season);
+    }
+    setSelectedEpisode(nextEpisode);
+    setStreamError(null);
+    void startEpisodeEmbed(nextEpisode, selectedServer);
+  }, [nextEpisode, selectedSeason, selectedServer, startEpisodeEmbed]);
+
+  const {
+    secondsLeft: autoNextSeconds,
+    cancelCountdown: cancelAutoNext,
+    triggerNow: playNextNow,
+  } = useEmbedAutoNext({
+    enabled: autoNext,
+    active: Boolean(embedUrl),
+    hasNext: Boolean(nextEpisode),
+    resetKey: `${selectedEpisode?.season ?? 0}:${selectedEpisode?.number ?? 0}:${embedUrl ?? ""}`,
+    onAdvance: handlePlayNextEpisode,
+  });
+
   useEffect(() => {
     if (
       !autoPlay ||
@@ -470,10 +518,16 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
             </svg>
             <span>Back</span>
           </button>
-          <WatchHelpButton
-            variant="series"
-            className="rounded-xl px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs sm:text-sm font-semibold backdrop-blur-md"
-          />
+          <div className="flex items-center gap-2">
+            <WatchTutorialButton
+              variant="series"
+              className="rounded-xl px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs sm:text-sm font-semibold backdrop-blur-md"
+            />
+            <WatchHelpButton
+              variant="series"
+              className="rounded-xl px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs sm:text-sm font-semibold backdrop-blur-md"
+            />
+          </div>
         </div>
         {loading && !show ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -513,13 +567,12 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
                 {embedUrl ? (
                   <>
                     <iframe
-                      key={`${embedUrl}-${popupShield ? "shield" : "open"}`}
+                      key={embedUrl}
                       src={embedUrl}
                       title={`${show.name} ${epCode}`}
                       className="absolute top-0 left-0 h-full w-full border-0 bg-black"
                       allowFullScreen
                       allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-                      sandbox={popupShield ? EMBED_SANDBOX : undefined}
                       scrolling="no"
                     />
                     <EmbedServerHint
@@ -535,6 +588,40 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
                         }
                       }}
                     />
+                    {autoNextSeconds !== null && nextEpisode && (
+                      <div
+                        role="status"
+                        aria-live="polite"
+                        className="absolute bottom-3 right-3 z-30 flex items-center gap-3 rounded-xl border border-[#4F8BFF]/40 bg-[#0B1226]/95 px-3.5 py-2.5 shadow-[0_14px_36px_rgba(0,0,0,0.8)] backdrop-blur-md"
+                      >
+                        <div className="min-w-0 text-left">
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-[#8AB4FF]">
+                            Up Next in {autoNextSeconds}s
+                          </p>
+                          <p className="truncate text-xs font-semibold text-white max-w-[180px]">
+                            S{String(nextEpisode.season).padStart(2, "0")}E
+                            {String(nextEpisode.number).padStart(2, "0")}:{" "}
+                            {nextEpisode.name}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={playNextNow}
+                            className="rounded-lg bg-[#2F6BFF] hover:bg-[#3B7BFF] px-2.5 py-1 text-[11px] font-semibold text-white transition cursor-pointer"
+                          >
+                            Play Now
+                          </button>
+                          <button
+                            type="button"
+                            onClick={cancelAutoNext}
+                            className="rounded-lg border border-white/15 bg-white/[0.06] hover:bg-white/[0.12] px-2 py-1 text-[11px] font-medium text-slate-300 transition cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </>
                 ) : (
                   <>
@@ -679,15 +766,6 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
                 )}
               </div>
 
-              {embedUrl && (
-                <EmbedShieldNotice
-                  popupShield={popupShield}
-                  onTogglePopupShield={togglePopupShield}
-                  isMainAdFreeServer={selectedServer < MAIN_TV_EMBED_SERVER_COUNT}
-                  serverName={TV_EMBED_SERVERS[selectedServer]}
-                />
-              )}
-
               {/* Control & Server Bar */}
               <div className="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl bg-[#101424]/85 border border-white/[0.08] px-4 py-3">
                 <div className="flex flex-col gap-2.5 flex-1 min-w-0">
@@ -736,6 +814,47 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
                       </svg>
                       <span>Auto Play: {autoPlay ? "On" : "Off"}</span>
                     </button>
+
+                    {/* Auto Next Toggle */}
+                    <button
+                      type="button"
+                      onClick={handleToggleAutoNext}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer ${
+                        autoNext
+                          ? "bg-emerald-500/15 text-emerald-200 border border-emerald-400/25"
+                          : "text-slate-400 hover:bg-white/[0.07] hover:text-white"
+                      }`}
+                    >
+                      <svg
+                        className="h-3.5 w-3.5"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <polygon points="5 4 15 12 5 20 5 4" fill="currentColor" />
+                        <line x1="19" y1="5" x2="19" y2="19" />
+                      </svg>
+                      <span>Auto Next: {autoNext ? "On" : "Off"}</span>
+                    </button>
+
+                    {/* Quick Next Episode button */}
+                    {nextEpisode && (
+                      <button
+                        type="button"
+                        disabled={streamLoading}
+                        onClick={handlePlayNextEpisode}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#2F6BFF]/15 text-[#9AB8FF] border border-[#4F8BFF]/30 hover:bg-[#2F6BFF]/25 hover:text-white transition cursor-pointer disabled:opacity-50"
+                      >
+                        <span>
+                          Next: S{String(nextEpisode.season).padStart(2, "0")}E
+                          {String(nextEpisode.number).padStart(2, "0")}
+                        </span>
+                        <span aria-hidden="true">&rarr;</span>
+                      </button>
+                    )}
                   </div>
 
                   {/* Unavailability Notice or Embed Server Picker */}
@@ -754,11 +873,8 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
                   ) : embedAvailability === "available" ? (
                     <div
                       id="embed-server-picker"
-                      className="flex flex-wrap items-center gap-1.5"
+                      className="flex flex-col gap-2"
                     >
-                      <span className="text-[11px] text-emerald-400/90 font-medium mr-0.5 hidden sm:inline">
-                        No-Ads:
-                      </span>
                       {(() => {
                         const deadSet = new Set(deadServerIndices);
                         const visible = TV_EMBED_SERVERS.map((serverName, index) => ({
@@ -772,47 +888,73 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
                                 serverName,
                                 index,
                               }));
-                        const hasVisibleMain = list.some(
-                          ({ index }) => index < MAIN_TV_EMBED_SERVER_COUNT
+                        const multiServers = list.filter(
+                          ({ index }) => index < MULTI_TV_EMBED_SERVER_COUNT
                         );
-                        let dividerShown = false;
+                        const directServers = list.filter(
+                          ({ index }) => index >= MULTI_TV_EMBED_SERVER_COUNT
+                        );
 
-                        return list.map(({ serverName, index }) => {
+                        const renderButton = (
+                          serverName: string,
+                          index: number
+                        ) => {
                           const isSelected = selectedServer === index;
                           const isMain = index < MAIN_TV_EMBED_SERVER_COUNT;
-                          const showDivider =
-                            hasVisibleMain && !isMain && !dividerShown;
-                          if (showDivider) dividerShown = true;
                           return (
-                            <span
+                            <button
                               key={serverName}
-                              className="inline-flex items-center gap-1.5"
+                              type="button"
+                              disabled={streamLoading || !show.imdb_id}
+                              onClick={() => {
+                                setSelectedServerOverride(index);
+                                if (selectedEpisode) {
+                                  void startEpisodeEmbed(selectedEpisode, index);
+                                }
+                              }}
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer disabled:opacity-50 ${
+                                isSelected
+                                  ? "bg-[#2F6BFF] text-white shadow-[0_0_12px_rgba(47,107,255,0.4)]"
+                                  : isMain
+                                    ? "bg-emerald-500/15 text-emerald-200 border border-emerald-400/25 hover:bg-emerald-500/25 hover:text-white"
+                                    : "bg-white/[0.06] text-slate-300 hover:bg-white/[0.14] hover:text-white"
+                              }`}
                             >
-                              {showDivider && (
-                                <span className="h-3.5 w-px bg-white/15 mx-0.5" aria-hidden="true" />
-                              )}
-                              <button
-                                type="button"
-                                disabled={streamLoading || !show.imdb_id}
-                                onClick={() => {
-                                  setSelectedServerOverride(index);
-                                  if (selectedEpisode) {
-                                    void startEpisodeEmbed(selectedEpisode, index);
-                                  }
-                                }}
-                                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer disabled:opacity-50 ${
-                                  isSelected
-                                    ? "bg-[#2F6BFF] text-white shadow-[0_0_12px_rgba(47,107,255,0.4)]"
-                                    : isMain
-                                      ? "bg-emerald-500/15 text-emerald-200 border border-emerald-400/25 hover:bg-emerald-500/25 hover:text-white"
-                                      : "bg-white/[0.06] text-slate-300 hover:bg-white/[0.14] hover:text-white"
-                                }`}
-                              >
-                                {serverName}
-                              </button>
-                            </span>
+                              {serverName}
+                            </button>
                           );
-                        });
+                        };
+
+                        return (
+                          <>
+                            {multiServers.length > 0 && (
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span
+                                  title="Players with their own built-in server switcher"
+                                  className="text-[11px] text-emerald-400/90 font-medium mr-0.5 shrink-0"
+                                >
+                                  Multi-Server:
+                                </span>
+                                {multiServers.map(({ serverName, index }) =>
+                                  renderButton(serverName, index)
+                                )}
+                              </div>
+                            )}
+                            {directServers.length > 0 && (
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span
+                                  title="Direct players without a built-in server switcher"
+                                  className="text-[11px] text-emerald-400/90 font-medium mr-0.5 shrink-0"
+                                >
+                                  Direct:
+                                </span>
+                                {directServers.map(({ serverName, index }) =>
+                                  renderButton(serverName, index)
+                                )}
+                              </div>
+                            )}
+                          </>
+                        );
                       })()}
                     </div>
                   ) : null}

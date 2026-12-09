@@ -15,90 +15,110 @@ export interface EmbedServer {
 
 const DEFAULT_SUBTITLE_LANG = 'en';
 
-// Main ad-free source first (BingeAPI), followed by VidCore, EmbedWave & fallback options
+// Ordered best to last and grouped by function:
+// 0..7: Multi-Server players (built-in server selector inside player; BingeAPI is ad-free #1)
+// 8..17: Direct players (no built-in server selector)
 const MOVIE_SERVERS: EmbedServer[] = [
+  // Multi-Server players
   { name: 'BingeAPI', url: 'https://bingeapi.st/embed/movie', idType: 'tmdb_or_imdb' },
-  { name: 'VidCore', url: 'https://vidcore.org/embed/movie', idType: 'tmdb' },
-  { name: 'EmbedWave', url: 'https://embedwave.cc/embed/movie', idType: 'tmdb' },
+  { name: 'VidFast', url: 'https://vidfast.pro/movie', subtitleParam: 'sub' },
   { name: 'CineSrc', url: 'https://cinesrc.st/embed/movie', idType: 'tmdb_or_imdb' },
-  { name: 'VidLink', url: 'https://vidlink.pro/movie', idType: 'tmdb', subtitleParam: 'ds_lang' },
+  { name: 'EmbedWave', url: 'https://embedwave.cc/embed/movie', idType: 'tmdb' },
   { name: 'VidRock', url: 'https://vidrock.net/movie', idType: 'tmdb' },
-  { name: 'Videasy', url: 'https://player.videasy.net/movie', idType: 'tmdb' },
-  { name: 'VidKing', url: 'https://www.vidking.net/embed/movie', idType: 'tmdb' },
-  { name: 'VidPlus', url: 'https://player.vidplus.to/embed/movie', idType: 'tmdb' },
-  { name: 'Embed.su', url: 'https://embed.su/embed/movie', idType: 'tmdb' },
+  { name: 'VixSrc', url: 'https://vixsrc.to/movie', idType: 'tmdb' },
+  { name: 'Vidora', url: 'https://vidora.ac/movie', idType: 'tmdb' },
+  { name: 'MappleTV', url: 'https://www.2embed.cc/embed' },
+  // Direct players (no built-in server selector)
+  { name: 'VidLink', url: 'https://vidlink.pro/movie', idType: 'tmdb', subtitleParam: 'ds_lang' },
   { name: 'VidSrc V2', url: 'https://vidsrc.me/embed/movie', subtitleParam: 'ds_lang' },
   { name: 'VidSrc V1', url: 'https://vidsrc.to/embed/movie' },
-  { name: 'VidFast', url: 'https://vidfast.pro/movie', subtitleParam: 'sub' },
-  { name: 'VidBolt', url: 'https://vidbolt.io/embed/movie' },
-  { name: 'VidRush', url: 'https://vidrush.xyz/embed/movie' },
-  { name: 'VidMoly', url: 'https://vidmoly.to/embed-movie' },
-  { name: 'MappleTV', url: 'https://www.2embed.cc/embed' },
-  { name: 'VixSrc', url: 'https://vixsrc.to/movie', idType: 'tmdb' },
-  { name: 'VidSpark', url: 'https://vidspark.to/embed/movie', idType: 'tmdb' },
-  { name: 'Vidora', url: 'https://vidora.ac/movie', idType: 'tmdb' },
+  { name: 'VidCore', url: 'https://vidcore.org/embed/movie', idType: 'tmdb' },
   {
     name: 'Rive',
     url: 'https://rivestream.org/embed',
     idType: 'tmdb',
     movieTemplate: (id) => `https://rivestream.org/embed?type=movie&id=${id}`,
   },
+  { name: 'Embed.su', url: 'https://embed.su/embed/movie', idType: 'tmdb' },
+  { name: 'VidKing', url: 'https://www.vidking.net/embed/movie', idType: 'tmdb' },
+  { name: 'VidSpark', url: 'https://vidspark.to/embed/movie', idType: 'tmdb' },
+  { name: 'VidBolt', url: 'https://vidbolt.io/embed/movie' },
+  { name: 'VidRush', url: 'https://vidrush.xyz/embed/movie' },
 ];
 
 const TV_SERVERS: EmbedServer[] = [
+  // Multi-Server players
   { name: 'BingeAPI', url: 'https://bingeapi.st/embed/tv', idType: 'tmdb_or_imdb', episodeSep: '/' },
-  { name: 'VidCore', url: 'https://vidcore.org/embed/tv', idType: 'tmdb', episodeSep: '/' },
-  { name: 'EmbedWave', url: 'https://embedwave.cc/embed/tv', idType: 'tmdb', episodeSep: '/' },
+  { name: 'VidFast', url: 'https://vidfast.pro/tv', episodeSep: '/', subtitleParam: 'sub' },
   {
     name: 'CineSrc',
     url: 'https://cinesrc.st/embed/tv',
     idType: 'tmdb_or_imdb',
     tvTemplate: (id, s, e) => `https://cinesrc.st/embed/tv/${id}?s=${s}&e=${e}`,
   },
-  { name: 'VidLink', url: 'https://vidlink.pro/tv', idType: 'tmdb', episodeSep: '/', subtitleParam: 'ds_lang' },
+  { name: 'EmbedWave', url: 'https://embedwave.cc/embed/tv', idType: 'tmdb', episodeSep: '/' },
   { name: 'VidRock', url: 'https://vidrock.net/tv', idType: 'tmdb', episodeSep: '/' },
-  { name: 'Videasy', url: 'https://player.videasy.net/tv', idType: 'tmdb', episodeSep: '/' },
-  { name: 'VidKing', url: 'https://www.vidking.net/embed/tv', idType: 'tmdb', episodeSep: '/' },
-  { name: 'VidPlus', url: 'https://player.vidplus.to/embed/tv', idType: 'tmdb', episodeSep: '/' },
-  { name: 'Embed.su', url: 'https://embed.su/embed/tv', idType: 'tmdb', episodeSep: '/' },
-  { name: 'VidSrc V2', url: 'https://vidsrc.me/embed/tv', episodeSep: '-', subtitleParam: 'ds_lang' },
-  { name: 'VidSrc V1', url: 'https://vidsrc.to/embed/tv', episodeSep: '/' },
-  { name: 'VidFast', url: 'https://vidfast.pro/tv', episodeSep: '/', subtitleParam: 'sub' },
-  { name: 'VidBolt', url: 'https://vidbolt.io/embed/tv', episodeSep: '/' },
-  { name: 'VidRush', url: 'https://vidrush.xyz/embed/tv', episodeSep: '/' },
-  { name: 'VidMoly', url: 'https://vidmoly.to/embed-tv', episodeSep: '/' },
+  { name: 'VixSrc', url: 'https://vixsrc.to/tv', idType: 'tmdb', episodeSep: '/' },
+  { name: 'Vidora', url: 'https://vidora.ac/tv', idType: 'tmdb', episodeSep: '/' },
   {
     name: 'MappleTV',
     url: 'https://www.2embed.cc/embedtv',
     tvTemplate: (id, s, e) => `https://www.2embed.cc/embedtv/${id}&s=${s}&e=${e}`,
   },
-  { name: 'VixSrc', url: 'https://vixsrc.to/tv', idType: 'tmdb', episodeSep: '/' },
-  { name: 'VidSpark', url: 'https://vidspark.to/embed/tv', idType: 'tmdb', episodeSep: '/' },
-  { name: 'Vidora', url: 'https://vidora.ac/tv', idType: 'tmdb', episodeSep: '/' },
+  // Direct players (no built-in server selector)
+  { name: 'VidLink', url: 'https://vidlink.pro/tv', idType: 'tmdb', episodeSep: '/', subtitleParam: 'ds_lang' },
+  { name: 'VidSrc V2', url: 'https://vidsrc.me/embed/tv', episodeSep: '-', subtitleParam: 'ds_lang' },
+  { name: 'VidSrc V1', url: 'https://vidsrc.to/embed/tv', episodeSep: '/' },
+  { name: 'VidCore', url: 'https://vidcore.org/embed/tv', idType: 'tmdb', episodeSep: '/' },
   {
     name: 'Rive',
     url: 'https://rivestream.org/embed',
     idType: 'tmdb',
     tvTemplate: (id, s, e) => `https://rivestream.org/embed?type=tv&id=${id}&season=${s}&episode=${e}`,
   },
+  { name: 'Embed.su', url: 'https://embed.su/embed/tv', idType: 'tmdb', episodeSep: '/' },
+  { name: 'VidKing', url: 'https://www.vidking.net/embed/tv', idType: 'tmdb', episodeSep: '/' },
+  { name: 'VidSpark', url: 'https://vidspark.to/embed/tv', idType: 'tmdb', episodeSep: '/' },
+  { name: 'VidBolt', url: 'https://vidbolt.io/embed/tv', episodeSep: '/' },
+  { name: 'VidRush', url: 'https://vidrush.xyz/embed/tv', episodeSep: '/' },
 ];
 
+// Ordered best to last and grouped by function:
+// 0..5: Multi-Server anime players (built-in server selector inside player)
+// 6..9: Direct anime players (no built-in server selector)
 const ANIME_SERVERS: EmbedServer[] = [
+  // Multi-Server anime players
+  {
+    name: 'VidNest',
+    url: 'https://vidnest.fun/anime',
+    animeTemplate: (id, ep) => `https://vidnest.fun/anime/${id}/${ep}/sub`,
+  },
+  {
+    name: 'VidRock',
+    url: 'https://vidrock.net/anime',
+    animeTemplate: (id, ep) => `https://vidrock.net/anime/${id}/${ep}`,
+  },
+  {
+    name: 'VidSrc Su',
+    url: 'https://vidsrc.su/embed/anime',
+    animeTemplate: (id, ep) => `https://vidsrc.su/embed/anime/${id}/${ep}`,
+  },
+  {
+    name: 'Vidora',
+    url: 'https://vidora.ac/anime',
+    animeTemplate: (id, ep) => `https://vidora.ac/anime/${id}/${ep}`,
+  },
   {
     name: 'VidSrc CC',
     url: 'https://vidsrc.cc/v2/embed/anime',
     animeTemplate: (id, ep) => `https://vidsrc.cc/v2/embed/anime/ani${id}/${ep}/sub`,
   },
   {
-    name: 'VidSrc ICU',
-    url: 'https://vidsrc.icu/embed/anime',
-    animeTemplate: (id, ep) => `https://vidsrc.icu/embed/anime/${id}/${ep}/0`,
+    name: 'VidNest Dub',
+    url: 'https://vidnest.fun/anime',
+    animeTemplate: (id, ep) => `https://vidnest.fun/anime/${id}/${ep}/dub`,
   },
-  {
-    name: 'Videasy',
-    url: 'https://player.videasy.net/anime',
-    animeTemplate: (id, ep) => `https://player.videasy.net/anime/${id}/${ep}`,
-  },
+  // Direct anime players (no built-in server selector)
   {
     name: 'VidLink',
     url: 'https://vidlink.pro/anime',
@@ -106,6 +126,19 @@ const ANIME_SERVERS: EmbedServer[] = [
     animeTemplate: (_id, ep, malId) =>
       malId ? `https://vidlink.pro/anime/${malId}/${ep}/sub` : '',
     subtitleParam: 'ds_lang',
+  },
+  {
+    name: 'VidLink Dub',
+    url: 'https://vidlink.pro/anime',
+    needsMalId: true,
+    animeTemplate: (_id, ep, malId) =>
+      malId ? `https://vidlink.pro/anime/${malId}/${ep}/dub` : '',
+    subtitleParam: 'ds_lang',
+  },
+  {
+    name: 'VidSrc ICU',
+    url: 'https://vidsrc.icu/embed/anime',
+    animeTemplate: (id, ep) => `https://vidsrc.icu/embed/anime/${id}/${ep}/0`,
   },
   {
     name: 'AutoEmbed',

@@ -9,11 +9,8 @@ import RelatedTitles from "@/components/RelatedTitles";
 import TrailerButton from "@/components/TrailerButton";
 import TvRemoteNavigation from "@/components/TvRemoteNavigation";
 import EmbedServerHint from "@/components/EmbedServerHint";
-import EmbedShieldNotice, {
-  EMBED_SANDBOX,
-  usePopupShield,
-} from "@/components/EmbedShieldNotice";
 import WatchHelpButton from "@/components/WatchHelpButton";
+import WatchTutorialButton from "@/components/WatchTutorialButton";
 import DownloadPromptModal, {
   type DownloadableOption,
 } from "@/components/DownloadPromptModal";
@@ -37,29 +34,29 @@ import type {
 const AUTOPLAY_STORAGE_KEY = "arvlflix_autoplay";
 
 const MAIN_EMBED_SERVER_COUNT = 1;
+const MULTI_EMBED_SERVER_COUNT = 8;
 
 const EMBED_SERVERS = [
+  // Multi-Server players (built-in server selector inside player), best to last
   "BingeAPI",
-  "VidCore",
-  "EmbedWave",
+  "VidFast",
   "CineSrc",
-  "VidLink",
+  "EmbedWave",
   "VidRock",
-  "Videasy",
-  "VidKing",
-  "VidPlus",
-  "Embed.su",
+  "VixSrc",
+  "Vidora",
+  "MappleTV",
+  // Direct players (no built-in server selector), best to last
+  "VidLink",
   "VidSrc V2",
   "VidSrc V1",
-  "VidFast",
+  "VidCore",
+  "Rive",
+  "Embed.su",
+  "VidKing",
+  "VidSpark",
   "VidBolt",
   "VidRush",
-  "VidMoly",
-  "MappleTV",
-  "VixSrc",
-  "VidSpark",
-  "Vidora",
-  "Rive",
 ] as const;
 
 interface MovieWatchViewProps {
@@ -124,7 +121,6 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
   const [movieError, setMovieError] = useState<string | null>(null);
 
   // Player & streaming state
-  const { popupShield, togglePopupShield } = usePopupShield();
   const [embedUrl, setEmbedUrl] = useState<string | null>(null);
   const [selectedServerOverride, setSelectedServerOverride] = useState<
     number | null
@@ -479,10 +475,16 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
             </svg>
             <span>Back</span>
           </button>
-          <WatchHelpButton
-            variant="movie"
-            className="rounded-xl px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs sm:text-sm font-semibold backdrop-blur-md"
-          />
+          <div className="flex items-center gap-2">
+            <WatchTutorialButton
+              variant="movie"
+              className="rounded-xl px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs sm:text-sm font-semibold backdrop-blur-md"
+            />
+            <WatchHelpButton
+              variant="movie"
+              className="rounded-xl px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs sm:text-sm font-semibold backdrop-blur-md"
+            />
+          </div>
         </div>
         {loadingMovie && !movie ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -523,13 +525,12 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                   {embedUrl ? (
                     <>
                       <iframe
-                        key={`${embedUrl}-${popupShield ? "shield" : "open"}`}
+                        key={embedUrl}
                         src={embedUrl}
                         title={movie.title_english}
                         className="absolute top-0 left-0 h-full w-full border-0 bg-black"
                         allowFullScreen
                         allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-                        sandbox={popupShield ? EMBED_SANDBOX : undefined}
                         scrolling="no"
                       />
                       <EmbedServerHint
@@ -669,15 +670,6 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                   )}
                 </div>
 
-                {embedUrl && (
-                  <EmbedShieldNotice
-                    popupShield={popupShield}
-                    onTogglePopupShield={togglePopupShield}
-                    isMainAdFreeServer={selectedServer < MAIN_EMBED_SERVER_COUNT}
-                    serverName={EMBED_SERVERS[selectedServer]}
-                  />
-                )}
-
                 {/* Player Utility & Server Control Bar */}
                 <div className="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl bg-[#101424]/85 border border-white/[0.08] px-4 py-3">
                   <div className="flex flex-col gap-2.5 flex-1 min-w-0">
@@ -744,11 +736,8 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                     ) : embedAvailability === "available" ? (
                       <div
                         id="embed-server-picker"
-                        className="flex flex-wrap items-center gap-1.5"
+                        className="flex flex-col gap-2"
                       >
-                        <span className="text-[11px] text-emerald-400/90 font-medium mr-0.5 hidden sm:inline">
-                          No-Ads:
-                        </span>
                         {(() => {
                           const deadSet = new Set(deadServerIndices);
                           const visible = EMBED_SERVERS.map((serverName, index) => ({
@@ -762,45 +751,71 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                                   serverName,
                                   index,
                                 }));
-                          const hasVisibleMain = list.some(
-                            ({ index }) => index < MAIN_EMBED_SERVER_COUNT,
+                          const multiServers = list.filter(
+                            ({ index }) => index < MULTI_EMBED_SERVER_COUNT,
                           );
-                          let dividerShown = false;
+                          const directServers = list.filter(
+                            ({ index }) => index >= MULTI_EMBED_SERVER_COUNT,
+                          );
 
-                          return list.map(({ serverName, index }) => {
+                          const renderButton = (
+                            serverName: string,
+                            index: number,
+                          ) => {
                             const isSelected = selectedServer === index;
                             const isMain = index < MAIN_EMBED_SERVER_COUNT;
-                            const showDivider =
-                              hasVisibleMain && !isMain && !dividerShown;
-                            if (showDivider) dividerShown = true;
                             return (
-                              <span
+                              <button
                                 key={serverName}
-                                className="inline-flex items-center gap-1.5"
+                                type="button"
+                                disabled={streamLoading || !movie.imdb_code}
+                                onClick={() => {
+                                  setSelectedServerOverride(index);
+                                  void startEmbed(movie, index);
+                                }}
+                                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer disabled:opacity-50 ${
+                                  isSelected
+                                    ? "bg-[#2F6BFF] text-white shadow-[0_0_12px_rgba(47,107,255,0.4)]"
+                                    : isMain
+                                      ? "bg-emerald-500/15 text-emerald-200 border border-emerald-400/25 hover:bg-emerald-500/25 hover:text-white"
+                                      : "bg-white/[0.06] text-slate-300 hover:bg-white/[0.14] hover:text-white"
+                                }`}
                               >
-                                {showDivider && (
-                                  <span className="h-3.5 w-px bg-white/15 mx-0.5" aria-hidden="true" />
-                                )}
-                                <button
-                                  type="button"
-                                  disabled={streamLoading || !movie.imdb_code}
-                                  onClick={() => {
-                                    setSelectedServerOverride(index);
-                                    void startEmbed(movie, index);
-                                  }}
-                                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer disabled:opacity-50 ${
-                                    isSelected
-                                      ? "bg-[#2F6BFF] text-white shadow-[0_0_12px_rgba(47,107,255,0.4)]"
-                                      : isMain
-                                        ? "bg-emerald-500/15 text-emerald-200 border border-emerald-400/25 hover:bg-emerald-500/25 hover:text-white"
-                                        : "bg-white/[0.06] text-slate-300 hover:bg-white/[0.14] hover:text-white"
-                                  }`}
-                                >
-                                  {serverName}
-                                </button>
-                              </span>
+                                {serverName}
+                              </button>
                             );
-                          });
+                          };
+
+                          return (
+                            <>
+                              {multiServers.length > 0 && (
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span
+                                    title="Players with their own built-in server switcher"
+                                    className="text-[11px] text-emerald-400/90 font-medium mr-0.5 shrink-0"
+                                  >
+                                    Multi-Server:
+                                  </span>
+                                  {multiServers.map(({ serverName, index }) =>
+                                    renderButton(serverName, index),
+                                  )}
+                                </div>
+                              )}
+                              {directServers.length > 0 && (
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span
+                                    title="Direct players without a built-in server switcher"
+                                    className="text-[11px] text-emerald-400/90 font-medium mr-0.5 shrink-0"
+                                  >
+                                    Direct:
+                                  </span>
+                                  {directServers.map(({ serverName, index }) =>
+                                    renderButton(serverName, index),
+                                  )}
+                                </div>
+                              )}
+                            </>
+                          );
                         })()}
                       </div>
                     ) : null}

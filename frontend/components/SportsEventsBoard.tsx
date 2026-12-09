@@ -465,6 +465,7 @@ export default function SportsEventsBoard({
   }
 
   const handleSelectLeague = (nextLeague: string) => {
+    if (nextLeague === selectedLeague) return;
     setSelectedLeague(nextLeague);
     setNextLiveFilter("all");
     setFinishedFilter("all");
@@ -473,11 +474,59 @@ export default function SportsEventsBoard({
         nextLeague === "all"
           ? "/sports"
           : `/sports?league=${encodeURIComponent(nextLeague)}`;
-      window.history.replaceState(null, "", nextUrl);
+      window.history.pushState(
+        { ...(window.history.state ?? {}), sportsLeague: nextLeague },
+        "",
+        nextUrl
+      );
     } catch {
       // Ignore history errors
     }
   };
+
+  const handleOpenMobileWinLoss = () => {
+    setMobileWinLossOpen(true);
+    try {
+      window.history.pushState(
+        { ...(window.history.state ?? {}), sportsWinLossDrawer: true },
+        ""
+      );
+    } catch {
+      // Ignore history errors
+    }
+  };
+
+  const handleCloseMobileWinLoss = () => {
+    if (
+      typeof window !== "undefined" &&
+      window.history.state?.sportsWinLossDrawer
+    ) {
+      window.history.back();
+      return;
+    }
+    setMobileWinLossOpen(false);
+  };
+
+  // Sync league filter and mobile Win/Loss drawer when the user presses Back on mobile
+  useEffect(() => {
+    const onPopState = () => {
+      const state = window.history.state as
+        | { sportsLeague?: string; sportsWinLossDrawer?: boolean }
+        | null;
+      if (!state?.sportsWinLossDrawer) {
+        setMobileWinLossOpen(false);
+      }
+      const params = new URLSearchParams(window.location.search);
+      const urlLeague = params.get("league")?.trim().toLowerCase() ?? "all";
+      const nextLeague =
+        urlLeague && ALLOWED_LEAGUES.has(urlLeague) ? urlLeague : "all";
+      setSelectedLeague(nextLeague);
+      setNextLiveFilter("all");
+      setFinishedFilter("all");
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
 
   // If SSR returned empty (e.g. backend was still starting up), retry once client-side.
   useEffect(() => {
@@ -667,7 +716,11 @@ export default function SportsEventsBoard({
               <WinLossTriggerButton
                 count={sidebarFinishedEvents.length}
                 open={mobileWinLossOpen}
-                onClick={() => setMobileWinLossOpen((v) => !v)}
+                onClick={() =>
+                  mobileWinLossOpen
+                    ? handleCloseMobileWinLoss()
+                    : handleOpenMobileWinLoss()
+                }
               />
             )}
           </div>
@@ -712,7 +765,11 @@ export default function SportsEventsBoard({
                 <WinLossTriggerButton
                   count={sidebarFinishedEvents.length}
                   open={mobileWinLossOpen}
-                  onClick={() => setMobileWinLossOpen((v) => !v)}
+                  onClick={() =>
+                    mobileWinLossOpen
+                      ? handleCloseMobileWinLoss()
+                      : handleOpenMobileWinLoss()
+                  }
                 />
               </div>
             )}
@@ -720,8 +777,8 @@ export default function SportsEventsBoard({
         </div>
       </div>
 
-      {/* League filter pills (instant client-side filtering) */}
-      <div className="no-scrollbar flex gap-2 sm:gap-2.5 overflow-x-auto pb-1">
+      {/* League filter pills + visible Global Fixtures entry (wraps cleanly on mobile so nothing is hidden off-screen) */}
+      <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 pb-1">
         <button
           type="button"
           onClick={() => handleSelectLeague("all")}
@@ -733,6 +790,12 @@ export default function SportsEventsBoard({
         >
           All
         </button>
+        <Link
+          href="/sports/sportplus"
+          className="shrink-0 rounded-full border border-emerald-400/35 bg-emerald-500/10 px-3.5 sm:px-5 py-1.5 text-xs sm:text-sm font-medium text-emerald-200 backdrop-blur-sm transition hover:border-emerald-400/65 hover:bg-emerald-500/20 hover:text-white"
+        >
+          Global Fixtures &amp; Odds ↗
+        </Link>
         {SPORTS_LEAGUES.map((l) => (
           <button
             key={l.id}
@@ -747,12 +810,6 @@ export default function SportsEventsBoard({
             {l.label}
           </button>
         ))}
-        <Link
-          href="/sports/sportplus"
-          className="shrink-0 rounded-full border border-emerald-400/35 bg-emerald-500/10 px-3.5 sm:px-5 py-1.5 text-xs sm:text-sm font-medium text-emerald-200 backdrop-blur-sm transition hover:border-emerald-400/65 hover:bg-emerald-500/20 hover:text-white"
-        >
-          Global Fixtures &amp; Odds ↗
-        </Link>
       </div>
 
       {/* Sticky Section Switcher: jump straight to Live, Next Live, or Recently Finished Highlights without scrolling */}
@@ -1030,7 +1087,9 @@ export default function SportsEventsBoard({
           <SportsSidebarTables
             finishedEvents={sidebarFinishedEvents}
             mobileOpen={mobileWinLossOpen}
-            onMobileOpenChange={setMobileWinLossOpen}
+            onMobileOpenChange={(open) =>
+              open ? handleOpenMobileWinLoss() : handleCloseMobileWinLoss()
+            }
           />
         </div>
       )}

@@ -13,12 +13,13 @@ export const TRUST_POINTS = [
     icon: <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" />,
   },
   {
-    label: "No site ads",
-    hint: "ad-free torrents",
+    label: "Free download",
+    hint: "save for offline",
     icon: (
       <>
-        <circle cx="12" cy="12" r="10" />
-        <path d="m4.9 4.9 14.2 14.2" />
+        <path d="M12 3v12" />
+        <path d="m7 10 5 5 5-5" />
+        <path d="M5 21h14" />
       </>
     ),
   },
@@ -174,7 +175,7 @@ function HeroSection({
           </div>
 
           {/* Integrated Glass Pill Search Bar + Live Suggestions Dropdown */}
-          <div ref={searchBoxRef} className="relative mt-5 sm:mt-7 w-full max-w-[196px] sm:max-w-[285px] md:max-w-[340px] lg:max-w-[395px] xl:max-w-[415px]">
+          <div ref={searchBoxRef} className="relative mt-5 sm:mt-7 w-full max-w-[196px] sm:max-w-[285px] md:max-w-[340px] lg:max-w-[600px]">
             <form
               onSubmit={(e) => {
                 setDropdownOpen(false);
@@ -296,7 +297,7 @@ function HeroSection({
             )}
           </div>
 
-          {/* Value strip: free, ad-free, no account */}
+          {/* Value strip: free, free download, no account */}
           <div className="mt-3.5 sm:mt-4 w-full max-w-[600px]">
             <div className="grid grid-cols-3 items-stretch rounded-full border border-white/[0.08] bg-[#0B1226]/90 sm:bg-white/[0.03] px-1 py-1.5 sm:backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
               {TRUST_POINTS.map((point, index) => (

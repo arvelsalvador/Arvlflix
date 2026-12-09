@@ -77,19 +77,19 @@ const BUTTON_META: Record<
   { title: string; ariaLabel: string }
 > = {
   movie: {
-    title: "How player controls, Popup Shield, and servers work",
+    title: "How player controls and servers work",
     ariaLabel: "Open playback help guide",
   },
   series: {
-    title: "How player controls, Popup Shield, and servers work",
+    title: "How player controls and servers work",
     ariaLabel: "Open playback help guide",
   },
   anime: {
-    title: "How player controls, Popup Shield, and servers work",
+    title: "How player controls and servers work",
     ariaLabel: "Open playback help guide",
   },
   sports: {
-    title: "How live mirrors, Popup Shield, and player controls work",
+    title: "How live mirrors and player controls work",
     ariaLabel: "Open live sports playback help guide",
   },
   "sports-hub": {
@@ -143,9 +143,9 @@ const UI_COPY: Record<
     troubleshootTitle: "Video won't play?",
     quickTipTitle: "Quick tip:",
     troubleshootSports:
-      "1) Try another mirror → 2) Switch Player (JW / Clappr) → 3) Toggle Popup Shield Off or use Open in new tab ↗.",
+      "1) Try another mirror → 2) Switch Player (JW / Clappr) → 3) Use Open in new tab ↗.",
     troubleshootMedia:
-      "1) Try a green No-Ads server → 2) Try another embed server → 3) On backup servers, toggle Popup Shield Off.",
+      "1) Try a green No-Ads server → 2) Try another embed server.",
     quickTipSportsHub:
       "Tap the golden Trophy button (or right sidebar on desktop) for Win/Loss results, or tap any matchup card to watch live or highlights.",
     quickTipGlobalFixtures:
@@ -158,12 +158,12 @@ const UI_COPY: Record<
       "720p HD is recommended for most connections. Pick 480p SD on slow mobile data, or Auto Quality if your signal goes up and down.",
     tabsMedia: [
       { id: "all", label: "All" },
-      { id: "sources", label: "Sources & Shield" },
+      { id: "sources", label: "Sources" },
       { id: "controls", label: "Controls" },
     ],
     tabsSports: [
       { id: "all", label: "All" },
-      { id: "sources", label: "Mirrors & Shield" },
+      { id: "sources", label: "Mirrors" },
       { id: "controls", label: "Player" },
       { id: "fixes", label: "Schedule" },
     ],
@@ -192,9 +192,9 @@ const UI_COPY: Record<
     troubleshootTitle: "Ayaw mag-play ang video?",
     quickTipTitle: "Mabilis na tip:",
     troubleshootSports:
-      "1) Subukan ang ibang mirror → 2) Palitan ang Player (JW / Clappr) → 3) I-Off ang Popup Shield o pindutin ang Open in new tab ↗.",
+      "1) Subukan ang ibang mirror → 2) Palitan ang Player (JW / Clappr) → 3) Pindutin ang Open in new tab ↗.",
     troubleshootMedia:
-      "1) Piliin ang berdeng No-Ads server → 2) Subukan ang ibang embed server → 3) Sa backup server, i-Off muna ang Popup Shield.",
+      "1) Piliin ang berdeng No-Ads server → 2) Subukan ang ibang embed server.",
     quickTipSportsHub:
       "Pindutin ang gintong Trophy button (o ang kanang sidebar sa desktop) para sa Win/Loss results, o kahit anong laro para manood ng live o highlights.",
     quickTipGlobalFixtures:
@@ -207,12 +207,12 @@ const UI_COPY: Record<
       "720p HD ang inirerekomenda sa karamihan. Piliin ang 480p SD kung mabagal o naka-mobile data, o Auto Quality kung pabago-bago ang signal.",
     tabsMedia: [
       { id: "all", label: "Lahat" },
-      { id: "sources", label: "Sources at Shield" },
+      { id: "sources", label: "Mga Source" },
       { id: "controls", label: "Mga Control" },
     ],
     tabsSports: [
       { id: "all", label: "Lahat" },
-      { id: "sources", label: "Mirrors at Shield" },
+      { id: "sources", label: "Mga Mirror" },
       { id: "controls", label: "Player" },
       { id: "fixes", label: "Schedule" },
     ],
@@ -298,8 +298,8 @@ function getHelpItems(variant: WatchHelpVariant, lang: HelpLang): HelpItem[] {
           ? "Nagpe-play agad gamit ang mga external web server — halos walang hinihintay sa simula. Karaniwang 720p–1080p ang kalidad, at may berdeng No-Ads main servers pati backup servers na minsang may ads."
           : "Plays immediately from external web servers with almost zero wait time. Typically streams in 720p–1080p, with green No-Ads main servers and optional backup servers that may occasionally show ads.",
         tip: isTl
-          ? "Panatilihing naka-On ang Popup Shield sa player para maharang ang mga pop-up ads."
-          : "Keep Popup Shield turned On in the player to block pop-ups and redirects.",
+          ? "Kapag ayaw mag-load ng isang server, pumili lang ng ibang server sa listahan."
+          : "If a server fails to load, simply pick another server from the list.",
         iconTone: "emerald",
         icon: (
           <svg className="size-4 fill-current" viewBox="0 0 24 24">
@@ -915,34 +915,6 @@ function getHelpItems(variant: WatchHelpVariant, lang: HelpLang): HelpItem[] {
         ),
       },
       {
-        id: "shield",
-        category: "sources",
-        title: "Popup Shield",
-        badge: isTl ? "Harang sa Pop-Ups" : "Blocks Pop-Ups",
-        badgeTone: "emerald",
-        description: isTl
-          ? "Pinoprotektahan ka laban sa mga pop-up ads at biglaang paglipat ng tab sa mga external iframe mirror. Panatilihing On hangga't maaari."
-          : "Protects you from pop-up ads and unwanted redirects on external iframe mirrors by sandboxing the player. Keep it On whenever possible.",
-        tip: isTl
-          ? "Kapag ayaw mag-play ng mirror o may sandbox error, i-Off muna ang Popup Shield — kung may magbukas na ad tab, isara lang iyon at bumalik dito."
-          : "If an iframe mirror refuses to play or shows a sandbox error, toggle Popup Shield Off — if clicking opens an ad tab, just close that tab and return here.",
-        iconTone: "emerald",
-        icon: (
-          <svg
-            className="size-4"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
-            <path d="m9 12 2 2 4-4" />
-          </svg>
-        ),
-      },
-      {
         id: "engine",
         category: "controls",
         title: isTl
@@ -1005,34 +977,6 @@ function getHelpItems(variant: WatchHelpVariant, lang: HelpLang): HelpItem[] {
 
   return [
     {
-      id: "shield",
-      category: "sources",
-      title: "Popup Shield",
-      badge: isTl ? "Harang sa Ads" : "Blocks Ads & Redirects",
-      badgeTone: "emerald",
-      description: isTl
-        ? "Hinaharang nito ang mga pop-up ads at biglaang paglipat ng tab sa mga Embed server. Ang berdeng No-Ads main servers ay gumagana nang maayos kahit naka-On ang Popup Shield."
-        : "Blocks pop-up ads and forced redirects inside Embed players. Green No-Ads main servers work smoothly with Popup Shield On.",
-      tip: isTl
-        ? "Kapag may sandbox error o ayaw mag-play ng backup server, i-Off muna ang Popup Shield (isara lang ang lalabas na ad tab), o lumipat sa berdeng No-Ads server o Torrent."
-        : "If a backup server shows a sandbox error or won't start, turn Popup Shield Off (just close any ad tab that opens), or switch to a green No-Ads server or Torrent.",
-      iconTone: "emerald",
-      icon: (
-        <svg
-          className="size-4"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
-          <path d="m9 12 2 2 4-4" />
-        </svg>
-      ),
-    },
-    {
       id: "servers",
       category: "sources",
       title: isTl ? "Mga Embed Server" : "Embed Servers",
@@ -1042,8 +986,8 @@ function getHelpItems(variant: WatchHelpVariant, lang: HelpLang): HelpItem[] {
         ? "Ang mga berdeng server (No-Ads) ay malinis na main source, at ang gray ay backup servers. Kapag mabagal o ayaw mag-load ng isa, pumili lang ng ibang server."
         : "Green-bordered servers (No-Ads) are clean main sources and gray buttons are backup servers. If one server buffers or fails, tap another server button.",
       tip: isTl
-        ? "Kapag ayaw mag-play ng backup server, subukan i-Off ang Popup Shield o lumipat sa ibang server."
-        : "If a backup server refuses to play, try toggling Popup Shield Off or picking another server.",
+        ? "Kapag ayaw mag-play ng backup server, lumipat lang sa ibang server."
+        : "If a backup server refuses to play, try picking another server.",
       iconTone: "emerald",
       icon: (
         <svg

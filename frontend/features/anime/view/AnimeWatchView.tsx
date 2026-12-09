@@ -9,11 +9,8 @@ import TrailerButton from "@/components/TrailerButton";
 import RelatedTitles from "@/components/RelatedTitles";
 import TvRemoteNavigation from "@/components/TvRemoteNavigation";
 import EmbedServerHint from "@/components/EmbedServerHint";
-import EmbedShieldNotice, {
-  EMBED_SANDBOX,
-  usePopupShield,
-} from "@/components/EmbedShieldNotice";
 import WatchHelpButton from "@/components/WatchHelpButton";
+import WatchTutorialButton from "@/components/WatchTutorialButton";
 import DownloadPromptModal, {
   type DownloadableOption,
 } from "@/components/DownloadPromptModal";
@@ -27,6 +24,7 @@ import {
   useEmbedAvailability,
   type SourceAvailability,
 } from "@/lib/useEmbedAvailability";
+import { useEmbedAutoNext } from "@/lib/useEmbedAutoNext";
 import type {
   AnimeDetailResponse,
   AnimeEpisode,
@@ -36,11 +34,20 @@ import type {
 } from "@/types/anime";
 
 const AUTOPLAY_STORAGE_KEY = "arvlflix_anime_autoplay";
+const AUTONEXT_STORAGE_KEY = "arvlflix_anime_autonext";
+const MULTI_ANIME_EMBED_SERVER_COUNT = 6;
 const ANIME_EMBED_SERVERS = [
+  // Multi-Server anime players (built-in server selector inside player), best to last
+  "VidNest",
+  "VidRock",
+  "VidSrc Su",
+  "Vidora",
   "VidSrc CC",
-  "VidSrc ICU",
-  "Videasy",
+  "VidNest Dub",
+  // Direct anime players (no built-in server selector), best to last
   "VidLink",
+  "VidLink Dub",
+  "VidSrc ICU",
   "AutoEmbed",
 ] as const;
 
@@ -85,7 +92,6 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
   const [detailsError, setDetailsError] = useState<string | null>(null);
 
   // Streaming state
-  const { popupShield, togglePopupShield } = usePopupShield();
   const [embedUrl, setEmbedUrl] = useState<string | null>(null);
   const [selectedServerOverride, setSelectedServerOverride] = useState<
     number | null
@@ -101,6 +107,11 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
   const [autoPlay, setAutoPlay] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
     return window.localStorage.getItem(AUTOPLAY_STORAGE_KEY) === "true";
+  });
+  const [autoNext, setAutoNext] = useState<boolean>(() => {
+    if (typeof window === "undefined") return true;
+    const stored = window.localStorage.getItem(AUTONEXT_STORAGE_KEY);
+    return stored === null ? true : stored === "true";
   });
   const [copied, setCopied] = useState(false);
 
@@ -366,6 +377,47 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
     }
   };
 
+  const handleToggleAutoNext = () => {
+    const next = !autoNext;
+    setAutoNext(next);
+    try {
+      window.localStorage.setItem(AUTONEXT_STORAGE_KEY, String(next));
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const nextEpisode = useMemo<AnimeEpisode | null>(() => {
+    if (
+      !selectedEpisode ||
+      episodes.length === 0 ||
+      anime?.type?.toLowerCase() === "movie"
+    ) {
+      return null;
+    }
+    const idx = episodes.findIndex((ep) => ep.number === selectedEpisode.number);
+    return idx >= 0 && idx + 1 < episodes.length ? episodes[idx + 1] : null;
+  }, [episodes, selectedEpisode, anime?.type]);
+
+  const handlePlayNextEpisode = useCallback(() => {
+    if (!nextEpisode) return;
+    setSelectedEpisode(nextEpisode);
+    setStreamError(null);
+    void startEmbed(nextEpisode, selectedServer);
+  }, [nextEpisode, selectedServer, startEmbed]);
+
+  const {
+    secondsLeft: autoNextSeconds,
+    cancelCountdown: cancelAutoNext,
+    triggerNow: playNextNow,
+  } = useEmbedAutoNext({
+    enabled: autoNext,
+    active: Boolean(embedUrl),
+    hasNext: Boolean(nextEpisode),
+    resetKey: `${anime?.id ?? ""}:${selectedEpisode?.number ?? 0}:${embedUrl ?? ""}`,
+    onAdvance: handlePlayNextEpisode,
+  });
+
   useEffect(() => {
     if (
       !autoPlay ||
@@ -452,10 +504,16 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
             </svg>
             <span>Back</span>
           </button>
-          <WatchHelpButton
-            variant="anime"
-            className="rounded-xl px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs sm:text-sm font-semibold backdrop-blur-md"
-          />
+          <div className="flex items-center gap-2">
+            <WatchTutorialButton
+              variant="anime"
+              className="rounded-xl px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs sm:text-sm font-semibold backdrop-blur-md"
+            />
+            <WatchHelpButton
+              variant="anime"
+              className="rounded-xl px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs sm:text-sm font-semibold backdrop-blur-md"
+            />
+          </div>
         </div>
         {loading && !anime ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -494,13 +552,12 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                 {embedUrl ? (
                   <>
                     <iframe
-                      key={`${embedUrl}-${popupShield ? "shield" : "open"}`}
+                      key={embedUrl}
                       src={embedUrl}
                       title={anime.title}
                       className="absolute top-0 left-0 h-full w-full border-0 bg-black"
                       allowFullScreen
                       allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-                      sandbox={popupShield ? EMBED_SANDBOX : undefined}
                       scrolling="no"
                     />
                     <EmbedServerHint
@@ -513,6 +570,38 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                         void startEmbed(selectedEpisode, index);
                       }}
                     />
+                    {autoNextSeconds !== null && nextEpisode && (
+                      <div
+                        role="status"
+                        aria-live="polite"
+                        className="absolute bottom-3 right-3 z-30 flex items-center gap-3 rounded-xl border border-[#4F8BFF]/40 bg-[#0B1226]/95 px-3.5 py-2.5 shadow-[0_14px_36px_rgba(0,0,0,0.8)] backdrop-blur-md"
+                      >
+                        <div className="min-w-0 text-left">
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-[#8AB4FF]">
+                            Up Next in {autoNextSeconds}s
+                          </p>
+                          <p className="truncate text-xs font-semibold text-white max-w-[180px]">
+                            Ep {nextEpisode.number}: {nextEpisode.title}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={playNextNow}
+                            className="rounded-lg bg-[#2F6BFF] hover:bg-[#3B7BFF] px-2.5 py-1 text-[11px] font-semibold text-white transition cursor-pointer"
+                          >
+                            Play Now
+                          </button>
+                          <button
+                            type="button"
+                            onClick={cancelAutoNext}
+                            className="rounded-lg border border-white/15 bg-white/[0.06] hover:bg-white/[0.12] px-2 py-1 text-[11px] font-medium text-slate-300 transition cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </>
                 ) : (
                   <>
@@ -644,14 +733,6 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                 )}
               </div>
 
-              {embedUrl && (
-                <EmbedShieldNotice
-                  popupShield={popupShield}
-                  onTogglePopupShield={togglePopupShield}
-                  serverName={ANIME_EMBED_SERVERS[selectedServer]}
-                />
-              )}
-
               {/* Utility & Server Bar */}
               <div className="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl bg-[#101424]/85 border border-white/[0.08] px-4 py-3">
                 <div className="flex flex-col gap-2.5 flex-1 min-w-0">
@@ -700,6 +781,46 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                       </svg>
                       <span>Auto Play: {autoPlay ? "On" : "Off"}</span>
                     </button>
+
+                    {/* Auto Next Toggle */}
+                    {anime.type.toLowerCase() !== "movie" && (
+                      <button
+                        type="button"
+                        onClick={handleToggleAutoNext}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer ${
+                          autoNext
+                            ? "bg-emerald-500/15 text-emerald-200 border border-emerald-400/25"
+                            : "text-slate-400 hover:bg-white/[0.07] hover:text-white"
+                        }`}
+                      >
+                        <svg
+                          className="h-3.5 w-3.5"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <polygon points="5 4 15 12 5 20 5 4" fill="currentColor" />
+                          <line x1="19" y1="5" x2="19" y2="19" />
+                        </svg>
+                        <span>Auto Next: {autoNext ? "On" : "Off"}</span>
+                      </button>
+                    )}
+
+                    {/* Quick Next Episode button */}
+                    {nextEpisode && (
+                      <button
+                        type="button"
+                        disabled={streamLoading}
+                        onClick={handlePlayNextEpisode}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#2F6BFF]/15 text-[#9AB8FF] border border-[#4F8BFF]/30 hover:bg-[#2F6BFF]/25 hover:text-white transition cursor-pointer disabled:opacity-50"
+                      >
+                        <span>Next: Ep {nextEpisode.number}</span>
+                        <span aria-hidden="true">&rarr;</span>
+                      </button>
+                    )}
                   </div>
 
                   {/* Unavailability Notice or Embed Server Picker */}
@@ -718,11 +839,8 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                   ) : embedAvailability === "available" ? (
                     <div
                       id="embed-server-picker"
-                      className="flex flex-wrap items-center gap-1.5"
+                      className="flex flex-col gap-2"
                     >
-                      <span className="text-[11px] text-slate-500 mr-1 hidden sm:inline">
-                        Server:
-                      </span>
                       {(() => {
                         const deadSet = new Set(deadServerIndices);
                         const visible = ANIME_EMBED_SERVERS.map((serverName, index) => ({
@@ -736,7 +854,17 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                                 serverName,
                                 index,
                               }));
-                        return list.map(({ serverName, index }) => {
+                        const multiServers = list.filter(
+                          ({ index }) => index < MULTI_ANIME_EMBED_SERVER_COUNT
+                        );
+                        const directServers = list.filter(
+                          ({ index }) => index >= MULTI_ANIME_EMBED_SERVER_COUNT
+                        );
+
+                        const renderButton = (
+                          serverName: string,
+                          index: number
+                        ) => {
                           const isSelected = selectedServer === index;
                           return (
                             <button
@@ -756,7 +884,38 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                               {serverName}
                             </button>
                           );
-                        });
+                        };
+
+                        return (
+                          <>
+                            {multiServers.length > 0 && (
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span
+                                  title="Players with their own built-in server switcher"
+                                  className="text-[11px] text-emerald-400/90 font-medium mr-0.5 shrink-0"
+                                >
+                                  Multi-Server:
+                                </span>
+                                {multiServers.map(({ serverName, index }) =>
+                                  renderButton(serverName, index)
+                                )}
+                              </div>
+                            )}
+                            {directServers.length > 0 && (
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span
+                                  title="Direct players without a built-in server switcher"
+                                  className="text-[11px] text-emerald-400/90 font-medium mr-0.5 shrink-0"
+                                >
+                                  Direct:
+                                </span>
+                                {directServers.map(({ serverName, index }) =>
+                                  renderButton(serverName, index)
+                                )}
+                              </div>
+                            )}
+                          </>
+                        );
                       })()}
                     </div>
                   ) : null}

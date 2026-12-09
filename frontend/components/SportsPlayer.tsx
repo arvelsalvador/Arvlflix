@@ -4,10 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import TvRemoteNavigation from "@/components/TvRemoteNavigation";
-import EmbedShieldNotice, {
-  EMBED_SANDBOX,
-  usePopupShield,
-} from "@/components/EmbedShieldNotice";
 import type {
   SportsHighlight,
   SportsMirror,
@@ -52,7 +48,6 @@ export default function SportsPlayer({
   const [playerEngine, setPlayerEngine] = useState<"jw" | "clappr">("jw");
   const [forceLoad, setForceLoad] = useState(false);
   const [nowMs, setNowMs] = useState<number | null>(null);
-  const { popupShield, togglePopupShield } = usePopupShield();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const sortedMirrors = mirrors;
 
@@ -91,38 +86,72 @@ export default function SportsPlayer({
       })
     : null;
 
-  // Finished game: play all highlights through YouTube
+  // Finished game: play YouTube highlights or offer direct Highlights & Full Replay links
   if (isEnded) {
-    const searchQuery = `${title} full game highlights`;
+    const highlightsQuery = `${title} full game highlights`;
+    const replayQuery = `${title} full game replay`;
     const embedSrc = currentYoutube
       ? `https://www.youtube.com/embed/${encodeURIComponent(currentYoutube.videoId)}?rel=0&modestbranding=1&playsinline=1`
-      : `https://www.youtube.com/embed?listType=search&list=${encodeURIComponent(searchQuery)}&rel=0&modestbranding=1&playsinline=1`;
+      : null;
     const watchUrl = currentYoutube
       ? `https://www.youtube.com/watch?v=${encodeURIComponent(currentYoutube.videoId)}`
-      : `https://www.youtube.com/results?search_query=${encodeURIComponent(searchQuery)}`;
+      : `https://www.youtube.com/results?search_query=${encodeURIComponent(highlightsQuery)}`;
+    const replayUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(replayQuery)}`;
 
     return (
       <div ref={rootRef} className="space-y-4">
         <TvRemoteNavigation rootRef={rootRef} />
-        <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-white/10 bg-black">
-          {isOnThisMatchPage && (
-            <iframe
-              key={currentYoutube?.videoId ?? searchQuery}
-              src={embedSrc}
-              title={currentYoutube?.title ?? `${title} Highlights`}
-              className="h-full w-full border-0"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-              allowFullScreen
-              referrerPolicy="strict-origin-when-cross-origin"
-            />
-          )}
-        </div>
+        {embedSrc ? (
+          <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-white/10 bg-black">
+            {isOnThisMatchPage && (
+              <iframe
+                key={currentYoutube?.videoId ?? highlightsQuery}
+                src={embedSrc}
+                title={currentYoutube?.title ?? `${title} Highlights`}
+                className="h-full w-full border-0"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                allowFullScreen
+                referrerPolicy="strict-origin-when-cross-origin"
+              />
+            )}
+          </div>
+        ) : (
+          <div className="flex aspect-video w-full flex-col items-center justify-center rounded-xl border border-white/10 bg-gradient-to-br from-[#0b1428] via-[#070d1d] to-[#0b1428] p-6 text-center">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-red-600/20 px-3 py-1 text-[11px] font-semibold text-red-300 uppercase">
+              Game Ended · Highlights &amp; Replay
+            </span>
+            <p className="mt-3 text-base font-bold text-white sm:text-lg">
+              {title}
+            </p>
+            <p className="mt-1 max-w-md text-xs sm:text-sm text-zinc-400">
+              The live broadcast has ended. Catch the highlights or full game replay on YouTube.
+            </p>
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+              <a
+                href={watchUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#2F6BFF] hover:bg-[#3B7BFF] px-4 py-2 text-xs font-semibold text-white transition"
+              >
+                <span>Watch Highlights ↗</span>
+              </a>
+              <a
+                href={replayUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] hover:bg-white/[0.12] px-4 py-2 text-xs font-semibold text-zinc-200 transition"
+              >
+                <span>Full Game Replay ↗</span>
+              </a>
+            </div>
+          </div>
+        )}
 
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-red-600/20 px-2.5 py-0.5 text-[11px] font-semibold text-red-300 uppercase">
-                YouTube Highlights
+                Highlights &amp; Replay
               </span>
               {currentYoutube && (
                 <span className="text-xs text-zinc-400">
@@ -136,7 +165,15 @@ export default function SportsPlayer({
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href={replayUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded-full border border-white/15 px-3 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-white/30 hover:text-white"
+            >
+              Full Replay ↗
+            </a>
             <a
               href={watchUrl}
               target="_blank"
@@ -277,21 +314,16 @@ export default function SportsPlayer({
         <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-white/10 bg-black">
           {isOnThisMatchPage && (
             <iframe
-              key={`${iframeSrc}-${popupShield ? "shield" : "open"}`}
+              key={iframeSrc}
               src={iframeSrc}
               title={`${title} — ${currentMirror.label || currentMirror.name || `Mirror ${activeMirrorIndex + 1}`}`}
               className="h-full w-full border-0"
               allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-              sandbox={popupShield ? EMBED_SANDBOX : undefined}
               allowFullScreen
               referrerPolicy="origin"
             />
           )}
         </div>
-        <EmbedShieldNotice
-          popupShield={popupShield}
-          onTogglePopupShield={togglePopupShield}
-        />
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">

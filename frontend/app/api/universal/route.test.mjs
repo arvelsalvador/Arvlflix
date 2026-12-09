@@ -18,6 +18,10 @@ test("universal MOVIE_SERVERS and TV_SERVERS stay aligned with watch view server
     path.join(root, "features/series/view/SeriesWatchView.tsx"),
     "utf8"
   );
+  const animeViewSrc = fs.readFileSync(
+    path.join(root, "features/anime/view/AnimeWatchView.tsx"),
+    "utf8"
+  );
 
   const extractRouteNames = (blockRe) => {
     const match = universalSrc.match(blockRe);
@@ -32,13 +36,17 @@ test("universal MOVIE_SERVERS and TV_SERVERS stay aligned with watch view server
 
   const movieRoute = extractRouteNames(/const MOVIE_SERVERS[\s\S]*?=\s*\[([\s\S]*?)\];/);
   const tvRoute = extractRouteNames(/const TV_SERVERS[\s\S]*?=\s*\[([\s\S]*?)\];/);
+  const animeRoute = extractRouteNames(/const ANIME_SERVERS[\s\S]*?=\s*\[([\s\S]*?)\];/);
   const movieView = extractViewNames(movieViewSrc, /const EMBED_SERVERS\s*=\s*\[([\s\S]*?)\]/);
   const tvView = extractViewNames(seriesViewSrc, /const TV_EMBED_SERVERS\s*=\s*\[([\s\S]*?)\]/);
+  const animeView = extractViewNames(animeViewSrc, /const ANIME_EMBED_SERVERS\s*=\s*\[([\s\S]*?)\]/);
 
   assert.deepStrictEqual(movieRoute, movieView);
   assert.deepStrictEqual(tvRoute, tvView);
+  assert.deepStrictEqual(animeRoute, animeView);
   assert.strictEqual(new Set(movieRoute).size, movieRoute.length, "Duplicate movie server names");
   assert.strictEqual(new Set(tvRoute).size, tvRoute.length, "Duplicate TV server names");
+  assert.strictEqual(new Set(animeRoute).size, animeRoute.length, "Duplicate anime server names");
   for (const required of [
     "VidFast",
     "VixSrc",
@@ -54,4 +62,18 @@ test("universal MOVIE_SERVERS and TV_SERVERS stay aligned with watch view server
     assert.ok(movieRoute.includes(required), `Missing ${required} in MOVIE_SERVERS`);
     assert.ok(tvRoute.includes(required), `Missing ${required} in TV_SERVERS`);
   }
+  for (const removed of ["Videasy", "VidPlus", "VidMoly"]) {
+    assert.ok(!movieRoute.includes(removed), `${removed} should be removed from MOVIE_SERVERS`);
+    assert.ok(!tvRoute.includes(removed), `${removed} should be removed from TV_SERVERS`);
+  }
+  assert.deepStrictEqual(movieRoute.slice(0, 8), [
+    "BingeAPI",
+    "VidFast",
+    "CineSrc",
+    "EmbedWave",
+    "VidRock",
+    "VixSrc",
+    "Vidora",
+    "MappleTV",
+  ]);
 });

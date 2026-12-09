@@ -3,10 +3,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import EmbedShieldNotice, {
-  EMBED_SANDBOX,
-  usePopupShield,
-} from "@/components/EmbedShieldNotice";
 import WatchHelpButton from "@/components/WatchHelpButton";
 import {
   fetchSportplusMatchDetailClient,
@@ -288,7 +284,18 @@ export default function SportplusHub({
   );
 
   const handleOpenFixture = (fixture: SportplusFixture) => {
+    const wasAlreadyOpen = Boolean(selectedFixture);
     setSelectedFixture(fixture);
+    if (!wasAlreadyOpen) {
+      try {
+        window.history.pushState(
+          { ...(window.history.state ?? {}), sportplusModal: fixture.id },
+          ""
+        );
+      } catch {
+        // Ignore history errors
+      }
+    }
     const instant = buildEmbedDetailFromFixture(fixture);
     if (instant) {
       setDetail(instant);
@@ -298,6 +305,17 @@ export default function SportplusHub({
     setDetail(null);
     void loadDetail(fixture);
   };
+
+  const handleCloseFixture = useCallback(() => {
+    if (
+      typeof window !== "undefined" &&
+      window.history.state?.sportplusModal !== undefined
+    ) {
+      window.history.back();
+      return;
+    }
+    setSelectedFixture(null);
+  }, []);
 
   const hasLiveInList = useMemo(() => matches.some((m) => m.is_live), [matches]);
   const liveCountInList = useMemo(
@@ -332,20 +350,27 @@ export default function SportplusHub({
     return () => window.clearInterval(timer);
   }, [selectedFixture, detail?.is_live, loadDetail]);
 
-  // Close fullscreen preview on Escape key and lock background scroll while open
+  // Close fullscreen preview on phone Back button (popstate), Escape key, and lock background scroll while open
   useEffect(() => {
     if (!selectedFixture) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setSelectedFixture(null);
+      if (e.key === "Escape") handleCloseFixture();
+    };
+    const onPopState = () => {
+      if (!window.history.state?.sportplusModal) {
+        setSelectedFixture(null);
+      }
     };
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("popstate", onPopState);
     return () => {
       document.body.style.overflow = prevOverflow;
       window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("popstate", onPopState);
     };
-  }, [selectedFixture]);
+  }, [selectedFixture, handleCloseFixture]);
 
   return (
     <div className="mx-auto max-w-[1440px] px-3.5 sm:px-6 pt-2 pb-16">
@@ -783,7 +808,7 @@ export default function SportplusHub({
               <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
                 <button
                   type="button"
-                  onClick={() => setSelectedFixture(null)}
+                  onClick={handleCloseFixture}
                   className="group inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/15 bg-[#0b1630]/90 px-4 py-2 text-xs font-semibold text-white transition hover:border-[#4F8BFF]/60 hover:bg-[#13254d]"
                 >
                   <span className="transition-transform group-hover:-translate-x-0.5">←</span>
@@ -799,7 +824,7 @@ export default function SportplusHub({
                   />
                   <button
                     type="button"
-                    onClick={() => setSelectedFixture(null)}
+                    onClick={handleCloseFixture}
                     aria-label="Close fullscreen preview"
                     className="flex size-9 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-[#0b1630]/90 text-sm font-semibold text-slate-200 transition hover:border-white/30 hover:bg-white/10 hover:text-white"
                   >
@@ -839,7 +864,6 @@ function DetailSkeleton() {
 
 function MatchDetailCard({ detail }: { detail: SportplusMatchDetail }) {
   const [activeStreamIdx, setActiveStreamIdx] = useState(0);
-  const { popupShield, togglePopupShield } = usePopupShield();
   const embedStreams = detail.embed_streams ?? [];
   const canPlayEmbed = embedStreams.length > 0;
   const canPlayLive = canPlayEmbed;
@@ -932,20 +956,15 @@ function MatchDetailCard({ detail }: { detail: SportplusMatchDetail }) {
         <div className="space-y-3">
           <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-white/[0.08] bg-black shadow-2xl">
             <iframe
-              key={`${currentEmbed.url}-${popupShield ? "shield" : "open"}`}
+              key={currentEmbed.url}
               src={currentEmbed.url}
               title={`${detail.name} — ${currentEmbed.label}`}
               className="h-full w-full border-0"
               allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-              sandbox={popupShield ? EMBED_SANDBOX : undefined}
               allowFullScreen
               referrerPolicy="origin"
             />
           </div>
-          <EmbedShieldNotice
-            popupShield={popupShield}
-            onTogglePopupShield={togglePopupShield}
-          />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5">
               {embedStreams.map((stream, idx) => (
@@ -970,6 +989,39 @@ function MatchDetailCard({ detail }: { detail: SportplusMatchDetail }) {
               className="rounded-full border border-white/15 px-3 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-white/30 hover:text-white"
             >
               Open in new tab ↗
+            </a>
+          </div>
+        </div>
+      )}
+
+      {/* Ended match replay & highlights fallback when live stream is no longer active */}
+      {!canPlayEmbed && !detail.is_live && hasScores && (
+        <div className="rounded-2xl border border-white/[0.08] bg-[#0b1428]/90 p-5 text-center space-y-3">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-red-600/20 px-3 py-0.5 text-[11px] font-semibold text-red-300 uppercase">
+            Match Ended · Highlights &amp; Replay
+          </span>
+          <p className="text-sm font-semibold text-white">
+            Live stream has ended for {detail.home.name} vs {detail.away.name}
+          </p>
+          <p className="text-xs text-slate-400">
+            Watch the game highlights or search for a full replay on YouTube.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+            <a
+              href={`https://www.youtube.com/results?search_query=${encodeURIComponent(`${detail.home.name} vs ${detail.away.name} highlights`)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#2F6BFF] hover:bg-[#3B7BFF] px-4 py-2 text-xs font-semibold text-white transition"
+            >
+              <span>Watch Highlights ↗</span>
+            </a>
+            <a
+              href={`https://www.youtube.com/results?search_query=${encodeURIComponent(`${detail.home.name} vs ${detail.away.name} full game replay`)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] hover:bg-white/[0.12] px-4 py-2 text-xs font-semibold text-slate-200 transition"
+            >
+              <span>Full Game Replay ↗</span>
             </a>
           </div>
         </div>
