@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
 
 interface BeforeInstallPromptEvent extends Event {
   readonly platforms: string[];
@@ -119,8 +120,8 @@ export default function InstallAppButton() {
         type="button"
         onClick={() => void handleInstallClick()}
         disabled={installing}
-        aria-label="Download App (Android, Windows & Mac — not available on Android TV)"
-        title="Available for Android, Windows & Mac (not available on Android TV)"
+        aria-label="Download ArvlFlix App for Phone, PC, or Android TV"
+        title="Download ArvlFlix App (Android, Windows, Mac, and Android TV APK)"
         className="group inline-flex items-center gap-1.5 rounded-full border border-[#4F8BFF]/35 bg-[#2F6BFF]/15 px-3.5 py-1.5 text-xs font-semibold text-[#C5D9FF] backdrop-blur-md shadow-[0_6px_20px_rgba(47,107,255,0.2)] transition-all duration-200 hover:border-[#6B9EFF]/60 hover:bg-[#2F6BFF]/25 hover:text-white active:scale-[0.98] disabled:opacity-60 cursor-pointer"
       >
         <svg
@@ -137,14 +138,7 @@ export default function InstallAppButton() {
           <path d="m7 10 5 5 5-5" />
           <path d="M5 21h14" />
         </svg>
-        <span>
-          {installing ? "Installing..." : "Download App"}
-          {!installing && (
-            <span className="ml-1 font-medium text-[#8EB3FF]/85">
-              (Not for Android TV)
-            </span>
-          )}
-        </span>
+        <span>{installing ? "Installing..." : "Download App"}</span>
       </button>
 
       {showGuideModal && (
@@ -168,8 +162,8 @@ export default function InstallAppButton() {
                   Install ArvlFlix App
                 </h2>
                 <p className="mt-1 text-xs text-slate-400">
-                  Available for Android, Windows, and Mac. Not available for
-                  download on Android TV.
+                  Install on Android, Windows, Mac, or download the Android TV
+                  APK below.
                 </p>
               </div>
               <button
@@ -237,6 +231,28 @@ export default function InstallAppButton() {
                 </li>
               </ol>
             )}
+
+            <div className="mt-4 rounded-xl border border-emerald-400/25 bg-emerald-500/[0.07] p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-300">
+                  Android TV / Google TV
+                </span>
+                <Link
+                  href="/tv"
+                  onClick={() => setShowGuideModal(false)}
+                  className="text-[11px] font-semibold text-[#8AB4FF] hover:text-white transition"
+                >
+                  TV Guide &rarr;
+                </Link>
+              </div>
+              <a
+                href="/downloads/ArvlFlix-TV.apk"
+                download="ArvlFlix-TV.apk"
+                className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/35 py-2 text-xs font-semibold text-emerald-100 transition"
+              >
+                <span>Download TV App (.APK)</span>
+              </a>
+            </div>
 
             <button
               type="button"
