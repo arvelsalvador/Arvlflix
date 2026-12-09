@@ -59,16 +59,6 @@ class MainActivity : AppCompatActivity() {
             )
         }
 
-        webView = WebView(this).apply {
-            setBackgroundColor(Color.parseColor("#050B1F"))
-            layoutParams = FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            )
-            isFocusable = true
-            isFocusableInTouchMode = true
-        }
-
         fullscreenContainer = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
             visibility = View.GONE
@@ -80,20 +70,41 @@ class MainActivity : AppCompatActivity() {
 
         errorContainer = buildErrorView()
 
-        rootContainer.addView(webView)
         rootContainer.addView(fullscreenContainer)
         rootContainer.addView(errorContainer)
         setContentView(rootContainer)
         applyFullscreen()
 
-        configureWebView()
-        setupBackNavigation()
+        try {
+            webView = WebView(this).apply {
+                setBackgroundColor(Color.parseColor("#050B1F"))
+                layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
+                isFocusable = true
+                isFocusableInTouchMode = true
+            }
+            rootContainer.addView(webView, 0)
 
-        if (savedInstanceState != null) {
-            webView.restoreState(savedInstanceState)
-        } else {
-            webView.loadUrl(BuildConfig.APP_URL)
+            configureWebView()
+            setupBackNavigation()
+
+            if (savedInstanceState != null) {
+                webView.restoreState(savedInstanceState)
+            } else {
+                webView.loadUrl(BuildConfig.APP_URL)
+            }
+        } catch (t: Throwable) {
+            showStartupError(t)
         }
+    }
+
+    private fun showStartupError(t: Throwable) {
+        val stack = t.stackTrace.take(4).joinToString("\n") { "at ${it.className}.${it.methodName}:${it.lineNumber}" }
+        errorDetailText.text =
+            "Startup error (v${BuildConfig.VERSION_NAME}):\n${t.javaClass.simpleName}: ${t.message}\n\n$stack"
+        errorContainer.visibility = View.VISIBLE
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -114,8 +125,10 @@ class MainActivity : AppCompatActivity() {
         settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
         settings.cacheMode = WebSettings.LOAD_DEFAULT
 
-        CookieManager.getInstance().setAcceptCookie(true)
-        CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
+        runCatching {
+            CookieManager.getInstance().setAcceptCookie(true)
+            CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
+        }
 
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(
@@ -275,7 +288,11 @@ class MainActivity : AppCompatActivity() {
             isFocusable = true
             setOnClickListener {
                 errorContainer.visibility = View.GONE
-                webView.loadUrl(BuildConfig.APP_URL)
+                if (::webView.isInitialized) {
+                    webView.loadUrl(BuildConfig.APP_URL)
+                } else {
+                    recreate()
+                }
             }
         }
 
@@ -286,12 +303,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyFullscreen() {
-        val decorView = window.peekDecorView() ?: return
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        WindowCompat.getInsetsController(window, decorView).apply {
-            hide(WindowInsetsCompat.Type.systemBars())
-            systemBarsBehavior =
-                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        runCatching {
+            val decorView = window.peekDecorView() ?: return
+            WindowCompat.setDecorFitsSystemWindows(window, false)
+            WindowCompat.getInsetsController(window, decorView).apply {
+                hide(WindowInsetsCompat.Type.systemBars())
+                systemBarsBehavior =
+                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            }
         }
     }
 

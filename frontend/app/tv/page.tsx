@@ -52,8 +52,8 @@ export default function TvDownloadPage() {
 
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <a
-              href="/downloads/ArvlFlix-TV.apk"
-              download="ArvlFlix-TV.apk"
+              href="/downloads/ArvlFlix-TV.apk?v=1.1"
+              download="ArvlFlix-TV-v1.1.apk"
               className="inline-flex items-center justify-center gap-2 rounded-full bg-[#2F6BFF] hover:bg-[#3B7BFF] px-6 py-3 text-sm font-semibold text-white shadow-[0_0_24px_rgba(47,107,255,0.5)] transition"
             >
               <svg
@@ -73,7 +73,7 @@ export default function TvDownloadPage() {
               <span>Download ArvlFlix-TV.apk (3.4 MB)</span>
             </a>
             <span className="text-xs text-slate-400">
-              v1.0 · Android 6.0+ · Also works on Android phones
+              v1.1 · Android 6.0+ · Also works on Android phones
             </span>
           </div>
 

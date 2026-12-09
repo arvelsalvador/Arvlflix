@@ -246,8 +246,8 @@ export default function InstallAppButton() {
                 </Link>
               </div>
               <a
-                href="/downloads/ArvlFlix-TV.apk"
-                download="ArvlFlix-TV.apk"
+                href="/downloads/ArvlFlix-TV.apk?v=1.1"
+                download="ArvlFlix-TV-v1.1.apk"
                 className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/35 py-2 text-xs font-semibold text-emerald-100 transition"
               >
                 <span>Download TV App (.APK)</span>
