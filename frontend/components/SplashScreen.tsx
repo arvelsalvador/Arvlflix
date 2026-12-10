@@ -50,7 +50,7 @@ export default function SplashScreen() {
   return (
     <div
       aria-hidden="true"
-      className={`fixed inset-0 z-[200] flex flex-col items-center justify-center bg-[#050b1f] transition-opacity duration-400 ease-out ${
+      className={`arvl-splash-failsafe fixed inset-0 z-[200] flex flex-col items-center justify-center bg-[#050b1f] transition-opacity duration-400 ease-out ${
         fading ? "opacity-0 pointer-events-none" : "opacity-100"
       }`}
     >

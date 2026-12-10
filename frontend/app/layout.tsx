@@ -65,6 +65,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} ${poppins.variable} ${barlowCondensed.variable} h-full antialiased`}
     >
+      <head>
+        {/* Polyfill globalThis before Turbopack chunks execute on older TV browsers (Chromium < 71). */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: 'if(typeof globalThis==="undefined"){window.globalThis=window;}',
+          }}
+        />
+      </head>
       <body className="min-h-full flex flex-col bg-transparent text-white selection:bg-[#2f6bff]/40 selection:text-white">
         <SplashScreen />
         <SmokeBackground />

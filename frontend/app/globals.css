@@ -212,6 +212,23 @@ textarea:focus-visible,
   }
 }
 
+@keyframes arvl-splash-failsafe {
+  0%,
+  75% {
+    opacity: 1;
+    visibility: visible;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+}
+
+.arvl-splash-failsafe {
+  animation: arvl-splash-failsafe 1.6s ease-out forwards;
+}
+
 /* Animated blue smoke background keyframes (transform-only for GPU compositing) */
 @keyframes arvl-smoke-drift-1 {
   0% {
