@@ -46,7 +46,7 @@ function getCachedPayload(key: string): CachedMoviePayload | null {
   return entry.payload;
 }
 
-function setCachedPayload(key: string, payload: CachedMoviePayload): void {
+function setCachedPayload(key: string, payload: CachedMoviePayload, lite = false): void {
   if (MOVIE_DETAIL_CACHE.size >= MAX_CACHE_ENTRIES && !MOVIE_DETAIL_CACHE.has(key)) {
     const oldestKey = MOVIE_DETAIL_CACHE.keys().next().value;
     if (oldestKey !== undefined) {
@@ -54,9 +54,10 @@ function setCachedPayload(key: string, payload: CachedMoviePayload): void {
     }
   }
   const hasTorrents = (payload.movie.torrents?.length ?? 0) > 0;
-  const ttl = hasTorrents
-    ? CACHE_TTL_WITH_TORRENTS_MS
-    : CACHE_TTL_EMPTY_TORRENTS_MS;
+  const ttl =
+    lite || hasTorrents
+      ? CACHE_TTL_WITH_TORRENTS_MS
+      : CACHE_TTL_EMPTY_TORRENTS_MS;
   MOVIE_DETAIL_CACHE.set(key, {
     payload,
     expiresAt: Date.now() + ttl,
@@ -65,7 +66,8 @@ function setCachedPayload(key: string, payload: CachedMoviePayload): void {
 
 async function runWithCacheAndDedupe(
   cacheKey: string,
-  loader: () => Promise<CachedMoviePayload | null>
+  loader: () => Promise<CachedMoviePayload | null>,
+  lite = false
 ): Promise<CachedMoviePayload | null> {
   const cached = getCachedPayload(cacheKey);
   if (cached) return cached;
@@ -76,7 +78,7 @@ async function runWithCacheAndDedupe(
   const promise = (async () => {
     const result = await loader();
     if (result) {
-      setCachedPayload(cacheKey, result);
+      setCachedPayload(cacheKey, result, lite);
     }
     return result;
   })();
@@ -113,9 +115,38 @@ function withTimeout<T>(promise: Promise<T>, fallback: T, ms = FALLBACK_TIMEOUT_
   ]);
 }
 
-async function handleImdbMovieRequest(imdbCode: string, numericId: number) {
-  const payload = await runWithCacheAndDedupe(`imdb:${imdbCode}`, async () => {
-    // Stage 1: Fetch Cinemeta metadata, optional YTS match by IMDb code, Torrentio, and Pirate Bay torrents in parallel
+async function handleImdbMovieRequest(imdbCode: string, numericId: number, lite = false) {
+  const cachedFull = lite ? getCachedPayload(`imdb:${imdbCode}`) : null;
+  const payload =
+    cachedFull ??
+    (await runWithCacheAndDedupe(
+      lite ? `imdb-lite:${imdbCode}` : `imdb:${imdbCode}`,
+      async () => {
+        if (lite) {
+          const cinemetaMovie = await fetchCinemetaMovieDetails(imdbCode).catch(() => null);
+          if (!cinemetaMovie) return null;
+          const baseMovie: Movie = { ...cinemetaMovie, id: numericId };
+          const suggestions = baseMovie.genres?.[0]
+            ? await withTimeout(
+                fetchYtsMovies({
+                  genre: baseMovie.genres[0],
+                  sort_by: "rating",
+                  order_by: "desc",
+                  limit: 6,
+                }).catch(() => []),
+                [] as Movie[],
+                SUGGESTIONS_TIMEOUT_MS
+              )
+            : [];
+          return {
+            movie: { ...baseMovie, torrents: [] },
+            suggestions: suggestions
+              .filter((s) => (s.imdb_code || "").toLowerCase() !== imdbCode.toLowerCase())
+              .slice(0, 6),
+          };
+        }
+
+        // Stage 1: Fetch Cinemeta metadata, optional YTS match by IMDb code, Torrentio, and Pirate Bay torrents in parallel
     const [cinemetaMovie, ytsMatches, torrentioTorrents, tpbByImdb] = await Promise.all([
       fetchCinemetaMovieDetails(imdbCode).catch(() => null),
       withTimeout(
@@ -215,7 +246,7 @@ async function handleImdbMovieRequest(imdbCode: string, numericId: number) {
         .filter((s) => (s.imdb_code || "").toLowerCase() !== imdbCode.toLowerCase())
         .slice(0, 4),
     };
-  });
+  }, lite));
 
   if (!payload) {
     return NextResponse.json({ error: "Movie not found." }, { status: 404 });
@@ -224,21 +255,44 @@ async function handleImdbMovieRequest(imdbCode: string, numericId: number) {
   const hasTorrents = (payload.movie.torrents?.length ?? 0) > 0;
   return NextResponse.json(payload, {
     headers: {
-      "Cache-Control": hasTorrents
-        ? "public, s-maxage=300, stale-while-revalidate=600"
-        : "public, s-maxage=60, stale-while-revalidate=120",
+      "Cache-Control":
+        lite || hasTorrents
+          ? "public, s-maxage=300, stale-while-revalidate=600"
+          : "public, s-maxage=60, stale-while-revalidate=120",
     },
   });
 }
 
-async function handleTmdbMovieRequest(tmdbId: number, numericId: number) {
-  const payload = await runWithCacheAndDedupe(`tmdb:${tmdbId}`, async () => {
-    const tmdbData = await fetchTmdbMovieDetails(tmdbId);
-    if (!tmdbData) return null;
+async function handleTmdbMovieRequest(tmdbId: number, numericId: number, lite = false) {
+  const cachedFull = lite ? getCachedPayload(`tmdb:${tmdbId}`) : null;
+  const payload =
+    cachedFull ??
+    (await runWithCacheAndDedupe(
+      lite ? `tmdb-lite:${tmdbId}` : `tmdb:${tmdbId}`,
+      async () => {
+        const tmdbData = await fetchTmdbMovieDetails(tmdbId);
+        if (!tmdbData) return null;
 
-    const { movie: tmdbMovie, imdbCode } = tmdbData;
-    const title = tmdbMovie.title_english || tmdbMovie.title || "";
-    const year = tmdbMovie.year;
+        const { movie: tmdbMovie, imdbCode } = tmdbData;
+        const tmdbSuggestions = Array.isArray(tmdbData.suggestions)
+          ? tmdbData.suggestions
+          : [];
+
+        if (lite) {
+          return {
+            movie: {
+              ...tmdbMovie,
+              id: numericId,
+              torrents: [],
+            },
+            suggestions: tmdbSuggestions
+              .filter((s) => !imdbCode || (s.imdb_code || "").toLowerCase() !== imdbCode.toLowerCase())
+              .slice(0, 6),
+          };
+        }
+
+        const title = tmdbMovie.title_english || tmdbMovie.title || "";
+        const year = tmdbMovie.year;
 
     // Fetch YTS, Torrentio, and Pirate Bay torrents in parallel using IMDb ID (or title+year)
     const [ytsMatches, torrentioTorrents, tpbTorrents] = await Promise.all([
@@ -286,10 +340,6 @@ async function handleTmdbMovieRequest(tmdbId: number, numericId: number) {
     );
     const wellSeededCount = primaryTorrents.filter((t) => (t.seeds ?? 0) >= 10).length;
 
-    const tmdbSuggestions = Array.isArray(tmdbData.suggestions)
-      ? tmdbData.suggestions
-      : [];
-
     const [nyaaTorrents, fallbackSuggestions] = await Promise.all([
       wellSeededCount >= 2 || !title
         ? Promise.resolve([] as Torrent[])
@@ -334,7 +384,7 @@ async function handleTmdbMovieRequest(tmdbId: number, numericId: number) {
         .filter((s) => !imdbCode || (s.imdb_code || "").toLowerCase() !== imdbCode.toLowerCase())
         .slice(0, 6),
     };
-  });
+  }, lite));
 
   if (!payload) {
     return NextResponse.json({ error: "Movie not found." }, { status: 404 });
@@ -343,19 +393,21 @@ async function handleTmdbMovieRequest(tmdbId: number, numericId: number) {
   const hasTorrents = (payload.movie.torrents?.length ?? 0) > 0;
   return NextResponse.json(payload, {
     headers: {
-      "Cache-Control": hasTorrents
-        ? "public, s-maxage=300, stale-while-revalidate=600"
-        : "public, s-maxage=60, stale-while-revalidate=120",
+      "Cache-Control":
+        lite || hasTorrents
+          ? "public, s-maxage=300, stale-while-revalidate=600"
+          : "public, s-maxage=60, stale-while-revalidate=120",
     },
   });
 }
 
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
   const rawId = id.trim();
+  const lite = new URL(request.url).searchParams.get("lite") === "1";
 
   // Support direct IMDb IDs (e.g. /api/movies/tt15398776)
   if (/^tt\d{5,9}$/i.test(rawId)) {
@@ -363,7 +415,7 @@ export async function GET(
     if (!encodedId) {
       return NextResponse.json({ error: "Invalid movie ID." }, { status: 400 });
     }
-    return handleImdbMovieRequest(rawId.toLowerCase(), encodedId);
+    return handleImdbMovieRequest(rawId.toLowerCase(), encodedId, lite);
   }
 
   const movieId = Number(rawId);
@@ -374,29 +426,41 @@ export async function GET(
   // Option 0: TMDB-encoded numeric ID (>= 2,000,000,000)
   const decodedTmdb = movieIdToTmdbId(movieId);
   if (decodedTmdb) {
-    return handleTmdbMovieRequest(decodedTmdb, movieId);
+    return handleTmdbMovieRequest(decodedTmdb, movieId, lite);
   }
 
   // Option 1: Cinemeta / IMDb-encoded numeric ID (1,000,000,000 .. 1,999,999,999)
   const decodedImdb = movieIdToImdbId(movieId);
   if (decodedImdb) {
-    return handleImdbMovieRequest(decodedImdb, movieId);
+    return handleImdbMovieRequest(decodedImdb, movieId, lite);
   }
 
   try {
-    const payload = await runWithCacheAndDedupe(`yts:${movieId}`, async () => {
-      const [movie, suggestions] = await Promise.all([
-        fetchYtsMovieDetails(movieId),
-        withTimeout(
-          fetchYtsMovieSuggestions(movieId).catch(() => []),
-          [] as Movie[],
-          SUGGESTIONS_TIMEOUT_MS
-        ),
-      ]);
+    const cachedFull = lite ? getCachedPayload(`yts:${movieId}`) : null;
+    const payload =
+      cachedFull ??
+      (await runWithCacheAndDedupe(
+        lite ? `yts-lite:${movieId}` : `yts:${movieId}`,
+        async () => {
+          const [movie, suggestions] = await Promise.all([
+            fetchYtsMovieDetails(movieId),
+            withTimeout(
+              fetchYtsMovieSuggestions(movieId).catch(() => []),
+              [] as Movie[],
+              SUGGESTIONS_TIMEOUT_MS
+            ),
+          ]);
 
-      if (!movie) {
-        return null;
-      }
+          if (!movie) {
+            return null;
+          }
+
+          if (lite) {
+            return {
+              movie: { ...movie, torrents: [] },
+              suggestions,
+            };
+          }
 
       const existingTorrents = movie.torrents ?? [];
       const wellSeededCount = existingTorrents.filter(
@@ -448,7 +512,7 @@ export async function GET(
         movie: { ...movie, torrents: mergedTorrents },
         suggestions,
       };
-    });
+    }, lite));
 
     if (!payload) {
       return NextResponse.json({ error: "Movie not found." }, { status: 404 });
@@ -457,9 +521,10 @@ export async function GET(
     const hasTorrents = (payload.movie.torrents?.length ?? 0) > 0;
     return NextResponse.json(payload, {
       headers: {
-        "Cache-Control": hasTorrents
-          ? "public, s-maxage=300, stale-while-revalidate=600"
-          : "public, s-maxage=60, stale-while-revalidate=120",
+        "Cache-Control":
+          lite || hasTorrents
+            ? "public, s-maxage=300, stale-while-revalidate=600"
+            : "public, s-maxage=60, stale-while-revalidate=120",
       },
     });
   } catch (error) {

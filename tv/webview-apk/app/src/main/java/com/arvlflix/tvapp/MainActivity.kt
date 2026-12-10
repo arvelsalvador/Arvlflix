@@ -1,14 +1,24 @@
 package com.arvlflix.tvapp
 
 import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
 import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.Gravity
+import android.view.InputDevice
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -36,10 +46,17 @@ class MainActivity : AppCompatActivity() {
     private lateinit var fullscreenContainer: FrameLayout
     private lateinit var errorContainer: LinearLayout
     private lateinit var errorDetailText: TextView
+    private lateinit var cursorOverlay: CursorOverlayView
 
     private var customView: View? = null
     private var customViewCallback: WebChromeClient.CustomViewCallback? = null
     private var lastBackPressMs: Long = 0L
+
+    private var cursorMode: Boolean = false
+    private var playerModeFromJs: Boolean = false
+    private var playerHudOpenFromJs: Boolean = false
+    private var cursorX: Float = 0f
+    private var cursorY: Float = 0f
 
     private val allowedHost: String by lazy {
         runCatching { Uri.parse(BuildConfig.APP_URL).host?.lowercase() }.getOrNull().orEmpty()
@@ -69,8 +86,18 @@ class MainActivity : AppCompatActivity() {
         }
 
         errorContainer = buildErrorView()
+        cursorOverlay = CursorOverlayView(this).apply {
+            visibility = View.GONE
+            isFocusable = false
+            isClickable = false
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        }
 
         rootContainer.addView(fullscreenContainer)
+        rootContainer.addView(cursorOverlay)
         rootContainer.addView(errorContainer)
         setContentView(rootContainer)
         applyFullscreen()
@@ -129,6 +156,8 @@ class MainActivity : AppCompatActivity() {
             CookieManager.getInstance().setAcceptCookie(true)
             CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
         }
+
+        webView.addJavascriptInterface(TvAppBridge(), "ArvlFlixTvApp")
 
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(
@@ -228,6 +257,10 @@ class MainActivity : AppCompatActivity() {
     private fun setupBackNavigation() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
+                if (cursorMode) {
+                    setCursorMode(false)
+                    return
+                }
                 if (customView != null) {
                     webView.webChromeClient?.onHideCustomView()
                     return
@@ -317,6 +350,275 @@ class MainActivity : AppCompatActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) applyFullscreen()
+    }
+
+    private fun currentUrlLooksLikePlayer(): Boolean {
+        if (!::webView.isInitialized) return false
+        val url = webView.url?.lowercase().orEmpty()
+        return url.contains("/tv/play/") ||
+            url.contains("/movie/") ||
+            url.contains("/series/") ||
+            url.contains("/anime/")
+    }
+
+    private fun isInPlayerContext(): Boolean {
+        return playerModeFromJs || customView != null || currentUrlLooksLikePlayer()
+    }
+
+    private fun activeTargetView(): View? {
+        return when {
+            customView != null -> customView
+            ::webView.isInitialized -> webView
+            else -> null
+        }
+    }
+
+    private fun setCursorMode(enabled: Boolean, startAtPlayerBar: Boolean = false) {
+        if (cursorMode == enabled) return
+        cursorMode = enabled
+        if (enabled) {
+            val w = rootContainer.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
+            val h = rootContainer.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
+            cursorX = if (startAtPlayerBar) w * 0.78f else w * 0.5f
+            cursorY = if (startAtPlayerBar) h * 0.90f else h * 0.5f
+            cursorOverlay.visibility = View.VISIBLE
+            cursorOverlay.bringToFront()
+            errorContainer.bringToFront()
+            cursorOverlay.invalidate()
+            dispatchCursorHover()
+        } else {
+            cursorOverlay.visibility = View.GONE
+        }
+    }
+
+    private fun dispatchCursorHover() {
+        val target = activeTargetView() ?: return
+        val now = SystemClock.uptimeMillis()
+        val ev = MotionEvent.obtain(now, now, MotionEvent.ACTION_HOVER_MOVE, cursorX, cursorY, 0)
+        ev.source = InputDevice.SOURCE_MOUSE
+        target.dispatchGenericMotionEvent(ev)
+        ev.recycle()
+    }
+
+    private fun dispatchCursorClick() {
+        val target = activeTargetView() ?: return
+        val downTime = SystemClock.uptimeMillis()
+        val down = MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN, cursorX, cursorY, 0)
+        down.source = InputDevice.SOURCE_TOUCHSCREEN
+        val up = MotionEvent.obtain(downTime, downTime + 45L, MotionEvent.ACTION_UP, cursorX, cursorY, 0)
+        up.source = InputDevice.SOURCE_TOUCHSCREEN
+        target.dispatchTouchEvent(down)
+        target.dispatchTouchEvent(up)
+        down.recycle()
+        up.recycle()
+        cursorOverlay.triggerClickRipple()
+    }
+
+    private fun isCursorToggleKey(keyCode: Int): Boolean {
+        return keyCode == KeyEvent.KEYCODE_MENU ||
+            keyCode == KeyEvent.KEYCODE_INFO ||
+            keyCode == KeyEvent.KEYCODE_CAPTIONS ||
+            keyCode == KeyEvent.KEYCODE_SETTINGS ||
+            keyCode == KeyEvent.KEYCODE_GUIDE ||
+            keyCode == KeyEvent.KEYCODE_PROG_BLUE
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val keyCode = event.keyCode
+        val action = event.action
+
+        if (cursorMode) {
+            when (keyCode) {
+                KeyEvent.KEYCODE_DPAD_UP,
+                KeyEvent.KEYCODE_DPAD_DOWN,
+                KeyEvent.KEYCODE_DPAD_LEFT,
+                KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                    if (action == KeyEvent.ACTION_DOWN) {
+                        val density = resources.displayMetrics.density
+                        val stepDp = when {
+                            event.repeatCount >= 5 -> 38f
+                            event.repeatCount >= 1 -> 24f
+                            else -> 14f
+                        }
+                        val stepPx = stepDp * density
+                        when (keyCode) {
+                            KeyEvent.KEYCODE_DPAD_UP -> cursorY -= stepPx
+                            KeyEvent.KEYCODE_DPAD_DOWN -> cursorY += stepPx
+                            KeyEvent.KEYCODE_DPAD_LEFT -> cursorX -= stepPx
+                            KeyEvent.KEYCODE_DPAD_RIGHT -> cursorX += stepPx
+                        }
+                        val maxW = (rootContainer.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels).toFloat()
+                        val maxH = (rootContainer.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels).toFloat()
+                        cursorX = cursorX.coerceIn(4f, (maxW - 4f).coerceAtLeast(4f))
+                        cursorY = cursorY.coerceIn(4f, (maxH - 4f).coerceAtLeast(4f))
+                        cursorOverlay.invalidate()
+                        dispatchCursorHover()
+                    }
+                    return true
+                }
+
+                KeyEvent.KEYCODE_DPAD_CENTER,
+                KeyEvent.KEYCODE_ENTER,
+                KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                    if (action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                        dispatchCursorClick()
+                    }
+                    return true
+                }
+
+                else -> {
+                    if (isCursorToggleKey(keyCode)) {
+                        if (action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                            setCursorMode(false)
+                        }
+                        return true
+                    }
+                }
+            }
+            return super.dispatchKeyEvent(event)
+        }
+
+        if (isCursorToggleKey(keyCode)) {
+            if (action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                setCursorMode(true, startAtPlayerBar = isInPlayerContext())
+            }
+            return true
+        }
+
+        if ((playerModeFromJs && !playerHudOpenFromJs) || customView != null) {
+            if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                if (action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                    setCursorMode(true, startAtPlayerBar = true)
+                }
+                return true
+            }
+            if (keyCode == KeyEvent.KEYCODE_DPAD_UP && playerModeFromJs && !playerHudOpenFromJs) {
+                if (action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && ::webView.isInitialized) {
+                    webView.evaluateJavascript("window.__arvlTvOpenHud && window.__arvlTvOpenHud()", null)
+                }
+                return true
+            }
+        }
+
+        return super.dispatchKeyEvent(event)
+    }
+
+    private inner class TvAppBridge {
+        @JavascriptInterface
+        fun isTvApk(): Boolean = true
+
+        @JavascriptInterface
+        fun setPlayerContext(inPlayer: Boolean, hudOpen: Boolean) {
+            runOnUiThread {
+                playerModeFromJs = inPlayer
+                playerHudOpenFromJs = hudOpen
+                if (!inPlayer && cursorMode) {
+                    setCursorMode(false)
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun setCursorMode(enabled: Boolean) {
+            runOnUiThread {
+                this@MainActivity.setCursorMode(enabled, startAtPlayerBar = isInPlayerContext())
+            }
+        }
+
+        @JavascriptInterface
+        fun toggleCursorMode() {
+            runOnUiThread {
+                this@MainActivity.setCursorMode(!cursorMode, startAtPlayerBar = isInPlayerContext())
+            }
+        }
+    }
+
+    private inner class CursorOverlayView(context: Context) : View(context) {
+        private val density = resources.displayMetrics.density
+        private val arrowPath = Path()
+        private var clickRippleUntilMs = 0L
+
+        private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(120, 47, 107, 255)
+            style = Paint.Style.STROKE
+            strokeWidth = 3f * density
+        }
+        private val ripplePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(200, 91, 155, 255)
+            style = Paint.Style.STROKE
+            strokeWidth = 2.5f * density
+        }
+        private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            style = Paint.Style.FILL
+        }
+        private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#050B1F")
+            style = Paint.Style.STROKE
+            strokeWidth = 2.2f * density
+            strokeJoin = Paint.Join.ROUND
+        }
+        private val bannerBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(215, 7, 16, 41)
+            style = Paint.Style.FILL
+        }
+        private val bannerBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#2F6BFF")
+            style = Paint.Style.STROKE
+            strokeWidth = 1.5f * density
+        }
+        private val bannerTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = 13f * density
+            textAlign = Paint.Align.CENTER
+            isFakeBoldText = true
+        }
+        private val bannerRect = RectF()
+
+        fun triggerClickRipple() {
+            clickRippleUntilMs = SystemClock.uptimeMillis() + 240L
+            invalidate()
+            postDelayed({ invalidate() }, 250L)
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val label = "Cursor Mode · D-pad: Move · OK: Click · Back: Exit"
+            val textWidth = bannerTextPaint.measureText(label)
+            val padX = 16f * density
+            val bannerH = 30f * density
+            val top = 16f * density
+            val cx = width * 0.5f
+            bannerRect.set(
+                cx - textWidth * 0.5f - padX,
+                top,
+                cx + textWidth * 0.5f + padX,
+                top + bannerH
+            )
+            canvas.drawRoundRect(bannerRect, bannerH * 0.5f, bannerH * 0.5f, bannerBgPaint)
+            canvas.drawRoundRect(bannerRect, bannerH * 0.5f, bannerH * 0.5f, bannerBorderPaint)
+            val textY = top + bannerH * 0.5f - (bannerTextPaint.descent() + bannerTextPaint.ascent()) * 0.5f
+            canvas.drawText(label, cx, textY, bannerTextPaint)
+
+            if (SystemClock.uptimeMillis() < clickRippleUntilMs) {
+                canvas.drawCircle(cursorX, cursorY, 18f * density, ripplePaint)
+            }
+            canvas.drawCircle(cursorX + 4f * density, cursorY + 4f * density, 11f * density, glowPaint)
+
+            val s = 1.15f * density
+            arrowPath.reset()
+            arrowPath.moveTo(cursorX, cursorY)
+            arrowPath.lineTo(cursorX, cursorY + 20f * s)
+            arrowPath.lineTo(cursorX + 5.5f * s, cursorY + 15.5f * s)
+            arrowPath.lineTo(cursorX + 9.5f * s, cursorY + 23f * s)
+            arrowPath.lineTo(cursorX + 12.5f * s, cursorY + 21.5f * s)
+            arrowPath.lineTo(cursorX + 8.5f * s, cursorY + 14f * s)
+            arrowPath.lineTo(cursorX + 15f * s, cursorY + 14f * s)
+            arrowPath.close()
+
+            canvas.drawPath(arrowPath, fillPaint)
+            canvas.drawPath(arrowPath, strokePaint)
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

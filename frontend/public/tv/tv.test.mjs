@@ -27,6 +27,18 @@ test("moveFocusCoords keeps column on up/down and clamps to shorter rows", () =>
   assert.deepEqual(tv.moveFocusCoords(rows, 0, 1, "up"), { row: 0, col: 1 });
 });
 
+test("moveFocusCoords resets column to 0 when entering a carousel row marked _resetColOnEnter", () => {
+  const moviesRow = [{ id: "m0" }, { id: "m1" }, { id: "m2" }, { id: "m3" }];
+  const seriesRow = [{ id: "s0" }, { id: "s1" }, { id: "s2" }, { id: "s3" }];
+  moviesRow._resetColOnEnter = true;
+  seriesRow._resetColOnEnter = true;
+  const rows = [moviesRow, seriesRow];
+
+  assert.deepEqual(tv.moveFocusCoords(rows, 0, 3, "down"), { row: 1, col: 0 });
+  assert.deepEqual(tv.moveFocusCoords(rows, 1, 2, "up"), { row: 0, col: 0 });
+  assert.deepEqual(tv.moveFocusCoords(rows, 0, 1, "right"), { row: 0, col: 2 });
+});
+
 test("classifyRemoteKey handles arrows, OK, Tizen 10009, webOS 461, Escape, Backspace", () => {
   assert.equal(tv.classifyRemoteKey({ key: "ArrowLeft" }), "left");
   assert.equal(tv.classifyRemoteKey({ key: "ArrowRight" }), "right");
@@ -56,6 +68,50 @@ test("toSmallPoster downscales TMDB URLs to w185 and leaves other URLs intact", 
   assert.equal(tv.toSmallPoster(""), "");
 });
 
+test("getNavTabIndex maps each navbar tab to its focus column in row 0", () => {
+  assert.equal(tv.getNavTabIndex("home"), 0);
+  assert.equal(tv.getNavTabIndex("movies"), 1);
+  assert.equal(tv.getNavTabIndex("series"), 2);
+  assert.equal(tv.getNavTabIndex("anime"), 3);
+  assert.equal(tv.getNavTabIndex("sports"), 4);
+  assert.equal(tv.getNavTabIndex("saved"), 5);
+  assert.equal(tv.getNavTabIndex("unknown"), 0);
+  assert.equal(tv.getNavTabIndex(""), 0);
+});
+
+test("getDefaultNavFocus defaults fresh entry to the selected navbar tab, not the first card", () => {
+  assert.deepEqual(tv.getDefaultNavFocus("movies", undefined, undefined), { row: 0, col: 1 });
+  assert.deepEqual(tv.getDefaultNavFocus("series", undefined, undefined), { row: 0, col: 2 });
+  assert.deepEqual(tv.getDefaultNavFocus("saved", undefined, undefined), { row: 0, col: 5 });
+});
+
+test("getDefaultNavFocus keeps explicit restore coordinates (Back / genre / pager)", () => {
+  assert.deepEqual(tv.getDefaultNavFocus("movies", 2, 3), { row: 2, col: 3 });
+  assert.deepEqual(tv.getDefaultNavFocus("movies", 1, 4), { row: 1, col: 4 });
+  assert.deepEqual(tv.getDefaultNavFocus("movies", 2, undefined), { row: 2, col: 0 });
+});
+
+test("formatSavedNavLabel renders the navbar Saved count indicator", () => {
+  assert.equal(tv.formatSavedNavLabel(0), "Saved (0)");
+  assert.equal(tv.formatSavedNavLabel(3), "Saved (3)");
+  assert.equal(tv.formatSavedNavLabel(12), "Saved (12)");
+  assert.equal(tv.formatSavedNavLabel(undefined), "Saved (0)");
+  assert.equal(tv.formatSavedNavLabel(-2), "Saved (0)");
+});
+
+test("shouldScrollToTopOnRender scrolls fresh entries to top, not restores or pager moves", () => {
+  // Fresh entry via navbar tab / "See more" / boot: no restore coordinates
+  assert.equal(tv.shouldScrollToTopOnRender(undefined, null), true);
+  // Restored focus on the navbar row (row 0) also belongs at the top
+  assert.equal(tv.shouldScrollToTopOnRender(0, null), true);
+  // Back-restore to a card / genre filter keeps the viewport position
+  assert.equal(tv.shouldScrollToTopOnRender(2, null), false);
+  assert.equal(tv.shouldScrollToTopOnRender(1, null), false);
+  // Pager moves stay at the pager, even on a fresh render
+  assert.equal(tv.shouldScrollToTopOnRender(undefined, "next"), false);
+  assert.equal(tv.shouldScrollToTopOnRender(0, "prev"), false);
+});
+
 test("computeTotalPages handles empty, exact, and partial pages", () => {
   assert.equal(tv.computeTotalPages(0, 12), 1);
   assert.equal(tv.computeTotalPages(12, 12), 1);
@@ -77,4 +133,122 @@ test("parseTvPath parses TV detail and player routes with query params", () => {
   assert.equal(play.mediaId, "1399");
   assert.equal(play.season, 2);
   assert.equal(play.episode, 4);
+});
+
+test("splitHeroTitle splits single-word and multi-word movie titles cleanly", () => {
+  assert.deepEqual(tv.splitHeroTitle("Clayface"), { solid: "Clay", outline: "face" });
+  assert.deepEqual(tv.splitHeroTitle("How to Rob a Bank"), { solid: "How to Rob a ", outline: "Bank" });
+  assert.deepEqual(tv.splitHeroTitle("IT"), { solid: "IT", outline: "" });
+});
+
+test("parseTvPath parses Global Fixtures routes, filters, detail, and player routes", () => {
+  const hub = tv.parseTvPath("/tv/fixtures", "?sport=1&tournament=42&live=1&page=2");
+  assert.equal(hub.path, "/tv/fixtures");
+  assert.equal(hub.sport, "1");
+  assert.equal(hub.tournament, "42");
+  assert.equal(hub.live, true);
+  assert.equal(hub.page, 2);
+
+  const fxDetail = tv.parseTvPath("/tv/watch/fixture/991", "");
+  assert.equal(fxDetail.mediaType, "fixture");
+  assert.equal(fxDetail.mediaId, "991");
+
+  const fxPlay = tv.parseTvPath("/tv/play/fixture/991", "");
+  assert.equal(fxPlay.mediaType, "fixture");
+  assert.equal(fxPlay.mediaId, "991");
+});
+
+test("getTeamInitials returns initials for multi-word, single-word, and empty names", () => {
+  assert.equal(tv.getTeamInitials("Real Madrid"), "RM");
+  assert.equal(tv.getTeamInitials("Paris Saint Germain"), "PG");
+  assert.equal(tv.getTeamInitials("Arsenal"), "AR");
+  assert.equal(tv.getTeamInitials(""), "?");
+});
+
+test("formatFixtureOddLabel and formatFixtureOddValue normalize odds entries", () => {
+  assert.equal(tv.formatFixtureOddLabel({ type: 1 }, 0), "1");
+  assert.equal(tv.formatFixtureOddLabel({ type: 2 }, 1), "X");
+  assert.equal(tv.formatFixtureOddLabel({ type: 3 }, 2), "2");
+  assert.equal(tv.formatFixtureOddLabel({ display: "П1" }, 0), "1");
+  assert.equal(tv.formatFixtureOddLabel({ display: "Ничья" }, 1), "X");
+  assert.equal(tv.formatFixtureOddLabel({ display: "П2" }, 2), "2");
+  assert.equal(tv.formatFixtureOddLabel({ display: "Over 2.5" }, 0), "Over 2.5");
+
+  assert.equal(tv.formatFixtureOddValue({ oddsMarketView: { "3": "2.45" }, oddsMarket: 2.5 }), "2.45");
+  assert.equal(tv.formatFixtureOddValue({ oddsMarket: 1.8 }), "1.80");
+  assert.equal(tv.formatFixtureOddValue({}), "—");
+});
+
+test("extractFixtureOdds caps at 3, skips blocked entries, and handles missing odds", () => {
+  assert.deepEqual(tv.extractFixtureOdds(null), []);
+  assert.deepEqual(tv.extractFixtureOdds({}), []);
+
+  const extracted = tv.extractFixtureOdds({
+    odds: {
+      e: [
+        { type: 1, oddsMarket: 2.1 },
+        { type: 2, isBlocked: true, oddsMarket: 3.4 },
+        { type: 2, oddsMarket: 3.5 },
+        { type: 3, oddsMarketView: { "3": "2.95" } },
+        { display: "Extra", oddsMarket: 4.0 },
+      ],
+    },
+  });
+  assert.deepEqual(extracted, [
+    { label: "1", value: "2.10" },
+    { label: "X", value: "3.50" },
+    { label: "2", value: "2.95" },
+  ]);
+});
+
+test("getFixtureDisplayTitle strips Live Feed placeholder and keeps real matchups", () => {
+  assert.equal(
+    tv.getFixtureDisplayTitle({ home: { name: "Willow" }, away: { name: "Live Feed" } }),
+    "Willow"
+  );
+  assert.equal(
+    tv.getFixtureDisplayTitle({ home: { name: "NFL Network" }, away: { name: "live feed" } }),
+    "NFL Network"
+  );
+  assert.equal(
+    tv.getFixtureDisplayTitle({ home: { name: "Arsenal" }, away: { name: "Chelsea" } }),
+    "Arsenal vs Chelsea"
+  );
+  assert.equal(tv.getFixtureDisplayTitle(null), "Match");
+});
+
+test("getFixtureSportIcon maps known sports and falls back cleanly", () => {
+  assert.equal(tv.getFixtureSportIcon("Cricket"), "🏏");
+  assert.equal(tv.getFixtureSportIcon("American Football"), "🏈");
+  assert.equal(tv.getFixtureSportIcon("Australian Football"), "🏉");
+  assert.equal(tv.getFixtureSportIcon("Ice Hockey"), "🏒");
+  assert.equal(tv.getFixtureSportIcon("Unknown Sport"), "📺");
+});
+
+test("normalizeTvSubtitleLang and getTvSubtitleLabel handle supported and unknown codes", () => {
+  assert.equal(tv.normalizeTvSubtitleLang("en"), "en");
+  assert.equal(tv.normalizeTvSubtitleLang("TL"), "tl");
+  assert.equal(tv.normalizeTvSubtitleLang("off"), "off");
+  assert.equal(tv.normalizeTvSubtitleLang("unknown"), "en");
+  assert.equal(tv.normalizeTvSubtitleLang(""), "en");
+
+  assert.equal(tv.getTvSubtitleLabel("en"), "English");
+  assert.equal(tv.getTvSubtitleLabel("tl"), "Filipino / Tagalog");
+  assert.equal(tv.getTvSubtitleLabel("off"), "Off");
+  assert.equal(tv.getTvSubtitleLabel("unknown"), "English");
+});
+
+test("buildUniversalPlayerQuery builds expected query params for movie, series, and anime", () => {
+  assert.equal(
+    tv.buildUniversalPlayerQuery("movie", "tt1234567", 0, 0, 1, true, "tl"),
+    "id=tt1234567&type=movie&server=1&sub=tl"
+  );
+  assert.equal(
+    tv.buildUniversalPlayerQuery("series", "tt7654321", 2, 5, 0, false, "off"),
+    "id=tt7654321&type=tv&season=2&episode=5&sub=off"
+  );
+  assert.equal(
+    tv.buildUniversalPlayerQuery("anime", "110", 0, 3, 2, true, "en"),
+    "id=110&type=anime&episode=3&server=2"
+  );
 });

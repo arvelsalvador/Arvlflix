@@ -42,6 +42,7 @@ const nextConfig: NextConfig = {
       { source: "/tv/series", destination: "/tv/index.html" },
       { source: "/tv/anime", destination: "/tv/index.html" },
       { source: "/tv/sports", destination: "/tv/index.html" },
+      { source: "/tv/fixtures", destination: "/tv/index.html" },
       { source: "/tv/search", destination: "/tv/index.html" },
       { source: "/tv/saved", destination: "/tv/index.html" },
       { source: "/tv/watch/:type/:id", destination: "/tv/index.html" },

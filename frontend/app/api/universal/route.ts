@@ -147,6 +147,15 @@ const ANIME_SERVERS: EmbedServer[] = [
   },
 ];
 
+function normalizeSubtitleParam(raw: string | null): string {
+  if (!raw) return DEFAULT_SUBTITLE_LANG;
+  const trimmed = raw.trim().toLowerCase();
+  if (!trimmed) return DEFAULT_SUBTITLE_LANG;
+  if (trimmed === 'off') return '';
+  if (/^[a-z]{2,3}(?:-[a-z]{2})?$/.test(trimmed)) return trimmed;
+  return DEFAULT_SUBTITLE_LANG;
+}
+
 function appendSubtitleParam(
   rawUrl: string,
   subtitleParam?: 'ds_lang' | 'sub',
@@ -157,6 +166,25 @@ function appendSubtitleParam(
   return `${rawUrl}${sep}${subtitleParam}=${encodeURIComponent(lang)}`;
 }
 
+function applySubtitleLangToUrl(
+  rawUrl: string,
+  subtitleParam?: 'ds_lang' | 'sub',
+  lang = DEFAULT_SUBTITLE_LANG
+): string {
+  if (!subtitleParam) return rawUrl;
+  try {
+    const parsed = new URL(rawUrl);
+    if (!lang) {
+      parsed.searchParams.delete(subtitleParam);
+    } else {
+      parsed.searchParams.set(subtitleParam, lang);
+    }
+    return parsed.toString();
+  } catch {
+    return appendSubtitleParam(rawUrl, subtitleParam, lang);
+  }
+}
+
 function buildServerUrl(
   entry: EmbedServer,
   imdbId: string,
@@ -164,14 +192,15 @@ function buildServerUrl(
   season?: string | null,
   episode?: string | null,
   malId?: number | null,
-  tmdbId?: string | null
+  tmdbId?: string | null,
+  subLang = DEFAULT_SUBTITLE_LANG
 ): string {
   if (type === 'anime' && entry.animeTemplate) {
     const ep =
       episode && /^\d+$/.test(episode) && Number(episode) > 0 ? episode : '1';
     const built = entry.animeTemplate(encodeURIComponent(imdbId), ep, malId);
     if (!built) return '';
-    return appendSubtitleParam(built, entry.subtitleParam);
+    return appendSubtitleParam(built, entry.subtitleParam, subLang);
   }
 
   let effectiveId = imdbId;
@@ -185,7 +214,8 @@ function buildServerUrl(
   if (type === 'movie' && entry.movieTemplate) {
     return appendSubtitleParam(
       entry.movieTemplate(encodeURIComponent(effectiveId)),
-      entry.subtitleParam
+      entry.subtitleParam,
+      subLang
     );
   }
   if (
@@ -200,7 +230,8 @@ function buildServerUrl(
   ) {
     return appendSubtitleParam(
       entry.tvTemplate(encodeURIComponent(effectiveId), season, episode),
-      entry.subtitleParam
+      entry.subtitleParam,
+      subLang
     );
   }
   const [base, query] = entry.url.split('?');
@@ -217,7 +248,7 @@ function buildServerUrl(
     path += `/${season}${entry.episodeSep ?? '/'}${episode}`;
   }
   const url = query ? `${path}?${query}` : path;
-  return appendSubtitleParam(url, entry.subtitleParam);
+  return appendSubtitleParam(url, entry.subtitleParam, subLang);
 }
 
 const PROBE_USER_AGENT =
@@ -790,6 +821,7 @@ export async function GET(request: Request) {
   const checkOnly = searchParams.get('check') === '1';
   const season = searchParams.get('season')?.trim();
   const episode = searchParams.get('episode')?.trim();
+  const subLang = normalizeSubtitleParam(searchParams.get('sub'));
 
   if (!imdbId) {
     return NextResponse.json({ error: 'Missing IMDB ID' }, { status: 400 });
@@ -823,7 +855,7 @@ export async function GET(request: Request) {
       ) {
         tmdbId = await resolveTmdbId(imdbId, type);
       }
-      const pickedUrl = buildServerUrl(picked, imdbId, type, season, episode, malId, tmdbId);
+      const pickedUrl = buildServerUrl(picked, imdbId, type, season, episode, malId, tmdbId, subLang);
       if (!pickedUrl) {
         return NextResponse.json(
           { success: false, available: false, error: `${picked.name} is unavailable for this title.` },
@@ -866,11 +898,17 @@ export async function GET(request: Request) {
   const outcome = await probeAllServers(servers, imdbId, type, season, episode);
 
   if (outcome.available) {
+    const winningEntry = servers[outcome.serverIndex];
+    const finalUrl = applySubtitleLangToUrl(
+      outcome.url,
+      winningEntry?.subtitleParam,
+      subLang
+    );
     return NextResponse.json(
       {
         success: true,
         available: true,
-        url: outcome.url,
+        url: finalUrl,
         server: outcome.server,
         serverIndex: outcome.serverIndex,
         serverName: outcome.serverName,
