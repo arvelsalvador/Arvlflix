@@ -35,6 +35,19 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: false,
   partialPrefetching: false,
+  async rewrites() {
+    return [
+      { source: "/tv", destination: "/tv/index.html" },
+      { source: "/tv/movies", destination: "/tv/index.html" },
+      { source: "/tv/series", destination: "/tv/index.html" },
+      { source: "/tv/anime", destination: "/tv/index.html" },
+      { source: "/tv/sports", destination: "/tv/index.html" },
+      { source: "/tv/search", destination: "/tv/index.html" },
+      { source: "/tv/saved", destination: "/tv/index.html" },
+      { source: "/tv/watch/:type/:id", destination: "/tv/index.html" },
+      { source: "/tv/play/:path*", destination: "/tv/index.html" },
+    ];
+  },
   turbopack: {
     root: path.resolve(process.cwd()),
     rules: {

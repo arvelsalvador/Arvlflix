@@ -1,0 +1,1253 @@
+/* ArvlFlix TV Mode — Sleek dark navy TV UI, single rem scale knob, zero animations/blur/web fonts */
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  font-size: clamp(12.5px, 0.95vw, 18px);
+}
+
+html,
+body {
+  background-color: #060b19;
+  color: #ffffff;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  line-height: 1.3;
+  min-height: 100%;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  font-size: 1.05rem;
+}
+
+/* Generous side margins on both sides of the screen + bottom clearance for fixed info bar */
+.tv-root {
+  padding: 1.6rem 6rem 6.8rem 6rem;
+  min-height: 100vh;
+}
+
+/* ---------- Top Navigation Bar ---------- */
+
+.tv-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.2rem;
+  padding: 0.6rem 0 1.4rem 0;
+}
+
+.tv-header-left {
+  display: flex;
+  align-items: center;
+  gap: 1.4rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.tv-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  flex-shrink: 0;
+}
+
+.tv-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-shrink: 0;
+}
+
+.tv-logo-text {
+  font-size: 1.65rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+}
+
+.tv-logo-accent {
+  color: #3b82f6;
+}
+
+.tv-nav-pills {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: nowrap;
+}
+
+.tv-nav-tab {
+  border-radius: 99rem;
+  padding: 0.5rem 1.15rem;
+  font-family: inherit;
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: #9db0d9;
+  background-color: transparent;
+  border: 2px solid transparent;
+  white-space: nowrap;
+}
+
+.tv-nav-tab-active {
+  background-color: #182545;
+  color: #ffffff;
+}
+
+/* ---------- Pill Buttons ---------- */
+
+.tv-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 99rem;
+  padding: 0.58rem 1.35rem;
+  font-family: inherit;
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.1;
+  color: #ffffff;
+  border: 2px solid transparent;
+  background-color: #0d1833;
+  white-space: nowrap;
+  position: relative;
+  outline: none;
+  text-decoration: none;
+}
+
+.tv-btn-icon {
+  width: 1.15rem;
+  height: 1.15rem;
+  flex-shrink: 0;
+  display: block;
+}
+
+.tv-btn-primary {
+  background-color: #2f6bff;
+  border-color: transparent;
+  color: #ffffff;
+}
+
+.tv-btn-dark {
+  background-color: #0c152d;
+  border-color: #243661;
+  color: #ffffff;
+}
+
+.tv-btn-muted {
+  background-color: transparent;
+  border-color: #223258;
+  color: #9db0d9;
+}
+
+.tv-btn-green {
+  background-color: #062a1f;
+  border-color: #1fbf75;
+  color: #3ddc97;
+}
+
+/* Focus style: 2px white border, 3px blue outline, scale(1.05), above neighbors */
+.tv-focusable {
+  position: relative;
+  outline: none;
+}
+
+.tv-focusable.tv-focused,
+.tv-focusable:focus {
+  border-color: #ffffff !important;
+  outline: 3px solid #2f6bff;
+  outline-offset: 2px;
+  transform: scale(1.05);
+  z-index: 10;
+}
+
+/* ---------- Home Featured Hero Banner ---------- */
+
+.tv-hero {
+  position: relative;
+  border-radius: 1.1rem;
+  border: 2px solid #1e3160;
+  background: linear-gradient(105deg, #0b1738 0%, #16306e 58%, #0c193b 100%);
+  padding: 2rem 2.4rem;
+  margin-bottom: 1.8rem;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  min-height: 15.5rem;
+}
+
+.tv-hero-bg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 25%;
+  display: block;
+  z-index: 0;
+}
+
+.tv-hero-scrim {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(90deg, rgba(6, 11, 25, 0.92) 0%, rgba(11, 23, 56, 0.72) 52%, rgba(6, 11, 25, 0.25) 100%);
+  z-index: 1;
+}
+
+.tv-hero-content {
+  position: relative;
+  z-index: 2;
+  max-width: 72%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.tv-hero-eyebrow {
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: #9db0d9;
+}
+
+.tv-hero-title {
+  font-size: 2.3rem;
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tv-hero-meta {
+  font-size: 1rem;
+  font-weight: 500;
+  color: #9db0d9;
+}
+
+.tv-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  margin-top: 0.5rem;
+}
+
+.tv-hero-actions .tv-btn {
+  padding: 0.65rem 1.7rem;
+  font-size: 1.12rem;
+}
+
+.tv-hero-art {
+  flex: 0 0 auto;
+  width: 11rem;
+  height: 14.5rem;
+  border-radius: 0.8rem;
+  border: 2px solid #263d75;
+  overflow: hidden;
+  background-color: #0d1a3d;
+}
+
+.tv-hero-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* ---------- Home Rows & Landscape Cards ---------- */
+
+.tv-section {
+  margin-bottom: 1.4rem;
+}
+
+.tv-row-title {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: #ffffff;
+  margin: 0.6rem 0 0.75rem 0;
+}
+
+.tv-row-track {
+  display: flex;
+  flex-direction: row;
+  gap: 1rem;
+  overflow-x: auto;
+  overflow-y: visible;
+  padding: 0.8rem 0.8rem 1rem 0.8rem;
+  margin: -0.8rem -0.8rem -0.4rem -0.8rem;
+  scrollbar-width: none;
+}
+
+.tv-row-track::-webkit-scrollbar {
+  display: none;
+}
+
+/* Vertical poster card with caption below (Homepage Movies/Series/Anime) */
+.tv-poster-tile {
+  flex: 0 0 auto;
+  width: 11.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.tv-poster-card {
+  width: 11.2rem;
+  height: 16.5rem;
+  border-radius: 0.85rem;
+  border: 2px solid #1e2d52;
+  background-color: #0e1a36;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  color: #ffffff;
+  font-family: inherit;
+}
+
+.tv-poster-caption {
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: #e6eeff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 0.15rem;
+}
+
+/* Sleek landscape card (Search results & More like this) */
+.tv-card-wide {
+  flex: 0 0 auto;
+  width: 15.5rem;
+  height: 9.8rem;
+  border-radius: 0.85rem;
+  border: 2px solid #1e2d52;
+  background-color: #0e1a36;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  color: #ffffff;
+  font-family: inherit;
+}
+
+.tv-card-wide .tv-poster-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.tv-card-wide .tv-card-footer {
+  padding: 0.55rem 0.85rem;
+  background-color: #0b142b;
+  border-top: 1px solid #1b2b52;
+}
+
+.tv-card-wide .tv-card-title {
+  font-size: 1rem;
+}
+
+/* Category grid card (6-col near-square rounded card matching screenshot 2) */
+.tv-card {
+  flex: 0 0 auto;
+  width: 11.5rem;
+  height: 13.5rem;
+  border-radius: 0.85rem;
+  border: 2px solid #1e2d52;
+  background-color: #0e1a36;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  color: #ffffff;
+  font-family: inherit;
+}
+
+.tv-poster-wrap {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  background: linear-gradient(155deg, #1b2f63 0%, #0b1329 100%);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tv-poster-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.tv-poster-fallback {
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: #9db0d9;
+  padding: 0.7rem;
+  text-align: center;
+}
+
+.tv-card-footer {
+  flex: 0 0 auto;
+  background-color: #0b142b;
+  padding: 0.55rem 0.75rem;
+  border-top: 1px solid #1b2b52;
+}
+
+.tv-card-title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Sports cards */
+.tv-sports-card {
+  flex: 0 0 auto;
+  width: 19rem;
+  height: 9.8rem;
+  border-radius: 0.85rem;
+  border: 2px solid #1e2d52;
+  background-color: #0e1a36;
+  padding: 0.9rem 1rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: left;
+  color: #ffffff;
+  font-family: inherit;
+}
+
+.tv-sports-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.tv-sports-league {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #9db0d9;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tv-sports-time {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #9db0d9;
+  white-space: nowrap;
+}
+
+.tv-sports-time-live {
+  color: #ffffff;
+  background-color: #d92d20;
+  border-radius: 0.4rem;
+  padding: 0.1rem 0.5rem;
+}
+
+.tv-sports-teams {
+  font-size: 1.08rem;
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1.25;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.tv-sports-sub {
+  font-size: 0.95rem;
+  color: #9db0d9;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Global Fixtures & Odds green card */
+.tv-fixtures-card {
+  flex: 0 0 auto;
+  width: 19rem;
+  height: 9.8rem;
+  border-radius: 0.85rem;
+  border: 2px solid #1fbf75;
+  background: linear-gradient(135deg, #0b3d2e 0%, #04150f 100%);
+  color: #3ddc97;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  text-align: center;
+  font-family: inherit;
+}
+
+.tv-fixtures-icon {
+  width: 1.9rem;
+  height: 1.9rem;
+  display: block;
+}
+
+.tv-fixtures-label {
+  font-size: 1.12rem;
+  font-weight: 800;
+  color: #3ddc97;
+}
+
+/* Keep the "See more >" card at the end of every Home row */
+.tv-seemore-card {
+  flex: 0 0 auto;
+  width: 11.2rem;
+  height: 16.5rem;
+  border-radius: 0.85rem;
+  border: 2px solid #2f6bff;
+  background: linear-gradient(160deg, #1c3fa8 0%, #0a1a55 100%);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 1rem;
+  font-family: inherit;
+  font-size: 1.18rem;
+  font-weight: 800;
+}
+
+.tv-seemore-card-wide {
+  width: 19rem;
+  height: 9.8rem;
+}
+
+/* ---------- Category Pages (Heading + Genre Pills + Grid + Pager) ---------- */
+
+.tv-cat-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.tv-page-title {
+  font-size: 2.05rem;
+  font-weight: 800;
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+.tv-page-subtitle {
+  font-size: 1rem;
+  font-weight: 500;
+  color: #7d90b8;
+}
+
+.tv-page-count {
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: #7d90b8;
+  margin-left: 0.4rem;
+}
+
+.tv-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin-bottom: 1.4rem;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding: 0.4rem 0.5rem;
+  margin-left: -0.5rem;
+  margin-right: -0.5rem;
+  scrollbar-width: none;
+}
+
+.tv-filter-row::-webkit-scrollbar {
+  display: none;
+}
+
+.tv-filter-pill {
+  flex: 0 0 auto;
+  border-radius: 99rem;
+  padding: 0.45rem 1.2rem;
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  color: #b7c6e4;
+  background-color: #0b142b;
+  border: 2px solid #203159;
+  white-space: nowrap;
+}
+
+.tv-filter-pill-active {
+  background-color: #2f6bff;
+  border-color: #2f6bff;
+  color: #ffffff;
+}
+
+.tv-grid {
+  display: grid;
+  gap: 1rem;
+  padding: 0.4rem 0;
+}
+
+.tv-grid-posters {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.tv-grid-posters .tv-card {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2 / 3;
+}
+
+.tv-grid-sports {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.tv-grid-sports .tv-sports-card {
+  width: 100%;
+  height: 13.5rem;
+}
+
+/* Pagination */
+.tv-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.4rem;
+  margin-top: 1.6rem;
+}
+
+.tv-pager-label {
+  font-size: 1.12rem;
+  font-weight: 700;
+  color: #9db0d9;
+}
+
+/* ---------- Search Page ---------- */
+
+.tv-search-display {
+  flex: 1;
+  min-width: 0;
+  background-color: #0c152d;
+  border: 2px solid #243661;
+  border-radius: 0.8rem;
+  padding: 0.65rem 1.25rem;
+  font-size: 1.55rem;
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tv-search-placeholder {
+  color: #9db0d9;
+  font-weight: 500;
+}
+
+.tv-search-cursor {
+  display: inline-block;
+  width: 0.22rem;
+  height: 1.9rem;
+  background-color: #2f6bff;
+  vertical-align: middle;
+  margin-left: 0.25rem;
+}
+
+.tv-keyboard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55rem;
+  margin-bottom: 1.6rem;
+}
+
+.tv-kb-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+}
+
+.tv-key {
+  width: 4.1rem;
+  height: 3.6rem;
+  border-radius: 0.6rem;
+  border: 2px solid #243661;
+  background-color: #0c152d;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 1.35rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tv-key-wide {
+  width: 9.8rem;
+}
+
+.tv-status {
+  font-size: 1.15rem;
+  color: #9db0d9;
+  padding: 1.2rem 0;
+}
+
+/* ---------- Fixed Bottom Info Bar ---------- */
+
+.tv-info-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 50;
+  background-color: #060b19;
+  border-top: 2px solid #162242;
+  padding: 0.9rem 6rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.6rem;
+}
+
+.tv-info-left {
+  min-width: 0;
+  flex: 1;
+}
+
+.tv-info-title {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tv-info-sub {
+  font-size: 0.98rem;
+  color: #7d90b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 0.15rem;
+}
+
+.tv-info-hint {
+  font-size: 0.95rem;
+  color: #7d90b8;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.tv-info-hint strong {
+  color: #ffffff;
+  font-weight: 700;
+}
+
+/* ---------- TV Detail / Preview Page (/tv/watch/:type/:id) ---------- */
+
+body.tv-detail-mode {
+  overflow: hidden;
+  height: 100vh;
+}
+
+body.tv-detail-mode .tv-root {
+  position: relative;
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 4.6rem;
+  background-color: #060b19;
+}
+
+.tv-detail-bg {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 20%;
+  display: block;
+  z-index: 0;
+}
+
+.tv-detail-scrim {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background:
+    linear-gradient(90deg, rgba(6, 11, 25, 0.72) 0%, rgba(6, 11, 25, 0.45) 55%, rgba(6, 11, 25, 0.14) 100%),
+    linear-gradient(180deg, rgba(6, 11, 25, 0.12) 0%, rgba(6, 11, 25, 0.48) 65%, rgba(6, 11, 25, 0.96) 100%);
+  z-index: 1;
+}
+
+body.tv-detail-mode .tv-header,
+.tv-detail-body {
+  position: relative;
+  z-index: 2;
+}
+
+.tv-detail-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  justify-content: space-between;
+}
+
+body.tv-detail-mode .tv-info-bar {
+  border-top-color: transparent;
+  background-color: transparent;
+}
+
+body.tv-detail-mode .tv-info-left {
+  visibility: hidden;
+}
+
+.tv-detail-main {
+  display: flex;
+  align-items: center;
+  gap: 2.4rem;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.tv-detail-poster-col {
+  flex: 0 0 14.5rem;
+  width: 14.5rem;
+}
+
+.tv-detail-poster {
+  width: 14.5rem;
+  height: 21.5rem;
+  border-radius: 0.9rem;
+  border: 2px solid #2b437d;
+  background: linear-gradient(160deg, #25407a 0%, #101d3d 100%);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tv-detail-poster-sports {
+  height: 14rem;
+  padding: 1.2rem;
+  flex-direction: column;
+  gap: 0.8rem;
+  text-align: center;
+}
+
+.tv-detail-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding-top: 0.4rem;
+}
+
+.tv-detail-title {
+  font-size: 2.3rem;
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1.12;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tv-detail-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.tv-badge {
+  display: inline-block;
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: #d6e2ff;
+  background-color: #0e1a36;
+  border: 2px solid #223561;
+  border-radius: 0.45rem;
+  padding: 0.18rem 0.6rem;
+}
+
+.tv-badge-accent {
+  background-color: #162a5c;
+  border-color: #2f6bff;
+  color: #ffffff;
+}
+
+.tv-badge-live {
+  background-color: #d92d20;
+  border-color: #f04438;
+  color: #ffffff;
+}
+
+.tv-detail-synopsis {
+  font-size: 1rem;
+  color: #b8c7e6;
+  line-height: 1.45;
+  max-width: 52rem;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+}
+
+.tv-detail-genres {
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: #6b9bff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tv-detail-play-row {
+  margin-top: 0.4rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.tv-btn-play-big {
+  padding: 0.8rem 2.4rem;
+  font-size: 1.25rem;
+}
+
+.tv-detail-strips {
+  margin-top: 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  flex: 0 0 auto;
+}
+
+.tv-strip-label {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.tv-strip-track {
+  display: flex;
+  flex-direction: row;
+  gap: 0.9rem;
+  overflow-x: auto;
+  overflow-y: visible;
+  padding: 0.5rem 0.6rem;
+  margin: -0.5rem -0.6rem;
+  scrollbar-width: none;
+}
+
+.tv-strip-track::-webkit-scrollbar {
+  display: none;
+}
+
+.tv-more-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 1rem;
+  padding: 0.35rem 0;
+}
+
+.tv-more-card {
+  width: 100%;
+  height: 14.5rem;
+  border-radius: 0.85rem;
+  border: 2px solid #223561;
+  background-color: #0e1a36;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  color: #ffffff;
+  font-family: inherit;
+}
+
+.tv-more-seemore {
+  width: 100%;
+  height: 14.5rem;
+  border-radius: 0.85rem;
+  border: 2px solid #2f6bff;
+  background: linear-gradient(160deg, #1c3fa8 0%, #0a1a55 100%);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 1rem;
+  font-family: inherit;
+  font-size: 1.18rem;
+  font-weight: 800;
+}
+
+.tv-more-card .tv-card-footer {
+  padding: 0.45rem 0.75rem;
+}
+
+.tv-more-card .tv-card-title {
+  font-size: 0.96rem;
+}
+
+.tv-chip-btn {
+  flex: 0 0 auto;
+  border-radius: 0.65rem;
+  border: 2px solid #243661;
+  background-color: #0c152d;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 700;
+  padding: 0.45rem 1.05rem;
+  white-space: nowrap;
+}
+
+.tv-chip-btn-active {
+  background-color: #2f6bff;
+  border-color: #2f6bff;
+}
+
+/* ---------- TV Fullscreen Player (/tv/play/...) ---------- */
+
+body.tv-player-mode {
+  overflow: hidden;
+  height: 100vh;
+  background-color: #000000;
+}
+
+body.tv-player-mode .tv-info-bar {
+  display: none;
+}
+
+body.tv-player-mode .tv-root {
+  padding: 0;
+  height: 100vh;
+  min-height: 100vh;
+}
+
+.tv-player-stage {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: #000000;
+  z-index: 100;
+}
+
+.tv-player-frame,
+.tv-player-video {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background-color: #000000;
+}
+
+.tv-player-status {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background-color: #0c152d;
+  border: 2px solid #243661;
+  border-radius: 0.8rem;
+  padding: 1.4rem 2.2rem;
+  font-size: 1.45rem;
+  font-weight: 700;
+  color: #ffffff;
+  text-align: center;
+  z-index: 110;
+  max-width: 70vw;
+}
+
+.tv-player-topbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 120;
+  padding: 1.6rem 6rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  pointer-events: none;
+}
+
+.tv-player-topbar .tv-btn {
+  pointer-events: auto;
+  padding: 0.65rem 1.4rem;
+  font-size: 1.3rem;
+}
+
+.tv-player-topbar-hidden {
+  display: none;
+}
+
+.tv-server-menu {
+  position: fixed;
+  top: 5.5rem;
+  right: 3rem;
+  z-index: 130;
+  width: 20rem;
+  max-height: 70vh;
+  overflow-y: auto;
+  background-color: #071029;
+  border: 2px solid #243661;
+  border-radius: 0.8rem;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.tv-server-menu-title {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #9db0d9;
+  padding: 0.2rem 0.4rem 0.4rem 0.4rem;
+}
+
+.tv-server-item {
+  width: 100%;
+  text-align: left;
+  border-radius: 0.6rem;
+  border: 2px solid #243661;
+  background-color: #0c152d;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 1.25rem;
+  font-weight: 700;
+  padding: 0.65rem 1rem;
+}
+
+.tv-server-item-active {
+  background-color: #2f6bff;
+  border-color: #4f8bff;
+}
+
+/* ---------- Static Skeleton Placeholders (zero animation, zero layout shift) ---------- */
+
+.tv-skel-box {
+  background: linear-gradient(155deg, #132147 0%, #0b142d 100%);
+  border: 2px solid #192952;
+  border-radius: 0.85rem;
+}
+
+.tv-skel-bar {
+  background-color: #16254d;
+  border-radius: 0.45rem;
+}
+
+.tv-skel-hero {
+  border-radius: 1.1rem;
+  border: 2px solid #192952;
+  background: linear-gradient(105deg, #0b1634 0%, #122452 58%, #0b1634 100%);
+  padding: 2rem 2.4rem;
+  margin-bottom: 1.8rem;
+  min-height: 15.5rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.9rem;
+}
+
+.tv-skel-hero-eyebrow {
+  width: 14rem;
+  height: 1.15rem;
+}
+
+.tv-skel-hero-title {
+  width: 28rem;
+  max-width: 65%;
+  height: 2.6rem;
+}
+
+.tv-skel-hero-meta {
+  width: 16rem;
+  height: 1.2rem;
+}
+
+.tv-skel-hero-btns {
+  display: flex;
+  gap: 0.9rem;
+  margin-top: 0.4rem;
+}
+
+.tv-skel-pill {
+  width: 7.5rem;
+  height: 2.8rem;
+  border-radius: 99rem;
+  background-color: #16254d;
+}
+
+.tv-skel-poster-tile {
+  flex: 0 0 auto;
+  width: 11.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.tv-skel-poster {
+  width: 11.2rem;
+  height: 16.5rem;
+}
+
+.tv-skel-caption {
+  width: 80%;
+  height: 1.15rem;
+}
+
+.tv-skel-sports {
+  flex: 0 0 auto;
+  width: 19rem;
+  height: 9.8rem;
+}
+
+.tv-skel-wide {
+  flex: 0 0 auto;
+  width: 15.5rem;
+  height: 9.8rem;
+}
+
+.tv-grid-posters .tv-skel-grid-card {
+  width: 100%;
+  aspect-ratio: 2 / 3;
+}
+
+.tv-grid-sports .tv-skel-grid-card {
+  width: 100%;
+  height: 13.5rem;
+}

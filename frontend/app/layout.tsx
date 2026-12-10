@@ -69,7 +69,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {/* Polyfill globalThis before Turbopack chunks execute on older TV browsers (Chromium < 71). */}
         <script
           dangerouslySetInnerHTML={{
-            __html: 'if(typeof globalThis==="undefined"){window.globalThis=window;}',
+            __html:
+              'if(typeof globalThis==="undefined"){window.globalThis=window;}try{var p=window.location.pathname||"/";var s=window.location.search||"";var wantsTv=window.localStorage.getItem("arvlflix_mode")==="tv"||/[?&]tv=1(?:&|$)/.test(s);if(wantsTv&&p.indexOf("/tv")!==0&&p.indexOf("/sports/sportplus")!==0){window.localStorage.setItem("arvlflix_mode","tv");window.location.replace("/tv");}}catch(e){}',
           }}
         />
       </head>

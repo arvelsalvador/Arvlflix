@@ -61,16 +61,38 @@ export function useTvRemoteNavigation(
       typeof navigator !== "undefined" &&
       TV_USER_AGENT_RE.test(navigator.userAgent);
 
-    if (isTvBrowser) {
+    const fromTvMode =
+      typeof window !== "undefined" &&
+      (window.location.search.indexOf("from=tv") !== -1 ||
+        (() => {
+          try {
+            return window.localStorage.getItem("arvlflix_tv_mode") === "1";
+          } catch {
+            return false;
+          }
+        })());
+
+    if (isTvBrowser || fromTvMode) {
       document.documentElement.setAttribute("data-tv-mode", "true");
     }
 
     // Skip DOM mutation scanning on touch-first mobile phones (no D-pad/keyboard focus needed).
     const isCoarseTouchOnly =
       !isTvBrowser &&
+      !fromTvMode &&
       typeof window !== "undefined" &&
       window.matchMedia?.("(pointer: coarse) and (max-width: 768px)").matches;
     if (isCoarseTouchOnly) return;
+
+    let autoFocusedPrimaryPlay = false;
+    const focusPrimaryPlayIfReady = () => {
+      if (!fromTvMode || autoFocusedPrimaryPlay) return;
+      const playBtn = root.querySelector<HTMLElement>("[data-tv-primary-play]");
+      if (playBtn && isEnabledAndVisible(playBtn)) {
+        autoFocusedPrimaryPlay = true;
+        playBtn.focus();
+      }
+    };
 
     const markFocusableElements = (container: ParentNode & Node) => {
       if (
@@ -83,6 +105,7 @@ export function useTvRemoteNavigation(
       container
         .querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
         .forEach((element) => element.setAttribute("data-tv-focusable", ""));
+      focusPrimaryPlayIfReady();
     };
 
     markFocusableElements(document.body);
@@ -131,13 +154,16 @@ export function useTvRemoteNavigation(
         }
       }
 
-      if (
-        (event.key === "GoBack" ||
-          event.key === "BrowserBack" ||
-          event.key === "XF86Back") &&
-        !isEditable &&
-        !modalScope
-      ) {
+      const legacyCode = event.keyCode || event.which || 0;
+      const isTvBackKey =
+        event.key === "GoBack" ||
+        event.key === "BrowserBack" ||
+        event.key === "XF86Back" ||
+        legacyCode === 10009 ||
+        legacyCode === 461 ||
+        (fromTvMode && (event.key === "Escape" || event.key === "Backspace"));
+
+      if (isTvBackKey && !isEditable && !modalScope) {
         event.preventDefault();
         window.history.back();
         return;

@@ -90,7 +90,7 @@ export default function TvDownloadPage() {
                   Open the <strong className="text-white">Downloader</strong>{" "}
                   app (or any browser) on your Android TV / Google TV and go to{" "}
                   <strong className="text-[#93C5FD]">
-                    arvlflix.vercel.app/tv
+                    arvlflix.vercel.app/tv-app
                   </strong>
                   .
                 </span>

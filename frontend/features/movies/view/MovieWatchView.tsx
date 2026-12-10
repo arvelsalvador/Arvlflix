@@ -631,6 +631,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                         ) : (
                           <button
                             type="button"
+                            data-tv-primary-play=""
                             onClick={() => handlePlay(movie)}
                             className="group flex flex-col items-center gap-3 focus:outline-none cursor-pointer"
                           >

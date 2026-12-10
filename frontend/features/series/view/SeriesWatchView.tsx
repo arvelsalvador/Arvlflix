@@ -722,6 +722,7 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
                       ) : (
                         <button
                           type="button"
+                          data-tv-primary-play=""
                           onClick={() => {
                             if (selectedEpisode) {
                               handlePlayEpisode(selectedEpisode);

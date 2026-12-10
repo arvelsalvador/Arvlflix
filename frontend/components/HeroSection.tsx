@@ -347,7 +347,7 @@ function HeroSection({
               <div className="flex flex-wrap items-center justify-center gap-2">
                 <InstallAppButton />
                 <Link
-                  href="/tv"
+                  href="/tv-app"
                   aria-label="Download ArvlFlix Android TV App (APK)"
                   title="Download ArvlFlix Android TV App (APK)"
                   className="group inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-3.5 py-1.5 text-xs font-semibold text-emerald-200 backdrop-blur-md shadow-[0_6px_20px_rgba(16,185,129,0.18)] transition-all duration-200 hover:border-emerald-300/60 hover:bg-emerald-500/25 hover:text-white active:scale-[0.98]"

@@ -238,7 +238,7 @@ export default function InstallAppButton() {
                   Android TV / Google TV
                 </span>
                 <Link
-                  href="/tv"
+                  href="/tv-app"
                   onClick={() => setShowGuideModal(false)}
                   className="text-[11px] font-semibold text-[#8AB4FF] hover:text-white transition"
                 >

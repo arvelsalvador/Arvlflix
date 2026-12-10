@@ -174,6 +174,7 @@ interface TmdbMovieListItem {
   release_date?: string;
   vote_average?: number;
   vote_count?: number;
+  popularity?: number;
   poster_path?: string | null;
   backdrop_path?: string | null;
   genre_ids?: number[];
@@ -210,6 +211,12 @@ interface TmdbMovieDetailResponse extends TmdbMovieListItem {
       key?: string;
       official?: boolean;
     }[];
+  };
+  recommendations?: {
+    results?: TmdbMovieListItem[];
+  };
+  similar?: {
+    results?: TmdbMovieListItem[];
   };
 }
 
@@ -1021,12 +1028,12 @@ export async function fetchTmdbSeriesDetails(
  */
 export async function fetchTmdbMovieDetails(
   tmdbId: number
-): Promise<{ movie: Movie; imdbCode: string | null } | null> {
+): Promise<{ movie: Movie; imdbCode: string | null; suggestions: Movie[] } | null> {
   const data = await fetchTmdbJson<TmdbMovieDetailResponse>(
     `/movie/${tmdbId}`,
     {
       language: "en-US",
-      append_to_response: "external_ids,credits,videos",
+      append_to_response: "external_ids,credits,videos,recommendations,similar",
     }
   );
   if (!data || !data.id) return null;
@@ -1078,5 +1085,57 @@ export async function fetchTmdbMovieDetails(
     yt_trailer_code: trailer?.key || undefined,
   };
 
-  return { movie, imdbCode };
+  // Build popular, related suggestions from TMDB recommendations + similar
+  const recItems = Array.isArray(data.recommendations?.results)
+    ? data.recommendations.results
+    : [];
+  const simItems = Array.isArray(data.similar?.results)
+    ? data.similar.results
+    : [];
+
+  const seenRelated = new Set<number>([tmdbId]);
+  const rankedRaw: { item: TmdbMovieListItem; isRec: boolean }[] = [];
+  for (const item of recItems) {
+    if (!item?.id || seenRelated.has(item.id) || !item.poster_path) continue;
+    seenRelated.add(item.id);
+    rankedRaw.push({ item, isRec: true });
+  }
+  for (const item of simItems) {
+    if (!item?.id || seenRelated.has(item.id) || !item.poster_path) continue;
+    seenRelated.add(item.id);
+    rankedRaw.push({ item, isRec: false });
+  }
+
+  // Score by popularity + vote count (with a boost for direct TMDB recommendations)
+  // Prefer movies released within the last 5 years from now; only backfill older ones if < 5 recent exist
+  const minRecentYear = new Date().getFullYear() - 5;
+  const extractYear = (releaseDate?: string) => {
+    const y = Number((releaseDate || "").slice(0, 4));
+    return Number.isFinite(y) ? y : 0;
+  };
+
+  const scoreRelated = (entry: { item: TmdbMovieListItem; isRec: boolean }) => {
+    const pop = typeof entry.item.popularity === "number" ? entry.item.popularity : 0;
+    const votes = typeof entry.item.vote_count === "number" ? entry.item.vote_count : 0;
+    const rating = typeof entry.item.vote_average === "number" ? entry.item.vote_average : 0;
+    return pop * 2 + Math.log10(votes + 1) * 25 + rating * 3 + (entry.isRec ? 30 : 0);
+  };
+
+  const recentRelated = rankedRaw
+    .filter((entry) => extractYear(entry.item.release_date) >= minRecentYear)
+    .sort((a, b) => scoreRelated(b) - scoreRelated(a));
+  const olderRelated = rankedRaw
+    .filter((entry) => extractYear(entry.item.release_date) < minRecentYear)
+    .sort((a, b) => scoreRelated(b) - scoreRelated(a));
+
+  const orderedRelated = [...recentRelated, ...olderRelated];
+
+  const suggestions: Movie[] = [];
+  for (const entry of orderedRelated) {
+    const normalized = normalizeTmdbListItem(entry.item);
+    if (normalized) suggestions.push(normalized);
+    if (suggestions.length >= 10) break;
+  }
+
+  return { movie, imdbCode, suggestions };
 }

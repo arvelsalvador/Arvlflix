@@ -695,6 +695,7 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                       ) : (
                         <button
                           type="button"
+                          data-tv-primary-play=""
                           onClick={() => void startEmbed(selectedEpisode)}
                           disabled={!hasAnyAvailableSource}
                           className="group flex flex-col items-center gap-3 focus:outline-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"

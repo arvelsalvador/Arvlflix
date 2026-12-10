@@ -286,7 +286,11 @@ async function handleTmdbMovieRequest(tmdbId: number, numericId: number) {
     );
     const wellSeededCount = primaryTorrents.filter((t) => (t.seeds ?? 0) >= 10).length;
 
-    const [nyaaTorrents, suggestions] = await Promise.all([
+    const tmdbSuggestions = Array.isArray(tmdbData.suggestions)
+      ? tmdbData.suggestions
+      : [];
+
+    const [nyaaTorrents, fallbackSuggestions] = await Promise.all([
       wellSeededCount >= 2 || !title
         ? Promise.resolve([] as Torrent[])
         : withTimeout(
@@ -294,23 +298,27 @@ async function handleTmdbMovieRequest(tmdbId: number, numericId: number) {
             [] as Torrent[],
             NYAA_TIMEOUT_MS
           ),
-      withTimeout(
-        ytsMovie?.id
-          ? fetchYtsMovieSuggestions(ytsMovie.id).catch(() => [])
-          : tmdbMovie.genres?.[0]
-            ? fetchYtsMovies({
-                genre: tmdbMovie.genres[0],
-                sort_by: "seeds",
-                order_by: "desc",
-                limit: 6,
-              }).catch(() => [])
-            : Promise.resolve([] as Movie[]),
-        [] as Movie[],
-        SUGGESTIONS_TIMEOUT_MS
-      ),
+      tmdbSuggestions.length >= 5
+        ? Promise.resolve([] as Movie[])
+        : withTimeout(
+            ytsMovie?.id
+              ? fetchYtsMovieSuggestions(ytsMovie.id).catch(() => [])
+              : tmdbMovie.genres?.[0]
+                ? fetchYtsMovies({
+                    genre: tmdbMovie.genres[0],
+                    sort_by: "seeds",
+                    order_by: "desc",
+                    limit: 6,
+                  }).catch(() => [])
+                : Promise.resolve([] as Movie[]),
+            [] as Movie[],
+            SUGGESTIONS_TIMEOUT_MS
+          ),
     ]);
 
     const mergedTorrents = mergeUniqueTorrents(primaryTorrents, nyaaTorrents);
+    const combinedSuggestions =
+      tmdbSuggestions.length > 0 ? tmdbSuggestions : fallbackSuggestions;
 
     return {
       movie: {
@@ -322,9 +330,9 @@ async function handleTmdbMovieRequest(tmdbId: number, numericId: number) {
         large_screenshot_image3: ytsMovie?.large_screenshot_image3,
         torrents: mergedTorrents,
       },
-      suggestions: suggestions
+      suggestions: combinedSuggestions
         .filter((s) => !imdbCode || (s.imdb_code || "").toLowerCase() !== imdbCode.toLowerCase())
-        .slice(0, 4),
+        .slice(0, 6),
     };
   });
 
