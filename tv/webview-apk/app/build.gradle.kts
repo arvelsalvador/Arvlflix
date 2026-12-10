@@ -5,7 +5,7 @@ plugins {
 
 val appUrl = providers.gradleProperty("APP_URL")
     .orElse(providers.environmentVariable("APP_URL"))
-    .orElse("https://arvlflix.vercel.app")
+    .orElse("https://arvlflix.vercel.app/tv")
 
 fun quoted(value: String) =
     "\"${value.replace("\\", "\\\\").replace("\"", "\\\"")}\""
@@ -18,8 +18,8 @@ android {
         applicationId = "com.arvlflix.tvapp"
         minSdk = 23
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
         buildConfigField("String", "APP_URL", quoted(appUrl.get().trim()))
     }
 

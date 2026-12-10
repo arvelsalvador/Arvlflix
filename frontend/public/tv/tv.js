@@ -138,6 +138,9 @@
       return "back";
     }
     if (key === "Backspace" || code === 8) return "backspace";
+    if (key === "MediaPlayPause" || key === "MediaPlay" || key === "MediaPause") return "playpause";
+    if (key === "MediaFastForward") return "ff";
+    if (key === "MediaRewind") return "rew";
     return null;
   }
 
@@ -366,10 +369,41 @@
     if (manual && typeof serverIdx === "number") {
       params.set("server", String(serverIdx));
     }
-    if (kind === "movie" || kind === "series") {
-      params.set("sub", normalizeTvSubtitleLang(subLang));
-    }
+    // Every kind carries the saved subtitle preference; servers without a
+    // subtitle param ignore it (see tvServerSupportsSubtitles).
+    params.set("sub", normalizeTvSubtitleLang(subLang));
     return params.toString();
+  }
+
+  // Preferred server (last server that actually played) per kind, so a
+  // manually chosen working server is tried first on the next play
+  // instead of re-probing from server 0 every time.
+  var PREFERRED_SERVER_KEY_PREFIX = "arvlflix_tv_preferred_server_";
+
+  function getPreferredTvServer(kind) {
+    try {
+      var n = parseInt(window.localStorage.getItem(PREFERRED_SERVER_KEY_PREFIX + kind), 10);
+      return isNaN(n) ? -1 : n;
+    } catch (e) {
+      return -1;
+    }
+  }
+
+  function setPreferredTvServer(kind, idx) {
+    try {
+      window.localStorage.setItem(PREFERRED_SERVER_KEY_PREFIX + kind, String(idx));
+    } catch (e) {
+      // Ignore storage errors
+    }
+  }
+
+  // Servers that declare a subtitle param (mirrors subtitleParam in
+  // frontend/app/api/universal/route.ts). Used as a fallback when the API
+  // response does not carry supportsSubtitles.
+  function tvServerSupportsSubtitles(label) {
+    return (
+      ["VidFast", "VidLink", "VidSrc V2", "VidLink Dub"].indexOf(String(label || "")) !== -1
+    );
   }
 
   // Export pure helpers when loaded in Node for testing
@@ -394,6 +428,9 @@
       normalizeTvSubtitleLang: normalizeTvSubtitleLang,
       getTvSubtitleLabel: getTvSubtitleLabel,
       buildUniversalPlayerQuery: buildUniversalPlayerQuery,
+      getPreferredTvServer: getPreferredTvServer,
+      setPreferredTvServer: setPreferredTvServer,
+      tvServerSupportsSubtitles: tvServerSupportsSubtitles,
       TIZEN_BACK: TIZEN_BACK,
       WEBOS_BACK: WEBOS_BACK,
     };
@@ -3745,7 +3782,7 @@
     var btnServers = makePillButton("dark", ICONS.servers, "Servers");
     topbarActions.appendChild(btnServers);
 
-    var supportsSubtitleMenu = kind === "movie" || kind === "series";
+    var supportsSubtitleMenu = kind === "movie" || kind === "series" || kind === "anime";
     var btnSubtitles = supportsSubtitleMenu
       ? makePillButton("dark", ICONS.subtitles, "Sub: " + getTvSubtitleLabel(currentSubLang))
       : null;
@@ -3754,7 +3791,7 @@
     }
 
     var btnCursor = apkBridge
-      ? makePillButton("dark", ICONS.cursor, "Cursor")
+      ? makePillButton("dark", ICONS.cursor, "Player Settings")
       : null;
     if (btnCursor) {
       topbarActions.appendChild(btnCursor);
@@ -3767,18 +3804,71 @@
     topbar.appendChild(topbarActions);
     stage.appendChild(topbar);
 
+    // Bottom control row: quick server hop and (series/anime) next episode
+    // without opening the top menus. Player Settings lives in the topbar.
+    var bottombar = el("div", "tv-player-bottombar");
+    var btnNextServer = makePillButton("dark", ICONS.servers, "Next Server");
+    bottombar.appendChild(btnNextServer);
+    var btnNextEpisode =
+      kind === "series" || kind === "anime"
+        ? makePillButton("dark", ICONS.play, "Next Episode")
+        : null;
+    if (btnNextEpisode) {
+      btnNextEpisode.style.display = "none";
+      bottombar.appendChild(btnNextEpisode);
+    }
+    stage.appendChild(bottombar);
+
     var hintBar = el(
       "div",
       "tv-player-hint",
       apkBridge
-        ? "OK Play/Pause · ◀▶ Seek ±10s · ▲ Controls · ▼ Cursor (HD / Subtitles / Settings)"
-        : "OK Play/Pause · ◀▶ Seek ±10s · Back: Open Controls (Press Back again to exit)"
+        ? "OK Play/Pause · ◀▶ Seek ±10s · ▲ Controls · ▼ Player Settings (cursor for HD / CC / gear)"
+        : "OK Play/Pause · ◀▶ Seek ±10s · Back: Open Controls (press again to close, again to exit)"
     );
     stage.appendChild(hintBar);
 
     var serverMenu = el("div", "tv-server-menu");
     serverMenu.style.display = "none";
     stage.appendChild(serverMenu);
+
+    // Pre-play instructions: shown before any server/media is loaded.
+    // Playback only starts when the user confirms with the Watch button.
+    var instructionsEl = el("div", "tv-player-instructions");
+    var instructionsPanel = el("div", "tv-player-instructions-panel");
+    instructionsPanel.appendChild(el("h2", "tv-player-instructions-title", "How to watch with your remote"));
+    var instructionsList = el("div", "tv-player-instructions-list");
+    var instructionRows = [
+      ["OK", "Play / Pause"],
+      ["◀ ▶", "Back / Forward 10 seconds"],
+    ];
+    if (apkBridge) {
+      instructionRows.push(["▲", "Open controls — Servers, Subtitles, Reload"]);
+      instructionRows.push(["▼", "Player Settings pointer — click gear / HD / CC inside the server player"]);
+      instructionRows.push(["Back", "Close menu / controls, press again to exit"]);
+    } else {
+      instructionRows.push(["Back", "Open controls, press again to close them, again to exit"]);
+    }
+    instructionRows.forEach(function (row) {
+      var rowEl = el("div", "tv-player-instruction-row");
+      rowEl.appendChild(el("span", "tv-player-instruction-key", row[0]));
+      rowEl.appendChild(el("span", "tv-player-instruction-text", row[1]));
+      instructionsList.appendChild(rowEl);
+    });
+    instructionsPanel.appendChild(instructionsList);
+    instructionsPanel.appendChild(
+      el(
+        "p",
+        "tv-player-instructions-tip",
+        apkBridge
+          ? "Tip: gear, quality and CC belong to the server's player. Press ▼ and use the pointer to click them."
+          : "Tip: Servers and Subtitles are in our controls. Buttons inside the server player (gear/HD/CC) may not be reachable in a TV browser."
+      )
+    );
+    var btnWatchNow = makePillButton("primary", ICONS.play, "Watch now");
+    instructionsPanel.appendChild(btnWatchNow);
+    instructionsEl.appendChild(instructionsPanel);
+    stage.appendChild(instructionsEl);
 
     appEl.appendChild(stage);
 
@@ -3790,6 +3880,47 @@
     var currentServerIdx = 0;
     var universalId = "";
     var hasPlayerGuard = false;
+    // Server health + subtitle support reported by /api/universal.
+    var availableServerIdx = null;
+    var deadServerIdx = null;
+    var supportsSubtitlesCurrent = false;
+    // Next-episode target, resolved once the detail payload arrives.
+    var hasNextEpisode = false;
+    var nextEpisodeSeason = season || 1;
+    var nextEpisodeNum = (episode || 1) + 1;
+    // Pre-play instructions gate: no server/media loads until dismissed.
+    var instructionsOpen = true;
+    var playbackStarted = false;
+    var pendingPlaybackStart = null;
+
+    function startPlaybackWhenReady(startFn) {
+      if (playbackStarted) {
+        startFn();
+      } else {
+        pendingPlaybackStart = startFn;
+      }
+    }
+
+    function dismissInstructions() {
+      if (!instructionsOpen) return;
+      instructionsOpen = false;
+      playbackStarted = true;
+      instructionsEl.style.display = "none";
+      registerPlayerRows(0, 0);
+      showHud(true);
+      if (pendingPlaybackStart) {
+        var startFn = pendingPlaybackStart;
+        pendingPlaybackStart = null;
+        startFn();
+      }
+    }
+
+    var instructionsFocusItem = {
+      el: btnWatchNow,
+      title: "Watch now",
+      subtitle: "Start playback",
+      onActivate: dismissInstructions,
+    };
 
     function updateButtonText(btn, label) {
       if (!btn) return;
@@ -3822,6 +3953,7 @@
       if (menuMode || token !== renderToken) return;
       hudVisible = false;
       topbar.classList.add("tv-player-topbar-hidden");
+      bottombar.classList.add("tv-player-bottombar-hidden");
       hintBar.classList.add("tv-player-hud-hidden");
       ensurePlayerGuard();
       syncApkContext(false);
@@ -3843,6 +3975,7 @@
     function showHud(focusTopbar) {
       hudVisible = true;
       topbar.classList.remove("tv-player-topbar-hidden");
+      bottombar.classList.remove("tv-player-bottombar-hidden");
       hintBar.classList.remove("tv-player-hud-hidden");
       syncApkContext(true);
       if (focusTopbar && !menuMode) {
@@ -3878,8 +4011,8 @@
     if (btnCursor) {
       topbarFocusRow.push({
         el: btnCursor,
-        title: "Remote Cursor",
-        subtitle: "Move pointer to click HD, CC, or Settings inside player",
+        title: "Player Settings",
+        subtitle: "Pointer appears to click HD, CC, or Settings inside this server's player",
         onActivate: function () {
           hideHudNow();
           try {
@@ -3899,11 +4032,42 @@
       },
     });
 
+    var bottomFocusRow = [
+      {
+        el: btnNextServer,
+        title: "Next Server",
+        subtitle: "Switch to the next server (playback restarts)",
+        onActivate: function () {
+          if (serversList.length === 0) return;
+          loadServer((currentServerIdx + 1) % serversList.length, true);
+        },
+      },
+    ];
+    if (btnNextEpisode) {
+      bottomFocusRow.push({
+        el: btnNextEpisode,
+        title: "Next Episode",
+        subtitle: "Play the next episode",
+        onActivate: function () {
+          if (hasNextEpisode) openPlayer(kind, id, nextEpisodeSeason, nextEpisodeNum);
+        },
+      });
+    }
+
+    function registerPlayerRows(row, col) {
+      var rows = [topbarFocusRow];
+      var visibleBottom = bottomFocusRow.filter(function (item) {
+        return !item.el.style || item.el.style.display !== "none";
+      });
+      if (visibleBottom.length > 0) rows.push(visibleBottom);
+      registerRows(rows, row, col);
+    }
+
     function closeMenu(focusColIdx) {
       if (!menuMode) return false;
       menuMode = null;
       serverMenu.style.display = "none";
-      registerRows([topbarFocusRow], 0, typeof focusColIdx === "number" ? focusColIdx : 1);
+      registerPlayerRows(0, typeof focusColIdx === "number" ? focusColIdx : 1);
       syncApkContext(true);
       scheduleHudHide();
       return true;
@@ -3914,17 +4078,24 @@
       menuMode = "server";
       if (hudTimer) clearTimeout(hudTimer);
       topbar.classList.remove("tv-player-topbar-hidden");
+      bottombar.classList.remove("tv-player-bottombar-hidden");
       hintBar.classList.remove("tv-player-hud-hidden");
       syncApkContext(true);
       serverMenu.innerHTML = "";
       serverMenu.appendChild(el("div", "tv-server-menu-title", "Select Server"));
+      serverMenu.appendChild(
+        el("div", "tv-server-menu-note", "Switching server restarts playback from the beginning.")
+      );
 
       var menuRows = [];
       serversList.forEach(function (srv, idx) {
+        var isDead = Array.isArray(deadServerIdx) && deadServerIdx.indexOf(idx) !== -1;
         var btn = el(
           "button",
-          "tv-server-item" + (idx === currentServerIdx ? " tv-server-item-active" : ""),
-          (idx + 1) + ". " + srv.label
+          "tv-server-item" +
+            (idx === currentServerIdx ? " tv-server-item-active" : "") +
+            (isDead ? " tv-server-item-dead" : ""),
+          (idx + 1) + ". " + srv.label + (isDead ? " (unavailable)" : "")
         );
         btn.type = "button";
         serverMenu.appendChild(btn);
@@ -3932,7 +4103,11 @@
           {
             el: btn,
             title: srv.label,
-            subtitle: "Switch server",
+            subtitle: isDead
+              ? "Currently unavailable — may still be tried"
+              : idx === currentServerIdx
+                ? "Current server"
+                : "Switch server",
             onActivate: function () {
               closeMenu(1);
               loadServer(idx, true);
@@ -3950,10 +4125,20 @@
       menuMode = "subtitle";
       if (hudTimer) clearTimeout(hudTimer);
       topbar.classList.remove("tv-player-topbar-hidden");
+      bottombar.classList.remove("tv-player-bottombar-hidden");
       hintBar.classList.remove("tv-player-hud-hidden");
       syncApkContext(true);
       serverMenu.innerHTML = "";
       serverMenu.appendChild(el("div", "tv-server-menu-title", "Subtitle Language"));
+      if (!supportsSubtitlesCurrent) {
+        serverMenu.appendChild(
+          el(
+            "div",
+            "tv-server-menu-note",
+            "This server ignores the subtitle language. Your choice is saved for servers that support it — use Player Settings (pointer) ▶ CC inside this player."
+          )
+        );
+      }
 
       var menuRows = [];
       var activeLangIdx = 0;
@@ -3991,7 +4176,12 @@
       registerRows(menuRows, clamp(activeLangIdx, 0, menuRows.length - 1), 0);
     }
 
-    registerRows([topbarFocusRow], 0, 0);
+    // Instructions own focus first; HUD rows register on dismiss.
+    if (instructionsOpen) {
+      registerRows([[instructionsFocusItem]], 0, 0);
+    } else {
+      registerPlayerRows(0, 0);
+    }
     syncApkContext(true);
 
     window.__arvlTvOpenHud = function () {
@@ -3999,28 +4189,91 @@
       showHud(true);
     };
 
-    currentRoute._onBack = function () {
-      if (menuMode) {
-        var colToRestore = menuMode === "subtitle" ? 2 : 1;
-        hasPlayerGuard = false;
-        ensurePlayerGuard();
-        return closeMenu(colToRestore);
-      }
-      if (!hudVisible) {
-        hasPlayerGuard = false;
-        ensurePlayerGuard();
-        showHud(true);
-        return true;
-      }
-      return false;
+    // APK cursor mode exited (Back or toggle key): resync HUD + focus.
+    window.__arvlTvCursorClosed = function () {
+      if (token !== renderToken) return;
+      showHud(false);
     };
 
-    currentRoute._onAnyKey = function () {
-      if (!hudVisible) {
-        showHud(false);
-      } else if (!menuMode) {
-        scheduleHudHide();
+    // APK media-key routing while the HUD owns focus.
+    window.__arvlTvMediaKey = function (mediaAction) {
+      if (token !== renderToken) return;
+      if (currentRoute && currentRoute._onMediaKey) currentRoute._onMediaKey(mediaAction);
+    };
+
+    // Two-stage Back: close menu → close HUD (refocus player) → exit player.
+    // Before playback starts, Back simply leaves (instructions are showing).
+    currentRoute._onBack = function () {
+      if (instructionsOpen) return false;
+      hasPlayerGuard = false;
+      ensurePlayerGuard();
+      if (menuMode) {
+        var colToRestore = menuMode === "subtitle" ? 2 : 1;
+        return closeMenu(colToRestore);
       }
+      if (hudVisible) {
+        hideHudNow();
+        return true;
+      }
+      showHud(true);
+      return true;
+    };
+
+    // Direct <video> owns left/right (native seek) while the HUD is hidden.
+    currentRoute._onPlayerArrow = function (arrowAction) {
+      if (menuMode || hudVisible) return false;
+      if (!activePlayerEl || activePlayerEl.tagName !== "VIDEO") return false;
+      return arrowAction === "left" || arrowAction === "right";
+    };
+
+    // Dedicated media keys: full control for direct <video>; for embedded
+    // iframes the key is left to the embed (handled there when focused).
+    currentRoute._onMediaKey = function (mediaAction) {
+      if (!activePlayerEl || activePlayerEl.tagName !== "VIDEO") return false;
+      try {
+        if (mediaAction === "playpause") {
+          if (activePlayerEl.paused) activePlayerEl.play();
+          else activePlayerEl.pause();
+        } else if (mediaAction === "ff") {
+          var ffTo = activePlayerEl.currentTime + 10;
+          if (isFinite(activePlayerEl.duration)) ffTo = Math.min(ffTo, activePlayerEl.duration);
+          activePlayerEl.currentTime = ffTo;
+        } else if (mediaAction === "rew") {
+          activePlayerEl.currentTime = Math.max(0, activePlayerEl.currentTime - 10);
+        } else {
+          return false;
+        }
+      } catch (e) {
+        return false;
+      }
+      if (!hudVisible) showHud(false);
+      return true;
+    };
+
+    // Returns true when the key must be swallowed (it woke the HUD, or it
+    // was consumed for direct-video play/pause) so it does not also
+    // navigate focus or activate a HUD button.
+    currentRoute._onAnyKey = function (event) {
+      var act = classifyRemoteKey(event);
+      if (act === "back") return false; // handled by _onBack / goBack
+      if (instructionsOpen) return false; // keys belong to the Watch button
+      var isVideo = activePlayerEl && activePlayerEl.tagName === "VIDEO";
+      if (!hudVisible) {
+        if (isVideo && act === "ok") {
+          try {
+            if (activePlayerEl.paused) activePlayerEl.play();
+            else activePlayerEl.pause();
+          } catch (e) {
+            // Ignore
+          }
+          showHud(false);
+          return true;
+        }
+        showHud(false);
+        return true;
+      }
+      if (!menuMode) scheduleHudHide();
+      return false;
     };
 
     var onPointerMove = function () {
@@ -4033,8 +4286,12 @@
       window.removeEventListener("mousemove", onPointerMove);
       try {
         delete window.__arvlTvOpenHud;
+        delete window.__arvlTvCursorClosed;
+        delete window.__arvlTvMediaKey;
       } catch (e) {
         window.__arvlTvOpenHud = undefined;
+        window.__arvlTvCursorClosed = undefined;
+        window.__arvlTvMediaKey = undefined;
       }
       if (apkBridge && typeof apkBridge.setPlayerContext === "function") {
         try {
@@ -4048,6 +4305,17 @@
     function mountEmbed(url, onFail) {
       mediaSlot.innerHTML = "";
       statusBox.style.display = "none";
+
+      // Tell the APK which server host is playing so cursor mode can
+      // remember/open at this server's saved pointer spot.
+      if (apkBridge && typeof apkBridge.setPlayerServerHost === "function") {
+        try {
+          apkBridge.setPlayerServerHost(new URL(url).hostname);
+        } catch (e) {
+          // Ignore non-absolute URLs
+        }
+      }
+      syncApkContext(hudVisible);
 
       var isDirectVideo = /\.(mp4|m3u8)(\?|$)/i.test(url);
       if (isDirectVideo) {
@@ -4148,6 +4416,15 @@
               currentServerIdx = data.serverIndex;
               updateButtonText(btnServers, "Server: " + serversList[currentServerIdx].label);
             }
+            if (Array.isArray(data.availableServerIndices)) availableServerIdx = data.availableServerIndices;
+            if (Array.isArray(data.deadServerIndices)) deadServerIdx = data.deadServerIndices;
+            supportsSubtitlesCurrent =
+              typeof data.supportsSubtitles === "boolean"
+                ? data.supportsSubtitles
+                : tvServerSupportsSubtitles(serversList[currentServerIdx] && serversList[currentServerIdx].label);
+            if (kind === "movie" || kind === "series" || kind === "anime") {
+              setPreferredTvServer(kind, currentServerIdx);
+            }
             mountEmbed(data.url, function () {
               if (currentServerIdx + 1 < serversList.length) {
                 loadServer(currentServerIdx + 1, true);
@@ -4204,7 +4481,9 @@
             showHud(true);
             return;
           }
-          loadServer(0, false);
+          startPlaybackWhenReady(function () {
+            loadServer(0, false);
+          });
           return;
         }
 
@@ -4228,7 +4507,9 @@
             showHud(true);
             return;
           }
-          loadServer(0, false);
+          startPlaybackWhenReady(function () {
+            loadServer(0, false);
+          });
           return;
         }
 
@@ -4245,11 +4526,46 @@
           serversList = ANIME_SERVERS.map(function (name) { return { label: name }; });
         }
 
-        loadServer(0, false);
+        // Resolve the next episode (series/anime) for the bottom-bar button.
+        if ((kind === "series" || kind === "anime") && btnNextEpisode && payload) {
+          var curSeason = season || 1;
+          var curEp = episode || 1;
+          var epList = Array.isArray(payload.episodes) ? payload.episodes : [];
+          var epNums = epList
+            .filter(function (ep) { return kind !== "series" || !ep.season || ep.season === curSeason; })
+            .map(function (ep, epIdx) { return ep.number || epIdx + 1; });
+          if (epNums.indexOf(curEp + 1) !== -1) {
+            hasNextEpisode = true;
+            nextEpisodeSeason = curSeason;
+            nextEpisodeNum = curEp + 1;
+          } else if (
+            epNums.length === 0 &&
+            ((payload.show && payload.show.episodes_count > curEp) ||
+              (payload.anime && payload.anime.episodes_count > curEp))
+          ) {
+            hasNextEpisode = true;
+            nextEpisodeSeason = curSeason;
+            nextEpisodeNum = curEp + 1;
+          }
+          if (hasNextEpisode) {
+            btnNextEpisode.style.display = "";
+            if (!menuMode && !instructionsOpen && token === renderToken) {
+              registerPlayerRows(Math.min(focusRow, 1), focusCol);
+            }
+          }
+        }
+
+        var preferredIdx = getPreferredTvServer(kind);
+        var preferredServerIdx =
+          preferredIdx >= 0 && preferredIdx < serversList.length ? preferredIdx : 0;
+        startPlaybackWhenReady(function () {
+          loadServer(preferredServerIdx, false);
+        });
       })
       .catch(function () {
         if (token !== renderToken) return;
         statusBox.textContent = "Could not load stream details. Press Back to return.";
+        if (instructionsOpen) dismissInstructions();
         showHud(true);
       });
   }
@@ -4309,11 +4625,33 @@
   // ---------- Global Keydown Handler ----------
 
   document.addEventListener("keydown", function (event) {
-    if (currentRoute && currentRoute._onAnyKey) {
-      currentRoute._onAnyKey();
+    var action = classifyRemoteKey(event);
+
+    // Direct <video> playback owns left/right (native seek) while the HUD
+    // is hidden — let the event through untouched instead of focus-nav.
+    if (
+      (action === "left" || action === "right" || action === "up" || action === "down") &&
+      currentRoute &&
+      currentRoute._onPlayerArrow &&
+      currentRoute._onPlayerArrow(action)
+    ) {
+      return;
     }
 
-    var action = classifyRemoteKey(event);
+    // Route-level hook (player): wakes the HUD and swallows that same key
+    // so the wake press does not also navigate/activate a HUD button.
+    if (currentRoute && currentRoute._onAnyKey && currentRoute._onAnyKey(event)) {
+      event.preventDefault();
+      return;
+    }
+
+    // Dedicated media keys (play/pause, FF, rewind on many remotes).
+    if (action === "playpause" || action === "ff" || action === "rew") {
+      if (currentRoute && currentRoute._onMediaKey && currentRoute._onMediaKey(action)) {
+        event.preventDefault();
+      }
+      return;
+    }
 
     if (action === "left" || action === "right" || action === "up" || action === "down") {
       event.preventDefault();

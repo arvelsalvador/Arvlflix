@@ -249,6 +249,28 @@ test("buildUniversalPlayerQuery builds expected query params for movie, series, 
   );
   assert.equal(
     tv.buildUniversalPlayerQuery("anime", "110", 0, 3, 2, true, "en"),
-    "id=110&type=anime&episode=3&server=2"
+    "id=110&type=anime&episode=3&server=2&sub=en"
   );
+});
+
+test("classifyRemoteKey handles dedicated media keys", () => {
+  assert.equal(tv.classifyRemoteKey({ key: "MediaPlayPause" }), "playpause");
+  assert.equal(tv.classifyRemoteKey({ key: "MediaPlay" }), "playpause");
+  assert.equal(tv.classifyRemoteKey({ key: "MediaPause" }), "playpause");
+  assert.equal(tv.classifyRemoteKey({ key: "MediaFastForward" }), "ff");
+  assert.equal(tv.classifyRemoteKey({ key: "MediaRewind" }), "rew");
+});
+
+test("tvServerSupportsSubtitles matches subtitleParam servers only", () => {
+  assert.equal(tv.tvServerSupportsSubtitles("VidFast"), true);
+  assert.equal(tv.tvServerSupportsSubtitles("VidLink"), true);
+  assert.equal(tv.tvServerSupportsSubtitles("VidLink Dub"), true);
+  assert.equal(tv.tvServerSupportsSubtitles("VixSrc"), false);
+  assert.equal(tv.tvServerSupportsSubtitles(""), false);
+});
+
+test("buildUniversalPlayerQuery carries subtitle language for anime too", () => {
+  const q = new URLSearchParams(tv.buildUniversalPlayerQuery("anime", "21", 1, 0, 0, false, "tl"));
+  assert.equal(q.get("sub"), "tl");
+  assert.equal(q.get("episode"), "1");
 });

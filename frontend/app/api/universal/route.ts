@@ -884,6 +884,7 @@ export async function GET(request: Request) {
           server: picked.url,
           serverIndex: idx,
           serverName: picked.name,
+          supportsSubtitles: Boolean(picked.subtitleParam),
         },
         {
           headers: {
@@ -914,6 +915,7 @@ export async function GET(request: Request) {
         serverName: outcome.serverName,
         availableServerIndices: outcome.availableServerIndices,
         deadServerIndices: outcome.deadServerIndices,
+        supportsSubtitles: Boolean(winningEntry?.subtitleParam),
       },
       {
         headers: {
