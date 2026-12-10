@@ -39,7 +39,7 @@ const nextConfig: NextConfig = {
     root: path.resolve(process.cwd()),
     rules: {
       "*.css": {
-        loaders: ["@tailwindcss/turbopack"],
+        loaders: ["./legacy-css-loader.cjs", "@tailwindcss/turbopack"],
         as: "*.css",
       },
     },
