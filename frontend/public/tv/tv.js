@@ -4523,6 +4523,9 @@
     var apkBridge = (window.ArvlFlixTvApp && typeof window.ArvlFlixTvApp.toggleCursorMode === "function")
       ? window.ArvlFlixTvApp
       : null;
+    // TV APK: no ArvlFlix HUD at all. The native cursor drives the
+    // server's own player; we only mount the embed (+ silent fallback).
+    var cursorOnly = Boolean(apkBridge);
 
     var currentSubLang = "en";
     try {
@@ -4570,7 +4573,7 @@
 
     topbar.appendChild(btnBack);
     topbar.appendChild(topbarActions);
-    stage.appendChild(topbar);
+    if (!cursorOnly) stage.appendChild(topbar);
 
     // Bottom control row: quick server hop and (series/anime) next episode
     // without opening the top menus. Player Settings lives in the topbar.
@@ -4585,18 +4588,18 @@
       btnNextEpisode.style.display = "none";
       bottombar.appendChild(btnNextEpisode);
     }
-    stage.appendChild(bottombar);
+    if (!cursorOnly) stage.appendChild(bottombar);
 
     var hintBar = el(
       "div",
       "tv-player-hint",
       apkBridge ? uiText("hintApk") : uiText("hintBrowser")
     );
-    stage.appendChild(hintBar);
+    if (!cursorOnly) stage.appendChild(hintBar);
 
     var serverMenu = el("div", "tv-server-menu");
     serverMenu.style.display = "none";
-    stage.appendChild(serverMenu);
+    if (!cursorOnly) stage.appendChild(serverMenu);
 
     // Pre-play instructions: shown before any server/media is loaded.
     // Playback only starts when the user confirms with the Watch button.
@@ -4797,12 +4800,12 @@
     instructionsContent.appendChild(instructionsActions);
     instructionsPanel.appendChild(instructionsContent);
     instructionsEl.appendChild(instructionsPanel);
-    stage.appendChild(instructionsEl);
+    if (!cursorOnly) stage.appendChild(instructionsEl);
 
     appEl.appendChild(stage);
 
     var hudTimer = null;
-    var hudVisible = true;
+    var hudVisible = !cursorOnly;
     var menuMode = null; // "server" | "subtitle" | null
     var activePlayerEl = null;
     var serversList = [];
@@ -4818,8 +4821,8 @@
     var nextEpisodeSeason = season || 1;
     var nextEpisodeNum = (episode || 1) + 1;
     // Pre-play instructions gate: no server/media loads until dismissed.
-    var instructionsOpen = true;
-    var playbackStarted = false;
+    var instructionsOpen = !cursorOnly;
+    var playbackStarted = cursorOnly;
     var pendingPlaybackStart = null;
 
     function startPlaybackWhenReady(startFn) {
@@ -4896,7 +4899,7 @@
     }
 
     function hideHudNow() {
-      if (menuMode || token !== renderToken) return;
+      if (cursorOnly || menuMode || token !== renderToken) return;
       hudVisible = false;
       topbar.classList.add("tv-player-topbar-hidden");
       bottombar.classList.add("tv-player-bottombar-hidden");
@@ -4914,11 +4917,12 @@
 
     function scheduleHudHide() {
       if (hudTimer) clearTimeout(hudTimer);
-      if (menuMode) return;
+      if (cursorOnly || menuMode) return;
       hudTimer = setTimeout(hideHudNow, PLAYER_HUD_HIDE_MS);
     }
 
     function showHud(focusTopbar) {
+      if (cursorOnly) return;
       hudVisible = true;
       topbar.classList.remove("tv-player-topbar-hidden");
       bottombar.classList.remove("tv-player-bottombar-hidden");
@@ -5210,22 +5214,19 @@
     }
 
     // Instructions own focus first (default: Watch now); HUD rows register on dismiss.
-    if (instructionsOpen) {
+    if (cursorOnly) {
+      registerRows([], 0, 0);
+    } else if (instructionsOpen) {
       registerRows([instructionsFocusRow], 0, 2);
     } else {
       registerPlayerRows(0, 0);
     }
-    syncApkContext(true);
+    syncApkContext(false);
 
-    window.__arvlTvOpenHud = function () {
+    // APK: double-Back exits the player (native side owns the confirm).
+    window.__arvlTvExitPlayer = function () {
       if (token !== renderToken) return;
-      showHud(true);
-    };
-
-    // APK cursor mode exited (Back or toggle key): resync HUD + focus.
-    window.__arvlTvCursorClosed = function () {
-      if (token !== renderToken) return;
-      showHud(false);
+      goBack();
     };
 
     // APK media-key routing while the HUD owns focus.
@@ -5237,7 +5238,7 @@
     // Two-stage Back: close menu → close HUD (refocus player) → exit player.
     // Before playback starts, Back simply leaves (instructions are showing).
     currentRoute._onBack = function () {
-      if (instructionsOpen) return false;
+      if (cursorOnly || instructionsOpen) return false;
       hasPlayerGuard = false;
       ensurePlayerGuard();
       if (menuMode) {
@@ -5287,6 +5288,7 @@
     // was consumed for direct-video play/pause) so it does not also
     // navigate focus or activate a HUD button.
     currentRoute._onAnyKey = function (event) {
+      if (cursorOnly) return false; // native cursor owns the remote
       var act = classifyRemoteKey(event);
       if (act === "back") return false; // handled by _onBack / goBack
       if (instructionsOpen) return false; // keys belong to the Watch button
@@ -5312,18 +5314,17 @@
     var onPointerMove = function () {
       showHud(false);
     };
-    window.addEventListener("mousemove", onPointerMove);
+    // Not in the APK: the native cursor's hover events would pop the HUD.
+    if (!cursorOnly) window.addEventListener("mousemove", onPointerMove);
 
     activeCleanup = function () {
       if (hudTimer) clearTimeout(hudTimer);
       window.removeEventListener("mousemove", onPointerMove);
       try {
-        delete window.__arvlTvOpenHud;
-        delete window.__arvlTvCursorClosed;
+        delete window.__arvlTvExitPlayer;
         delete window.__arvlTvMediaKey;
       } catch (e) {
-        window.__arvlTvOpenHud = undefined;
-        window.__arvlTvCursorClosed = undefined;
+        window.__arvlTvExitPlayer = undefined;
         window.__arvlTvMediaKey = undefined;
       }
       if (apkBridge && typeof apkBridge.setPlayerContext === "function") {
@@ -5339,15 +5340,6 @@
       mediaSlot.innerHTML = "";
       statusBox.style.display = "none";
 
-      // Tell the APK which server host is playing so cursor mode can
-      // remember/open at this server's saved pointer spot.
-      if (apkBridge && typeof apkBridge.setPlayerServerHost === "function") {
-        try {
-          apkBridge.setPlayerServerHost(new URL(url).hostname);
-        } catch (e) {
-          // Ignore non-absolute URLs
-        }
-      }
       syncApkContext(hudVisible);
 
       var isDirectVideo = /\.(mp4|m3u8)(\?|$)/i.test(url);

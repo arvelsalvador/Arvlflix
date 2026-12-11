@@ -54,18 +54,18 @@ class MainActivity : AppCompatActivity() {
 
     private var cursorMode: Boolean = false
     private var playerModeFromJs: Boolean = false
-    private var playerHudOpenFromJs: Boolean = false
     private var cursorX: Float = 0f
     private var cursorY: Float = 0f
+    private var lastPlayerBackMs: Long = 0L
 
-    // Per-server cursor spots: embed host -> "fx,fy" screen fractions of
-    // where the user last clicked (usually that player's Settings gear),
-    // so cursor mode reopens aimed at the right place.
-    private val cursorSpots by lazy {
-        getSharedPreferences("arvlflix_cursor_spots", Context.MODE_PRIVATE)
+    // In the player the cursor fades after idle; the next key only reveals it.
+    private var cursorHidden: Boolean = false
+    private val hideCursorRunnable = Runnable {
+        if (cursorMode && playerModeFromJs) {
+            cursorHidden = true
+            cursorOverlay.visibility = View.INVISIBLE
+        }
     }
-    private var currentPlayerHost: String = ""
-    private var cursorDownTimeMs: Long = 0L
 
     private val allowedHost: String by lazy {
         runCatching { Uri.parse(BuildConfig.APP_URL).host?.lowercase() }.getOrNull().orEmpty()
@@ -266,6 +266,29 @@ class MainActivity : AppCompatActivity() {
     private fun setupBackNavigation() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
+                if (playerModeFromJs) {
+                    // Embed fullscreen first, then double-Back leaves the player.
+                    if (customView != null) {
+                        webView.webChromeClient?.onHideCustomView()
+                        return
+                    }
+                    val now = System.currentTimeMillis()
+                    if (now - lastPlayerBackMs < 2000L) {
+                        lastPlayerBackMs = 0L
+                        webView.evaluateJavascript(
+                            "window.__arvlTvExitPlayer && window.__arvlTvExitPlayer()",
+                            null
+                        )
+                    } else {
+                        lastPlayerBackMs = now
+                        Toast.makeText(
+                            this@MainActivity,
+                            "Press Back again to exit player",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                    return
+                }
                 if (cursorMode) {
                     setCursorMode(false)
                     return
@@ -361,19 +384,6 @@ class MainActivity : AppCompatActivity() {
         if (hasFocus) applyFullscreen()
     }
 
-    private fun currentUrlLooksLikePlayer(): Boolean {
-        if (!::webView.isInitialized) return false
-        val url = webView.url?.lowercase().orEmpty()
-        return url.contains("/tv/play/") ||
-            url.contains("/movie/") ||
-            url.contains("/series/") ||
-            url.contains("/anime/")
-    }
-
-    private fun isInPlayerContext(): Boolean {
-        return playerModeFromJs || customView != null || currentUrlLooksLikePlayer()
-    }
-
     private fun activeTargetView(): View? {
         return when {
             customView != null -> customView
@@ -382,61 +392,44 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun rememberedCursorFraction(): Pair<Float, Float>? {
-        val host = currentPlayerHost.takeIf { it.isNotEmpty() } ?: return null
-        val raw = cursorSpots.getString("spot_$host", null) ?: return null
-        val parts = raw.split(",")
-        if (parts.size != 2) return null
-        val fx = parts[0].toFloatOrNull() ?: return null
-        val fy = parts[1].toFloatOrNull() ?: return null
-        return fx.coerceIn(0f, 1f) to fy.coerceIn(0f, 1f)
-    }
-
-    private fun saveCursorSpot(showToast: Boolean = false) {
-        val host = currentPlayerHost.takeIf { it.isNotEmpty() } ?: return
-        val w = rootContainer.width.takeIf { it > 0 } ?: return
-        val h = rootContainer.height.takeIf { it > 0 } ?: return
-        cursorSpots.edit()
-            .putString("spot_$host", "${cursorX / w},${cursorY / h}")
-            .apply()
-        if (showToast) {
-            Toast.makeText(this, "Spot saved for this server", Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    private fun setCursorMode(enabled: Boolean, startAtPlayerBar: Boolean = false) {
+    private fun setCursorMode(enabled: Boolean) {
         if (cursorMode == enabled) return
         cursorMode = enabled
+        cursorOverlay.removeCallbacks(hideCursorRunnable)
+        cursorHidden = false
         if (enabled) {
             val w = rootContainer.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
             val h = rootContainer.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
-            val spot = rememberedCursorFraction()
-            cursorX = when {
-                spot != null -> spot.first * w
-                startAtPlayerBar -> w * 0.78f
-                else -> w * 0.5f
-            }
-            cursorY = when {
-                spot != null -> spot.second * h
-                startAtPlayerBar -> h * 0.90f
-                else -> h * 0.5f
-            }
+            cursorX = w * 0.5f
+            cursorY = h * 0.5f
             cursorOverlay.visibility = View.VISIBLE
             cursorOverlay.bringToFront()
             errorContainer.bringToFront()
-            cursorOverlay.invalidate()
+            cursorOverlay.showBanner(if (playerModeFromJs) 3000L else 0L)
             dispatchCursorHover()
+            scheduleCursorHide()
         } else {
             cursorOverlay.visibility = View.GONE
-            runCatching {
-                if (::webView.isInitialized) {
-                    webView.evaluateJavascript(
-                        "window.__arvlTvCursorClosed && window.__arvlTvCursorClosed()",
-                        null
-                    )
-                }
-            }
         }
+    }
+
+    /** Player only: fade the cursor after 4s without input. */
+    private fun scheduleCursorHide() {
+        cursorOverlay.removeCallbacks(hideCursorRunnable)
+        if (cursorMode && playerModeFromJs) {
+            cursorOverlay.postDelayed(hideCursorRunnable, 4000L)
+        }
+    }
+
+    /** Returns true if the cursor was hidden (the key press only reveals it). */
+    private fun revealCursorIfHidden(): Boolean {
+        scheduleCursorHide()
+        if (!cursorHidden) return false
+        cursorHidden = false
+        cursorOverlay.visibility = View.VISIBLE
+        cursorOverlay.invalidate()
+        dispatchCursorHover()
+        return true
     }
 
     private fun dispatchCursorHover() {
@@ -448,30 +441,48 @@ class MainActivity : AppCompatActivity() {
         ev.recycle()
     }
 
+    private fun obtainMouseEvent(downTime: Long, eventTime: Long, action: Int, buttonState: Int): MotionEvent {
+        val props = arrayOf(MotionEvent.PointerProperties().apply {
+            id = 0
+            toolType = MotionEvent.TOOL_TYPE_MOUSE
+        })
+        val coords = arrayOf(MotionEvent.PointerCoords().apply {
+            x = cursorX
+            y = cursorY
+            pressure = 1f
+            size = 1f
+        })
+        return MotionEvent.obtain(
+            downTime, eventTime, action, 1, props, coords,
+            0, buttonState, 1f, 1f, 0, 0, InputDevice.SOURCE_MOUSE, 0
+        )
+    }
+
     private fun dispatchCursorClick() {
         val target = activeTargetView() ?: return
-        // Remember where the user clicked: next cursor session for this
-        // server host starts here (usually the gear/settings icon).
-        saveCursorSpot()
-        // Hover first so hover-only player toolbars appear, then a real
-        // mouse down/up (embed fullscreen views keep touch dispatch).
+        // Hover first so hover-only player toolbars appear, then click.
         dispatchCursorHover()
         val downTime = SystemClock.uptimeMillis()
-        val down = MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN, cursorX, cursorY, 0)
-        val up = MotionEvent.obtain(downTime, downTime + 45L, MotionEvent.ACTION_UP, cursorX, cursorY, 0)
         if (customView != null) {
+            // Embed's native fullscreen view: plain taps work reliably.
+            val down = MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN, cursorX, cursorY, 0)
+            val up = MotionEvent.obtain(downTime, downTime + 45L, MotionEvent.ACTION_UP, cursorX, cursorY, 0)
             down.source = InputDevice.SOURCE_TOUCHSCREEN
             up.source = InputDevice.SOURCE_TOUCHSCREEN
             target.dispatchTouchEvent(down)
             target.dispatchTouchEvent(up)
+            down.recycle()
+            up.recycle()
         } else {
-            down.source = InputDevice.SOURCE_MOUSE
-            up.source = InputDevice.SOURCE_MOUSE
-            target.dispatchGenericMotionEvent(down)
-            target.dispatchGenericMotionEvent(up)
+            // Chromium only turns mouse presses into clicks via the touch
+            // path with a mouse tool type + primary button state.
+            val down = obtainMouseEvent(downTime, downTime, MotionEvent.ACTION_DOWN, MotionEvent.BUTTON_PRIMARY)
+            val up = obtainMouseEvent(downTime, downTime + 45L, MotionEvent.ACTION_UP, 0)
+            target.dispatchTouchEvent(down)
+            target.dispatchTouchEvent(up)
+            down.recycle()
+            up.recycle()
         }
-        down.recycle()
-        up.recycle()
         cursorOverlay.triggerClickRipple()
     }
 
@@ -488,6 +499,9 @@ class MainActivity : AppCompatActivity() {
         val keyCode = event.keyCode
         val action = event.action
 
+        // The player is always in cursor mode.
+        if (playerModeFromJs && !cursorMode) setCursorMode(true)
+
         if (cursorMode) {
             when (keyCode) {
                 KeyEvent.KEYCODE_DPAD_UP,
@@ -495,11 +509,12 @@ class MainActivity : AppCompatActivity() {
                 KeyEvent.KEYCODE_DPAD_LEFT,
                 KeyEvent.KEYCODE_DPAD_RIGHT -> {
                     if (action == KeyEvent.ACTION_DOWN) {
+                        if (revealCursorIfHidden()) return true
                         val density = resources.displayMetrics.density
                         val stepDp = when {
-                            event.repeatCount >= 5 -> 38f
-                            event.repeatCount >= 1 -> 20f
-                            else -> 9f
+                            event.repeatCount >= 5 -> 48f
+                            event.repeatCount >= 1 -> 28f
+                            else -> 14f
                         }
                         val stepPx = stepDp * density
                         when (keyCode) {
@@ -521,27 +536,17 @@ class MainActivity : AppCompatActivity() {
                 KeyEvent.KEYCODE_DPAD_CENTER,
                 KeyEvent.KEYCODE_ENTER,
                 KeyEvent.KEYCODE_NUMPAD_ENTER -> {
-                    // Click on release so a long press can save this spot
-                    // as the server's settings position instead of clicking.
                     if (action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-                        cursorDownTimeMs = SystemClock.uptimeMillis()
-                    } else if (action == KeyEvent.ACTION_UP) {
-                        if (cursorDownTimeMs > 0L &&
-                            SystemClock.uptimeMillis() - cursorDownTimeMs >= 600L
-                        ) {
-                            saveCursorSpot(showToast = true)
-                        } else {
-                            dispatchCursorClick()
-                        }
-                        cursorDownTimeMs = 0L
+                        if (!revealCursorIfHidden()) dispatchCursorClick()
                     }
                     return true
                 }
 
                 else -> {
                     if (isCursorToggleKey(keyCode)) {
+                        // Outside the player the toggle key exits cursor mode.
                         if (action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-                            setCursorMode(false)
+                            if (playerModeFromJs) revealCursorIfHidden() else setCursorMode(false)
                         }
                         return true
                     }
@@ -552,51 +557,8 @@ class MainActivity : AppCompatActivity() {
 
         if (isCursorToggleKey(keyCode)) {
             if (action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-                setCursorMode(true, startAtPlayerBar = isInPlayerContext())
+                setCursorMode(true)
             }
-            return true
-        }
-
-        if ((playerModeFromJs && !playerHudOpenFromJs) || customView != null) {
-            if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
-                if (action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-                    setCursorMode(true, startAtPlayerBar = true)
-                }
-                return true
-            }
-            if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
-                if (action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-                    if (customView != null) {
-                        // Leave the embed's own fullscreen first, otherwise
-                        // the HUD would open in the hidden WebView behind it.
-                        webView.webChromeClient?.onHideCustomView()
-                    }
-                    if (playerModeFromJs && ::webView.isInitialized) {
-                        webView.evaluateJavascript("window.__arvlTvOpenHud && window.__arvlTvOpenHud()", null)
-                    }
-                }
-                return true
-            }
-        }
-
-        // Dedicated media keys: route to the page only while our HUD owns
-        // focus; while the embed iframe is focused it handles them itself.
-        val mediaAction = when (keyCode) {
-            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
-            KeyEvent.KEYCODE_MEDIA_PLAY,
-            KeyEvent.KEYCODE_MEDIA_PAUSE -> "playpause"
-            KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> "ff"
-            KeyEvent.KEYCODE_MEDIA_REWIND -> "rew"
-            else -> null
-        }
-        if (mediaAction != null && playerModeFromJs && playerHudOpenFromJs &&
-            action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 &&
-            ::webView.isInitialized
-        ) {
-            webView.evaluateJavascript(
-                "window.__arvlTvMediaKey && window.__arvlTvMediaKey('$mediaAction')",
-                null
-            )
             return true
         }
 
@@ -607,35 +569,30 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun isTvApk(): Boolean = true
 
+        /** hudOpen is ignored: the player has no HUD in the APK anymore. */
         @JavascriptInterface
-        fun setPlayerContext(inPlayer: Boolean, hudOpen: Boolean) {
+        fun setPlayerContext(inPlayer: Boolean, @Suppress("UNUSED_PARAMETER") hudOpen: Boolean) {
             runOnUiThread {
+                if (inPlayer == playerModeFromJs) return@runOnUiThread
                 playerModeFromJs = inPlayer
-                playerHudOpenFromJs = hudOpen
-                if (!inPlayer && cursorMode) {
-                    setCursorMode(false)
-                }
-            }
-        }
-
-        @JavascriptInterface
-        fun setPlayerServerHost(host: String) {
-            runOnUiThread {
-                currentPlayerHost = host.trim().lowercase()
+                lastPlayerBackMs = 0L
+                // Restart cursor mode so player banner/fade settings apply.
+                this@MainActivity.setCursorMode(false)
+                if (inPlayer) this@MainActivity.setCursorMode(true)
             }
         }
 
         @JavascriptInterface
         fun setCursorMode(enabled: Boolean) {
             runOnUiThread {
-                this@MainActivity.setCursorMode(enabled, startAtPlayerBar = isInPlayerContext())
+                this@MainActivity.setCursorMode(enabled || playerModeFromJs)
             }
         }
 
         @JavascriptInterface
         fun toggleCursorMode() {
             runOnUiThread {
-                this@MainActivity.setCursorMode(!cursorMode, startAtPlayerBar = isInPlayerContext())
+                this@MainActivity.setCursorMode(!cursorMode || playerModeFromJs)
             }
         }
     }
@@ -644,6 +601,14 @@ class MainActivity : AppCompatActivity() {
         private val density = resources.displayMetrics.density
         private val arrowPath = Path()
         private var clickRippleUntilMs = 0L
+        // 0 = banner always shown (cursor mode outside the player).
+        private var bannerUntilMs = 0L
+
+        fun showBanner(durationMs: Long) {
+            bannerUntilMs = if (durationMs > 0L) SystemClock.uptimeMillis() + durationMs else 0L
+            invalidate()
+            if (durationMs > 0L) postDelayed({ invalidate() }, durationMs + 50L)
+        }
 
         private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.argb(120, 47, 107, 255)
@@ -690,22 +655,8 @@ class MainActivity : AppCompatActivity() {
 
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
-            val label = "Cursor Mode · D-pad: Move · OK: Click · Hold OK: Save Spot · Back: Exit"
-            val textWidth = bannerTextPaint.measureText(label)
-            val padX = 16f * density
-            val bannerH = 30f * density
-            val top = 16f * density
-            val cx = width * 0.5f
-            bannerRect.set(
-                cx - textWidth * 0.5f - padX,
-                top,
-                cx + textWidth * 0.5f + padX,
-                top + bannerH
-            )
-            canvas.drawRoundRect(bannerRect, bannerH * 0.5f, bannerH * 0.5f, bannerBgPaint)
-            canvas.drawRoundRect(bannerRect, bannerH * 0.5f, bannerH * 0.5f, bannerBorderPaint)
-            val textY = top + bannerH * 0.5f - (bannerTextPaint.descent() + bannerTextPaint.ascent()) * 0.5f
-            canvas.drawText(label, cx, textY, bannerTextPaint)
+            val showBanner = bannerUntilMs == 0L || SystemClock.uptimeMillis() < bannerUntilMs
+            if (showBanner) drawBanner(canvas)
 
             if (SystemClock.uptimeMillis() < clickRippleUntilMs) {
                 canvas.drawCircle(cursorX, cursorY, 18f * density, ripplePaint)
@@ -725,6 +676,29 @@ class MainActivity : AppCompatActivity() {
 
             canvas.drawPath(arrowPath, fillPaint)
             canvas.drawPath(arrowPath, strokePaint)
+        }
+
+        private fun drawBanner(canvas: Canvas) {
+            val label = if (playerModeFromJs) {
+                "D-pad: Move cursor · OK: Click · Back twice: Exit player"
+            } else {
+                "Cursor Mode · D-pad: Move · OK: Click · Back: Exit"
+            }
+            val textWidth = bannerTextPaint.measureText(label)
+            val padX = 16f * density
+            val bannerH = 30f * density
+            val top = 16f * density
+            val cx = width * 0.5f
+            bannerRect.set(
+                cx - textWidth * 0.5f - padX,
+                top,
+                cx + textWidth * 0.5f + padX,
+                top + bannerH
+            )
+            canvas.drawRoundRect(bannerRect, bannerH * 0.5f, bannerH * 0.5f, bannerBgPaint)
+            canvas.drawRoundRect(bannerRect, bannerH * 0.5f, bannerH * 0.5f, bannerBorderPaint)
+            val textY = top + bannerH * 0.5f - (bannerTextPaint.descent() + bannerTextPaint.ascent()) * 0.5f
+            canvas.drawText(label, cx, textY, bannerTextPaint)
         }
     }
 
