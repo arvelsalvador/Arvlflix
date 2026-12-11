@@ -269,6 +269,53 @@ test("tvServerSupportsSubtitles matches subtitleParam servers only", () => {
   assert.equal(tv.tvServerSupportsSubtitles(""), false);
 });
 
+test("normalizeTvUiLang maps Tagalog/Filipino codes and defaults to English", () => {
+  assert.equal(tv.normalizeTvUiLang("tl"), "tl");
+  assert.equal(tv.normalizeTvUiLang("TL"), "tl");
+  assert.equal(tv.normalizeTvUiLang("fil"), "tl");
+  assert.equal(tv.normalizeTvUiLang("tagalog"), "tl");
+  assert.equal(tv.normalizeTvUiLang("en"), "en");
+  assert.equal(tv.normalizeTvUiLang("unknown"), "en");
+  assert.equal(tv.normalizeTvUiLang(""), "en");
+  assert.equal(tv.normalizeTvUiLang(undefined), "en");
+});
+
+test("getTvUiString serves English and Tagalog and falls back sensibly", () => {
+  assert.equal(tv.getTvUiString("en", "back"), "Back");
+  assert.equal(tv.getTvUiString("tl", "back"), "Bumalik");
+  assert.equal(tv.getTvUiString("tl", "watchNow"), "Panoorin na");
+  assert.equal(tv.getTvUiString("tl", "instrTitle"), "Paano manood gamit ang remote mo");
+  assert.equal(tv.getTvUiString("unknown-lang", "back"), "Back");
+  assert.equal(tv.getTvUiString("tl", "no-such-key"), "no-such-key");
+});
+
+test("every English UI string has a Tagalog translation and vice versa", () => {
+  const enKeys = Object.keys(tv.TV_UI_STRINGS.en).sort();
+  const tlKeys = Object.keys(tv.TV_UI_STRINGS.tl).sort();
+  assert.deepEqual(tlKeys, enKeys);
+  for (const key of enKeys) {
+    assert.equal(typeof tv.TV_UI_STRINGS.tl[key], "string", `tl missing ${key}`);
+    assert.notEqual(tv.TV_UI_STRINGS.tl[key], "", `tl empty ${key}`);
+    assert.notEqual(tv.TV_UI_STRINGS.en[key], "", `en empty ${key}`);
+  }
+});
+
+test("uiText interpolates placeholders in the current (English) language", () => {
+  assert.equal(tv.uiText("pageOf", { page: 2, total: 5 }), "Page 2 of 5");
+  assert.equal(tv.uiText("resultsCount", { count: 12 }), "Results (12)");
+  assert.equal(tv.uiText("back"), "Back");
+});
+
+test("formatTvGenreLabel translates display labels only in Tagalog", () => {
+  assert.equal(tv.formatTvGenreLabel("en", "All"), "All");
+  assert.equal(tv.formatTvGenreLabel("tl", "All"), "Lahat");
+  assert.equal(tv.formatTvGenreLabel("tl", "Comedy"), "Komedya");
+  assert.equal(tv.formatTvGenreLabel("tl", "Horror"), "Katakutan");
+  // Data values (sports leagues) pass through untouched either way.
+  assert.equal(tv.formatTvGenreLabel("tl", "NBA"), "NBA");
+  assert.equal(tv.formatTvGenreLabel("en", "NBA"), "NBA");
+});
+
 test("buildUniversalPlayerQuery carries subtitle language for anime too", () => {
   const q = new URLSearchParams(tv.buildUniversalPlayerQuery("anime", "21", 1, 0, 0, false, "tl"));
   assert.equal(q.get("sub"), "tl");

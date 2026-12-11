@@ -10,6 +10,10 @@ html {
   font-size: clamp(12.5px, 0.95vw, 18px);
   background-color: #02040a;
   scroll-behavior: smooth;
+  /* Single focus elevation/scale used by every focusable element.
+     Wide blur + low opacity so the shadow fades smoothly with no hard edge. */
+  --tv-focus-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+  --tv-focus-scale: 1.05;
 }
 
 html,
@@ -53,6 +57,10 @@ body::before {
 /* ---------- Top Navigation Bar ---------- */
 
 .tv-header {
+  /* Paint above the hero/section below: otherwise the focused tab's
+     shadow is sliced off at the hero's top edge instead of fading out. */
+  position: relative;
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -98,6 +106,12 @@ body::before {
   align-items: center;
   gap: 0.45rem;
   flex-wrap: nowrap;
+  /* Breathing room inside the pills box so a focused tab's scale +
+     shadow and the Saved-count badge (offset above the tab) are never
+     cropped — at <=760px overflow-x:auto would otherwise clip
+     overflow-y as well. Negative margin keeps the layout unchanged. */
+  padding: 1rem;
+  margin: -1rem;
 }
 
 .tv-nav-tab {
@@ -176,6 +190,11 @@ body::before {
   display: block;
 }
 
+/* Icon-only pill (navbar Search / Language / Full Design) */
+.tv-btn-icon-only {
+  padding: 0.58rem 0.8rem;
+}
+
 .tv-btn-primary {
   background-color: #2f6bff;
   border-color: transparent;
@@ -224,8 +243,8 @@ body::before {
 .tv-focusable:focus {
   border-color: #ffffff !important;
   outline: none;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.65);
-  transform: scale(1.05);
+  box-shadow: var(--tv-focus-shadow);
+  transform: scale(var(--tv-focus-scale));
   z-index: 10;
 }
 
@@ -239,6 +258,9 @@ body::before {
 .tv-nav-tab:focus {
   background-color: #2563eb;
   color: #ffffff;
+  /* No scale growth in the navbar: growing tabs crowd the logo/neighbors
+     and their shadow looks cropped. Border + soft shadow show focus. */
+  transform: none;
 }
 
 /* Blue badge would blend into the blue focused tab — invert it */
@@ -506,6 +528,12 @@ body::before {
   border-color: transparent;
   color: #ffffff;
   box-shadow: 0 6px 22px var(--hero-accent-glow);
+}
+
+/* Focused hero Watch keeps its accent glow on top of the shared focus shadow */
+.tv-btn-hero-watch.tv-focused,
+.tv-btn-hero-watch:focus {
+  box-shadow: var(--tv-focus-shadow), 0 6px 22px var(--hero-accent-glow);
 }
 
 .tv-btn-hero-save {
@@ -1965,6 +1993,20 @@ body.tv-player-mode .tv-root {
   font-size: 1.25rem;
 }
 
+/* Popup action row: Back / language toggle / Watch now */
+.tv-player-instructions-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.9rem;
+  margin-top: 1.4rem;
+}
+
+.tv-player-instructions-actions .tv-btn {
+  margin-top: 0;
+}
+
 @media (max-width: 760px) {
   .tv-player-instructions-panel {
     padding: 1.3rem 1.4rem;
@@ -2242,8 +2284,8 @@ body.tv-player-mode .tv-root {
 .tv-fixture-card:focus {
   border-color: #ffffff !important;
   background-color: rgba(255, 255, 255, 0.07);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.65);
-  transform: scale(1.04);
+  box-shadow: var(--tv-focus-shadow);
+  transform: scale(var(--tv-focus-scale));
 }
 
 .tv-row-track .tv-fixture-card,
