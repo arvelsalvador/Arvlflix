@@ -1,13 +1,9 @@
 "use client";
 
-<<<<<<< HEAD
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import qrcode from "qrcode-generator";
 import { useDeviceType } from "@/lib/deviceDetection";
-=======
-import { useEffect, useState, useSyncExternalStore } from "react";
->>>>>>> da7dfa075667d4a09039e5ce0350ab66f9256f32
 
 const APK_DOWNLOAD_PATH = "/downloads/ArvlFlix-TV.apk?v=1.1";
 const APK_PUBLIC_PATH = "/downloads/ArvlFlix-TV.apk";
@@ -149,7 +145,6 @@ export default function InstallAppButton() {
 
   if (isStandalone) return null;
 
-<<<<<<< HEAD
   // Android phone / tablet: download the APK directly
   if (deviceType === "android") {
     return (
@@ -159,38 +154,6 @@ export default function InstallAppButton() {
         aria-label="Download ArvlFlix Android App (.APK)"
         title="Download ArvlFlix Android App (.APK)"
         className={BUTTON_CLASS}
-=======
-  const handleInstallClick = async () => {
-    if (deferredPrompt) {
-      setInstalling(true);
-      try {
-        await deferredPrompt.prompt();
-        const choice = await deferredPrompt.userChoice;
-        if (choice.outcome === "accepted") {
-          setInstalledOverride(true);
-        }
-        setDeferredPrompt(null);
-      } catch {
-        setShowGuideModal(true);
-      } finally {
-        setInstalling(false);
-      }
-      return;
-    }
-
-    setShowGuideModal(true);
-  };
-
-  return (
-    <>
-      <button
-        type="button"
-        onClick={() => void handleInstallClick()}
-        disabled={installing}
-        aria-label="Download ArvlFlix App for Phone or PC"
-        title="Download ArvlFlix App (Android, Windows, and Mac)"
-        className="group inline-flex items-center gap-1.5 rounded-full border border-[#4F8BFF]/35 bg-[#2F6BFF]/15 px-3.5 py-1.5 text-xs font-semibold text-[#C5D9FF] backdrop-blur-md shadow-[0_6px_20px_rgba(47,107,255,0.2)] transition-all duration-200 hover:border-[#6B9EFF]/60 hover:bg-[#2F6BFF]/25 hover:text-white active:scale-[0.98] disabled:opacity-60 cursor-pointer"
->>>>>>> da7dfa075667d4a09039e5ce0350ab66f9256f32
       >
         <DownloadIcon />
         <span>Download App</span>
@@ -234,7 +197,6 @@ export default function InstallAppButton() {
             strokeLinejoin="round"
             aria-hidden="true"
           >
-<<<<<<< HEAD
             <path d="M12 5v14" />
             <path d="M5 12h14" />
           </svg>
@@ -285,40 +247,6 @@ export default function InstallAppButton() {
                   </svg>
                 </button>
               </div>
-=======
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2
-                  id="install-app-modal-title"
-                  className="font-[family-name:var(--font-poppins)] text-base font-bold text-white"
-                >
-                  Install ArvlFlix App
-                </h2>
-                <p className="mt-1 text-xs text-slate-400">
-                  Install ArvlFlix as an app on Android, Windows, or Mac.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowGuideModal(false)}
-                aria-label="Close install instructions"
-                className="shrink-0 flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-slate-300 transition hover:bg-white/[0.12] hover:text-white cursor-pointer"
-              >
-                <svg
-                  className="h-4 w-4"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M18 6 6 18" />
-                  <path d="m6 6 12 12" />
-                </svg>
-              </button>
-            </div>
->>>>>>> da7dfa075667d4a09039e5ce0350ab66f9256f32
 
               <ol className="mt-4 space-y-2.5 text-xs text-slate-200">
                 <li className="flex items-start gap-2.5 rounded-xl border border-white/[0.07] bg-white/[0.03] p-3">
@@ -342,7 +270,6 @@ export default function InstallAppButton() {
                 </li>
               </ol>
 
-<<<<<<< HEAD
               <button
                 type="button"
                 onClick={() => setShowModal(false)}
@@ -481,15 +408,6 @@ export default function InstallAppButton() {
                 </a>
               </div>
             </div>
-=======
-            <button
-              type="button"
-              onClick={() => setShowGuideModal(false)}
-              className="mt-4 w-full rounded-xl bg-[#2F6BFF] py-2 text-xs font-semibold text-white transition hover:bg-[#3B76FF] cursor-pointer"
-            >
-              Got it
-            </button>
->>>>>>> da7dfa075667d4a09039e5ce0350ab66f9256f32
           </div>
         </div>
       )}
