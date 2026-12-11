@@ -14,6 +14,11 @@ html {
      Wide blur + low opacity so the shadow fades smoothly with no hard edge. */
   --tv-focus-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
   --tv-focus-scale: 1.05;
+  /* Fast GPU-composited animation tokens (transform + opacity only) */
+  --tv-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --tv-dur-fast: 130ms;
+  --tv-dur-mid: 160ms;
+  --tv-dur-page: 180ms;
 }
 
 html,
@@ -227,16 +232,20 @@ body::before {
   color: #02040a;
 }
 
-/* Focus style: crisp white border + soft drop shadow (follows border-radius cleanly) */
+/* Focus style: crisp white border + GPU-composited transform/opacity only */
 .tv-focusable {
   position: relative;
   outline: none;
   transition:
-    transform 180ms cubic-bezier(0.2, 0.85, 0.25, 1),
-    border-color 180ms ease,
-    box-shadow 180ms ease,
-    background-color 180ms ease,
-    color 180ms ease;
+    transform var(--tv-dur-mid) var(--tv-ease-out),
+    opacity var(--tv-dur-fast) var(--tv-ease-out);
+}
+
+@media (hover: hover) {
+  .tv-focusable:not(.tv-nav-tab):not(.tv-card-disabled):hover {
+    transform: scale(1.03);
+    z-index: 5;
+  }
 }
 
 .tv-focusable.tv-focused,
@@ -250,8 +259,8 @@ body::before {
 
 .tv-focusable:active,
 .tv-focusable.tv-pressed {
-  transform: scale(0.98) !important;
-  transition-duration: 70ms;
+  transform: scale(0.97) !important;
+  transition-duration: 120ms;
 }
 
 .tv-nav-tab.tv-focused,
@@ -281,14 +290,42 @@ body::before {
   }
 }
 
+@keyframes tvPopupIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes tvFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 .tv-hero,
 .tv-section,
 .tv-grid,
 .tv-detail-body,
 .tv-fixture-detail-card,
-.tv-search-layout,
-.tv-server-menu {
-  animation: tvEnter 170ms cubic-bezier(0.2, 0.85, 0.25, 1) both;
+.tv-search-layout {
+  animation: tvEnter var(--tv-dur-mid) var(--tv-ease-out) both;
+}
+
+.tv-server-menu,
+.tv-player-instructions-panel {
+  animation: tvPopupIn var(--tv-dur-mid) var(--tv-ease-out) both;
+}
+
+.tv-player-instructions {
+  animation: tvFadeIn var(--tv-dur-fast) var(--tv-ease-out) both;
 }
 
 /* Pager moves: directional grid enter (Next from right, Prev from left).
@@ -296,7 +333,7 @@ body::before {
 @keyframes tvEnterNext {
   from {
     opacity: 0;
-    transform: translateX(28px);
+    transform: translateX(20px);
   }
   to {
     opacity: 1;
@@ -307,7 +344,7 @@ body::before {
 @keyframes tvEnterPrev {
   from {
     opacity: 0;
-    transform: translateX(-28px);
+    transform: translateX(-20px);
   }
   to {
     opacity: 1;
@@ -316,11 +353,11 @@ body::before {
 }
 
 .tv-grid.tv-enter-next {
-  animation: tvEnterNext 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: tvEnterNext var(--tv-dur-page) var(--tv-ease-out) both;
 }
 
 .tv-grid.tv-enter-prev {
-  animation: tvEnterPrev 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: tvEnterPrev var(--tv-dur-page) var(--tv-ease-out) both;
 }
 
 /* Capped micro-stagger on pager moves. Fill-mode backwards only applies the
@@ -329,7 +366,7 @@ body::before {
 @keyframes tvCardIn {
   from {
     opacity: 0;
-    transform: translateY(10px) scale(0.98);
+    transform: translateY(8px) scale(0.98);
   }
   to {
     opacity: 1;
@@ -338,13 +375,13 @@ body::before {
 }
 
 .tv-card-enter {
-  animation: tvCardIn 240ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: tvCardIn var(--tv-dur-mid) var(--tv-ease-out) backwards;
 }
 
 @keyframes tvPillIn {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(5px);
   }
   to {
     opacity: 1;
@@ -617,15 +654,20 @@ body::before {
 
 .tv-hero-dot {
   width: 0.24rem;
-  height: 0.95rem;
+  height: 1.9rem;
   border-radius: 99rem;
-  background-color: rgba(148, 163, 184, 0.38);
-  transition: height 180ms ease, background-color 180ms ease;
+  background-color: rgba(148, 163, 184, 0.65);
+  opacity: 0.45;
+  transform: scaleY(0.45);
+  transition:
+    transform var(--tv-dur-mid) var(--tv-ease-out),
+    opacity var(--tv-dur-mid) var(--tv-ease-out);
 }
 
 .tv-hero-dot-active {
-  height: 2.15rem;
   background-color: var(--hero-accent);
+  opacity: 1;
+  transform: scaleY(1);
   box-shadow: 0 0 10px var(--hero-accent-glow);
 }
 
@@ -827,17 +869,20 @@ body::before {
 .tv-poster-caption {
   font-size: 0.96rem;
   font-weight: 700;
-  color: #c8d6f0;
+  color: #ffffff;
+  opacity: 0.8;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   padding: 0 0.15rem;
-  transition: color 140ms ease, transform 140ms cubic-bezier(0.2, 0.85, 0.25, 1);
+  transition:
+    opacity var(--tv-dur-fast) var(--tv-ease-out),
+    transform var(--tv-dur-fast) var(--tv-ease-out);
 }
 
 .tv-poster-card.tv-focused + .tv-poster-caption,
 .tv-poster-card:focus + .tv-poster-caption {
-  color: #ffffff;
+  opacity: 1;
   transform: translateY(2px);
 }
 
@@ -1300,7 +1345,7 @@ body::before {
   border-radius: 999px;
   padding: 0.2rem 0.75rem;
   white-space: nowrap;
-  animation: tvPillIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: tvPillIn 150ms var(--tv-ease-out) both;
 }
 
 .tv-filter-row {
@@ -1314,6 +1359,7 @@ body::before {
   margin-left: -0.5rem;
   margin-right: -0.5rem;
   scrollbar-width: none;
+  scroll-behavior: smooth;
 }
 
 .tv-filter-row::-webkit-scrollbar {
@@ -1769,61 +1815,6 @@ body.tv-detail-mode .tv-info-left {
   box-shadow: 0 6px 20px rgba(47, 107, 255, 0.42);
 }
 
-.tv-btn-primary.tv-btn-play-big::after {
-  content: "";
-  position: absolute;
-  top: -20%;
-  left: -45%;
-  width: 38%;
-  height: 140%;
-  background: linear-gradient(
-    90deg,
-    rgba(255, 255, 255, 0) 0%,
-    rgba(255, 255, 255, 0.34) 50%,
-    rgba(255, 255, 255, 0) 100%
-  );
-  transform: skewX(-22deg) translateX(-160%);
-  animation: tv-play-sheen 2.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-  pointer-events: none;
-}
-
-.tv-btn-primary.tv-btn-play-big.tv-focused,
-.tv-btn-primary.tv-btn-play-big:focus {
-  animation: tv-play-glow 2.2s ease-in-out infinite;
-}
-
-@keyframes tv-play-sheen {
-  0%,
-  45% {
-    transform: skewX(-22deg) translateX(-160%);
-  }
-  100% {
-    transform: skewX(-22deg) translateX(520%);
-  }
-}
-
-@keyframes tv-play-glow {
-  0%,
-  100% {
-    box-shadow:
-      var(--tv-focus-shadow),
-      0 0 18px rgba(47, 107, 255, 0.55);
-  }
-  50% {
-    box-shadow:
-      var(--tv-focus-shadow),
-      0 0 30px rgba(96, 165, 250, 0.9);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tv-btn-primary.tv-btn-play-big::after,
-  .tv-btn-primary.tv-btn-play-big.tv-focused,
-  .tv-btn-primary.tv-btn-play-big:focus {
-    animation: none;
-  }
-}
-
 .tv-detail-strips {
   margin-top: 0.6rem;
   display: flex;
@@ -1960,7 +1951,7 @@ body.tv-detail-mode .tv-info-left {
   object-fit: cover;
   display: block;
   z-index: 0;
-  transition: transform 200ms ease, filter 200ms ease;
+  transition: transform var(--tv-dur-mid) var(--tv-ease-out), opacity var(--tv-dur-mid) var(--tv-ease-out);
 }
 
 .tv-ep-card-scrim {
@@ -1969,7 +1960,6 @@ body.tv-detail-mode .tv-info-left {
   z-index: 1;
   background:
     linear-gradient(180deg, rgba(6, 12, 28, 0.12) 0%, rgba(6, 12, 28, 0.52) 48%, rgba(5, 11, 26, 0.92) 100%);
-  transition: background 180ms ease;
   pointer-events: none;
 }
 
@@ -2004,7 +1994,7 @@ body.tv-detail-mode .tv-info-left {
   color: #ffffff;
   opacity: 0;
   transform: translateX(-0.2rem);
-  transition: opacity 140ms ease, transform 140ms ease;
+  transition: opacity var(--tv-dur-fast) var(--tv-ease-out), transform var(--tv-dur-fast) var(--tv-ease-out);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2201,7 +2191,7 @@ body.tv-player-mode .tv-root {
   pointer-events: none;
   opacity: 1;
   transform: translateY(0);
-  transition: opacity 160ms ease, transform 160ms ease, visibility 160ms ease;
+  transition: opacity var(--tv-dur-mid) var(--tv-ease-out), transform var(--tv-dur-mid) var(--tv-ease-out);
 }
 
 .tv-player-topbar .tv-btn {
@@ -2233,7 +2223,7 @@ body.tv-player-mode .tv-root {
   white-space: nowrap;
   pointer-events: none;
   opacity: 1;
-  transition: opacity 160ms ease, transform 160ms ease, visibility 160ms ease;
+  transition: opacity var(--tv-dur-mid) var(--tv-ease-out), transform var(--tv-dur-mid) var(--tv-ease-out);
 }
 
 .tv-player-hud-hidden {
@@ -2266,7 +2256,7 @@ body.tv-player-mode .tv-root {
   gap: 0.75rem;
   pointer-events: none;
   opacity: 1;
-  transition: opacity 160ms ease, transform 160ms ease, visibility 160ms ease;
+  transition: opacity var(--tv-dur-mid) var(--tv-ease-out), transform var(--tv-dur-mid) var(--tv-ease-out);
 }
 
 .tv-player-bottombar .tv-btn {
@@ -2535,12 +2525,17 @@ body.tv-player-mode .tv-root {
 
 @media (prefers-reduced-motion: reduce) {
   html,
-  .tv-row-track {
+  .tv-row-track,
+  .tv-filter-row {
     scroll-behavior: auto;
   }
 
   .tv-focusable,
   .tv-poster-caption,
+  .tv-hero-dot,
+  .tv-ep-card-img,
+  .tv-ep-card-play,
+  .tv-fixture-watch-hint,
   .tv-player-topbar,
   .tv-player-bottombar,
   .tv-player-hint {
@@ -2554,10 +2549,13 @@ body.tv-player-mode .tv-root {
   .tv-fixture-detail-card,
   .tv-search-layout,
   .tv-server-menu,
+  .tv-player-instructions,
+  .tv-player-instructions-panel,
   .tv-grid.tv-enter-next,
   .tv-grid.tv-enter-prev,
   .tv-card-enter,
-  .tv-page-pill {
+  .tv-page-pill,
+  .tv-sports-live-dot {
     animation: none;
   }
 }
@@ -2868,7 +2866,7 @@ body.tv-player-mode .tv-root {
   white-space: nowrap;
   flex-shrink: 0;
   opacity: 0;
-  transition: opacity 140ms ease;
+  transition: opacity var(--tv-dur-fast) var(--tv-ease-out), transform var(--tv-dur-fast) var(--tv-ease-out);
 }
 
 .tv-fixture-card.tv-focused .tv-fixture-watch-hint,
@@ -3165,4 +3163,185 @@ body.tv-player-mode .tv-root {
   background-color: rgba(6, 13, 32, 0.84);
   border: 1px solid rgba(59, 130, 246, 0.28);
   font-size: 0.92rem;
+}
+
+/* ---------- Global Fixtures Back Row ---------- */
+
+.tv-fixtures-back-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.75rem;
+}
+
+/* ---------- Low-End Devices Toggle Button ---------- */
+
+.tv-btn-low-end {
+  padding: 0.52rem 0.95rem;
+  font-size: 0.92rem;
+  background-color: #0c152d;
+  border-color: #243661;
+  color: #cbd5e1;
+}
+
+.tv-btn-low-end-active {
+  background-color: #1d4ed8;
+  border-color: #60a5fa;
+  color: #ffffff;
+}
+
+.tv-low-end-state {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.42rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  background-color: rgba(255, 255, 255, 0.14);
+  color: #94a3b8;
+}
+
+.tv-btn-low-end-active .tv-low-end-state {
+  background-color: #ffffff;
+  color: #1d4ed8;
+}
+
+/* ---------- Upcoming (Non-Playable) Sports & Fixture Cards ---------- */
+
+.tv-sports-status-upcoming {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.24rem 0.62rem;
+  border-radius: 0.45rem;
+  background-color: rgba(148, 163, 184, 0.16);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  color: #cbd5e1;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.tv-sports-upcoming-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.tv-card-disabled {
+  opacity: 0.68;
+  cursor: not-allowed;
+}
+
+.tv-card-disabled.tv-focused,
+.tv-card-disabled:focus {
+  border-color: rgba(148, 163, 184, 0.7) !important;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+.tv-btn-disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  background-color: #162242 !important;
+  background-image: none !important;
+  border-color: rgba(148, 163, 184, 0.25) !important;
+  color: #94a3b8 !important;
+  box-shadow: none !important;
+}
+
+.tv-fixture-upcoming-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.24rem 0.6rem;
+  border-radius: 99rem;
+  background-color: rgba(148, 163, 184, 0.15);
+  color: #94a3b8;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* ---------- Low End Devices Mode (shared with main site) ---------- */
+
+html[data-low-end-mode="true"],
+html[data-low-end-mode="true"] .tv-row-track,
+html[data-low-end-mode="true"] .tv-strip-track,
+html[data-low-end-mode="true"] .tv-filter-row {
+  scroll-behavior: auto !important;
+}
+
+html[data-low-end-mode="true"] *,
+html[data-low-end-mode="true"] *::before,
+html[data-low-end-mode="true"] *::after {
+  animation: none !important;
+  transition: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  filter: none !important;
+}
+
+html[data-low-end-mode="true"] body::before {
+  background: #040814 !important;
+}
+
+html[data-low-end-mode="true"] .tv-hero,
+html[data-low-end-mode="true"] .tv-hero-scrim,
+html[data-low-end-mode="true"] .tv-poster-wrap,
+html[data-low-end-mode="true"] .tv-detail-scrim,
+html[data-low-end-mode="true"] .tv-ep-card-scrim,
+html[data-low-end-mode="true"] .tv-btn-primary.tv-btn-play-big,
+html[data-low-end-mode="true"] .tv-season-tab.tv-focused,
+html[data-low-end-mode="true"] .tv-season-tab:focus,
+html[data-low-end-mode="true"] .tv-ep-card.tv-focused,
+html[data-low-end-mode="true"] .tv-ep-card:focus,
+html[data-low-end-mode="true"] .tv-fixture-avatar {
+  background-image: none !important;
+}
+
+html[data-low-end-mode="true"] .tv-hero {
+  background-color: #091229 !important;
+}
+
+html[data-low-end-mode="true"] .tv-hero-scrim {
+  background-color: rgba(5, 11, 28, 0.78) !important;
+}
+
+html[data-low-end-mode="true"] .tv-detail-scrim {
+  background-color: rgba(4, 8, 20, 0.88) !important;
+}
+
+html[data-low-end-mode="true"] .tv-ep-card-scrim {
+  background-color: rgba(5, 11, 26, 0.65) !important;
+}
+
+html[data-low-end-mode="true"] .tv-btn-primary.tv-btn-play-big,
+html[data-low-end-mode="true"] .tv-season-tab.tv-focused,
+html[data-low-end-mode="true"] .tv-season-tab:focus,
+html[data-low-end-mode="true"] .tv-ep-card.tv-focused,
+html[data-low-end-mode="true"] .tv-ep-card:focus {
+  background-color: #2563eb !important;
+}
+
+html[data-low-end-mode="true"] .tv-row-track:not(.tv-track-at-end),
+html[data-low-end-mode="true"] .tv-strip-track:not(.tv-track-at-end) {
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
+}
+
+html[data-low-end-mode="true"] .tv-focusable.tv-focused,
+html[data-low-end-mode="true"] .tv-focusable:focus {
+  transform: none !important;
+  border-color: #ffffff !important;
 }

@@ -20,8 +20,6 @@ interface SportsPlayerProps {
   startsAt: string;
 }
 
-const PRE_GAME_UNLOCK_MS = 30 * 60 * 1000; // unlock player 30m before tip-off
-
 function formatCountdown(msRemaining: number): string {
   if (msRemaining <= 0) return "Starting any moment";
   const totalMinutes = Math.floor(msRemaining / 60_000);
@@ -46,7 +44,6 @@ export default function SportsPlayer({
   const [activeMirrorIndex, setActiveMirrorIndex] = useState(0);
   const [activeYoutubeIndex, setActiveYoutubeIndex] = useState(0);
   const [playerEngine, setPlayerEngine] = useState<"jw" | "clappr">("jw");
-  const [forceLoad, setForceLoad] = useState(false);
   const [nowMs, setNowMs] = useState<number | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const sortedMirrors = mirrors;
@@ -68,15 +65,11 @@ export default function SportsPlayer({
   const currentYoutube = youtubeHighlights[activeYoutubeIndex];
   const isLive = status === "in";
   const isEnded = status === "post";
+  const isUpcoming = !isLive && !isEnded;
 
   const startMs = Date.parse(startsAt);
   const msUntilStart =
     nowMs !== null && !Number.isNaN(startMs) ? startMs - nowMs : null;
-
-  const isTooEarly =
-    !isLive &&
-    !isEnded &&
-    (msUntilStart === null || msUntilStart > PRE_GAME_UNLOCK_MS);
 
   const formattedStart = !Number.isNaN(startMs)
     ? new Date(startMs).toLocaleString([], {
@@ -244,31 +237,7 @@ export default function SportsPlayer({
     );
   }
 
-  if (mirrors.length === 0 || !currentMirror) {
-    return (
-      <div
-        ref={rootRef}
-        className="flex aspect-video w-full flex-col items-center justify-center rounded-xl border border-white/10 bg-ink-2/40 p-6 text-center"
-      >
-        <TvRemoteNavigation rootRef={rootRef} />
-        <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-semibold tracking-wider text-zinc-300 uppercase">
-          {isLive ? "Now Showing" : "Not Started Yet"}
-        </span>
-        <p className="mt-3 text-base font-semibold text-white">
-          Waiting for streams
-        </p>
-        <p className="mt-1 max-w-md text-sm text-zinc-400">
-          {isLive
-            ? "Mirrors are being checked right now. Refresh in a moment."
-            : formattedStart
-              ? `Streams appear automatically near tip-off (${formattedStart}).`
-              : "Streams appear automatically at tip-off."}
-        </p>
-      </div>
-    );
-  }
-
-  if (isTooEarly && !forceLoad) {
+  if (isUpcoming) {
     return (
       <div
         ref={rootRef}
@@ -277,29 +246,38 @@ export default function SportsPlayer({
         <TvRemoteNavigation rootRef={rootRef} />
         <span className="inline-flex items-center gap-2 rounded-full border border-accent/40 bg-accent/15 px-3 py-1 text-[11px] font-semibold tracking-wider text-blue-300 uppercase">
           <span className="size-1.5 rounded-full bg-accent" />
-          Not Started Yet
+          Upcoming
         </span>
 
         <h2 className="mt-4 text-xl font-bold text-white sm:text-2xl">
-          {msUntilStart !== null ? formatCountdown(msUntilStart) : "Showing later"}
+          {msUntilStart !== null ? formatCountdown(msUntilStart) : "Upcoming game"}
         </h2>
 
         <p className="mt-1.5 max-w-md text-sm text-zinc-400">
           {formattedStart
-            ? `Scheduled for ${formattedStart}. Live video feeds usually go online 15–30 minutes before start.`
-            : "Live video feeds usually go online 15–30 minutes before start."}
+            ? `Scheduled for ${formattedStart}. This game becomes playable once its status turns live.`
+            : "This game becomes playable once its status turns live."}
         </p>
+      </div>
+    );
+  }
 
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-          <button
-            type="button"
-            onClick={() => setForceLoad(true)}
-            className="cursor-pointer rounded-full border border-white/15 bg-white/5 px-4 py-2 text-xs font-semibold text-zinc-200 transition hover:border-accent/60 hover:bg-accent/20 hover:text-white"
-          >
-            Load player anyway ({mirrors.length}{" "}
-            {mirrors.length === 1 ? "mirror" : "mirrors"} ready)
-          </button>
-        </div>
+  if (mirrors.length === 0 || !currentMirror) {
+    return (
+      <div
+        ref={rootRef}
+        className="flex aspect-video w-full flex-col items-center justify-center rounded-xl border border-white/10 bg-ink-2/40 p-6 text-center"
+      >
+        <TvRemoteNavigation rootRef={rootRef} />
+        <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-semibold tracking-wider text-zinc-300 uppercase">
+          Now Showing
+        </span>
+        <p className="mt-3 text-base font-semibold text-white">
+          Waiting for streams
+        </p>
+        <p className="mt-1 max-w-md text-sm text-zinc-400">
+          Mirrors are being checked right now. Refresh in a moment.
+        </p>
       </div>
     );
   }

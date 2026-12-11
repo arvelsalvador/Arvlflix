@@ -8,6 +8,7 @@
   var MY_LIST_KEY = "arvlflix_my_list";
   var LAST_WATCHED_KEY = "arvlflix_tv_last_watched";
   var SUBTITLE_LANG_KEY = "arvlflix_tv_sub_lang";
+  var LOW_END_MODE_STORAGE_KEY = "arvlflix_low_end_mode";
   var GLOBAL_FIXTURES_URL = "/sports/sportplus";
 
   var HOME_ROW_LIMIT = 10;
@@ -264,6 +265,13 @@
       noLiveStreamYet: "No live stream available yet. Press Back to return.",
       couldNotLoadStream: "Could not load stream details. Press Back to return.",
       streamNum: "Stream {number}",
+      lowEndDevices: "Low end devices",
+      lowEndOn: "ON",
+      lowEndOff: "OFF",
+      lowEndOnSub: "Low end devices mode is ON — animations, blurs, shadows and gradients disabled",
+      lowEndOffSub: "Turn on Low end devices mode to remove animations, blurs, shadows and gradients",
+      upcomingUnavailableSub: "Upcoming · {time} · Available when live",
+      upcomingNotLiveYet: "This game hasn't started yet. Playback unlocks once it goes live.",
     },
     tl: {
       back: "Bumalik",
@@ -458,6 +466,13 @@
       noLiveStreamYet: "Wala pang available na live stream. Pindutin ang Back upang bumalik.",
       couldNotLoadStream: "Hindi ma-load ang mga detalye ng stream. Pindutin ang Back upang bumalik.",
       streamNum: "Stream {number}",
+      lowEndDevices: "Low end devices",
+      lowEndOn: "ON",
+      lowEndOff: "OFF",
+      lowEndOnSub: "Naka-ON ang Low end devices — nakapatay ang animations, blur, shadow at gradient",
+      lowEndOffSub: "I-on ang Low end devices upang alisin ang animations, blur, shadow at gradient",
+      upcomingUnavailableSub: "Paparating · {time} · Mapapanood kapag live na",
+      upcomingNotLiveYet: "Hindi pa nagsisimula ang laban na ito. Magiging available ang playback kapag live na.",
     },
   };
 
@@ -893,6 +908,26 @@
     return appContext === "browser";
   }
 
+  function parseLowEndModeValue(raw) {
+    return raw === "true";
+  }
+
+  function isSportsEventUpcoming(ev) {
+    if (!ev) return true;
+    return ev.status !== "in" && ev.status !== "post";
+  }
+
+  function isFixtureUpcoming(fixture) {
+    if (!fixture) return true;
+    if (fixture.is_live) return false;
+    var hasScores =
+      fixture.home_score !== null &&
+      fixture.home_score !== undefined &&
+      fixture.away_score !== null &&
+      fixture.away_score !== undefined;
+    return !hasScores;
+  }
+
   // Export pure helpers when loaded in Node for testing
   if (typeof module !== "undefined" && module.exports) {
     module.exports = {
@@ -928,6 +963,10 @@
       TV_GENRE_LABELS_TL: TV_GENRE_LABELS_TL,
       resolveTvAppContext: resolveTvAppContext,
       shouldShowFullDesignButton: shouldShowFullDesignButton,
+      LOW_END_MODE_STORAGE_KEY: LOW_END_MODE_STORAGE_KEY,
+      parseLowEndModeValue: parseLowEndModeValue,
+      isSportsEventUpcoming: isSportsEventUpcoming,
+      isFixtureUpcoming: isFixtureUpcoming,
     };
   }
 
@@ -960,6 +999,8 @@
       '<svg class="tv-btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>',
     language:
       '<svg class="tv-btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 2.6 3.9 5.7 3.9 9s-1.4 6.4-3.9 9c-2.5-2.6-3.9-5.7-3.9-9S9.5 5.6 12 3"/></svg>',
+    bolt:
+      '<svg class="tv-btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>',
     external:
       '<svg class="tv-btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>',
     externalLarge:
@@ -1230,19 +1271,20 @@
     }
 
     if (shouldScroll !== false) {
+      var scrollBehavior = getLowEndMode() ? "auto" : "smooth";
       if (focusRow === 0 && !document.body.classList.contains("tv-player-mode")) {
         try {
-          window.scrollTo({ top: 0, behavior: "smooth" });
+          window.scrollTo({ top: 0, behavior: scrollBehavior });
         } catch (e) {
           window.scrollTo(0, 0);
         }
       } else if (typeof active.el.scrollIntoView === "function") {
-        active.el.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" });
+        active.el.scrollIntoView({ block: "center", inline: "center", behavior: scrollBehavior });
         if (focusCol === 0 && typeof active.el.closest === "function") {
           var rowTrack = active.el.closest(".tv-row-track");
           if (rowTrack) {
             if (typeof rowTrack.scrollTo === "function") {
-              rowTrack.scrollTo({ left: 0, behavior: "smooth" });
+              rowTrack.scrollTo({ left: 0, behavior: scrollBehavior });
             } else {
               rowTrack.scrollLeft = 0;
             }
@@ -1276,7 +1318,7 @@
       focusRow = info.row;
       focusCol = info.col;
       applyFocus(false);
-      if (info.meta && info.meta.onActivate) info.meta.onActivate();
+      if (info.meta && !info.meta.disabled && info.meta.onActivate) info.meta.onActivate();
     });
     elNode.addEventListener("focus", function () {
       var info = elNode._tvCoords;
@@ -1914,6 +1956,87 @@
     return null;
   }
 
+  function getLowEndMode() {
+    try {
+      return parseLowEndModeValue(window.localStorage.getItem(LOW_END_MODE_STORAGE_KEY));
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function applyLowEndModeAttr(enabled) {
+    if (typeof document === "undefined" || !document.documentElement) return;
+    if (enabled) {
+      document.documentElement.dataset.lowEndMode = "true";
+    } else {
+      delete document.documentElement.dataset.lowEndMode;
+    }
+  }
+
+  function syncLowEndButtons(enabled) {
+    if (typeof document === "undefined") return;
+    var btns = document.querySelectorAll("[data-tv-low-end-toggle]");
+    for (var i = 0; i < btns.length; i++) {
+      var btn = btns[i];
+      btn.setAttribute("aria-pressed", enabled ? "true" : "false");
+      btn.classList.toggle("tv-btn-low-end-active", enabled);
+      var stateEl = btn.querySelector(".tv-low-end-state");
+      if (stateEl) {
+        stateEl.textContent = enabled ? uiText("lowEndOn") : uiText("lowEndOff");
+      }
+      if (btn._tvCoords && btn._tvCoords.meta) {
+        btn._tvCoords.meta.title =
+          uiText("lowEndDevices") + ": " + (enabled ? uiText("lowEndOn") : uiText("lowEndOff"));
+        btn._tvCoords.meta.subtitle = enabled ? uiText("lowEndOnSub") : uiText("lowEndOffSub");
+      }
+    }
+  }
+
+  function saveLowEndMode(next) {
+    var enabled = Boolean(next);
+    try {
+      window.localStorage.setItem(LOW_END_MODE_STORAGE_KEY, enabled ? "true" : "false");
+    } catch (e) {
+      // Ignore storage errors
+    }
+    applyLowEndModeAttr(enabled);
+    syncLowEndButtons(enabled);
+    var active = getFocusedItem();
+    if (active && active.el && active.el.hasAttribute("data-tv-low-end-toggle")) {
+      if (infoTitleEl) infoTitleEl.textContent = active.title || "ArvlFlix";
+      if (infoSubEl) infoSubEl.textContent = active.subtitle || "";
+    }
+  }
+
+  function makeLowEndToggleButton() {
+    var enabled = getLowEndMode();
+    var btn = el("button", "tv-btn tv-btn-low-end" + (enabled ? " tv-btn-low-end-active" : ""));
+    btn.type = "button";
+    btn.setAttribute("data-tv-low-end-toggle", "true");
+    btn.setAttribute("aria-pressed", enabled ? "true" : "false");
+    btn.setAttribute("aria-label", uiText("lowEndDevices"));
+    btn.innerHTML =
+      ICONS.bolt +
+      "<span>" +
+      escapeHtml(uiText("lowEndDevices")) +
+      '</span><span class="tv-low-end-state">' +
+      escapeHtml(enabled ? uiText("lowEndOn") : uiText("lowEndOff")) +
+      "</span>";
+    return btn;
+  }
+
+  function makeLowEndFocusItem(btn) {
+    var enabled = getLowEndMode();
+    return {
+      el: btn,
+      title: uiText("lowEndDevices") + ": " + (enabled ? uiText("lowEndOn") : uiText("lowEndOff")),
+      subtitle: enabled ? uiText("lowEndOnSub") : uiText("lowEndOffSub"),
+      onActivate: function () {
+        saveLowEndMode(!getLowEndMode());
+      },
+    };
+  }
+
   function buildTopNav(activeTab, searchScope) {
     var bgHost = el("div", "");
     appEl.appendChild(bgHost);
@@ -1981,12 +2104,14 @@
     left.appendChild(navPills);
 
     var actions = el("div", "tv-header-actions");
+    var btnLowEnd = makeLowEndToggleButton();
     var btnSearch = makeIconButton("dark", ICONS.search, uiText("search"));
     var btnLang = makeIconButton("dark", ICONS.language, getTvUiLanguageToggleLabel());
     var showFullDesign = shouldShowFullDesignButton(getTvAppContext());
     var btnFull = showFullDesign
       ? makeIconButton("muted", ICONS.monitor, uiText("fullDesign"))
       : null;
+    actions.appendChild(btnLowEnd);
     actions.appendChild(btnSearch);
     actions.appendChild(btnLang);
     if (btnFull) actions.appendChild(btnFull);
@@ -2003,6 +2128,7 @@
         ? uiText(scopeLabelKeys[searchScope])
         : searchScope
       : "";
+    topRow.push(makeLowEndFocusItem(btnLowEnd));
     topRow.push({
       el: btnSearch,
       title: searchScope ? uiText("searchTitleScope", { scope: scopeDisplay }) : uiText("search"),
@@ -2305,8 +2431,12 @@
 
   function makeSportsCard(norm) {
     var raw = norm.raw || {};
-    var btn = el("button", "tv-sports-card");
+    var isUpcoming = isSportsEventUpcoming(raw);
+    var btn = el("button", "tv-sports-card" + (isUpcoming ? " tv-card-disabled tv-sports-card-upcoming" : ""));
     btn.type = "button";
+    if (isUpcoming) {
+      btn.setAttribute("aria-disabled", "true");
+    }
     var meta = el("div", "tv-sports-meta");
     var leagueWrap = el("span", "tv-sports-league");
     leagueWrap.innerHTML = getSportIconSvg(norm.league) + "<span>" + escapeHtml(norm.league) + "</span>";
@@ -2319,7 +2449,12 @@
     } else if (raw.status === "post") {
       meta.appendChild(el("span", "tv-sports-status", uiText("finalBadge")));
     } else {
-      meta.appendChild(el("span", "tv-sports-time", norm.timeLabel));
+      var upcomingWrap = el("span", "tv-sports-upcoming-meta");
+      upcomingWrap.appendChild(el("span", "tv-sports-status-upcoming", uiText("upcomingBadge")));
+      if (norm.timeLabel && norm.timeLabel !== uiText("upcomingBadge")) {
+        upcomingWrap.appendChild(el("span", "tv-sports-time", norm.timeLabel));
+      }
+      meta.appendChild(upcomingWrap);
     }
     btn.appendChild(meta);
 
@@ -2372,10 +2507,15 @@
     return {
       el: btn,
       title: norm.title,
-      subtitle: norm.subtitle,
-      onActivate: function () {
-        openDetail("sports", raw);
-      },
+      subtitle: isUpcoming
+        ? uiText("upcomingUnavailableSub", { time: norm.timeLabel || uiText("upcomingBadge") })
+        : norm.subtitle,
+      disabled: isUpcoming,
+      onActivate: isUpcoming
+        ? null
+        : function () {
+            openDetail("sports", raw);
+          },
     };
   }
 
@@ -2389,8 +2529,12 @@
   }
 
   function makeFixtureCard(fixture) {
-    var btn = el("button", "tv-fixture-card");
+    var isUpcoming = isFixtureUpcoming(fixture);
+    var btn = el("button", "tv-fixture-card" + (isUpcoming ? " tv-card-disabled tv-fixture-card-upcoming" : ""));
     btn.type = "button";
+    if (isUpcoming) {
+      btn.setAttribute("aria-disabled", "true");
+    }
 
     var sportLabel = fixture.sport_name || cache.fixtureSportNames[String(fixture.sport_id)] || "Sports";
     var tourneyLabel = fixture.tournament_name || cache.fixtureTournamentNames[String(fixture.tournament_id)] || "";
@@ -2412,13 +2556,21 @@
     sportEl.appendChild(el("span", "", sportLabel));
     topRow.appendChild(sportEl);
 
+    var formattedStart = formatFixtureStart(fixture.start);
     if (isLive) {
       var liveStatus = el("span", "tv-sports-status tv-sports-status-live");
       liveStatus.appendChild(el("span", "tv-sports-live-dot"));
       liveStatus.appendChild(el("span", "", uiText("liveBadge")));
       topRow.appendChild(liveStatus);
+    } else if (isUpcoming) {
+      var fxUpcomingMeta = el("span", "tv-sports-upcoming-meta");
+      fxUpcomingMeta.appendChild(el("span", "tv-sports-status-upcoming", uiText("upcomingBadge")));
+      if (formattedStart && formattedStart !== uiText("upcomingBadge")) {
+        fxUpcomingMeta.appendChild(el("span", "tv-sports-time", formattedStart));
+      }
+      topRow.appendChild(fxUpcomingMeta);
     } else {
-      topRow.appendChild(el("span", "tv-sports-time", formatFixtureStart(fixture.start)));
+      topRow.appendChild(el("span", "tv-sports-time", formattedStart));
     }
     btn.appendChild(topRow);
 
@@ -2431,17 +2583,21 @@
     }
     btn.appendChild(titleEl);
 
-    // Bottom row: tournament/channel tag on left, play hint on right (only shown when focused)
+    // Bottom row: tournament/channel tag on left, play hint on right (only shown when live)
     var bottomRow = el("div", "tv-fixture-card-bottom");
 
     var channelText = tourneyLabel || (hasStream ? uiText("liveStreamTag") : uiText("matchCenterTag"));
     bottomRow.appendChild(el("div", "tv-fixture-channel-tag", channelText));
 
-    var watchHint = el("span", "tv-fixture-watch-hint");
-    watchHint.innerHTML =
-      '<svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg>';
-    watchHint.appendChild(el("span", "", uiText("watchTag")));
-    bottomRow.appendChild(watchHint);
+    if (isUpcoming) {
+      bottomRow.appendChild(el("span", "tv-fixture-upcoming-tag", uiText("upcomingBadge")));
+    } else {
+      var watchHint = el("span", "tv-fixture-watch-hint");
+      watchHint.innerHTML =
+        '<svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg>';
+      watchHint.appendChild(el("span", "", uiText("watchTag")));
+      bottomRow.appendChild(watchHint);
+    }
     btn.appendChild(bottomRow);
 
     var odds = extractFixtureOdds(fixture);
@@ -2457,7 +2613,7 @@
     }
 
     var leagueText = tourneyLabel ? sportLabel + " · " + tourneyLabel : sportLabel;
-    var statusText = isLive ? uiText("liveBadge") : formatFixtureStart(fixture.start);
+    var statusText = isLive ? uiText("liveBadge") : formattedStart;
     var subParts = [leagueText, statusText];
     if (odds.length > 0) {
       subParts.push(
@@ -2472,10 +2628,15 @@
     return {
       el: btn,
       title: displayTitle,
-      subtitle: subParts.join(" · "),
-      onActivate: function () {
-        openDetail("fixture", fixture);
-      },
+      subtitle: isUpcoming
+        ? uiText("upcomingUnavailableSub", { time: formattedStart })
+        : subParts.join(" · "),
+      disabled: isUpcoming,
+      onActivate: isUpcoming
+        ? null
+        : function () {
+            openDetail("fixture", fixture);
+          },
     };
   }
 
@@ -3043,7 +3204,8 @@
           );
         } else {
           var grid = el("div", "tv-grid " + (isSports ? "tv-grid-sports" : "tv-grid-posters"));
-          if (keepPagerId) {
+          var animatePager = Boolean(keepPagerId) && !getLowEndMode();
+          if (animatePager) {
             grid.classList.add(keepPagerId === "next" ? "tv-enter-next" : "tv-enter-prev");
           }
           var firstGridRow = allRows.filter(function (r) {
@@ -3056,7 +3218,7 @@
               var norm = normalizeItem(itemKind, items[j]);
               var card = isSports ? makeSportsCard(norm) : makeMediaCard(norm, "tv-card", false);
               grid.appendChild(card.el);
-              if (keepPagerId && card.el && card.el.classList) {
+              if (animatePager && card.el && card.el.classList) {
                 card.el.classList.add("tv-card-enter");
                 card.el.style.animationDelay = Math.min(j, 8) * 15 + "ms";
               }
@@ -3165,6 +3327,9 @@
     heading.appendChild(liveSummaryEl);
     appEl.appendChild(heading);
 
+    var sportsBackBar = el("div", "tv-fixtures-back-row");
+    appEl.appendChild(sportsBackBar);
+
     var sportFilterBar = el("div", "tv-filter-row tv-filter-row-nav");
     appEl.appendChild(sportFilterBar);
 
@@ -3176,20 +3341,25 @@
     gridHost.appendChild(makeFixtureGridSkeleton(pageSize));
     appEl.appendChild(gridHost);
 
+    function buildSportsBackRow() {
+      sportsBackBar.innerHTML = "";
+      var btnSportsBack = makePillButton("dark", ICONS.back, uiText("liveSports"));
+      sportsBackBar.appendChild(btnSportsBack);
+      return [
+        {
+          el: btnSportsBack,
+          title: uiText("liveSports"),
+          subtitle: uiText("liveSportsSub"),
+          onActivate: function () {
+            navigate({ path: "/tv/sports", page: 1, scope: "", query: "", genre: "All" });
+          },
+        },
+      ];
+    }
+
     function buildSportFilterRow(sportsList, liveCount) {
       sportFilterBar.innerHTML = "";
       var row = [];
-
-      var btnSportsBack = makePillButton("dark", ICONS.back, uiText("liveSports"));
-      sportFilterBar.appendChild(btnSportsBack);
-      row.push({
-        el: btnSportsBack,
-        title: uiText("liveSports"),
-        subtitle: uiText("liveSportsSub"),
-        onActivate: function () {
-          navigate({ path: "/tv/sports", page: 1, scope: "", query: "", genre: "All" });
-        },
-      });
 
       var liveBtn = el(
         "button",
@@ -3218,7 +3388,7 @@
               query: "",
               genre: "All",
             },
-            { replace: true, focusRow: 1, focusCol: 1 }
+            { replace: true, focusRow: 2, focusCol: 0 }
           );
         },
       });
@@ -3256,7 +3426,7 @@
                 query: "",
                 genre: "All",
               },
-              { replace: true, focusRow: 1, focusCol: idx + 2 }
+              { replace: true, focusRow: 2, focusCol: idx + 1 }
             );
           },
         });
@@ -3308,7 +3478,7 @@
               query: "",
               genre: "All",
             },
-            { replace: true, focusRow: 2, focusCol: 0 }
+            { replace: true, focusRow: 3, focusCol: 0 }
           );
         },
       });
@@ -3346,7 +3516,7 @@
                 query: "",
                 genre: "All",
               },
-              { replace: true, focusRow: 2, focusCol: idx + 1 }
+              { replace: true, focusRow: 3, focusCol: idx + 1 }
             );
           },
         });
@@ -3357,8 +3527,9 @@
       return row;
     }
 
+    var sportsBackRow = buildSportsBackRow();
     var initialSportRow = buildSportFilterRow([], 0);
-    registerRows([topRow, initialSportRow], navFocus.row, navFocus.col);
+    registerRows([topRow, sportsBackRow, initialSportRow], navFocus.row, navFocus.col);
 
     Promise.all([
       fetchFixturesSidebar().catch(function () { return []; }),
@@ -3412,7 +3583,7 @@
         }
         var tourneyRow = buildTournamentFilterRow(activeSportObj);
 
-        var allRows = [topRow, sportRow];
+        var allRows = [topRow, sportsBackRow, sportRow];
         if (tourneyRow.length > 0) {
           allRows.push(tourneyRow);
         }
@@ -3433,7 +3604,8 @@
           gridHost.appendChild(el("div", "tv-status", emptyMsg));
         } else {
           var grid = el("div", "tv-grid tv-grid-fixtures");
-          if (keepPagerId) {
+          var animateFxPager = Boolean(keepPagerId) && !getLowEndMode();
+          if (animateFxPager) {
             grid.classList.add(keepPagerId === "next" ? "tv-enter-next" : "tv-enter-prev");
           }
           var firstGridRow = allRows.filter(function (r) {
@@ -3444,7 +3616,7 @@
             for (var j = i; j < Math.min(i + 3, pageItems.length); j++) {
               var card = makeFixtureCard(pageItems[j]);
               grid.appendChild(card.el);
-              if (keepPagerId && card.el && card.el.classList) {
+              if (animateFxPager && card.el && card.el.classList) {
                 card.el.classList.add("tv-card-enter");
                 card.el.style.animationDelay = Math.min(j, 8) * 15 + "ms";
               }
@@ -4029,7 +4201,7 @@
         var fxActions = el("div", "tv-fixture-detail-actions");
         var fxActionRow = [];
 
-        if (fxStreams.length > 0) {
+        if (fx.is_live && fxStreams.length > 0) {
           var btnWatch = makePillButton("primary", ICONS.play, uiText("watchLiveStream"));
           btnWatch.classList.add("tv-btn-play-big");
           fxActions.appendChild(btnWatch);
@@ -4050,6 +4222,9 @@
               openPlayer("fixture", id, 0, 0);
             },
           });
+        } else if (!fx.is_live && !fxHasScores) {
+          fxActions.appendChild(el("span", "tv-sports-status-upcoming", uiText("upcomingBadge")));
+          fxActions.appendChild(el("span", "tv-badge", uiText("upcomingNotLiveYet")));
         } else {
           fxActions.appendChild(
             el(
@@ -4335,9 +4510,12 @@
             : 1;
       var targetEpNum = lastWatched ? lastWatched.episode : 1;
 
+      var isSportsUpcoming = isSports && isSportsEventUpcoming(item);
       var playRowEl = el("div", "tv-detail-play-row");
       var playLabel = isSports
-        ? uiText("watchLive")
+        ? isSportsUpcoming
+          ? uiText("upcomingBadge")
+          : uiText("watchLive")
         : kind === "series" && lastWatched
           ? uiText("playSE", { season: activeSeason, episode: targetEpNum })
           : kind === "anime" && lastWatched
@@ -4346,6 +4524,10 @@
 
       var btnPlay = makePillButton("primary", ICONS.play, playLabel);
       btnPlay.classList.add("tv-btn-play-big");
+      if (isSportsUpcoming) {
+        btnPlay.classList.add("tv-btn-disabled");
+        btnPlay.setAttribute("aria-disabled", "true");
+      }
       playRowEl.appendChild(btnPlay);
 
       var btnSave = null;
@@ -4370,16 +4552,23 @@
         {
           el: btnPlay,
           title: title,
-          subtitle: isSports ? uiText("startLiveStream") : uiText("startPlayback"),
-          onActivate: function () {
-            if (kind === "series") {
-              openPlayer("series", id, activeSeason, targetEpNum);
-            } else if (kind === "anime") {
-              openPlayer("anime", id, 1, targetEpNum);
-            } else {
-              openPlayer(kind, id, 0, 0);
-            }
-          },
+          subtitle: isSportsUpcoming
+            ? uiText("upcomingNotLiveYet")
+            : isSports
+              ? uiText("startLiveStream")
+              : uiText("startPlayback"),
+          disabled: isSportsUpcoming,
+          onActivate: isSportsUpcoming
+            ? null
+            : function () {
+                if (kind === "series") {
+                  openPlayer("series", id, activeSeason, targetEpNum);
+                } else if (kind === "anime") {
+                  openPlayer("anime", id, 1, targetEpNum);
+                } else {
+                  openPlayer(kind, id, 0, 0);
+                }
+              },
         },
       ];
 
@@ -5663,6 +5852,12 @@
 
         if (kind === "fixture") {
           var fxPreview = cache.itemPreview["fixture:" + id] || {};
+          var fxIsLive = Boolean((payload && payload.is_live) || fxPreview.is_live);
+          if (!fxIsLive) {
+            statusBox.textContent = uiText("upcomingNotLiveYet");
+            showHud(true);
+            return;
+          }
           var fxStreams =
             payload && Array.isArray(payload.embed_streams) && payload.embed_streams.length > 0
               ? payload.embed_streams
@@ -5692,6 +5887,11 @@
         }
 
         if (kind === "sports") {
+          if (payload && isSportsEventUpcoming(payload)) {
+            statusBox.textContent = uiText("upcomingNotLiveYet");
+            showHud(true);
+            return;
+          }
           var mirrors = [];
           if (payload && Array.isArray(payload.streams)) mirrors = mirrors.concat(payload.streams);
           if (payload && Array.isArray(payload.mirrors)) mirrors = mirrors.concat(payload.mirrors);
@@ -5793,7 +5993,7 @@
 
     if (shouldScrollToTopOnRender(restoreRow, keepPagerId)) {
       var scrollBehavior = "instant";
-      if (keepPagerId) {
+      if (keepPagerId && !getLowEndMode()) {
         var prefersReducedMotion =
           typeof window.matchMedia === "function" &&
           window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -5876,6 +6076,7 @@
     if (action === "ok") {
       event.preventDefault();
       var item = getFocusedItem();
+      if (item && item.disabled) return;
       if (item && item.el) {
         var pressedEl = item.el;
         pressedEl.classList.add("tv-pressed");
@@ -5922,7 +6123,17 @@
     goBack(true);
   });
 
+  window.addEventListener("storage", function (ev) {
+    if (ev && ev.key === LOW_END_MODE_STORAGE_KEY) {
+      var enabled = getLowEndMode();
+      applyLowEndModeAttr(enabled);
+      syncLowEndButtons(enabled);
+    }
+  });
+
   // ---------- Boot ----------
+
+  applyLowEndModeAttr(getLowEndMode());
 
   var bootAppContext = getTvAppContext();
   if (bootAppContext === "phone-app") {

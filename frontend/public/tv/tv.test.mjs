@@ -355,3 +355,26 @@ test("shouldShowFullDesignButton hides leave-TV-mode button inside tv-app and ph
   assert.equal(tv.shouldShowFullDesignButton("phone-app"), false);
   assert.equal(tv.shouldShowFullDesignButton("browser"), true);
 });
+
+test("low-end mode storage key matches main site and parses booleans safely", () => {
+  assert.equal(tv.LOW_END_MODE_STORAGE_KEY, "arvlflix_low_end_mode");
+  assert.equal(tv.parseLowEndModeValue("true"), true);
+  assert.equal(tv.parseLowEndModeValue("false"), false);
+  assert.equal(tv.parseLowEndModeValue(null), false);
+  assert.equal(tv.parseLowEndModeValue(undefined), false);
+});
+
+test("isSportsEventUpcoming marks pre/unstarted events upcoming and live/post not upcoming", () => {
+  assert.equal(tv.isSportsEventUpcoming({ status: "pre" }), true);
+  assert.equal(tv.isSportsEventUpcoming({}), true);
+  assert.equal(tv.isSportsEventUpcoming(null), true);
+  assert.equal(tv.isSportsEventUpcoming({ status: "in" }), false);
+  assert.equal(tv.isSportsEventUpcoming({ status: "post" }), false);
+});
+
+test("isFixtureUpcoming marks non-live fixtures without scores as upcoming", () => {
+  assert.equal(tv.isFixtureUpcoming({ is_live: false, home_score: null, away_score: null }), true);
+  assert.equal(tv.isFixtureUpcoming({ is_live: false }), true);
+  assert.equal(tv.isFixtureUpcoming({ is_live: true, home_score: null, away_score: null }), false);
+  assert.equal(tv.isFixtureUpcoming({ is_live: false, home_score: 2, away_score: 1 }), false);
+});

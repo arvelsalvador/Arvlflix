@@ -284,6 +284,7 @@ export default function SportplusHub({
   );
 
   const handleOpenFixture = (fixture: SportplusFixture) => {
+    if (!fixture.is_live) return;
     const wasAlreadyOpen = Boolean(selectedFixture);
     setSelectedFixture(fixture);
     if (!wasAlreadyOpen) {
@@ -612,22 +613,30 @@ export default function SportplusHub({
                 const awayLeading =
                   hasScores && (fixture.away_score ?? 0) > (fixture.home_score ?? 0);
 
+                const isPlayable = Boolean(fixture.is_live);
                 return (
                   <div
                     key={fixture.id}
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => handleOpenFixture(fixture)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        handleOpenFixture(fixture);
-                      }
-                    }}
-                    className={`group w-full cursor-pointer rounded-2xl border p-4 text-left transition duration-150 ${
-                      isSelected
-                        ? "border-[#4F8BFF] bg-[#0e1b36] shadow-[0_0_24px_rgba(79,139,255,0.2)]"
-                        : "border-white/[0.08] bg-[#0b1428]/90 hover:border-white/20 hover:bg-[#0e1a33]"
+                    role={isPlayable ? "button" : undefined}
+                    tabIndex={isPlayable ? 0 : undefined}
+                    aria-disabled={isPlayable ? undefined : "true"}
+                    onClick={isPlayable ? () => handleOpenFixture(fixture) : undefined}
+                    onKeyDown={
+                      isPlayable
+                        ? (e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              handleOpenFixture(fixture);
+                            }
+                          }
+                        : undefined
+                    }
+                    className={`group w-full rounded-2xl border p-4 text-left transition duration-150 ${
+                      !isPlayable
+                        ? "cursor-not-allowed border-white/[0.06] bg-[#0b1428]/70 opacity-75 select-none"
+                        : isSelected
+                          ? "cursor-pointer border-[#4F8BFF] bg-[#0e1b36] shadow-[0_0_24px_rgba(79,139,255,0.2)]"
+                          : "cursor-pointer border-white/[0.08] bg-[#0b1428]/90 hover:border-white/20 hover:bg-[#0e1a33]"
                     }`}
                   >
                     {/* Card Header: LIVE + Sport / Tournament on left, Blue Watch button on right */}
@@ -640,9 +649,14 @@ export default function SportplusHub({
                               Live
                             </span>
                           ) : (
-                            <span className="rounded-full bg-white/[0.07] px-2.5 py-0.5 text-[10px] font-semibold text-slate-300">
-                              {formatStart(fixture.start)}
-                            </span>
+                            <>
+                              <span className="rounded-full border border-white/15 bg-white/[0.08] px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-slate-300 uppercase">
+                                Upcoming
+                              </span>
+                              <span className="rounded-full bg-white/[0.06] px-2.5 py-0.5 text-[10px] font-semibold text-slate-400">
+                                {formatStart(fixture.start)}
+                              </span>
+                            </>
                           )}
                           {sportLabel && (
                             <span className="text-[11px] font-bold tracking-wider text-slate-300 uppercase">
@@ -657,17 +671,27 @@ export default function SportplusHub({
                         )}
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleOpenFixture(fixture);
-                        }}
-                        className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-[#2F6BFF] px-4 py-2.5 text-xs font-bold text-white shadow-[0_4px_18px_rgba(47,107,255,0.35)] transition hover:bg-[#3f79ff] active:scale-[0.98]"
-                      >
-                        <span className="text-[10px]">▶</span>
-                        <span>{fixture.is_live ? "Watch" : "Open"}</span>
-                      </button>
+                      {isPlayable ? (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleOpenFixture(fixture);
+                          }}
+                          className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-[#2F6BFF] px-4 py-2.5 text-xs font-bold text-white shadow-[0_4px_18px_rgba(47,107,255,0.35)] transition hover:bg-[#3f79ff] active:scale-[0.98]"
+                        >
+                          <span className="text-[10px]">▶</span>
+                          <span>Watch</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled
+                          className="inline-flex shrink-0 cursor-not-allowed items-center rounded-xl border border-white/10 bg-white/[0.05] px-3.5 py-2 text-xs font-semibold text-slate-400"
+                        >
+                          Upcoming
+                        </button>
+                      )}
                     </div>
 
                     {/* Scoreboard Table inside card */}

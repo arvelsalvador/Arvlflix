@@ -227,14 +227,22 @@ function SportsEventCard({
   const mirrorCount = getMirrorCount(e);
   const isLive = e.status === "in";
   const isEnded = e.status === "post";
+  const isUpcoming = !isLive && !isEnded;
   const outcome = getMatchOutcome(e);
   const { time, period } = formatTimeParts(e.starts_at);
+  const upcomingDateLabel = (() => {
+    const d = new Date(e.starts_at);
+    if (Number.isNaN(d.getTime())) return "TBD";
+    const datePart = d.toLocaleDateString([], {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+    });
+    return `${datePart} · ${time}${period ? ` ${period}` : ""}`;
+  })();
 
-  return (
-    <Link
-      href={`/sports/${e.slug}`}
-      className="arvl-poster-hover group flex flex-col justify-between overflow-hidden rounded-xl sm:rounded-2xl border border-white/[0.09] bg-[#0a152e]/95 p-3 sm:p-4 hover:bg-[#0d1c3d]/95"
-    >
+  const cardBody = (
+    <>
       {/* Top Row: League pill + Time / Status */}
       <div className="flex items-center justify-between gap-2">
         <span className="rounded-md border border-[#4F8BFF]/25 bg-[#13254d]/80 px-2 py-0.5 text-[11px] font-bold tracking-wider text-[#7BA8FF] uppercase">
@@ -280,15 +288,20 @@ function SportsEventCard({
             </span>
           </div>
         ) : (
-          <div className="flex items-baseline gap-1">
-            <span className="text-base font-bold tracking-tight text-white">
-              {time}
+          <div className="flex items-center gap-2">
+            <span className="rounded-full border border-white/15 bg-white/[0.07] px-2 py-0.5 text-[10px] font-bold tracking-wider text-slate-300 uppercase">
+              Upcoming
             </span>
-            {period && (
-              <span className="text-[10px] font-semibold tracking-wider text-slate-400">
-                {period}
+            <div className="flex items-baseline gap-1">
+              <span className="text-sm font-bold tracking-tight text-white">
+                {time}
               </span>
-            )}
+              {period && (
+                <span className="text-[10px] font-semibold tracking-wider text-slate-400">
+                  {period}
+                </span>
+              )}
+            </div>
           </div>
         )}
       </div>
@@ -329,9 +342,7 @@ function SportsEventCard({
                 : "Finding streams"
               : isEnded
                 ? "Game highlights"
-                : mirrorCount > 0
-                  ? `Scheduled · ${mirrorCount} ready`
-                  : "Scheduled"}
+                : upcomingDateLabel}
           </span>
         </div>
 
@@ -352,15 +363,32 @@ function SportsEventCard({
               Highlights
             </span>
           ) : (
-            <span className="text-[11px] font-medium text-slate-400 transition group-hover:text-[#7BA8FF]">
-              {new Date(e.starts_at).toLocaleDateString([], {
-                month: "short",
-                day: "numeric",
-              })}
+            <span className="inline-flex shrink-0 items-center rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] font-semibold text-slate-400">
+              Upcoming
             </span>
           )}
         </div>
       </div>
+    </>
+  );
+
+  if (isUpcoming) {
+    return (
+      <div
+        aria-disabled="true"
+        className="flex flex-col justify-between overflow-hidden rounded-xl sm:rounded-2xl border border-white/[0.07] bg-[#0a152e]/75 p-3 sm:p-4 opacity-80 cursor-not-allowed select-none"
+      >
+        {cardBody}
+      </div>
+    );
+  }
+
+  return (
+    <Link
+      href={`/sports/${e.slug}`}
+      className="arvl-poster-hover group flex flex-col justify-between overflow-hidden rounded-xl sm:rounded-2xl border border-white/[0.09] bg-[#0a152e]/95 p-3 sm:p-4 hover:bg-[#0d1c3d]/95"
+    >
+      {cardBody}
     </Link>
   );
 }
