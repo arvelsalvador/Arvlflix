@@ -378,3 +378,27 @@ test("isFixtureUpcoming marks non-live fixtures without scores as upcoming", () 
   assert.equal(tv.isFixtureUpcoming({ is_live: true, home_score: null, away_score: null }), false);
   assert.equal(tv.isFixtureUpcoming({ is_live: false, home_score: 2, away_score: 1 }), false);
 });
+
+test("anime audio preference and fallback order prioritize matching Sub/Dub servers", () => {
+  const servers = tv.ANIME_SERVERS.map((label) => ({ label }));
+  assert.equal(tv.normalizeAnimeAudioPref("dub"), "dub");
+  assert.equal(tv.normalizeAnimeAudioPref("SUB"), "sub");
+  assert.equal(tv.normalizeAnimeAudioPref(null), "sub");
+
+  // Default Sub starts at 0 (VidNest Sub); Dub starts at first Dub server (4, VidNest Dub)
+  assert.equal(tv.getInitialAnimeServerIndex(servers, -1, "sub"), 0);
+  assert.equal(tv.getInitialAnimeServerIndex(servers, -1, "dub"), 4);
+  // Saved server matching audio preference is honored
+  assert.equal(tv.getInitialAnimeServerIndex(servers, 5, "dub"), 5);
+  // Saved server mismatching audio preference falls back to first matching audio server
+  assert.equal(tv.getInitialAnimeServerIndex(servers, 5, "sub"), 0);
+
+  // Fallback stays within Dub servers before crossing over to Sub
+  const tried = { 4: true };
+  assert.equal(tv.getNextFallbackServerIndex("anime", 4, servers, tried, "dub"), 5);
+  tried[5] = true;
+  tried[6] = true;
+  tried[7] = true;
+  // Once all Dub servers are exhausted, falls back to untried Sub server
+  assert.equal(tv.getNextFallbackServerIndex("anime", 7, servers, tried, "dub"), 0);
+});

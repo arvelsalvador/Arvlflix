@@ -3176,6 +3176,54 @@ body.tv-player-mode .tv-root {
   margin-bottom: 0.75rem;
 }
 
+.tv-btn-page-search {
+  flex: 0 0 auto;
+  padding: 0.34rem 0.9rem;
+  font-size: 0.86rem;
+  border-radius: 0.6rem;
+  background-color: rgba(47, 107, 255, 0.16) !important;
+  border-color: rgba(96, 165, 250, 0.45) !important;
+  color: #e2ecff !important;
+}
+
+.tv-btn-page-search .tv-btn-icon {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+.tv-btn-page-search.tv-focused,
+.tv-btn-page-search:focus {
+  background-color: #2563eb !important;
+  border-color: #ffffff !important;
+  color: #ffffff !important;
+}
+
+.tv-server-audio-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.25rem;
+}
+
+.tv-server-audio-btn {
+  flex: 1 1 0;
+  border-radius: 0.55rem;
+  padding: 0.48rem 0.75rem;
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #cbd5e1;
+  background-color: #0d1833;
+  border: 2px solid #243661;
+  cursor: pointer;
+}
+
+.tv-server-audio-btn-active {
+  background-color: #1d4ed8;
+  border-color: #60a5fa;
+  color: #ffffff;
+}
+
 /* ---------- Low-End Devices Toggle Button (Icon-only) ---------- */
 
 .tv-btn-low-end {

@@ -76,4 +76,17 @@ test("universal MOVIE_SERVERS and TV_SERVERS stay aligned with watch view server
     "Vidora",
     "MappleTV",
   ]);
+  for (const removedAnime of ["VidRock", "VidSrc CC", "VidSrc ICU", "AutoEmbed"]) {
+    assert.ok(!animeRoute.includes(removedAnime), `${removedAnime} should be removed from ANIME_SERVERS`);
+  }
+  assert.deepStrictEqual(animeRoute, [
+    "VidNest Sub",
+    "VidLink Sub",
+    "Vidora Sub",
+    "VidSrc Su Sub",
+    "VidNest Dub",
+    "VidLink Dub",
+    "Vidora Dub",
+    "VidSrc Su Dub",
+  ]);
 });

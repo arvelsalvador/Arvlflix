@@ -83,49 +83,39 @@ const TV_SERVERS: EmbedServer[] = [
   { name: 'VidRush', url: 'https://vidrush.xyz/embed/tv', episodeSep: '/' },
 ];
 
-// Ordered best to last and grouped by function:
-// 0..5: Multi-Server anime players (built-in server selector inside player)
-// 6..9: Direct anime players (no built-in server selector)
+// Ordered best to last — verified fast anime-dedicated servers supporting AniList/MAL IDs + Sub & Dub:
+// 0..3: Sub anime players
+// 4..7: Dub anime players
 const ANIME_SERVERS: EmbedServer[] = [
-  // Multi-Server anime players
+  // Sub anime players
   {
-    name: 'VidNest',
+    name: 'VidNest Sub',
     url: 'https://vidnest.fun/anime',
     animeTemplate: (id, ep) => `https://vidnest.fun/anime/${id}/${ep}/sub`,
   },
   {
-    name: 'VidRock',
-    url: 'https://vidrock.net/anime',
-    animeTemplate: (id, ep) => `https://vidrock.net/anime/${id}/${ep}`,
-  },
-  {
-    name: 'VidSrc Su',
-    url: 'https://vidsrc.su/embed/anime',
-    animeTemplate: (id, ep) => `https://vidsrc.su/embed/anime/${id}/${ep}`,
-  },
-  {
-    name: 'Vidora',
-    url: 'https://vidora.ac/anime',
-    animeTemplate: (id, ep) => `https://vidora.ac/anime/${id}/${ep}`,
-  },
-  {
-    name: 'VidSrc CC',
-    url: 'https://vidsrc.cc/v2/embed/anime',
-    animeTemplate: (id, ep) => `https://vidsrc.cc/v2/embed/anime/ani${id}/${ep}/sub`,
-  },
-  {
-    name: 'VidNest Dub',
-    url: 'https://vidnest.fun/anime',
-    animeTemplate: (id, ep) => `https://vidnest.fun/anime/${id}/${ep}/dub`,
-  },
-  // Direct anime players (no built-in server selector)
-  {
-    name: 'VidLink',
+    name: 'VidLink Sub',
     url: 'https://vidlink.pro/anime',
     needsMalId: true,
     animeTemplate: (_id, ep, malId) =>
       malId ? `https://vidlink.pro/anime/${malId}/${ep}/sub` : '',
     subtitleParam: 'ds_lang',
+  },
+  {
+    name: 'Vidora Sub',
+    url: 'https://vidora.ac/anime',
+    animeTemplate: (id, ep) => `https://vidora.ac/anime/${id}/${ep}`,
+  },
+  {
+    name: 'VidSrc Su Sub',
+    url: 'https://vidsrc.su/embed/anime',
+    animeTemplate: (id, ep) => `https://vidsrc.su/embed/anime/${id}/${ep}?type=sub`,
+  },
+  // Dub anime players
+  {
+    name: 'VidNest Dub',
+    url: 'https://vidnest.fun/anime',
+    animeTemplate: (id, ep) => `https://vidnest.fun/anime/${id}/${ep}/dub`,
   },
   {
     name: 'VidLink Dub',
@@ -136,14 +126,14 @@ const ANIME_SERVERS: EmbedServer[] = [
     subtitleParam: 'ds_lang',
   },
   {
-    name: 'VidSrc ICU',
-    url: 'https://vidsrc.icu/embed/anime',
-    animeTemplate: (id, ep) => `https://vidsrc.icu/embed/anime/${id}/${ep}/0`,
+    name: 'Vidora Dub',
+    url: 'https://vidora.ac/anime',
+    animeTemplate: (id, ep) => `https://vidora.ac/anime/${id}/${ep}?dub=true`,
   },
   {
-    name: 'AutoEmbed',
-    url: 'https://player.autoembed.cc/embed/anime',
-    animeTemplate: (id, ep) => `https://player.autoembed.cc/embed/anime/${id}/${ep}`,
+    name: 'VidSrc Su Dub',
+    url: 'https://vidsrc.su/embed/anime',
+    animeTemplate: (id, ep) => `https://vidsrc.su/embed/anime/${id}/${ep}?type=dub`,
   },
 ];
 

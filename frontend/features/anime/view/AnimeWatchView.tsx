@@ -35,20 +35,20 @@ import type {
 
 const AUTOPLAY_STORAGE_KEY = "arvlflix_anime_autoplay";
 const AUTONEXT_STORAGE_KEY = "arvlflix_anime_autonext";
-const MULTI_ANIME_EMBED_SERVER_COUNT = 6;
+const ANIME_AUDIO_PREF_KEY = "arvlflix_anime_audio_pref";
+const ANIME_PREF_SERVER_KEY = "arvlflix_anime_pref_server";
+const SUB_ANIME_EMBED_SERVER_COUNT = 4;
 const ANIME_EMBED_SERVERS = [
-  // Multi-Server anime players (built-in server selector inside player), best to last
-  "VidNest",
-  "VidRock",
-  "VidSrc Su",
-  "Vidora",
-  "VidSrc CC",
+  // Sub anime players, best to last
+  "VidNest Sub",
+  "VidLink Sub",
+  "Vidora Sub",
+  "VidSrc Su Sub",
+  // Dub anime players, best to last
   "VidNest Dub",
-  // Direct anime players (no built-in server selector), best to last
-  "VidLink",
   "VidLink Dub",
-  "VidSrc ICU",
-  "AutoEmbed",
+  "Vidora Dub",
+  "VidSrc Su Dub",
 ] as const;
 
 interface AnimeWatchViewProps {
@@ -224,51 +224,109 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
       setEmbedUrl(null);
       setStreamError(null);
       setStreamLoading(true);
-      setStreamStatusText(
-        typeof serverIndex === "number"
-          ? `Connecting to ${ANIME_EMBED_SERVERS[serverIndex] || "server"}...`
-          : "Finding fastest available server..."
-      );
 
       const epNum =
         anime.type?.toLowerCase() === "movie" ? 1 : (episode?.number ?? 1);
 
-      try {
-        const params = new URLSearchParams({
-          id: String(anime.id),
-          type: "anime",
-          episode: String(epNum),
-        });
-        if (typeof serverIndex === "number") {
-          params.set("server", String(serverIndex));
-        }
-
-        const res = await fetch(`/api/universal?${params.toString()}`);
-        const data = (await res.json()) as {
-          success?: boolean;
-          url?: string;
-          serverIndex?: number;
-          deadServer?: boolean;
-          error?: string;
-        };
-
-        if (!res.ok || !data?.success || !data?.url) {
-          if (data?.deadServer && typeof serverIndex === "number") {
-            setRuntimeDeadServers((prev) =>
-              prev.includes(serverIndex) ? prev : [...prev, serverIndex]
-            );
-            setEmbedUrl(null);
+      let initialIdx = serverIndex;
+      if (typeof initialIdx !== "number") {
+        try {
+          const savedIdxRaw = window.localStorage.getItem(ANIME_PREF_SERVER_KEY);
+          const savedAudio = window.localStorage.getItem(ANIME_AUDIO_PREF_KEY);
+          const parsedIdx = savedIdxRaw !== null ? Number(savedIdxRaw) : NaN;
+          if (
+            Number.isInteger(parsedIdx) &&
+            parsedIdx >= 0 &&
+            parsedIdx < ANIME_EMBED_SERVERS.length
+          ) {
+            initialIdx = parsedIdx;
+          } else if (savedAudio === "dub") {
+            initialIdx = SUB_ANIME_EMBED_SERVER_COUNT;
           }
-          setStreamError(
-            data?.error || "Embed server failed. Please try another server."
+        } catch {
+          // ignore storage errors
+        }
+      }
+
+      // Build ordered candidate list: requested/saved server first, then remaining servers in same Sub/Dub group, then rest
+      const preferDub =
+        typeof initialIdx === "number"
+          ? initialIdx >= SUB_ANIME_EMBED_SERVER_COUNT
+          : false;
+      const orderedIndices: number[] = [];
+      if (typeof initialIdx === "number") orderedIndices.push(initialIdx);
+      for (let i = 0; i < ANIME_EMBED_SERVERS.length; i++) {
+        const isDub = i >= SUB_ANIME_EMBED_SERVER_COUNT;
+        if (isDub === preferDub && !orderedIndices.includes(i)) {
+          orderedIndices.push(i);
+        }
+      }
+      for (let i = 0; i < ANIME_EMBED_SERVERS.length; i++) {
+        if (!orderedIndices.includes(i)) orderedIndices.push(i);
+      }
+
+      const tryList =
+        typeof serverIndex === "number"
+          ? orderedIndices
+          : typeof initialIdx === "number"
+            ? orderedIndices
+            : [undefined, ...orderedIndices];
+
+      try {
+        let lastError = "Embed server failed. Please try another server.";
+        for (const candidateIdx of tryList) {
+          setStreamStatusText(
+            typeof candidateIdx === "number"
+              ? `Connecting to ${ANIME_EMBED_SERVERS[candidateIdx] || "server"}...`
+              : "Finding fastest available server..."
           );
-          return;
+
+          const params = new URLSearchParams({
+            id: String(anime.id),
+            type: "anime",
+            episode: String(epNum),
+          });
+          if (typeof candidateIdx === "number") {
+            params.set("server", String(candidateIdx));
+          }
+
+          const res = await fetch(`/api/universal?${params.toString()}`);
+          const data = (await res.json()) as {
+            success?: boolean;
+            url?: string;
+            serverIndex?: number;
+            deadServer?: boolean;
+            error?: string;
+          };
+
+          if (res.ok && data?.success && data?.url) {
+            const resolvedIdx =
+              typeof data.serverIndex === "number" ? data.serverIndex : candidateIdx;
+            if (typeof resolvedIdx === "number") {
+              setSelectedServerOverride(resolvedIdx);
+              try {
+                window.localStorage.setItem(ANIME_PREF_SERVER_KEY, String(resolvedIdx));
+                window.localStorage.setItem(
+                  ANIME_AUDIO_PREF_KEY,
+                  resolvedIdx >= SUB_ANIME_EMBED_SERVER_COUNT ? "dub" : "sub"
+                );
+              } catch {
+                // ignore storage errors
+              }
+            }
+            setEmbedUrl(data.url);
+            return;
+          }
+
+          if (data?.deadServer && typeof candidateIdx === "number") {
+            setRuntimeDeadServers((prev) =>
+              prev.includes(candidateIdx) ? prev : [...prev, candidateIdx]
+            );
+          }
+          if (data?.error) lastError = data.error;
         }
 
-        if (typeof data.serverIndex === "number") {
-          setSelectedServerOverride(data.serverIndex);
-        }
-        setEmbedUrl(data.url);
+        setStreamError(lastError);
       } catch {
         setStreamError("Network error while fetching embed server.");
       } finally {
@@ -855,11 +913,11 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                                 serverName,
                                 index,
                               }));
-                        const multiServers = list.filter(
-                          ({ index }) => index < MULTI_ANIME_EMBED_SERVER_COUNT
+                        const subServers = list.filter(
+                          ({ index }) => index < SUB_ANIME_EMBED_SERVER_COUNT
                         );
-                        const directServers = list.filter(
-                          ({ index }) => index >= MULTI_ANIME_EMBED_SERVER_COUNT
+                        const dubServers = list.filter(
+                          ({ index }) => index >= SUB_ANIME_EMBED_SERVER_COUNT
                         );
 
                         const renderButton = (
@@ -889,28 +947,28 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
 
                         return (
                           <>
-                            {multiServers.length > 0 && (
+                            {subServers.length > 0 && (
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <span
-                                  title="Players with their own built-in server switcher"
+                                  title="Subtitled anime servers"
                                   className="text-[11px] text-emerald-400/90 font-medium mr-0.5 shrink-0"
                                 >
-                                  Multi-Server:
+                                  Sub:
                                 </span>
-                                {multiServers.map(({ serverName, index }) =>
+                                {subServers.map(({ serverName, index }) =>
                                   renderButton(serverName, index)
                                 )}
                               </div>
                             )}
-                            {directServers.length > 0 && (
+                            {dubServers.length > 0 && (
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <span
-                                  title="Direct players without a built-in server switcher"
-                                  className="text-[11px] text-emerald-400/90 font-medium mr-0.5 shrink-0"
+                                  title="English dubbed anime servers"
+                                  className="text-[11px] text-sky-400/90 font-medium mr-0.5 shrink-0"
                                 >
-                                  Direct:
+                                  Dub:
                                 </span>
-                                {directServers.map(({ serverName, index }) =>
+                                {dubServers.map(({ serverName, index }) =>
                                   renderButton(serverName, index)
                                 )}
                               </div>

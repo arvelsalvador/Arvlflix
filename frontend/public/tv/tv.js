@@ -9,6 +9,8 @@
   var LAST_WATCHED_KEY = "arvlflix_tv_last_watched";
   var SUBTITLE_LANG_KEY = "arvlflix_tv_sub_lang";
   var LOW_END_MODE_STORAGE_KEY = "arvlflix_low_end_mode";
+  var ANIME_AUDIO_PREF_KEY = "arvlflix_anime_audio_pref";
+  var EMBED_LOAD_TIMEOUT_MS = 8000;
   var GLOBAL_FIXTURES_URL = "/sports/sportplus";
 
   var HOME_ROW_LIMIT = 10;
@@ -48,8 +50,8 @@
     "Rive", "Embed.su", "VidKing", "VidSpark", "VidBolt", "VidRush",
   ];
   var ANIME_SERVERS = [
-    "VidNest", "VidRock", "VidSrc Su", "Vidora", "VidSrc CC", "VidNest Dub",
-    "VidLink", "VidLink Dub", "VidSrc ICU", "AutoEmbed",
+    "VidNest Sub", "VidLink Sub", "Vidora Sub", "VidSrc Su Sub",
+    "VidNest Dub", "VidLink Dub", "Vidora Dub", "VidSrc Su Dub",
   ];
 
   // Single source of truth for the top navbar order. The navbar is focus
@@ -283,6 +285,11 @@
       helpFullDesignDesc: "Leave TV Mode and return to the standard ArvlFlix website.",
       helpRemoteHint: "Remote: Arrows to move · OK to select · Back to close or return",
       close: "Close",
+      animeAudioSub: "Sub",
+      animeAudioDub: "Dub",
+      animeAudioSubHint: "Switch to Subtitled anime servers",
+      animeAudioDubHint: "Switch to English Dub anime servers",
+      switchingNextServer: "{label} timed out — trying {next}...",
     },
     tl: {
       back: "Bumalik",
@@ -495,6 +502,11 @@
       helpFullDesignDesc: "Lumabas sa TV Mode at bumalik sa karaniwang ArvlFlix website.",
       helpRemoteHint: "Remote: Arrows upang gumalaw · OK upang pumili · Back upang isara o bumalik",
       close: "Isara",
+      animeAudioSub: "Sub",
+      animeAudioDub: "Dub",
+      animeAudioSubHint: "Lumipat sa mga Subtitled na anime server",
+      animeAudioDubHint: "Lumipat sa mga English Dub na anime server",
+      switchingNextServer: "Nag-timeout ang {label} — sinusubukan ang {next}...",
     },
   };
 
@@ -881,12 +893,75 @@
     }
   }
 
+  function normalizeAnimeAudioPref(raw) {
+    return String(raw || "").trim().toLowerCase() === "dub" ? "dub" : "sub";
+  }
+
+  function isAnimeDubServer(label) {
+    return /\bdub\b/i.test(String(label || ""));
+  }
+
+  function getAnimeAudioPref() {
+    try {
+      return normalizeAnimeAudioPref(window.localStorage.getItem(ANIME_AUDIO_PREF_KEY));
+    } catch (e) {
+      return "sub";
+    }
+  }
+
+  function setAnimeAudioPref(pref) {
+    try {
+      window.localStorage.setItem(ANIME_AUDIO_PREF_KEY, normalizeAnimeAudioPref(pref));
+    } catch (e) {
+      // Ignore storage errors
+    }
+  }
+
+  function getInitialAnimeServerIndex(serversList, savedServerIdx, audioPref) {
+    if (!Array.isArray(serversList) || serversList.length === 0) return 0;
+    var wantDub = normalizeAnimeAudioPref(audioPref) === "dub";
+    if (
+      typeof savedServerIdx === "number" &&
+      savedServerIdx >= 0 &&
+      savedServerIdx < serversList.length &&
+      isAnimeDubServer(serversList[savedServerIdx] && serversList[savedServerIdx].label) === wantDub
+    ) {
+      return savedServerIdx;
+    }
+    for (var i = 0; i < serversList.length; i++) {
+      if (isAnimeDubServer(serversList[i] && serversList[i].label) === wantDub) {
+        return i;
+      }
+    }
+    return 0;
+  }
+
+  function getNextFallbackServerIndex(kind, currentIdx, serversList, triedMap, audioPref) {
+    if (!Array.isArray(serversList) || serversList.length === 0) return -1;
+    var tried = triedMap || {};
+    if (kind === "anime") {
+      var wantDub = normalizeAnimeAudioPref(audioPref) === "dub";
+      for (var i = 0; i < serversList.length; i++) {
+        if (i === currentIdx || tried[i]) continue;
+        if (isAnimeDubServer(serversList[i] && serversList[i].label) === wantDub) {
+          return i;
+        }
+      }
+    }
+    for (var j = 0; j < serversList.length; j++) {
+      var cand = (currentIdx + 1 + j) % serversList.length;
+      if (cand === currentIdx || tried[cand]) continue;
+      return cand;
+    }
+    return -1;
+  }
+
   // Servers that declare a subtitle param (mirrors subtitleParam in
   // frontend/app/api/universal/route.ts). Used as a fallback when the API
   // response does not carry supportsSubtitles.
   function tvServerSupportsSubtitles(label) {
     return (
-      ["VidFast", "VidLink", "VidSrc V2", "VidLink Dub"].indexOf(String(label || "")) !== -1
+      ["VidFast", "VidLink", "VidSrc V2", "VidLink Sub", "VidLink Dub"].indexOf(String(label || "")) !== -1
     );
   }
 
@@ -989,6 +1064,12 @@
       parseLowEndModeValue: parseLowEndModeValue,
       isSportsEventUpcoming: isSportsEventUpcoming,
       isFixtureUpcoming: isFixtureUpcoming,
+      ANIME_SERVERS: ANIME_SERVERS,
+      ANIME_AUDIO_PREF_KEY: ANIME_AUDIO_PREF_KEY,
+      normalizeAnimeAudioPref: normalizeAnimeAudioPref,
+      isAnimeDubServer: isAnimeDubServer,
+      getInitialAnimeServerIndex: getInitialAnimeServerIndex,
+      getNextFallbackServerIndex: getNextFallbackServerIndex,
     };
   }
 
@@ -3225,7 +3306,7 @@
     var pageSize = isSports ? SPORTS_PAGE_SIZE : POSTER_PAGE_SIZE;
     var activeGenre = genre || "All";
 
-    var nav = buildTopNav(kind, kind);
+    var nav = buildTopNav(kind, "");
     appEl.appendChild(nav.header);
     var topRow = nav.topRow;
     var navFocus = getDefaultNavFocus(kind, restoreRow, restoreCol);
@@ -3257,6 +3338,19 @@
       filterBar.innerHTML = "";
       var row = [];
 
+      var searchBtnLabel = uiText("searchTitleScope", { scope: label });
+      var btnPageSearch = makePillButton("dark", ICONS.search, searchBtnLabel);
+      btnPageSearch.classList.add("tv-btn-page-search");
+      filterBar.appendChild(btnPageSearch);
+      row.push({
+        el: btnPageSearch,
+        title: searchBtnLabel,
+        subtitle: uiText("searchWithinSub", { scope: label }),
+        onActivate: function () {
+          navigate({ path: "/tv/search", page: 1, scope: kind, query: "" });
+        },
+      });
+
       if (isSports) {
         var btnFixtures = makePillButton("green", ICONS.external, uiText("globalFixturesOdds"));
         filterBar.appendChild(btnFixtures);
@@ -3268,6 +3362,7 @@
         });
       }
 
+      var filterOffset = isSports ? 2 : 1;
       filterLabels.forEach(function (fLabel, idx) {
         var pill = el(
           "button",
@@ -3289,7 +3384,7 @@
             if (activeGenre === fLabel) return;
             navigate(
               { path: currentRoute.path, page: 1, genre: fLabel, scope: "", query: "" },
-              { replace: true, focusRow: 1, focusCol: isSports ? idx + 1 : idx }
+              { replace: true, focusRow: 1, focusCol: idx + filterOffset }
             );
           },
         });
@@ -3470,7 +3565,7 @@
     var isLiveOnly = Boolean(liveOnly);
     var pageSize = SPORTS_PAGE_SIZE;
 
-    var nav = buildTopNav("sports", "fixtures");
+    var nav = buildTopNav("sports", "");
     appEl.appendChild(nav.header);
     var topRow = nav.topRow;
     var navFocus = getDefaultNavFocus("sports", restoreRow, restoreCol);
@@ -3509,7 +3604,11 @@
     function buildSportsBackRow() {
       sportsBackBar.innerHTML = "";
       var btnSportsBack = makePillButton("dark", ICONS.back, uiText("liveSports"));
+      var fxSearchLabel = uiText("searchTitleScope", { scope: uiText("globalFixturesTitle") });
+      var btnFxSearch = makePillButton("dark", ICONS.search, fxSearchLabel);
+      btnFxSearch.classList.add("tv-btn-page-search");
       sportsBackBar.appendChild(btnSportsBack);
+      sportsBackBar.appendChild(btnFxSearch);
       return [
         {
           el: btnSportsBack,
@@ -3517,6 +3616,14 @@
           subtitle: uiText("liveSportsSub"),
           onActivate: function () {
             navigate({ path: "/tv/sports", page: 1, scope: "", query: "", genre: "All" });
+          },
+        },
+        {
+          el: btnFxSearch,
+          title: fxSearchLabel,
+          subtitle: uiText("searchWithinSub", { scope: uiText("globalFixturesTitle") }),
+          onActivate: function () {
+            navigate({ path: "/tv/search", page: 1, scope: "fixtures", query: "" });
           },
         },
       ];
@@ -4032,7 +4139,11 @@
     if (scope === "movies") return searchMovies();
     if (scope === "series") return searchSeries();
     if (scope === "anime") return searchAnime();
-    if (scope === "sports") return searchSports();
+    if (scope === "sports") {
+      return Promise.all([searchSports(), searchFixtures()]).then(function (pair) {
+        return pair[0].concat(pair[1]).slice(0, SEARCH_MAX_RESULTS);
+      });
+    }
     if (scope === "fixtures") return searchFixtures();
 
     return Promise.all([searchMovies(), searchSeries(), searchAnime(), searchSports()]).then(function (res) {
@@ -5623,12 +5734,25 @@
       if (!menuMode) return false;
       menuMode = null;
       serverMenu.style.display = "none";
-      if (!cursorOnly) {
+      if (cursorOnly) {
+        registerRows([[serversFocusItem]], 0, 0);
+      } else {
         registerPlayerRows(0, typeof focusColIdx === "number" ? focusColIdx : 1);
         syncApkContext(true);
         scheduleHudHide();
       }
       return true;
+    }
+
+    var currentAudioPref = kind === "anime" ? getAnimeAudioPref() : "sub";
+    var triedServers = {};
+    var embedLoadTimer = null;
+
+    function clearEmbedLoadTimer() {
+      if (embedLoadTimer) {
+        clearTimeout(embedLoadTimer);
+        embedLoadTimer = null;
+      }
     }
 
     function openServerMenu() {
@@ -5646,6 +5770,50 @@
       serverMenu.appendChild(el("div", "tv-server-menu-note", uiText("serverMenuNote")));
 
       var menuRows = [];
+      if (kind === "anime") {
+        var audioBar = el("div", "tv-server-audio-row");
+        var btnSub = el(
+          "button",
+          "tv-server-audio-btn" + (currentAudioPref === "sub" ? " tv-server-audio-btn-active" : ""),
+          uiText("animeAudioSub")
+        );
+        btnSub.type = "button";
+        var btnDub = el(
+          "button",
+          "tv-server-audio-btn" + (currentAudioPref === "dub" ? " tv-server-audio-btn-active" : ""),
+          uiText("animeAudioDub")
+        );
+        btnDub.type = "button";
+        audioBar.appendChild(btnSub);
+        audioBar.appendChild(btnDub);
+        serverMenu.appendChild(audioBar);
+
+        var switchAudio = function (nextAudio) {
+          currentAudioPref = normalizeAnimeAudioPref(nextAudio);
+          setAnimeAudioPref(currentAudioPref);
+          triedServers = {};
+          var targetIdx = getInitialAnimeServerIndex(serversList, -1, currentAudioPref);
+          closeMenu(1);
+          loadServer(targetIdx, true);
+        };
+
+        menuRows.push([
+          {
+            el: btnSub,
+            title: uiText("animeAudioSub"),
+            subtitle: uiText("animeAudioSubHint"),
+            onActivate: function () { switchAudio("sub"); },
+          },
+          {
+            el: btnDub,
+            title: uiText("animeAudioDub"),
+            subtitle: uiText("animeAudioDubHint"),
+            onActivate: function () { switchAudio("dub"); },
+          },
+        ]);
+      }
+
+      var serverRowOffset = menuRows.length;
       serversList.forEach(function (srv, idx) {
         var isDead = Array.isArray(deadServerIdx) && deadServerIdx.indexOf(idx) !== -1;
         var btn = el(
@@ -5656,13 +5824,6 @@
           (idx + 1) + ". " + srv.label + (isDead ? uiText("unavailableSuffix") : "")
         );
         btn.type = "button";
-        if (cursorOnly) {
-          btn.addEventListener("click", function (ev) {
-            ev.stopPropagation();
-            closeMenu();
-            loadServer(idx, true);
-          });
-        }
         serverMenu.appendChild(btn);
         menuRows.push([
           {
@@ -5674,6 +5835,11 @@
                 ? uiText("currentServerSub")
                 : uiText("switchServer"),
             onActivate: function () {
+              triedServers = {};
+              if (kind === "anime") {
+                currentAudioPref = isAnimeDubServer(srv.label) ? "dub" : "sub";
+                setAnimeAudioPref(currentAudioPref);
+              }
               closeMenu(1);
               loadServer(idx, true);
             },
@@ -5682,9 +5848,11 @@
       });
 
       serverMenu.style.display = "flex";
-      if (!cursorOnly) {
-        registerRows(menuRows, clamp(currentServerIdx, 0, menuRows.length - 1), 0);
-      }
+      registerRows(
+        menuRows,
+        clamp(currentServerIdx + serverRowOffset, 0, menuRows.length - 1),
+        0
+      );
     }
 
     function openSubtitleMenu() {
@@ -5748,7 +5916,7 @@
 
     // Instructions own focus first (default: Watch now); HUD rows register on dismiss.
     if (cursorOnly) {
-      registerRows([], 0, 0);
+      registerRows([[serversFocusItem]], 0, 0);
       if (!apkBridge) ensurePlayerGuard();
     } else if (instructionsOpen) {
       registerRows([instructionsFocusRow], 0, 2);
@@ -5772,13 +5940,13 @@
     // Two-stage Back: close menu → close HUD (refocus player) → exit player.
     // Before playback starts, Back simply leaves (instructions are showing).
     currentRoute._onBack = function () {
-      if (cursorOnly || instructionsOpen) return false;
-      hasPlayerGuard = false;
-      ensurePlayerGuard();
       if (menuMode) {
         var colToRestore = menuMode === "subtitle" ? 2 : 1;
         return closeMenu(colToRestore);
       }
+      if (cursorOnly || instructionsOpen) return false;
+      hasPlayerGuard = false;
+      ensurePlayerGuard();
       if (hudVisible) {
         hideHudNow();
         return true;
@@ -5853,6 +6021,7 @@
 
     activeCleanup = function () {
       if (hudTimer) clearTimeout(hudTimer);
+      clearEmbedLoadTimer();
       window.removeEventListener("mousemove", onPointerMove);
       try {
         delete window.__arvlTvExitPlayer;
@@ -5907,11 +6076,20 @@
       iframe.setAttribute("allow", "autoplay; fullscreen; encrypted-media; picture-in-picture");
       iframe.setAttribute("scrolling", "no");
       iframe.setAttribute("tabindex", "0");
-      iframe.onerror = function () {
+      clearEmbedLoadTimer();
+      var settled = false;
+      var failOnce = function () {
+        if (settled || token !== renderToken) return;
+        settled = true;
+        clearEmbedLoadTimer();
         if (onFail) onFail();
       };
+      iframe.onerror = failOnce;
       iframe.onload = function () {
-        if (!menuMode && !hudVisible) {
+        if (settled || token !== renderToken) return;
+        settled = true;
+        clearEmbedLoadTimer();
+        if (!menuMode && !hudVisible && !cursorOnly) {
           try {
             iframe.focus();
           } catch (e) {
@@ -5919,13 +6097,38 @@
           }
         }
       };
+      embedLoadTimer = setTimeout(failOnce, EMBED_LOAD_TIMEOUT_MS);
       mediaSlot.appendChild(iframe);
       activePlayerEl = iframe;
       scheduleHudHide();
     }
 
+    function fallbackFromServer(failedIdx, failedLabel) {
+      triedServers[failedIdx] = true;
+      var nextIdx = getNextFallbackServerIndex(
+        kind,
+        failedIdx,
+        serversList,
+        triedServers,
+        currentAudioPref
+      );
+      if (nextIdx !== -1 && serversList[nextIdx]) {
+        statusBox.style.display = "block";
+        statusBox.textContent = uiText("switchingNextServer", {
+          label: failedLabel || "",
+          next: serversList[nextIdx].label,
+        });
+        loadServer(nextIdx, true);
+      } else {
+        statusBox.style.display = "block";
+        statusBox.textContent = uiText("allServersFailed");
+        showHud(true);
+      }
+    }
+
     function loadServer(idx, manual) {
       if (token !== renderToken) return;
+      clearEmbedLoadTimer();
       if (idx < 0 || idx >= serversList.length) {
         statusBox.style.display = "block";
         statusBox.textContent = uiText("noWorkingServer");
@@ -5934,6 +6137,7 @@
       }
 
       currentServerIdx = idx;
+      triedServers[idx] = true;
       var srv = serversList[idx];
       updateButtonText(btnServers, uiText("serverColon", { label: srv.label }));
       statusBox.style.display = "block";
@@ -5969,6 +6173,7 @@
           if (data && data.success && data.url) {
             if (typeof data.serverIndex === "number" && serversList[data.serverIndex]) {
               currentServerIdx = data.serverIndex;
+              triedServers[currentServerIdx] = true;
               updateButtonText(
                 btnServers,
                 uiText("serverColon", { label: serversList[currentServerIdx].label })
@@ -5983,31 +6188,24 @@
             if (kind === "movie" || kind === "series" || kind === "anime") {
               setPreferredTvServer(kind, currentServerIdx);
             }
+            if (kind === "anime" && serversList[currentServerIdx]) {
+              currentAudioPref = isAnimeDubServer(serversList[currentServerIdx].label) ? "dub" : "sub";
+              setAnimeAudioPref(currentAudioPref);
+            }
             mountEmbed(data.url, function () {
-              if (currentServerIdx + 1 < serversList.length) {
-                loadServer(currentServerIdx + 1, true);
-              }
+              fallbackFromServer(
+                currentServerIdx,
+                serversList[currentServerIdx] && serversList[currentServerIdx].label
+              );
             });
             return;
           }
-          var nextIdx = (typeof data.serverIndex === "number" ? data.serverIndex : idx) + 1;
-          if (nextIdx < serversList.length) {
-            loadServer(nextIdx, true);
-          } else {
-            statusBox.style.display = "block";
-            statusBox.textContent = (data && data.error) || uiText("allServersFailed");
-            showHud(true);
-          }
+          var failedIdx = typeof data.serverIndex === "number" ? data.serverIndex : idx;
+          fallbackFromServer(failedIdx, serversList[failedIdx] && serversList[failedIdx].label);
         })
         .catch(function () {
           if (token !== renderToken) return;
-          if (idx + 1 < serversList.length) {
-            loadServer(idx + 1, true);
-          } else {
-            statusBox.style.display = "block";
-            statusBox.textContent = uiText("networkErrorStream");
-            showHud(true);
-          }
+          fallbackFromServer(idx, srv && srv.label);
         });
     }
 
@@ -6126,9 +6324,16 @@
 
         var preferredIdx = getPreferredTvServer(kind);
         var preferredServerIdx =
-          preferredIdx >= 0 && preferredIdx < serversList.length ? preferredIdx : 0;
+          kind === "anime"
+            ? getInitialAnimeServerIndex(serversList, preferredIdx, currentAudioPref)
+            : preferredIdx >= 0 && preferredIdx < serversList.length
+              ? preferredIdx
+              : 0;
+        var useExplicitServer =
+          kind === "anime" && (preferredIdx >= 0 || currentAudioPref === "dub");
+        triedServers = {};
         startPlaybackWhenReady(function () {
-          loadServer(preferredServerIdx, false);
+          loadServer(preferredServerIdx, useExplicitServer);
         });
       })
       .catch(function () {
