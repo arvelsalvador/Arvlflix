@@ -2361,7 +2361,12 @@
 
     var actions = el("div", "tv-header-actions");
     var btnLowEnd = makeLowEndToggleButton();
-    var btnSearch = makeIconButton("dark", ICONS.search, uiText("search"));
+    var hideTopSearch =
+      activeTab === "movies" ||
+      activeTab === "series" ||
+      activeTab === "anime" ||
+      activeTab === "sports";
+    var btnSearch = hideTopSearch ? null : makeIconButton("dark", ICONS.search, uiText("search"));
     var btnLang = makeIconButton("dark", ICONS.language, getTvUiLanguageToggleLabel());
     var btnHelp = makePillButton("dark", ICONS.help, uiText("help"));
     btnHelp.classList.add("tv-btn-help");
@@ -2370,7 +2375,7 @@
       ? makeIconButton("muted", ICONS.monitor, uiText("fullDesign"))
       : null;
     actions.appendChild(btnLowEnd);
-    actions.appendChild(btnSearch);
+    if (btnSearch) actions.appendChild(btnSearch);
     actions.appendChild(btnLang);
     actions.appendChild(btnHelp);
     if (btnFull) actions.appendChild(btnFull);
@@ -2388,16 +2393,18 @@
         : searchScope
       : "";
     topRow.push(makeLowEndFocusItem(btnLowEnd));
-    topRow.push({
-      el: btnSearch,
-      title: searchScope ? uiText("searchTitleScope", { scope: scopeDisplay }) : uiText("search"),
-      subtitle: searchScope
-        ? uiText("searchWithinSub", { scope: scopeDisplay })
-        : uiText("searchSub"),
-      onActivate: function () {
-        navigate({ path: "/tv/search", page: 1, scope: searchScope || "", query: "" });
-      },
-    });
+    if (btnSearch) {
+      topRow.push({
+        el: btnSearch,
+        title: searchScope ? uiText("searchTitleScope", { scope: scopeDisplay }) : uiText("search"),
+        subtitle: searchScope
+          ? uiText("searchWithinSub", { scope: scopeDisplay })
+          : uiText("searchSub"),
+        onActivate: function () {
+          navigate({ path: "/tv/search", page: 1, scope: searchScope || "", query: "" });
+        },
+      });
+    }
     topRow.push(makeUiLanguageFocusItem(btnLang));
     topRow.push({
       el: btnHelp,
@@ -3336,6 +3343,16 @@
     titleEl.appendChild(countEl);
     heading.appendChild(titleEl);
 
+    heading.appendChild(
+      el("span", "tv-page-subtitle", isSports ? uiText("catSportsSub") : uiText("browseByGenre"))
+    );
+    var pagePillEl = el(
+      "span",
+      "tv-page-pill",
+      uiText("pageOf", { page: page, total: "…" })
+    );
+    heading.appendChild(pagePillEl);
+
     var searchBtnLabel = uiText("searchTitleScope", { scope: label });
     var btnPageSearch = makePillButton("dark", ICONS.search, searchBtnLabel);
     btnPageSearch.classList.add("tv-btn-page-search");
@@ -3350,16 +3367,6 @@
         },
       },
     ];
-
-    heading.appendChild(
-      el("span", "tv-page-subtitle", isSports ? uiText("catSportsSub") : uiText("browseByGenre"))
-    );
-    var pagePillEl = el(
-      "span",
-      "tv-page-pill",
-      uiText("pageOf", { page: page, total: "…" })
-    );
-    heading.appendChild(pagePillEl);
     appEl.appendChild(heading);
 
     var filterBar = el("div", "tv-filter-row tv-filter-row-nav");

@@ -3178,12 +3178,16 @@ body.tv-player-mode .tv-root {
 
 .tv-btn-page-search {
   flex: 0 0 auto;
-  padding: 0.34rem 0.9rem;
-  font-size: 0.86rem;
-  border-radius: 0.6rem;
+  padding: 0.45rem 1rem;
+  font-size: 0.92rem;
+  border-radius: 0.7rem;
   background-color: rgba(47, 107, 255, 0.16) !important;
   border-color: rgba(96, 165, 250, 0.45) !important;
   color: #e2ecff !important;
+}
+
+.tv-cat-heading .tv-btn-page-search {
+  margin-left: auto;
 }
 
 .tv-btn-page-search .tv-btn-icon {
