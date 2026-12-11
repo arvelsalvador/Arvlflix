@@ -1024,6 +1024,25 @@
     return !hasScores;
   }
 
+  function groupGlobalSearchResults(items) {
+    var groups = [
+      { key: "movies", labelKey: "tabMovies", items: [] },
+      { key: "series", labelKey: "tabSeries", items: [] },
+      { key: "anime", labelKey: "tabAnime", items: [] },
+      { key: "sports", labelKey: "tabSports", items: [] },
+    ];
+    var list = Array.isArray(items) ? items : [];
+    for (var i = 0; i < list.length; i++) {
+      var item = list[i];
+      if (!item) continue;
+      if (item.kind === "movie") groups[0].items.push(item);
+      else if (item.kind === "series") groups[1].items.push(item);
+      else if (item.kind === "anime") groups[2].items.push(item);
+      else if (item.kind === "sports" || item.kind === "fixture") groups[3].items.push(item);
+    }
+    return groups.filter(function (g) { return g.items.length > 0; });
+  }
+
   // Export pure helpers when loaded in Node for testing
   if (typeof module !== "undefined" && module.exports) {
     module.exports = {
@@ -1069,6 +1088,7 @@
       isAnimeDubServer: isAnimeDubServer,
       getInitialAnimeServerIndex: getInitialAnimeServerIndex,
       getNextFallbackServerIndex: getNextFallbackServerIndex,
+      groupGlobalSearchResults: groupGlobalSearchResults,
     };
   }
 
@@ -3315,6 +3335,22 @@
     var countEl = el("span", "tv-page-count", "");
     titleEl.appendChild(countEl);
     heading.appendChild(titleEl);
+
+    var searchBtnLabel = uiText("searchTitleScope", { scope: label });
+    var btnPageSearch = makePillButton("dark", ICONS.search, searchBtnLabel);
+    btnPageSearch.classList.add("tv-btn-page-search");
+    heading.appendChild(btnPageSearch);
+    var titleSearchRow = [
+      {
+        el: btnPageSearch,
+        title: searchBtnLabel,
+        subtitle: uiText("searchWithinSub", { scope: label }),
+        onActivate: function () {
+          navigate({ path: "/tv/search", page: 1, scope: kind, query: "" });
+        },
+      },
+    ];
+
     heading.appendChild(
       el("span", "tv-page-subtitle", isSports ? uiText("catSportsSub") : uiText("browseByGenre"))
     );
@@ -3337,19 +3373,6 @@
       filterBar.innerHTML = "";
       var row = [];
 
-      var searchBtnLabel = uiText("searchTitleScope", { scope: label });
-      var btnPageSearch = makePillButton("dark", ICONS.search, searchBtnLabel);
-      btnPageSearch.classList.add("tv-btn-page-search");
-      filterBar.appendChild(btnPageSearch);
-      row.push({
-        el: btnPageSearch,
-        title: searchBtnLabel,
-        subtitle: uiText("searchWithinSub", { scope: label }),
-        onActivate: function () {
-          navigate({ path: "/tv/search", page: 1, scope: kind, query: "" });
-        },
-      });
-
       if (isSports) {
         var btnFixtures = makePillButton("green", ICONS.external, uiText("globalFixturesOdds"));
         filterBar.appendChild(btnFixtures);
@@ -3361,7 +3384,7 @@
         });
       }
 
-      var filterOffset = isSports ? 2 : 1;
+      var filterOffset = isSports ? 1 : 0;
       filterLabels.forEach(function (fLabel, idx) {
         var pill = el(
           "button",
@@ -3383,7 +3406,7 @@
             if (activeGenre === fLabel) return;
             navigate(
               { path: currentRoute.path, page: 1, genre: fLabel, scope: "", query: "" },
-              { replace: true, focusRow: 1, focusCol: idx + filterOffset }
+              { replace: true, focusRow: 2, focusCol: idx + filterOffset }
             );
           },
         });
@@ -3396,7 +3419,7 @@
     var baseFilters =
       kind === "movies" ? MOVIE_GENRES : kind === "series" ? SERIES_GENRES : kind === "anime" ? ANIME_GENRES : ["All"];
     var initialFilterRow = buildFilterRow(baseFilters);
-    registerRows([topRow, initialFilterRow], navFocus.row, navFocus.col);
+    registerRows([topRow, titleSearchRow, initialFilterRow], navFocus.row, navFocus.col);
 
     var loader;
     if (kind === "movies") {
@@ -3448,7 +3471,7 @@
         }
 
         var filterRow = isSports && result.leagues ? buildFilterRow(result.leagues) : initialFilterRow;
-        var allRows = [topRow, filterRow];
+        var allRows = [topRow, titleSearchRow, filterRow];
 
         if (items.length === 0) {
           gridHost.appendChild(
@@ -3551,7 +3574,7 @@
           el("div", "tv-status", uiText("failedLoadKind", { kind: label.toLowerCase() }))
         );
         pagePillEl.style.display = "none";
-        registerRows([topRow, initialFilterRow], navFocus.row, navFocus.col);
+        registerRows([topRow, titleSearchRow, initialFilterRow], navFocus.row, navFocus.col);
       });
   }
 
@@ -4059,14 +4082,16 @@
       }
       return Promise.all([
         fetchHomeMovies().then(function (list) { return { items: list }; }).catch(function () { return { items: [] }; }),
-        fetchSeriesPage(1, 3).catch(function () { return { items: [] }; }),
-        fetchAnimePage(1, 3).catch(function () { return { items: [] }; }),
+        fetchSeriesPage(1, 6).catch(function () { return { items: [] }; }),
+        fetchAnimePage(1, 6).catch(function () { return { items: [] }; }),
+        fetchAllSports().catch(function () { return []; }),
       ]).then(function (res) {
         var out = [];
-        res[0].items.slice(0, 4).forEach(function (m) { out.push(normalizeItem("movie", m)); });
-        res[1].items.slice(0, 3).forEach(function (s) { out.push(normalizeItem("series", s)); });
-        res[2].items.slice(0, 3).forEach(function (a) { out.push(normalizeItem("anime", a)); });
-        return out.slice(0, 10);
+        res[0].items.slice(0, 6).forEach(function (m) { out.push(normalizeItem("movie", m)); });
+        res[1].items.slice(0, 6).forEach(function (s) { out.push(normalizeItem("series", s)); });
+        res[2].items.slice(0, 6).forEach(function (a) { out.push(normalizeItem("anime", a)); });
+        res[3].slice(0, 6).forEach(function (ev) { out.push(normalizeItem("sports", ev)); });
+        return out;
       });
     }
 
@@ -4145,15 +4170,19 @@
     }
     if (scope === "fixtures") return searchFixtures();
 
-    return Promise.all([searchMovies(), searchSeries(), searchAnime(), searchSports()]).then(function (res) {
-      var merged = [];
-      var maxLen = Math.max(res[0].length, res[1].length, res[2].length, res[3].length);
-      for (var i = 0; i < maxLen && merged.length < SEARCH_MAX_RESULTS; i++) {
-        for (var g = 0; g < res.length && merged.length < SEARCH_MAX_RESULTS; g++) {
-          if (res[g][i]) merged.push(res[g][i]);
-        }
-      }
-      return merged;
+    return Promise.all([
+      searchMovies(),
+      searchSeries(),
+      searchAnime(),
+      searchSports(),
+      searchFixtures(),
+    ]).then(function (res) {
+      return res[0]
+        .slice(0, 10)
+        .concat(res[1].slice(0, 10))
+        .concat(res[2].slice(0, 10))
+        .concat(res[3].slice(0, 6))
+        .concat(res[4].slice(0, 6));
     });
   }
 
@@ -4220,16 +4249,20 @@
     ];
 
     var kbFocusRows = [];
-    var resultsHeading = el("h2", "tv-row-title", uiText("popular"));
-    var resultsTrack = el("div", "tv-row-track");
-    var resultsFocusRow = [];
+    var resultsContainer = el("div", "");
+    var resultsFocusRows = [];
 
     function rebuildSearchRows(keepRow, keepCol) {
-      var rows = [topRow].concat(kbFocusRows);
-      if (resultsFocusRow.length > 0) {
-        rows.push(resultsFocusRow);
-      }
+      var rows = [topRow].concat(kbFocusRows).concat(resultsFocusRows);
       registerRows(rows, keepRow, keepCol);
+    }
+
+    function makeSearchResultCard(norm) {
+      return norm.kind === "sports"
+        ? makeSportsCard(norm)
+        : norm.kind === "fixture"
+          ? makeFixtureCard(norm.raw)
+          : makeMediaCard(norm, "tv-card-wide", true);
     }
 
     function runSearch(immediate, targetRow, targetCol) {
@@ -4237,35 +4270,79 @@
       var myQuery = query;
       var exec = function () {
         if (token !== renderToken) return;
-        resultsHeading.textContent = myQuery.trim() ? uiText("searching") : uiText("popular");
-        fillRowSkeleton(resultsTrack, 5, "wide");
+        resultsContainer.innerHTML = "";
+        var loadingSec = el("section", "tv-section");
+        loadingSec.appendChild(
+          el("h2", "tv-row-title", myQuery.trim() ? uiText("searching") : uiText("popular"))
+        );
+        var loadingTrack = el("div", "tv-row-track");
+        fillRowSkeleton(loadingTrack, 5, "wide");
+        loadingSec.appendChild(loadingTrack);
+        resultsContainer.appendChild(loadingSec);
+
         fetchSearchResults(myQuery, scope).then(function (items) {
           if (token !== renderToken || query !== myQuery) return;
-          resultsTrack.innerHTML = "";
-          resultsFocusRow = [];
+          resultsContainer.innerHTML = "";
+          resultsFocusRows = [];
 
-          if (!myQuery.trim()) {
-            resultsHeading.textContent = uiText("popular");
-          } else if (items.length === 0) {
-            resultsHeading.textContent = uiText("noResultsFor", { query: myQuery.trim() });
+          if (!scope) {
+            var grouped = groupGlobalSearchResults(items);
+            if (grouped.length === 0) {
+              var emptySec = el("section", "tv-section");
+              emptySec.appendChild(
+                el(
+                  "h2",
+                  "tv-row-title",
+                  myQuery.trim()
+                    ? uiText("noResultsFor", { query: myQuery.trim() })
+                    : uiText("popular")
+                )
+              );
+              resultsContainer.appendChild(emptySec);
+            } else {
+              grouped.forEach(function (grp) {
+                var sec = el("section", "tv-section");
+                var secTitle = uiText(grp.labelKey) + " (" + grp.items.length + ")";
+                sec.appendChild(el("h2", "tv-row-title", secTitle));
+                var track = el("div", "tv-row-track");
+                var rowItems = [];
+                grp.items.forEach(function (norm) {
+                  var card = makeSearchResultCard(norm);
+                  track.appendChild(card.el);
+                  rowItems.push(card);
+                });
+                rowItems._resetColOnEnter = true;
+                sec.appendChild(track);
+                resultsContainer.appendChild(sec);
+                resultsFocusRows.push(rowItems);
+              });
+            }
           } else {
-            resultsHeading.textContent = uiText("resultsCount", { count: items.length });
+            var sec = el("section", "tv-section");
+            var headingText = !myQuery.trim()
+              ? uiText("popular")
+              : items.length === 0
+                ? uiText("noResultsFor", { query: myQuery.trim() })
+                : uiText("resultsCount", { count: items.length });
+            sec.appendChild(el("h2", "tv-row-title", headingText));
+            var track = el("div", "tv-row-track");
+            var rowItems = [];
+            items.forEach(function (norm) {
+              var card = makeSearchResultCard(norm);
+              track.appendChild(card.el);
+              rowItems.push(card);
+            });
+            sec.appendChild(track);
+            resultsContainer.appendChild(sec);
+            if (rowItems.length > 0) {
+              rowItems._resetColOnEnter = true;
+              resultsFocusRows.push(rowItems);
+            }
           }
-
-          items.forEach(function (norm) {
-            var card =
-              norm.kind === "sports"
-                ? makeSportsCard(norm)
-                : norm.kind === "fixture"
-                  ? makeFixtureCard(norm.raw)
-                  : makeMediaCard(norm, "tv-card-wide", true);
-            resultsTrack.appendChild(card.el);
-            resultsFocusRow.push(card);
-          });
 
           var nextRow = typeof targetRow === "number" ? targetRow : focusRow;
           var nextCol = typeof targetCol === "number" ? targetCol : focusCol;
-          var maxRowIndex = 1 + kbFocusRows.length + (resultsFocusRow.length > 0 ? 0 : -1);
+          var maxRowIndex = kbFocusRows.length + resultsFocusRows.length;
           if (nextRow > maxRowIndex) {
             nextRow = kbFocusRows.length;
             nextCol = 0;
@@ -4328,11 +4405,7 @@
     });
 
     appEl.appendChild(kb);
-
-    var resultsSection = el("section", "tv-section");
-    resultsSection.appendChild(resultsHeading);
-    resultsSection.appendChild(resultsTrack);
-    appEl.appendChild(resultsSection);
+    appEl.appendChild(resultsContainer);
 
     currentRoute._handleChar = function (ch) {
       onKeyPress(ch);

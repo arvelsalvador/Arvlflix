@@ -401,3 +401,21 @@ test("anime audio preference and fallback order prioritize matching Sub/Dub serv
   // Once Dub server (5) is exhausted, falls back to untried Sub server (0)
   assert.equal(tv.getNextFallbackServerIndex("anime", 5, servers, { 5: true }, "dub"), 0);
 });
+
+test("groupGlobalSearchResults groups global results by Movies, Series, Anime, Sports", () => {
+  const grouped = tv.groupGlobalSearchResults([
+    { kind: "anime", title: "JJK" },
+    { kind: "movie", title: "Inception" },
+    { kind: "fixture", title: "Arsenal vs Chelsea" },
+    { kind: "sports", title: "Lakers vs Celtics" },
+    { kind: "movie", title: "Interstellar" },
+  ]);
+  assert.deepEqual(
+    grouped.map((g) => [g.key, g.items.length]),
+    [
+      ["movies", 2],
+      ["anime", 1],
+      ["sports", 2],
+    ]
+  );
+});
