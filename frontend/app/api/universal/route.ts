@@ -1,6 +1,14 @@
 // frontend/app/api/universal/route.ts
 import { NextResponse } from 'next/server';
 
+interface AnimeExternalMapping {
+  tmdbId: string | null;
+  imdbId: string | null;
+  malId: number | null;
+  isMovie: boolean;
+  seasonNumber: number;
+}
+
 export interface EmbedServer {
   name: string;
   url: string;
@@ -8,8 +16,14 @@ export interface EmbedServer {
   episodeSep?: '-' | '/';
   movieTemplate?: (id: string) => string;
   tvTemplate?: (id: string, season: string, episode: string) => string;
-  animeTemplate?: (id: string, ep: string, malId?: number | null) => string;
+  animeTemplate?: (
+    id: string,
+    ep: string,
+    malId?: number | null,
+    mapping?: AnimeExternalMapping | null
+  ) => string;
   needsMalId?: boolean;
+  needsAnimeMapping?: boolean;
   subtitleParam?: 'ds_lang' | 'sub';
 }
 
@@ -83,57 +97,67 @@ const TV_SERVERS: EmbedServer[] = [
   { name: 'VidRush', url: 'https://vidrush.xyz/embed/tv', episodeSep: '/' },
 ];
 
-// Ordered best to last — verified fast anime-dedicated servers supporting AniList/MAL IDs + Sub & Dub:
-// 0..3: Sub anime players
-// 4..7: Dub anime players
+// Ordered best to last — ad-free / popup-free anime servers (no QR pop-up spam):
+// BingeAPI, CineSrc, EmbedWave, VixSrc use AniList -> TMDB/IMDb + season mapping (via api.ani.zip)
+// JustPlay Sub & JustPlay Dub use native AniList IDs directly (works even without TMDB mapping)
 const ANIME_SERVERS: EmbedServer[] = [
-  // Sub anime players
   {
-    name: 'VidNest Sub',
-    url: 'https://vidnest.fun/anime',
-    animeTemplate: (id, ep) => `https://vidnest.fun/anime/${id}/${ep}/sub`,
+    name: 'BingeAPI',
+    url: 'https://bingeapi.st/embed/tv',
+    needsAnimeMapping: true,
+    animeTemplate: (_id, ep, _malId, mapping) => {
+      const targetId = mapping?.tmdbId || mapping?.imdbId;
+      if (!targetId) return '';
+      if (mapping?.isMovie) return `https://bingeapi.st/embed/movie/${encodeURIComponent(targetId)}`;
+      const s = mapping?.seasonNumber && mapping.seasonNumber > 0 ? mapping.seasonNumber : 1;
+      return `https://bingeapi.st/embed/tv/${encodeURIComponent(targetId)}/${s}/${ep}`;
+    },
   },
   {
-    name: 'VidLink Sub',
-    url: 'https://vidlink.pro/anime',
-    needsMalId: true,
-    animeTemplate: (_id, ep, malId) =>
-      malId ? `https://vidlink.pro/anime/${malId}/${ep}/sub` : '',
-    subtitleParam: 'ds_lang',
+    name: 'JustPlay Sub',
+    url: 'https://justplay.boo/embed',
+    animeTemplate: (id, ep) => `https://justplay.boo/embed/?ani=${id}&ep=${ep}&lang=sub`,
   },
   {
-    name: 'Vidora Sub',
-    url: 'https://vidora.ac/anime',
-    animeTemplate: (id, ep) => `https://vidora.ac/anime/${id}/${ep}`,
+    name: 'CineSrc',
+    url: 'https://cinesrc.st/embed/tv',
+    needsAnimeMapping: true,
+    animeTemplate: (_id, ep, _malId, mapping) => {
+      const targetId = mapping?.tmdbId || mapping?.imdbId;
+      if (!targetId) return '';
+      if (mapping?.isMovie) return `https://cinesrc.st/embed/movie/${encodeURIComponent(targetId)}`;
+      const s = mapping?.seasonNumber && mapping.seasonNumber > 0 ? mapping.seasonNumber : 1;
+      return `https://cinesrc.st/embed/tv/${encodeURIComponent(targetId)}?s=${s}&e=${ep}`;
+    },
   },
   {
-    name: 'VidSrc Su Sub',
-    url: 'https://vidsrc.su/embed/anime',
-    animeTemplate: (id, ep) => `https://vidsrc.su/embed/anime/${id}/${ep}?type=sub`,
-  },
-  // Dub anime players
-  {
-    name: 'VidNest Dub',
-    url: 'https://vidnest.fun/anime',
-    animeTemplate: (id, ep) => `https://vidnest.fun/anime/${id}/${ep}/dub`,
-  },
-  {
-    name: 'VidLink Dub',
-    url: 'https://vidlink.pro/anime',
-    needsMalId: true,
-    animeTemplate: (_id, ep, malId) =>
-      malId ? `https://vidlink.pro/anime/${malId}/${ep}/dub` : '',
-    subtitleParam: 'ds_lang',
+    name: 'EmbedWave',
+    url: 'https://embedwave.cc/embed/tv',
+    needsAnimeMapping: true,
+    animeTemplate: (_id, ep, _malId, mapping) => {
+      const targetId = mapping?.tmdbId;
+      if (!targetId) return '';
+      if (mapping?.isMovie) return `https://embedwave.cc/embed/movie/${encodeURIComponent(targetId)}`;
+      const s = mapping?.seasonNumber && mapping.seasonNumber > 0 ? mapping.seasonNumber : 1;
+      return `https://embedwave.cc/embed/tv/${encodeURIComponent(targetId)}/${s}/${ep}`;
+    },
   },
   {
-    name: 'Vidora Dub',
-    url: 'https://vidora.ac/anime',
-    animeTemplate: (id, ep) => `https://vidora.ac/anime/${id}/${ep}?dub=true`,
+    name: 'VixSrc',
+    url: 'https://vixsrc.to/tv',
+    needsAnimeMapping: true,
+    animeTemplate: (_id, ep, _malId, mapping) => {
+      const targetId = mapping?.tmdbId;
+      if (!targetId) return '';
+      if (mapping?.isMovie) return `https://vixsrc.to/movie/${encodeURIComponent(targetId)}`;
+      const s = mapping?.seasonNumber && mapping.seasonNumber > 0 ? mapping.seasonNumber : 1;
+      return `https://vixsrc.to/tv/${encodeURIComponent(targetId)}/${s}/${ep}`;
+    },
   },
   {
-    name: 'VidSrc Su Dub',
-    url: 'https://vidsrc.su/embed/anime',
-    animeTemplate: (id, ep) => `https://vidsrc.su/embed/anime/${id}/${ep}?type=dub`,
+    name: 'JustPlay Dub',
+    url: 'https://justplay.boo/embed',
+    animeTemplate: (id, ep) => `https://justplay.boo/embed/?ani=${id}&ep=${ep}&lang=dub`,
   },
 ];
 
@@ -183,12 +207,18 @@ function buildServerUrl(
   episode?: string | null,
   malId?: number | null,
   tmdbId?: string | null,
-  subLang = DEFAULT_SUBTITLE_LANG
+  subLang = DEFAULT_SUBTITLE_LANG,
+  animeMapping?: AnimeExternalMapping | null
 ): string {
   if (type === 'anime' && entry.animeTemplate) {
     const ep =
       episode && /^\d+$/.test(episode) && Number(episode) > 0 ? episode : '1';
-    const built = entry.animeTemplate(encodeURIComponent(imdbId), ep, malId);
+    const built = entry.animeTemplate(
+      encodeURIComponent(imdbId),
+      ep,
+      malId,
+      animeMapping
+    );
     if (!built) return '';
     return appendSubtitleParam(built, entry.subtitleParam, subLang);
   }
@@ -550,6 +580,85 @@ async function verifyAnimeEpisodeAvailability(
   }
 }
 
+const ANILIST_MAPPING_CACHE = new Map<
+  string,
+  { mapping: AnimeExternalMapping; expiresAt: number }
+>();
+const ANILIST_MAPPING_TTL_MS = 6 * 60 * 60 * 1000;
+
+async function resolveAnimeExternalMapping(
+  anilistId: string,
+  episode?: string | null
+): Promise<AnimeExternalMapping> {
+  const empty: AnimeExternalMapping = {
+    tmdbId: null,
+    imdbId: null,
+    malId: null,
+    isMovie: false,
+    seasonNumber: 1,
+  };
+  const cleanId = anilistId.trim();
+  if (!/^\d+$/.test(cleanId)) return empty;
+
+  const epKey = episode && /^\d+$/.test(episode) ? episode : '1';
+  const cacheKey = `${cleanId}:${epKey}`;
+  const cached = ANILIST_MAPPING_CACHE.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.mapping;
+  }
+
+  try {
+    const res = await fetch(
+      `https://api.ani.zip/mappings?anilist_id=${encodeURIComponent(cleanId)}`,
+      {
+        headers: { Accept: 'application/json', 'User-Agent': PROBE_USER_AGENT },
+        cache: 'no-store',
+        signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+      }
+    );
+    if (!res.ok) return empty;
+    const data = (await res.json()) as {
+      mappings?: {
+        themoviedb_id?: string | number | null;
+        imdb_id?: string | null;
+        mal_id?: number | null;
+        type?: string | null;
+      };
+      episodes?: Record<
+        string,
+        { seasonNumber?: number | null; episodeNumber?: number | null }
+      >;
+    };
+    const m = data?.mappings;
+    const tmdbRaw = m?.themoviedb_id != null ? String(m.themoviedb_id).trim() : '';
+    const tmdbId = /^\d+$/.test(tmdbRaw) ? tmdbRaw : null;
+    const imdbRaw = typeof m?.imdb_id === 'string' ? m.imdb_id.trim() : '';
+    const imdbId = /^tt\d+$/i.test(imdbRaw) ? imdbRaw : null;
+    const malId = typeof m?.mal_id === 'number' && m.mal_id > 0 ? m.mal_id : null;
+    const isMovie = String(m?.type || '').toUpperCase() === 'MOVIE';
+    const epObj = data?.episodes?.[epKey] || data?.episodes?.['1'];
+    const seasonNumber =
+      typeof epObj?.seasonNumber === 'number' && epObj.seasonNumber > 0
+        ? epObj.seasonNumber
+        : 1;
+
+    const mapping: AnimeExternalMapping = {
+      tmdbId,
+      imdbId,
+      malId,
+      isMovie,
+      seasonNumber,
+    };
+    ANILIST_MAPPING_CACHE.set(cacheKey, {
+      mapping,
+      expiresAt: Date.now() + ANILIST_MAPPING_TTL_MS,
+    });
+    return mapping;
+  } catch {
+    return empty;
+  }
+}
+
 async function verifyVidsrcShAvailability(
   imdbId: string,
   type: 'movie' | 'tv' | 'anime',
@@ -600,12 +709,23 @@ async function probeSingleServer(
   season?: string | null,
   episode?: string | null,
   malId?: number | null,
-  tmdbId?: string | null
+  tmdbId?: string | null,
+  animeMapping?: AnimeExternalMapping | null
 ): Promise<boolean> {
   if (type === 'anime' && !isPositiveInt(episode)) {
     return false;
   }
-  const url = buildServerUrl(entry, imdbId, type, season, episode, malId, tmdbId);
+  const url = buildServerUrl(
+    entry,
+    imdbId,
+    type,
+    season,
+    episode,
+    malId,
+    tmdbId,
+    DEFAULT_SUBTITLE_LANG,
+    animeMapping
+  );
   if (!url) return false;
   try {
     const response = await fetch(url, {
@@ -683,9 +803,14 @@ async function probeAllServers(
   const promise = (async (): Promise<ProbeOutcome> => {
     let malId: number | null = null;
     let tmdbId: string | null = null;
+    let animeMapping: AnimeExternalMapping | null = null;
     if (type === 'anime') {
-      const animeCheck = await verifyAnimeEpisodeAvailability(imdbId, episode);
-      malId = animeCheck.malId;
+      const [animeCheck, resolvedMapping] = await Promise.all([
+        verifyAnimeEpisodeAvailability(imdbId, episode),
+        resolveAnimeExternalMapping(imdbId, episode),
+      ]);
+      animeMapping = resolvedMapping;
+      malId = animeCheck.malId ?? resolvedMapping.malId;
       if (!animeCheck.available) {
         const unavailableOutcome: ProbeOutcome = {
           available: false,
@@ -710,7 +835,7 @@ async function probeAllServers(
       servers
         .slice(0, primaryCount)
         .map((entry) =>
-          probeSingleServer(entry, imdbId, type, season, episode, malId, tmdbId)
+          probeSingleServer(entry, imdbId, type, season, episode, malId, tmdbId, animeMapping)
         )
     );
 
@@ -729,7 +854,7 @@ async function probeAllServers(
         servers
           .slice(primaryCount, secondaryEnd)
           .map((entry) =>
-            probeSingleServer(entry, imdbId, type, season, episode, malId, tmdbId)
+            probeSingleServer(entry, imdbId, type, season, episode, malId, tmdbId, animeMapping)
           )
       );
       for (let i = 0; i < secondaryChecks.length; i++) {
@@ -768,7 +893,17 @@ async function probeAllServers(
       const entry = servers[firstIdx];
       outcome = {
         available: true,
-        url: buildServerUrl(entry, imdbId, type, season, episode, malId, tmdbId),
+        url: buildServerUrl(
+          entry,
+          imdbId,
+          type,
+          season,
+          episode,
+          malId,
+          tmdbId,
+          DEFAULT_SUBTITLE_LANG,
+          animeMapping
+        ),
         server: entry.url,
         serverIndex: firstIdx,
         serverName: entry.name,
@@ -836,16 +971,35 @@ export async function GET(request: Request) {
       const picked = servers[idx];
       let malId: number | null = null;
       let tmdbId: string | null = null;
-      if (type === 'anime' && picked.needsMalId) {
-        const animeCheck = await verifyAnimeEpisodeAvailability(imdbId, episode);
-        malId = animeCheck.malId;
+      let animeMapping: AnimeExternalMapping | null = null;
+      if (type === 'anime' && (picked.needsMalId || picked.needsAnimeMapping)) {
+        const [animeCheck, resolvedMapping] = await Promise.all([
+          picked.needsMalId
+            ? verifyAnimeEpisodeAvailability(imdbId, episode)
+            : Promise.resolve({ available: true, malId: null }),
+          picked.needsAnimeMapping
+            ? resolveAnimeExternalMapping(imdbId, episode)
+            : Promise.resolve(null),
+        ]);
+        animeMapping = resolvedMapping;
+        malId = animeCheck.malId ?? resolvedMapping?.malId ?? null;
       } else if (
         type !== 'anime' &&
         (picked.idType === 'tmdb' || picked.idType === 'tmdb_or_imdb')
       ) {
         tmdbId = await resolveTmdbId(imdbId, type);
       }
-      const pickedUrl = buildServerUrl(picked, imdbId, type, season, episode, malId, tmdbId, subLang);
+      const pickedUrl = buildServerUrl(
+        picked,
+        imdbId,
+        type,
+        season,
+        episode,
+        malId,
+        tmdbId,
+        subLang,
+        animeMapping
+      );
       if (!pickedUrl) {
         return NextResponse.json(
           { success: false, available: false, error: `${picked.name} is unavailable for this title.` },

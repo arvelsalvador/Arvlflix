@@ -385,20 +385,19 @@ test("anime audio preference and fallback order prioritize matching Sub/Dub serv
   assert.equal(tv.normalizeAnimeAudioPref("SUB"), "sub");
   assert.equal(tv.normalizeAnimeAudioPref(null), "sub");
 
-  // Default Sub starts at 0 (VidNest Sub); Dub starts at first Dub server (4, VidNest Dub)
+  // Default Sub starts at 0 (BingeAPI); Dub starts at JustPlay Dub (5)
   assert.equal(tv.getInitialAnimeServerIndex(servers, -1, "sub"), 0);
-  assert.equal(tv.getInitialAnimeServerIndex(servers, -1, "dub"), 4);
+  assert.equal(tv.getInitialAnimeServerIndex(servers, -1, "dub"), 5);
   // Saved server matching audio preference is honored
+  assert.equal(tv.getInitialAnimeServerIndex(servers, 1, "sub"), 1);
   assert.equal(tv.getInitialAnimeServerIndex(servers, 5, "dub"), 5);
   // Saved server mismatching audio preference falls back to first matching audio server
   assert.equal(tv.getInitialAnimeServerIndex(servers, 5, "sub"), 0);
 
-  // Fallback stays within Dub servers before crossing over to Sub
-  const tried = { 4: true };
-  assert.equal(tv.getNextFallbackServerIndex("anime", 4, servers, tried, "dub"), 5);
+  // Fallback stays within Sub servers first, then crosses to Dub once exhausted
+  const tried = { 0: true };
+  assert.equal(tv.getNextFallbackServerIndex("anime", 0, servers, tried, "sub"), 1);
   tried[5] = true;
-  tried[6] = true;
-  tried[7] = true;
-  // Once all Dub servers are exhausted, falls back to untried Sub server
-  assert.equal(tv.getNextFallbackServerIndex("anime", 7, servers, tried, "dub"), 0);
+  // Once Dub server (5) is exhausted, falls back to untried Sub server (0)
+  assert.equal(tv.getNextFallbackServerIndex("anime", 5, servers, { 5: true }, "dub"), 0);
 });

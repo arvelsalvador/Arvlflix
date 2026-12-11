@@ -50,8 +50,7 @@
     "Rive", "Embed.su", "VidKing", "VidSpark", "VidBolt", "VidRush",
   ];
   var ANIME_SERVERS = [
-    "VidNest Sub", "VidLink Sub", "Vidora Sub", "VidSrc Su Sub",
-    "VidNest Dub", "VidLink Dub", "Vidora Dub", "VidSrc Su Dub",
+    "BingeAPI", "JustPlay Sub", "CineSrc", "EmbedWave", "VixSrc", "JustPlay Dub",
   ];
 
   // Single source of truth for the top navbar order. The navbar is focus
