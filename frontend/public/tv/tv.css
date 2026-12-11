@@ -232,11 +232,11 @@ body::before {
   position: relative;
   outline: none;
   transition:
-    transform 140ms cubic-bezier(0.2, 0.85, 0.25, 1),
-    border-color 140ms ease,
-    box-shadow 140ms ease,
-    background-color 140ms ease,
-    color 140ms ease;
+    transform 180ms cubic-bezier(0.2, 0.85, 0.25, 1),
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    background-color 180ms ease,
+    color 180ms ease;
 }
 
 .tv-focusable.tv-focused,
@@ -289,6 +289,67 @@ body::before {
 .tv-search-layout,
 .tv-server-menu {
   animation: tvEnter 170ms cubic-bezier(0.2, 0.85, 0.25, 1) both;
+}
+
+/* Pager moves: directional grid enter (Next from right, Prev from left).
+   Transform/opacity only, so it stays cheap on TV WebView. */
+@keyframes tvEnterNext {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes tvEnterPrev {
+  from {
+    opacity: 0;
+    transform: translateX(-28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.tv-grid.tv-enter-next {
+  animation: tvEnterNext 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tv-grid.tv-enter-prev {
+  animation: tvEnterPrev 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Capped micro-stagger on pager moves. Fill-mode backwards only applies the
+   start frame during the delay and releases the element afterwards, so it
+   never fights the .tv-focused scale transition on the first card. */
+@keyframes tvCardIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.tv-card-enter {
+  animation: tvCardIn 240ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+@keyframes tvPillIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 /* ---------- Home Featured Hero Banner ---------- */
@@ -1225,6 +1286,21 @@ body::before {
   font-weight: 600;
   color: #7d90b8;
   margin-left: 0.4rem;
+}
+
+/* "Page X of Y" pill in the category/fixtures heading, visible at the top
+   after paging lands there (bottom pager label only shows at the bottom). */
+.tv-page-pill {
+  align-self: center;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #bcd3ff;
+  background-color: rgba(47, 107, 255, 0.14);
+  border: 1px solid rgba(147, 178, 255, 0.35);
+  border-radius: 999px;
+  padding: 0.2rem 0.75rem;
+  white-space: nowrap;
+  animation: tvPillIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .tv-filter-row {
@@ -2477,7 +2553,11 @@ body.tv-player-mode .tv-root {
   .tv-detail-body,
   .tv-fixture-detail-card,
   .tv-search-layout,
-  .tv-server-menu {
+  .tv-server-menu,
+  .tv-grid.tv-enter-next,
+  .tv-grid.tv-enter-prev,
+  .tv-card-enter,
+  .tv-page-pill {
     animation: none;
   }
 }

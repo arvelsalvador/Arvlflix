@@ -607,17 +607,17 @@
     return { row: 0, col: getNavTabIndex(activeTab) };
   }
 
-  // Fresh page entries (navbar tab, "See more", deep link) start at the top
-  // of the new page instead of inheriting the previous page's scroll
-  // position. Restored focus below row 0 (Back to a card, genre filter)
-  // and pager moves keep the current viewport position.
+  // Fresh page entries (navbar tab, "See more", deep link) and pager moves
+  // (Next/Prev) start at the top of the new page instead of inheriting the
+  // previous page's scroll position. Restored focus below row 0
+  // (Back to a card, genre filter) keeps the current viewport position.
   function formatSavedNavLabel(count) {
     var n = Math.max(0, parseInt(count, 10) || 0);
     return uiText("savedNavLabel", { count: n });
   }
 
   function shouldScrollToTopOnRender(restoreRow, keepPagerId) {
-    if (keepPagerId) return false;
+    if (keepPagerId) return true;
     return typeof restoreRow !== "number" || restoreRow === 0;
   }
 
@@ -2801,6 +2801,12 @@
     heading.appendChild(
       el("span", "tv-page-subtitle", isSports ? uiText("catSportsSub") : uiText("browseByGenre"))
     );
+    var pagePillEl = el(
+      "span",
+      "tv-page-pill",
+      uiText("pageOf", { page: page, total: "…" })
+    );
+    heading.appendChild(pagePillEl);
     appEl.appendChild(heading);
 
     var filterBar = el("div", "tv-filter-row tv-filter-row-nav");
@@ -2904,6 +2910,11 @@
         var items = result.items || [];
         var totalPages = Math.max(1, result.totalPages || 1);
         countEl.textContent = result.totalCount ? "(" + result.totalCount + ")" : "";
+        if (totalPages > 1) {
+          pagePillEl.textContent = uiText("pageOf", { page: page, total: totalPages });
+        } else {
+          pagePillEl.style.display = "none";
+        }
 
         var filterRow = isSports && result.leagues ? buildFilterRow(result.leagues) : initialFilterRow;
         var allRows = [topRow, filterRow];
@@ -2921,6 +2932,12 @@
           );
         } else {
           var grid = el("div", "tv-grid " + (isSports ? "tv-grid-sports" : "tv-grid-posters"));
+          if (keepPagerId) {
+            grid.classList.add(keepPagerId === "next" ? "tv-enter-next" : "tv-enter-prev");
+          }
+          var firstGridRow = allRows.filter(function (r) {
+            return r && r.length > 0;
+          }).length;
           var itemKind = kind === "movies" ? "movie" : kind;
           for (var i = 0; i < items.length; i += cols) {
             var line = [];
@@ -2928,6 +2945,10 @@
               var norm = normalizeItem(itemKind, items[j]);
               var card = isSports ? makeSportsCard(norm) : makeMediaCard(norm, "tv-card", false);
               grid.appendChild(card.el);
+              if (keepPagerId && card.el && card.el.classList) {
+                card.el.classList.add("tv-card-enter");
+                card.el.style.animationDelay = Math.min(j, 8) * 15 + "ms";
+              }
               line.push(card);
             }
             allRows.push(line);
@@ -2937,13 +2958,10 @@
 
         var pager = el("div", "tv-pager");
         var pagerRow = [];
-        var prevIndex = -1;
-        var nextIndex = -1;
 
         if (page > 1) {
           var btnPrev = makePillButton("dark", ICONS.back, uiText("previousBtn"));
           pager.appendChild(btnPrev);
-          prevIndex = pagerRow.length;
           pagerRow.push({
             el: btnPrev,
             title: uiText("previousPage"),
@@ -2964,7 +2982,6 @@
         if (page < totalPages) {
           var btnNext = makePillButton("primary", "", uiText("nextBtn"));
           pager.appendChild(btnNext);
-          nextIndex = pagerRow.length;
           pagerRow.push({
             el: btnNext,
             title: uiText("nextPage"),
@@ -2984,11 +3001,13 @@
         }
 
         // Fresh entry defaults to this page's navbar tab, not the first card.
+        // Pager moves (Next/Prev) land at the top of the new page instead:
+        // focus the first card so the viewport and highlight start there.
         var targetRow = navFocus.row;
         var targetCol = navFocus.col;
-        if (keepPagerId && pagerRow.length > 0) {
-          targetRow = allRows.length - 1;
-          targetCol = keepPagerId === "next" ? (nextIndex >= 0 ? nextIndex : 0) : (prevIndex >= 0 ? prevIndex : 0);
+        if (keepPagerId && items.length > 0) {
+          targetRow = firstGridRow;
+          targetCol = 0;
         }
 
         registerRows(allRows, targetRow, targetCol);
@@ -2999,6 +3018,7 @@
         gridHost.appendChild(
           el("div", "tv-status", uiText("failedLoadKind", { kind: label.toLowerCase() }))
         );
+        pagePillEl.style.display = "none";
         registerRows([topRow, initialFilterRow], navFocus.row, navFocus.col);
       });
   }
@@ -3023,6 +3043,12 @@
     titleEl.appendChild(countEl);
     heading.appendChild(titleEl);
     heading.appendChild(el("span", "tv-page-subtitle", uiText("fixturesPageSub")));
+    var pagePillEl = el(
+      "span",
+      "tv-page-pill",
+      uiText("pageOf", { page: page, total: "…" })
+    );
+    heading.appendChild(pagePillEl);
     var liveSummaryEl = el("span", "tv-fixtures-live-badge");
     liveSummaryEl.style.display = "none";
     heading.appendChild(liveSummaryEl);
@@ -3282,6 +3308,11 @@
 
         var totalPages = computeTotalPages(filtered.length, pageSize);
         var safePage = clamp(page, 1, totalPages);
+        if (totalPages > 1) {
+          pagePillEl.textContent = uiText("pageOf", { page: safePage, total: totalPages });
+        } else {
+          pagePillEl.style.display = "none";
+        }
         var start = (safePage - 1) * pageSize;
         var pageItems = filtered.slice(start, start + pageSize);
 
@@ -3291,11 +3322,21 @@
           gridHost.appendChild(el("div", "tv-status", emptyMsg));
         } else {
           var grid = el("div", "tv-grid tv-grid-fixtures");
+          if (keepPagerId) {
+            grid.classList.add(keepPagerId === "next" ? "tv-enter-next" : "tv-enter-prev");
+          }
+          var firstGridRow = allRows.filter(function (r) {
+            return r && r.length > 0;
+          }).length;
           for (var i = 0; i < pageItems.length; i += 3) {
             var line = [];
             for (var j = i; j < Math.min(i + 3, pageItems.length); j++) {
               var card = makeFixtureCard(pageItems[j]);
               grid.appendChild(card.el);
+              if (keepPagerId && card.el && card.el.classList) {
+                card.el.classList.add("tv-card-enter");
+                card.el.style.animationDelay = Math.min(j, 8) * 15 + "ms";
+              }
               line.push(card);
             }
             allRows.push(line);
@@ -3305,13 +3346,10 @@
 
         var pager = el("div", "tv-pager");
         var pagerRow = [];
-        var prevIndex = -1;
-        var nextIndex = -1;
 
         if (safePage > 1) {
           var btnPrev = makePillButton("dark", ICONS.back, uiText("previousBtn"));
           pager.appendChild(btnPrev);
-          prevIndex = pagerRow.length;
           pagerRow.push({
             el: btnPrev,
             title: uiText("previousPage"),
@@ -3341,7 +3379,6 @@
         if (safePage < totalPages) {
           var btnNext = makePillButton("primary", "", uiText("nextBtn"));
           pager.appendChild(btnNext);
-          nextIndex = pagerRow.length;
           pagerRow.push({
             el: btnNext,
             title: uiText("nextPage"),
@@ -3370,11 +3407,13 @@
         }
 
         // Fresh entry defaults to the Sports navbar tab, not the first fixture.
+        // Pager moves (Next/Prev) land at the top of the new page instead:
+        // focus the first fixture so the viewport and highlight start there.
         var targetRow = navFocus.row;
         var targetCol = navFocus.col;
-        if (keepPagerId && pagerRow.length > 0) {
-          targetRow = allRows.length - 1;
-          targetCol = keepPagerId === "next" ? (nextIndex >= 0 ? nextIndex : 0) : (prevIndex >= 0 ? prevIndex : 0);
+        if (keepPagerId && pageItems.length > 0) {
+          targetRow = firstGridRow;
+          targetCol = 0;
         }
 
         registerRows(allRows, targetRow, targetCol);
@@ -3383,6 +3422,7 @@
         if (token !== renderToken) return;
         gridHost.innerHTML = "";
         gridHost.appendChild(el("div", "tv-status", uiText("failedGlobalFixtures")));
+        pagePillEl.style.display = "none";
         registerRows([topRow, initialSportRow], navFocus.row, navFocus.col);
       });
   }
@@ -4523,9 +4563,11 @@
     var apkBridge = (window.ArvlFlixTvApp && typeof window.ArvlFlixTvApp.toggleCursorMode === "function")
       ? window.ArvlFlixTvApp
       : null;
-    // TV APK: no ArvlFlix HUD at all. The native cursor drives the
-    // server's own player; we only mount the embed (+ silent fallback).
-    var cursorOnly = Boolean(apkBridge);
+    // Cursor-only player in both TV APK and browser mode: no ArvlFlix HUD
+    // buttons at all. The user interacts directly with the server's own
+    // player (native cursor in APK, mouse/pointer in browser) with silent
+    // auto-fallback if a server fails to load.
+    var cursorOnly = true;
 
     var currentSubLang = "en";
     try {
@@ -5216,6 +5258,7 @@
     // Instructions own focus first (default: Watch now); HUD rows register on dismiss.
     if (cursorOnly) {
       registerRows([], 0, 0);
+      if (!apkBridge) ensurePlayerGuard();
     } else if (instructionsOpen) {
       registerRows([instructionsFocusRow], 0, 2);
     } else {
@@ -5612,8 +5655,15 @@
     document.body.classList.remove("tv-player-mode");
 
     if (shouldScrollToTopOnRender(restoreRow, keepPagerId)) {
+      var scrollBehavior = "instant";
+      if (keepPagerId) {
+        var prefersReducedMotion =
+          typeof window.matchMedia === "function" &&
+          window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (!prefersReducedMotion) scrollBehavior = "smooth";
+      }
       try {
-        window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+        window.scrollTo({ top: 0, left: 0, behavior: scrollBehavior });
       } catch (e) {
         window.scrollTo(0, 0);
       }

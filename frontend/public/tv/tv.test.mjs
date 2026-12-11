@@ -117,7 +117,7 @@ test("formatSavedNavLabel renders the navbar Saved count indicator", () => {
   assert.equal(tv.formatSavedNavLabel(-2), "Saved (0)");
 });
 
-test("shouldScrollToTopOnRender scrolls fresh entries to top, not restores or pager moves", () => {
+test("shouldScrollToTopOnRender scrolls fresh entries and pager moves to top, not restores", () => {
   // Fresh entry via navbar tab / "See more" / boot: no restore coordinates
   assert.equal(tv.shouldScrollToTopOnRender(undefined, null), true);
   // Restored focus on the navbar row (row 0) also belongs at the top
@@ -125,9 +125,9 @@ test("shouldScrollToTopOnRender scrolls fresh entries to top, not restores or pa
   // Back-restore to a card / genre filter keeps the viewport position
   assert.equal(tv.shouldScrollToTopOnRender(2, null), false);
   assert.equal(tv.shouldScrollToTopOnRender(1, null), false);
-  // Pager moves stay at the pager, even on a fresh render
-  assert.equal(tv.shouldScrollToTopOnRender(undefined, "next"), false);
-  assert.equal(tv.shouldScrollToTopOnRender(0, "prev"), false);
+  // Pager moves (Next/Prev) land at the top of the new page
+  assert.equal(tv.shouldScrollToTopOnRender(undefined, "next"), true);
+  assert.equal(tv.shouldScrollToTopOnRender(0, "prev"), true);
 });
 
 test("computeTotalPages handles empty, exact, and partial pages", () => {
