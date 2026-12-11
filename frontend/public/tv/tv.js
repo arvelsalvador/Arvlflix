@@ -1421,7 +1421,7 @@
 
   function exitToFullDesign() {
     try {
-      window.localStorage.removeItem(TV_MODE_KEY);
+      window.localStorage.setItem(TV_MODE_KEY, "standard");
       window.localStorage.removeItem(LEGACY_TV_MODE_KEY);
     } catch (e) {
       // Ignore

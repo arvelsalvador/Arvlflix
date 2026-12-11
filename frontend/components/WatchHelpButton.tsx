@@ -377,12 +377,12 @@ function getHelpItems(variant: WatchHelpVariant, lang: HelpLang): HelpItem[] {
       {
         id: "download-app-btn",
         category: "controls",
-        title: isTl ? "Download App (Hindi pang-Android TV)" : "Download App (Not for Android TV)",
-        badge: isTl ? "Android / PC / Mac" : "Android / PC / Mac",
+        title: isTl ? "Download App" : "Download App",
+        badge: isTl ? "Phone / TV" : "Phone / TV",
         badgeTone: "emerald",
         description: isTl
-          ? "Ini-install ang ArvlFlix bilang full-screen web app sa iyong Android phone, Windows, o Mac. Hindi ito available na ma-download sa Android TV."
-          : "Installs ArvlFlix as a full-screen app on Android phones, Windows, and Mac. Note: this button cannot download the app on Android TV.",
+          ? "Sa Android phone, diretsong dina-download ang APK. Sa PC o laptop, nagpapakita ng QR code at link para sa TV app at phone app."
+          : "On Android phones, downloads the APK directly. On desktop or laptop, opens QR codes and links for both the TV app and phone app.",
         iconTone: "emerald",
         icon: (
           <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

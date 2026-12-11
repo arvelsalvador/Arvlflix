@@ -238,9 +238,9 @@ export default function HomeView({ controller }: HomeViewProps) {
             )}
             <Link
               href="/tv-app"
-              className="text-emerald-300 hover:text-emerald-200 transition-colors font-medium"
+              className="text-slate-400 hover:text-emerald-300 transition-colors"
             >
-              TV App
+              Get the TV app
             </Link>
           </div>
         </div>

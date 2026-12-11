@@ -9,6 +9,7 @@ import NavLinks from "@/components/nav-links";
 import SavedListOverlay from "@/components/SavedListOverlay";
 import SearchCommandOverlay from "@/components/SearchCommandOverlay";
 import { useLowEndMode } from "@/lib/lowEndMode";
+import { saveStoredDeviceMode, useDeviceType } from "@/lib/deviceDetection";
 
 export type NavTab = "home" | "movies" | "series" | "anime" | "sports";
 
@@ -37,6 +38,7 @@ export default function Navbar({
   const [savedListOpen, setSavedListOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const { lowEndMode, toggleLowEndMode } = useLowEndMode();
+  const isTvBrowser = useDeviceType() === "tv";
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -94,36 +96,32 @@ export default function Navbar({
 
         {/* Right: Minimal icons */}
         <div className="flex items-center gap-2 sm:gap-4">
-          {/* Full document load to static zero-framework TV Mode */}
-          <a
-            href="/tv"
-            onClick={() => {
-              try {
-                window.localStorage.setItem("arvlflix_mode", "tv");
-              } catch {
-                // Ignore storage errors
-              }
-            }}
-            aria-label="Open TV Mode"
-            title="Switch to fast, remote-friendly TV Mode"
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#4F8BFF]/40 bg-[#2F6BFF]/15 px-2.5 py-1 text-[11px] font-semibold text-[#C7DAFF] hover:bg-[#2F6BFF]/30 hover:text-white transition-colors duration-200 cursor-pointer"
-          >
-            <svg
-              className="h-3.5 w-3.5 shrink-0"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
+          {/* Full document load to static zero-framework TV Mode (shown only on detected TV browsers) */}
+          {isTvBrowser && (
+            <a
+              href="/tv"
+              onClick={() => saveStoredDeviceMode("tv")}
+              aria-label="Open TV Mode"
+              title="Switch to fast, remote-friendly TV Mode"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#4F8BFF]/40 bg-[#2F6BFF]/15 px-2.5 py-1 text-[11px] font-semibold text-[#C7DAFF] hover:bg-[#2F6BFF]/30 hover:text-white transition-colors duration-200 cursor-pointer"
             >
-              <rect x="2" y="4" width="20" height="14" rx="2" />
-              <path d="M8 20h8" />
-              <path d="M12 18v2" />
-            </svg>
-            <span>TV Mode</span>
-          </a>
+              <svg
+                className="h-3.5 w-3.5 shrink-0"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <rect x="2" y="4" width="20" height="14" rx="2" />
+                <path d="M8 20h8" />
+                <path d="M12 18v2" />
+              </svg>
+              <span>TV Mode</span>
+            </a>
+          )}
 
           <button
             type="button"

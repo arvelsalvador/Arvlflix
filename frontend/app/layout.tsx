@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Barlow_Condensed, Geist, Geist_Mono, Poppins } from "next/font/google";
 import SmokeBackground from "@/components/SmokeBackground";
 import SplashScreen from "@/components/SplashScreen";
+import DeviceFlowRouter from "@/components/DeviceFlowRouter";
 import FullscreenGuard from "@/components/FullscreenGuard";
 import "./globals.css";
 
@@ -76,6 +77,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="min-h-full flex flex-col bg-transparent text-white selection:bg-[#2f6bff]/40 selection:text-white">
         <SplashScreen />
+        <DeviceFlowRouter />
         <SmokeBackground />
         <FullscreenGuard />
         {children}
