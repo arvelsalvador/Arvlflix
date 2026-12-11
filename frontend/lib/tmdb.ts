@@ -464,8 +464,9 @@ function normalizeTmdbListItem(raw: TmdbMovieListItem): Movie | null {
 }
 
 const TMDB_PAGE_SIZE = 20;
+const MAX_TMDB_TOPUP_PAGES = 5;
 
-async function fetchTmdbSlice<T extends { id: number }>(
+export async function fetchTmdbSlice<T extends { id: number }>(
   fetchSinglePage: (
     tmdbPage: number
   ) => Promise<{ items: T[]; totalPages: number }>,
@@ -509,9 +510,18 @@ async function fetchTmdbSlice<T extends { id: number }>(
   const offsetInCombined = startIndex - (firstTmdbPage - 1) * TMDB_PAGE_SIZE;
   let sliced = combined.slice(offsetInCombined, offsetInCombined + safeLimit);
 
-  // If filtering (e.g. unreleased movies) shortened this page, top up from the next TMDB page.
-  if (sliced.length < safeLimit && lastTmdbPage < tmdbTotalPages) {
-    const extra = await fetchSinglePage(lastTmdbPage + 1);
+  // If filtering (e.g. unreleased movies) shortened this page, top up from subsequent TMDB pages.
+  let nextTmdbPage = lastTmdbPage + 1;
+  let extraFetched = 0;
+  while (
+    sliced.length < safeLimit &&
+    nextTmdbPage <= tmdbTotalPages &&
+    extraFetched < MAX_TMDB_TOPUP_PAGES
+  ) {
+    const extra = await fetchSinglePage(nextTmdbPage);
+    nextTmdbPage += 1;
+    extraFetched += 1;
+    if (extra.items.length === 0) break;
     for (const item of extra.items) {
       if (!seen.has(item.id)) {
         seen.add(item.id);

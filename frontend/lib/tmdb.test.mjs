@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   classifyTmdbMovieAvailability,
   daysSinceReleaseDate,
+  fetchTmdbSlice,
   hasDigitalReleaseOnOrBefore,
 } from "./tmdb.ts";
 
@@ -89,4 +90,25 @@ test("hasDigitalReleaseOnOrBefore distinguishes cinema-only from digital/physica
     hasDigitalReleaseOnOrBefore(streamingOriginal, "2026-12-09"),
     true
   );
+});
+
+test("fetchTmdbSlice tops up across multiple filtered TMDB pages to fill limit", async () => {
+  const fetchedPages = [];
+  const res = await fetchTmdbSlice(
+    async (tmdbPage) => {
+      fetchedPages.push(tmdbPage);
+      // Simulate filtering leaving 12 released items per 20-item TMDB page
+      const base = tmdbPage * 100;
+      return {
+        items: Array.from({ length: 12 }, (_, i) => ({ id: base + i })),
+        totalPages: 500,
+      };
+    },
+    4,
+    30
+  );
+
+  assert.equal(res.items.length, 30);
+  assert.equal(res.hasMore, true);
+  assert.deepEqual(fetchedPages, [5, 6, 7, 8]);
 });
