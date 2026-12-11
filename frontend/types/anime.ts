@@ -17,6 +17,7 @@ export interface AnimeTorrent {
 export interface AnimeEpisode {
   number: number;
   title: string;
+  image?: string;
   aired?: string;
   score?: number | null;
   filler?: boolean;

@@ -39,6 +39,24 @@ test("moveFocusCoords resets column to 0 when entering a carousel row marked _re
   assert.deepEqual(tv.moveFocusCoords(rows, 0, 1, "right"), { row: 0, col: 2 });
 });
 
+test("moveFocusCoords resets column to 0 when leaving a filter row downward without affecting grid-to-grid navigation", () => {
+  const navRow = [{ id: "home" }, { id: "movies" }, { id: "series" }];
+  const filterRow = [{ id: "all" }, { id: "action" }, { id: "drama" }, { id: "comedy" }, { id: "scifi" }, { id: "thriller" }];
+  filterRow._resetColOnEnter = true;
+  filterRow._resetColOnLeaveDown = true;
+  const gridRow1 = [{ id: "m0" }, { id: "m1" }, { id: "m2" }, { id: "m3" }, { id: "m4" }, { id: "m5" }];
+  const gridRow2 = [{ id: "m6" }, { id: "m7" }, { id: "m8" }, { id: "m9" }, { id: "m10" }, { id: "m11" }];
+  const rows = [navRow, filterRow, gridRow1, gridRow2];
+
+  // Down from Movies nav tab lands on All filter
+  assert.deepEqual(tv.moveFocusCoords(rows, 0, 1, "down"), { row: 1, col: 0 });
+  // Down from Thriller filter lands on first movie card (col 0)
+  assert.deepEqual(tv.moveFocusCoords(rows, 1, 5, "down"), { row: 2, col: 0 });
+  // Up/down inside movie grid preserves column
+  assert.deepEqual(tv.moveFocusCoords(rows, 2, 2, "down"), { row: 3, col: 2 });
+  assert.deepEqual(tv.moveFocusCoords(rows, 3, 2, "up"), { row: 2, col: 2 });
+});
+
 test("classifyRemoteKey handles arrows, OK, Tizen 10009, webOS 461, Escape, Backspace", () => {
   assert.equal(tv.classifyRemoteKey({ key: "ArrowLeft" }), "left");
   assert.equal(tv.classifyRemoteKey({ key: "ArrowRight" }), "right");
@@ -284,7 +302,7 @@ test("getTvUiString serves English and Tagalog and falls back sensibly", () => {
   assert.equal(tv.getTvUiString("en", "back"), "Back");
   assert.equal(tv.getTvUiString("tl", "back"), "Bumalik");
   assert.equal(tv.getTvUiString("tl", "watchNow"), "Panoorin na");
-  assert.equal(tv.getTvUiString("tl", "instrTitle"), "Paano manood gamit ang remote mo");
+  assert.equal(tv.getTvUiString("tl", "instrTitle"), "Manood gamit ang remote mo");
   assert.equal(tv.getTvUiString("unknown-lang", "back"), "Back");
   assert.equal(tv.getTvUiString("tl", "no-such-key"), "no-such-key");
 });

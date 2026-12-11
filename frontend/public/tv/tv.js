@@ -197,6 +197,9 @@
       seasonTitle: "{title} — Season {number}",
       selectSeason: "Select Season {number}",
       episodes: "Episodes",
+      episodeLabel: "Episode",
+      episodeCountOne: "{count} episode",
+      episodeCountMany: "{count} episodes",
       epChip: "Ep {number}",
       episodeNum: "Episode {number}",
       playEpisodeSub: "Play episode {number}",
@@ -218,15 +221,24 @@
       nextEpisode: "Next Episode",
       hintApk: "OK Play/Pause · ◀▶ Seek ±10s · ▲ Controls · ▼ Player Settings (cursor for HD / CC / gear)",
       hintBrowser: "OK Play/Pause · ◀▶ Seek ±10s · Back: Open Controls (press again to close, again to exit)",
-      instrTitle: "How to watch with your remote",
-      instrOk: "Play / Pause",
-      instrSeek: "Back / Forward 10 seconds",
-      instrApkUp: "Open controls — Servers, Subtitles, Reload",
-      instrApkDown: "Player Settings pointer — click gear / HD / CC inside the server player",
-      instrApkBack: "Close menu / controls, press again to exit",
-      instrBack: "Open controls, press again to close them, again to exit",
-      instrTipApk: "Tip: gear, quality and CC belong to the server's player. Press ▼ and use the pointer to click them.",
-      instrTipBrowser: "Tip: Servers and Subtitles are in our controls. Buttons inside the server player (gear/HD/CC) may not be reachable in a TV browser.",
+      instrTitle: "Watch with your remote",
+      instrSubtitleBrowser: "Three buttons are all you need.",
+      instrSubtitleApk: "Simple controls with your TV remote.",
+      instrOk: "Play or pause",
+      instrSeek: "Skip 10 seconds",
+      instrSeekSub: "Left goes back, right goes forward",
+      instrApkUp: "Open the controls",
+      instrApkUpSub: "Servers, Subtitles, and Reload",
+      instrApkDown: "Player Settings pointer",
+      instrApkDownSub: "Click gear, HD, or CC inside the server player",
+      instrApkBack: "Close menu or controls",
+      instrApkBackSub: "Press again to exit",
+      instrBack: "Open the controls",
+      instrBackSub: "Press again to close them, and once more to exit",
+      instrTipLeadApk: "Gear, quality, and CC",
+      instrTipApk: "belong to the server's player. Press ▼ and use the pointer to click them.",
+      instrTipLeadBrowser: "Servers and Subtitles",
+      instrTipBrowser: "are in ArvlFlix's own controls. Buttons inside the server player (gear, HD, CC) may not work in a TV browser.",
       switchServerSub: "Switch playback server",
       subtitlesTitle: "Subtitles",
       subtitlesSub: "Select default subtitle language",
@@ -379,6 +391,9 @@
       seasonTitle: "{title} — Season {number}",
       selectSeason: "Piliin ang Season {number}",
       episodes: "Mga Episode",
+      episodeLabel: "Episode",
+      episodeCountOne: "{count} episode",
+      episodeCountMany: "{count} mga episode",
       epChip: "Ep {number}",
       episodeNum: "Episode {number}",
       playEpisodeSub: "Panoorin ang episode {number}",
@@ -400,15 +415,24 @@
       nextEpisode: "Susunod na Episode",
       hintApk: "OK Play/Pause · ◀▶±10s · ▲ Mga Control · ▼ Mga Setting ng Player (cursor para sa HD / CC / gear)",
       hintBrowser: "OK Play/Pause · ◀▶±10s · Back: Buksan ang Mga Control (pindutin ulit upang isara, ulit upang lumabas)",
-      instrTitle: "Paano manood gamit ang remote mo",
-      instrOk: "Play / Pause",
-      instrSeek: "Bumalik / Abante ng 10 segundo",
-      instrApkUp: "Buksan ang mga control — Mga Server, Subtitle, I-reload",
-      instrApkDown: "Pointer ng Mga Setting ng Player — i-click ang gear / HD / CC sa loob ng server player",
-      instrApkBack: "Isara ang menu / mga control, pindutin ulit upang lumabas",
-      instrBack: "Buksan ang mga control, pindutin ulit upang isara, ulit upang lumabas",
-      instrTipApk: "Tip: ang gear, kalidad at CC ay bahagi ng player ng server. Pindutin ang ▼ at gamitin ang pointer upang i-click ang mga ito.",
-      instrTipBrowser: "Tip: ang Mga Server at Subtitle ay nasa aming mga control. Maaaring hindi maabot ang mga button sa loob ng server player (gear/HD/CC) sa TV browser.",
+      instrTitle: "Manood gamit ang remote mo",
+      instrSubtitleBrowser: "Tatlong button lang ang kailangan mo.",
+      instrSubtitleApk: "Simpleng mga control gamit ang TV remote mo.",
+      instrOk: "Play o pause",
+      instrSeek: "Laktawan ng 10 segundo",
+      instrSeekSub: "Kaliwa para bumalik, kanan para umabante",
+      instrApkUp: "Buksan ang mga control",
+      instrApkUpSub: "Mga Server, Subtitle, at I-reload",
+      instrApkDown: "Pointer ng Mga Setting ng Player",
+      instrApkDownSub: "I-click ang gear, HD, o CC sa loob ng server player",
+      instrApkBack: "Isara ang menu o mga control",
+      instrApkBackSub: "Pindutin ulit upang lumabas",
+      instrBack: "Buksan ang mga control",
+      instrBackSub: "Pindutin ulit upang isara, at isa pa upang lumabas",
+      instrTipLeadApk: "Ang gear, kalidad, at CC",
+      instrTipApk: "ay bahagi ng player ng server. Pindutin ang ▼ at gamitin ang pointer upang i-click ang mga ito.",
+      instrTipLeadBrowser: "Ang Mga Server at Subtitle",
+      instrTipBrowser: "ay nasa sariling mga control ng ArvlFlix. Maaaring hindi gumana ang mga button sa loob ng server player (gear, HD, CC) sa TV browser.",
       switchServerSub: "Palitan ang playback server",
       subtitlesTitle: "Subtitle",
       subtitlesSub: "Piliin ang default na wika ng subtitle",
@@ -529,8 +553,12 @@
       }
     } else if (direction === "down") {
       if (r < rows.length - 1) {
+        var resetDown = Boolean(currentRow._resetColOnLeaveDown);
         r = r + 1;
-        c = rows[r] && rows[r]._resetColOnEnter ? 0 : clamp(c, 0, Math.max(0, (rows[r] || []).length - 1));
+        c =
+          resetDown || (rows[r] && rows[r]._resetColOnEnter)
+            ? 0
+            : clamp(c, 0, Math.max(0, (rows[r] || []).length - 1));
       }
     }
     return { row: r, col: c };
@@ -1346,7 +1374,7 @@
   }
 
   function makeUiLanguageButton() {
-    return makePillButton("dark", ICONS.language, getTvUiLanguageToggleLabel());
+    return makeIconButton("dark", ICONS.language, getTvUiLanguageToggleLabel());
   }
 
   function makeUiLanguageFocusItem(btn) {
@@ -1767,6 +1795,17 @@
     } catch (e) {
       return uiText("upcomingBadge");
     }
+  }
+
+  function getSportsBackdropLogo(text) {
+    var s = String(text || "").toLowerCase();
+    if (/\bnba\b/.test(s)) return { src: "/tv/nba-bg.png", theme: "nba" };
+    if (/\bnhl\b/.test(s)) return { src: "/tv/nhl-bg.png", theme: "nhl" };
+    if (/\bnfl\b/.test(s)) return { src: "/tv/nfl-bg.png", theme: "nfl" };
+    if (/\bmlb\b/.test(s)) return { src: "/tv/mlb-bg.png", theme: "mlb" };
+    if (/\bufc\b|\bmma\b/.test(s)) return { src: "/tv/ufc-bg.png", theme: "ufc" };
+    if (/\bboxing\b/.test(s)) return { src: "/tv/boxing-bg.svg", theme: "boxing" };
+    return null;
   }
 
   function buildTopNav(activeTab, searchScope) {
@@ -2470,9 +2509,8 @@
         heroWatermark.innerHTML = 'Arvl<span class="tv-logo-accent">Flix</span>';
         hero.appendChild(heroWatermark);
 
-        var heroArtBtn = el("button", "tv-hero-art");
-        heroArtBtn.type = "button";
-        hero.appendChild(heroArtBtn);
+        var heroArt = el("div", "tv-hero-art");
+        hero.appendChild(heroArt);
 
         var content = el("div", "tv-hero-content");
         var badgesRow = el("div", "tv-hero-badges");
@@ -2504,16 +2542,6 @@
         var activeFeaturedRaw = featuredPool[0];
         var activeFeatured = normalizeItem("movie", activeFeaturedRaw);
 
-        var heroArtFocus = {
-          el: heroArtBtn,
-          title: activeFeatured.title,
-          subtitle: uiText("openPreviewSub", { subtitle: activeFeatured.subtitle }),
-          prefetchKind: "movie",
-          prefetchId: String(activeFeaturedRaw.id),
-          onActivate: function () {
-            openDetail("movie", activeFeaturedRaw);
-          },
-        };
         var heroPlayFocus = {
           el: btnPlay,
           title: activeFeatured.title,
@@ -2557,19 +2585,19 @@
             bgImg.style.display = "none";
           }
 
-          heroArtBtn.innerHTML = "";
+          heroArt.innerHTML = "";
           if (activeFeatured.poster) {
             var pImg = document.createElement("img");
             pImg.src = activeFeatured.poster;
             pImg.alt = activeFeatured.title;
             pImg.decoding = "async";
             pImg.onerror = function () {
-              heroArtBtn.innerHTML = "";
-              heroArtBtn.appendChild(el("div", "tv-poster-fallback", activeFeatured.title));
+              heroArt.innerHTML = "";
+              heroArt.appendChild(el("div", "tv-poster-fallback", activeFeatured.title));
             };
-            heroArtBtn.appendChild(pImg);
+            heroArt.appendChild(pImg);
           } else {
-            heroArtBtn.appendChild(el("div", "tv-poster-fallback", activeFeatured.title));
+            heroArt.appendChild(el("div", "tv-poster-fallback", activeFeatured.title));
           }
 
           // Dynamic accent color from poster
@@ -2637,9 +2665,6 @@
             "<span>" + (isSaved ? uiText("saved") : uiText("save")) + "</span>";
           btnSave.classList.toggle("tv-btn-saved-active", isSaved);
 
-          heroArtFocus.title = activeFeatured.title;
-          heroArtFocus.subtitle = uiText("openPreviewSub", { subtitle: activeFeatured.subtitle });
-          heroArtFocus.prefetchId = String(activeFeaturedRaw.id);
           heroPlayFocus.title = activeFeatured.title;
           heroPlayFocus.subtitle = uiText("openPreviewSub", { subtitle: activeFeatured.subtitle });
           heroPlayFocus.prefetchId = String(activeFeaturedRaw.id);
@@ -2667,7 +2692,9 @@
           };
         }
 
-        allRows.push([heroArtFocus, heroPlayFocus, heroSaveFocus]);
+        var heroRow = [heroPlayFocus, heroSaveFocus];
+        heroRow._resetColOnEnter = true;
+        allRows.push(heroRow);
       }
 
       // Movies row (vertical poster tiles + caption below + See more > at the end)
@@ -2824,6 +2851,8 @@
           },
         });
       });
+      row._resetColOnEnter = true;
+      row._resetColOnLeaveDown = true;
       return row;
     }
 
@@ -3096,6 +3125,8 @@
         });
       });
 
+      row._resetColOnEnter = true;
+      row._resetColOnLeaveDown = true;
       return row;
     }
 
@@ -3184,6 +3215,8 @@
         });
       });
 
+      row._resetColOnEnter = true;
+      row._resetColOnLeaveDown = true;
       return row;
     }
 
@@ -3741,19 +3774,8 @@
       { el: btnBack, title: uiText("back"), subtitle: uiText("returnPrev"), onActivate: goBack },
     ];
 
-    var btnSave = null;
     var btnLang = makeUiLanguageButton();
     var actions = el("div", "tv-header-actions");
-    if (!isSports && !isFixture) {
-      var savedNow = isInSavedList(id);
-      btnSave = makePillButton(
-        "dark",
-        savedNow ? ICONS.savedFilled : ICONS.saved,
-        savedNow ? uiText("inMyList") : uiText("addToMyList")
-      );
-      btnSave.classList.toggle("tv-btn-saved-active", savedNow);
-      actions.appendChild(btnSave);
-    }
     actions.appendChild(btnLang);
     header.appendChild(actions);
 
@@ -3763,29 +3785,6 @@
     appEl.appendChild(bodyHost);
 
     var currentSavePayload = preview;
-
-    function syncSaveButton() {
-      if (!btnSave) return;
-      var inList = isInSavedList(id);
-      btnSave.innerHTML =
-        (inList ? ICONS.savedFilled : ICONS.saved) +
-        "<span>" + (inList ? uiText("inMyList") : uiText("addToMyList")) + "</span>";
-      btnSave.classList.toggle("tv-btn-saved-active", inList);
-    }
-
-    if (btnSave) {
-      topRow.push({
-        el: btnSave,
-        title: uiText("myList"),
-        subtitle: uiText("addRemoveSaved"),
-        onActivate: function () {
-          if (!currentSavePayload) return;
-          var copy = Object.assign({}, currentSavePayload, { _tvKind: kind });
-          toggleSavedItem(copy);
-          syncSaveButton();
-        },
-      });
-    }
     topRow.push(makeUiLanguageFocusItem(btnLang));
 
     function drawDetail(payload) {
@@ -3810,7 +3809,20 @@
         var fxPeriods = Array.isArray(fx.score) ? fx.score : [];
 
         bgHost.innerHTML = "";
-        bgHost.appendChild(el("div", "tv-detail-scrim"));
+        var fxLogo = getSportsBackdropLogo([fxTourney, fxSport, fxTitle].join(" "));
+        if (fxLogo) {
+          var fxBgImg = document.createElement("img");
+          fxBgImg.className = "tv-detail-bg tv-detail-bg-logo";
+          fxBgImg.src = fxLogo.src;
+          fxBgImg.alt = "";
+          fxBgImg.onerror = function () {
+            fxBgImg.style.display = "none";
+          };
+          bgHost.appendChild(fxBgImg);
+          bgHost.appendChild(el("div", "tv-detail-scrim tv-detail-scrim-" + fxLogo.theme));
+        } else {
+          bgHost.appendChild(el("div", "tv-detail-scrim"));
+        }
 
         var fxCard = el("section", "tv-fixture-detail-card");
 
@@ -3952,6 +3964,7 @@
       var item = null;
       var episodes = [];
       var seasons = [];
+      var animeSeasons = [];
       var suggestions = [];
       var loadingMovieSuggestions = kind === "movie" && !payload;
 
@@ -3999,6 +4012,7 @@
             episodes.push({ number: eIdx, title: uiText("episodeNum", { number: eIdx }) });
           }
         }
+        animeSeasons = payload && Array.isArray(payload.seasons) ? payload.seasons : [];
         seasons = [1];
       } else {
         item = payload || preview || { slug: id, title: "Live Sports", league: "SPORTS", status: "pre" };
@@ -4057,6 +4071,9 @@
       }
 
       bgHost.innerHTML = "";
+      var sportsLogo = isSports
+        ? getSportsBackdropLogo([item.league, item.title].join(" "))
+        : null;
       if (backdropUrl) {
         var bgImg = document.createElement("img");
         bgImg.className = "tv-detail-bg";
@@ -4066,8 +4083,20 @@
           bgImg.style.display = "none";
         };
         bgHost.appendChild(bgImg);
+        bgHost.appendChild(el("div", "tv-detail-scrim"));
+      } else if (sportsLogo) {
+        var sportBgImg = document.createElement("img");
+        sportBgImg.className = "tv-detail-bg tv-detail-bg-logo";
+        sportBgImg.src = sportsLogo.src;
+        sportBgImg.alt = "";
+        sportBgImg.onerror = function () {
+          sportBgImg.style.display = "none";
+        };
+        bgHost.appendChild(sportBgImg);
+        bgHost.appendChild(el("div", "tv-detail-scrim tv-detail-scrim-" + sportsLogo.theme));
+      } else {
+        bgHost.appendChild(el("div", "tv-detail-scrim"));
       }
-      bgHost.appendChild(el("div", "tv-detail-scrim"));
 
       var synopsis =
         kind === "movie"
@@ -4090,7 +4119,7 @@
           cls: item.status === "in" ? "tv-badge-live" : "",
         });
       } else {
-        if (item.rating > 0) badges.push({ text: Number(item.rating).toFixed(1), cls: "tv-badge-accent" });
+        if (item.rating > 0) badges.push({ text: "★ " + Number(item.rating).toFixed(1), cls: "tv-badge-accent" });
         var quality =
           kind === "movie" && Array.isArray(item.torrents) && item.torrents[0] && item.torrents[0].quality
             ? item.torrents[0].quality
@@ -4167,6 +4196,20 @@
       var btnPlay = makePillButton("primary", ICONS.play, playLabel);
       btnPlay.classList.add("tv-btn-play-big");
       playRowEl.appendChild(btnPlay);
+
+      var btnSave = null;
+      if (!isSports && !isFixture) {
+        var savedNow = isInSavedList(id);
+        btnSave = makePillButton(
+          "hero-save",
+          savedNow ? ICONS.savedFilled : ICONS.saved,
+          savedNow ? uiText("saved") : uiText("save")
+        );
+        btnSave.classList.add("tv-btn-play-big");
+        btnSave.classList.toggle("tv-btn-saved-active", savedNow);
+        playRowEl.appendChild(btnSave);
+      }
+
       infoCol.appendChild(playRowEl);
 
       main.appendChild(infoCol);
@@ -4189,6 +4232,23 @@
         },
       ];
 
+      if (btnSave) {
+        playFocusRow.push({
+          el: btnSave,
+          title: uiText("saveTitleFor", { title: title }),
+          subtitle: uiText("addRemoveSaved"),
+          onActivate: function () {
+            if (!currentSavePayload) return;
+            var copy = Object.assign({}, currentSavePayload, { _tvKind: kind });
+            var nowSaved = toggleSavedItem(copy);
+            btnSave.innerHTML =
+              (nowSaved ? ICONS.savedFilled : ICONS.saved) +
+              "<span>" + (nowSaved ? uiText("saved") : uiText("save")) + "</span>";
+            btnSave.classList.toggle("tv-btn-saved-active", nowSaved);
+          },
+        });
+      }
+
       var stripsHost = el("div", "tv-detail-strips");
       bodyHost.appendChild(stripsHost);
 
@@ -4201,39 +4261,101 @@
           var epFocusRow = [];
           var epDefaultCol = 0;
 
-          if (seasons.length > 0) {
-            stripsHost.appendChild(el("div", "tv-strip-label", uiText("seasons")));
-            var sTrack = el("div", "tv-strip-track");
-            seasons.forEach(function (sNum) {
-              var sBtn = el(
-                "button",
-                "tv-chip-btn" + (sNum === selectedSeason ? " tv-chip-btn-active" : ""),
-                uiText("seasonChip", { number: sNum })
-              );
-              sBtn.type = "button";
-              sTrack.appendChild(sBtn);
-              seasonFocusRow.push({
-                el: sBtn,
-                title: uiText("seasonTitle", { title: title, number: sNum }),
-                subtitle: uiText("selectSeason", { number: sNum }),
-                onActivate: function () {
-                  activeSeason = sNum;
-                  renderStrips(sNum, { row: 2, col: seasons.indexOf(sNum) });
-                },
-              });
-            });
-            stripsHost.appendChild(sTrack);
-            rows.push(seasonFocusRow);
-          }
-
           var seasonEps =
             kind === "series"
               ? episodes.filter(function (ep) { return ep.season === selectedSeason; })
               : episodes;
 
+          function formatEpisodeCount(count) {
+            return uiText(count === 1 ? "episodeCountOne" : "episodeCountMany", { count: count });
+          }
+
+          if (kind === "anime" && animeSeasons.length > 1) {
+            var animeTabsBar = el("div", "tv-season-tabs");
+            animeSeasons.forEach(function (sOpt, sIdx) {
+              var isCurrentSeason = Boolean(sOpt.isCurrent) || String(sOpt.id) === String(id);
+              var sNum = sOpt.seasonNumber || sIdx + 1;
+              var sCount =
+                typeof sOpt.episodesCount === "number" && sOpt.episodesCount > 0
+                  ? sOpt.episodesCount
+                  : isCurrentSeason
+                    ? seasonEps.length
+                    : 0;
+              var sBtn = el(
+                "button",
+                "tv-season-tab" + (isCurrentSeason ? " tv-season-tab-active" : "")
+              );
+              sBtn.type = "button";
+              sBtn.appendChild(el("span", "tv-season-tab-title", uiText("seasonChip", { number: sNum })));
+              if (sCount > 0) {
+                sBtn.appendChild(el("span", "tv-season-tab-count", formatEpisodeCount(sCount)));
+              }
+              animeTabsBar.appendChild(sBtn);
+              seasonFocusRow.push({
+                el: sBtn,
+                title: sOpt.title || uiText("seasonTitle", { title: title, number: sNum }),
+                subtitle: uiText("selectSeason", { number: sNum }),
+                onActivate: function () {
+                  if (isCurrentSeason) return;
+                  navigate(
+                    {
+                      path: "/tv/watch/anime/" + encodeURIComponent(String(sOpt.id)),
+                      mediaType: "anime",
+                      mediaId: String(sOpt.id),
+                    },
+                    { replace: true, focusRow: 2, focusCol: sIdx }
+                  );
+                },
+              });
+            });
+            stripsHost.appendChild(animeTabsBar);
+            rows.push(seasonFocusRow);
+          } else if (seasons.length > 0) {
+            var tabsBar = el("div", "tv-season-tabs");
+            if (seasons.length > 1) {
+              seasons.forEach(function (sNum) {
+                var isActiveSeason = sNum === selectedSeason;
+                var sCount =
+                  kind === "series"
+                    ? episodes.filter(function (ep) { return ep.season === sNum; }).length
+                    : episodes.length;
+                var sBtn = el(
+                  "button",
+                  "tv-season-tab" + (isActiveSeason ? " tv-season-tab-active" : "")
+                );
+                sBtn.type = "button";
+                sBtn.appendChild(el("span", "tv-season-tab-title", uiText("seasonChip", { number: sNum })));
+                if (sCount > 0) {
+                  sBtn.appendChild(el("span", "tv-season-tab-count", formatEpisodeCount(sCount)));
+                }
+                tabsBar.appendChild(sBtn);
+                seasonFocusRow.push({
+                  el: sBtn,
+                  title: uiText("seasonTitle", { title: title, number: sNum }),
+                  subtitle: uiText("selectSeason", { number: sNum }),
+                  onActivate: function () {
+                    activeSeason = sNum;
+                    renderStrips(sNum, { row: 2, col: seasons.indexOf(sNum) });
+                  },
+                });
+              });
+              stripsHost.appendChild(tabsBar);
+              rows.push(seasonFocusRow);
+            } else {
+              var staticTab = el("div", "tv-season-tab tv-season-tab-active tv-season-tab-static");
+              staticTab.appendChild(
+                el("span", "tv-season-tab-title", uiText("seasonChip", { number: seasons[0] }))
+              );
+              if (seasonEps.length > 0) {
+                staticTab.appendChild(el("span", "tv-season-tab-count", formatEpisodeCount(seasonEps.length)));
+              }
+              tabsBar.appendChild(staticTab);
+              stripsHost.appendChild(tabsBar);
+            }
+          }
+
           if (seasonEps.length > 0) {
-            stripsHost.appendChild(el("div", "tv-strip-label", uiText("episodes")));
-            var eTrack = el("div", "tv-strip-track");
+            var eTrack = el("div", "tv-strip-track tv-ep-track");
             seasonEps.forEach(function (ep, idx) {
               var epNum = ep.number || idx + 1;
               var isWatched =
@@ -4244,10 +4366,35 @@
 
               var eBtn = el(
                 "button",
-                "tv-chip-btn" + (isWatched ? " tv-chip-btn-active" : ""),
-                "Ep " + epNum
+                "tv-ep-card" + (isWatched ? " tv-ep-card-active" : "")
               );
               eBtn.type = "button";
+              var rawEpImg = ep.image || ep.thumbnail || backdropUrl || posterUrl || "";
+              if (rawEpImg) {
+                var epImgUrl =
+                  rawEpImg.indexOf("image.tmdb.org/t/p/") !== -1
+                    ? rawEpImg.replace(/\/t\/p\/(?:original|w\d+)\//, "/t/p/w300/")
+                    : rawEpImg;
+                var epImg = document.createElement("img");
+                epImg.className = "tv-ep-card-img";
+                epImg.src = epImgUrl;
+                epImg.alt = "";
+                epImg.loading = "lazy";
+                epImg.decoding = "async";
+                epImg.onerror = function () {
+                  if (epImg.parentNode) epImg.parentNode.removeChild(epImg);
+                };
+                eBtn.appendChild(epImg);
+              }
+              var epScrim = el("span", "tv-ep-card-scrim");
+              epScrim.setAttribute("aria-hidden", "true");
+              eBtn.appendChild(epScrim);
+              eBtn.appendChild(el("span", "tv-ep-card-label", uiText("episodeLabel")));
+              eBtn.appendChild(el("span", "tv-ep-card-num", String(epNum)));
+              var playMark = el("span", "tv-ep-card-play");
+              playMark.setAttribute("aria-hidden", "true");
+              playMark.innerHTML = ICONS.play;
+              eBtn.appendChild(playMark);
               eTrack.appendChild(eBtn);
               epFocusRow.push({
                 el: eBtn,
@@ -4455,49 +4602,200 @@
     // Playback only starts when the user confirms with the Watch button.
     var instructionsEl = el("div", "tv-player-instructions");
     var instructionsPanel = el("div", "tv-player-instructions-panel");
+
+    var instructionsVisual = el("div", "tv-player-instructions-visual");
+    instructionsVisual.setAttribute("aria-hidden", "true");
+    instructionsVisual.innerHTML =
+      '<svg class="tv-remote-svg" viewBox="0 0 340 500" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+        '<defs>' +
+          '<linearGradient id="tvRemBody" x1="118" y1="20" x2="222" y2="480" gradientUnits="userSpaceOnUse">' +
+            '<stop offset="0%" stop-color="#30343d"/>' +
+            '<stop offset="50%" stop-color="#1e2128"/>' +
+            '<stop offset="100%" stop-color="#14161b"/>' +
+          '</linearGradient>' +
+          '<linearGradient id="tvRemRing" x1="130" y1="106" x2="210" y2="186" gradientUnits="userSpaceOnUse">' +
+            '<stop offset="0%" stop-color="#e5e7eb"/>' +
+            '<stop offset="100%" stop-color="#9ca3af"/>' +
+          '</linearGradient>' +
+          '<linearGradient id="tvRemBlue" x1="0" y1="0" x2="1" y2="1">' +
+            '<stop offset="0%" stop-color="#3b82f6"/>' +
+            '<stop offset="100%" stop-color="#1d4ed8"/>' +
+          '</linearGradient>' +
+          '<filter id="tvRemShadow" x="80" y="6" width="180" height="494" filterUnits="userSpaceOnUse">' +
+            '<feDropShadow dx="0" dy="14" stdDeviation="12" flood-color="#000000" flood-opacity="0.65"/>' +
+          '</filter>' +
+          '<filter id="tvCalloutGlow" x="-20%" y="-20%" width="140%" height="140%">' +
+            '<feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#3b82f6" flood-opacity="0.7"/>' +
+          '</filter>' +
+        '</defs>' +
+        /* Remote body */
+        '<g filter="url(#tvRemShadow)">' +
+          '<rect x="118" y="20" width="104" height="460" rx="28" fill="url(#tvRemBody)" stroke="#4b5563" stroke-width="1.5"/>' +
+          '<rect x="121" y="23" width="98" height="454" rx="25" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>' +
+        '</g>' +
+        /* Top utility buttons */
+        '<circle cx="141" cy="52" r="10" fill="#262a33" stroke="#3f4654" stroke-width="1"/>' +
+        '<path d="M137 50h3l3-2.5v9l-3-2.5h-3z" fill="#9ca3af"/>' +
+        '<line x1="145" y1="49" x2="148" y2="55" stroke="#9ca3af" stroke-width="1.2"/>' +
+        '<circle cx="199" cy="52" r="10" fill="#262a33" stroke="#4b2a2e" stroke-width="1"/>' +
+        '<path d="M199 47.5v4.5" stroke="#ef4444" stroke-width="1.6" stroke-linecap="round"/>' +
+        '<path d="M196 49.3a4.2 4.2 0 1 0 6 0" stroke="#ef4444" stroke-width="1.5" stroke-linecap="round"/>' +
+        /* Second row: bookmark, assistant, gear */
+        '<circle cx="141" cy="82" r="9.5" fill="#262a33" stroke="#3f4654" stroke-width="1"/>' +
+        '<path d="M138.5 78.5h5v7.2l-2.5-1.7-2.5 1.7z" fill="#cbd5e1"/>' +
+        '<circle cx="170" cy="82" r="11" fill="#e5e7eb"/>' +
+        '<circle cx="166.5" cy="81" r="2.2" fill="#3b82f6"/>' +
+        '<circle cx="171.2" cy="79.5" r="1.5" fill="#ef4444"/>' +
+        '<circle cx="171.5" cy="84" r="1.7" fill="#facc15"/>' +
+        '<circle cx="174.5" cy="81.2" r="1.2" fill="#22c55e"/>' +
+        '<circle cx="199" cy="82" r="9.5" fill="#262a33" stroke="#3f4654" stroke-width="1"/>' +
+        '<circle cx="199" cy="82" r="3" stroke="#cbd5e1" stroke-width="1.6"/>' +
+        /* D-pad ring + center OK */
+        '<circle cx="170" cy="146" r="40" fill="url(#tvRemRing)" stroke="#f3f4f6" stroke-width="1.2"/>' +
+        '<circle cx="170" cy="146" r="18.5" fill="#1b1f27" stroke="#374151" stroke-width="1.4"/>' +
+        /* Nav row: Back, Home, TV */
+        '<circle cx="141" cy="212" r="10.5" fill="#262a33" stroke="#3f4654" stroke-width="1"/>' +
+        '<path d="M144.5 212h-7m0 0l2.8-2.8M137.5 212l2.8 2.8" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>' +
+        '<circle cx="170" cy="212" r="11" fill="#e5e7eb"/>' +
+        '<path d="M165.5 212.5l4.5-3.8 4.5 3.8v4h-3v-2.6h-3v2.6h-3z" fill="#1f2937"/>' +
+        '<circle cx="199" cy="212" r="10.5" fill="#262a33" stroke="#3f4654" stroke-width="1"/>' +
+        '<rect x="194.5" y="208.5" width="9" height="6.5" rx="1.4" stroke="#cbd5e1" stroke-width="1.3"/>' +
+        /* Volume / Channel rockers & side buttons */
+        '<circle cx="141" cy="252" r="9.5" fill="#262a33" stroke="#3f4654" stroke-width="1"/>' +
+        '<rect x="137" y="249" width="8" height="6" rx="1.2" stroke="#9ca3af" stroke-width="1.2"/>' +
+        '<circle cx="141" cy="284" r="9.5" fill="#262a33" stroke="#3f4654" stroke-width="1"/>' +
+        '<path d="M137 281.5h8M137 284h8M137 286.5h8" stroke="#9ca3af" stroke-width="1.3" stroke-linecap="round"/>' +
+        '<rect x="160" y="242" width="20" height="54" rx="10" fill="#262a33" stroke="#3f4654" stroke-width="1"/>' +
+        '<path d="M170 251v6M167 254h6M167 284h6" stroke="#cbd5e1" stroke-width="1.5" stroke-linecap="round"/>' +
+        '<rect x="189" y="242" width="20" height="54" rx="10" fill="#262a33" stroke="#3f4654" stroke-width="1"/>' +
+        '<text x="199" y="257" text-anchor="middle" fill="#cbd5e1" font-size="7.5" font-weight="700" font-family="system-ui,sans-serif">P+</text>' +
+        '<text x="199" y="287" text-anchor="middle" fill="#cbd5e1" font-size="7.5" font-weight="700" font-family="system-ui,sans-serif">P-</text>' +
+        /* Utility row */
+        '<circle cx="141" cy="316" r="9" fill="#262a33" stroke="#3f4654" stroke-width="1"/>' +
+        '<circle cx="170" cy="316" r="9" fill="#262a33" stroke="#3f4654" stroke-width="1"/>' +
+        '<circle cx="199" cy="316" r="9" fill="#262a33" stroke="#3f4654" stroke-width="1"/>' +
+        /* App shortcut pills */
+        '<rect x="131" y="340" width="78" height="20" rx="10" fill="#f1f5f9"/>' +
+        '<rect x="139" y="347.5" width="26" height="5" rx="2.5" fill="#dc2626"/>' +
+        '<rect x="175" y="347.5" width="26" height="5" rx="2.5" fill="#1e293b"/>' +
+        '<rect x="131" y="366" width="78" height="20" rx="10" fill="#f1f5f9"/>' +
+        '<rect x="139" y="373.5" width="26" height="5" rx="2.5" fill="#059669"/>' +
+        '<rect x="175" y="373.5" width="26" height="5" rx="2.5" fill="#2563eb"/>' +
+        '<rect x="131" y="392" width="78" height="20" rx="10" fill="#f1f5f9"/>' +
+        '<rect x="139" y="399.5" width="26" height="5" rx="2.5" fill="#ef4444"/>' +
+        '<rect x="175" y="399.5" width="26" height="5" rx="2.5" fill="#b91c1c"/>' +
+        /* Callout: -10 -> D-pad Left */
+        '<g filter="url(#tvCalloutGlow)">' +
+          '<rect x="14" y="128" width="66" height="36" rx="18" fill="url(#tvRemBlue)" stroke="#93c5fd" stroke-width="1.6"/>' +
+          '<text x="47" y="151" text-anchor="middle" fill="#ffffff" font-size="16" font-weight="800" font-family="system-ui,sans-serif">-10</text>' +
+          '<line x1="82" y1="146" x2="122" y2="146" stroke="#60a5fa" stroke-width="3.2" stroke-linecap="round"/>' +
+          '<polygon points="128,146 116,139.5 116,152.5" fill="#93c5fd"/>' +
+        '</g>' +
+        /* Callout: +10 -> D-pad Right */
+        '<g filter="url(#tvCalloutGlow)">' +
+          '<rect x="260" y="128" width="66" height="36" rx="18" fill="url(#tvRemBlue)" stroke="#93c5fd" stroke-width="1.6"/>' +
+          '<text x="293" y="151" text-anchor="middle" fill="#ffffff" font-size="16" font-weight="800" font-family="system-ui,sans-serif">+10</text>' +
+          '<line x1="258" y1="146" x2="218" y2="146" stroke="#60a5fa" stroke-width="3.2" stroke-linecap="round"/>' +
+          '<polygon points="212,146 224,139.5 224,152.5" fill="#93c5fd"/>' +
+        '</g>' +
+        /* Callout: Back -> Back button */
+        '<g filter="url(#tvCalloutGlow)">' +
+          '<rect x="12" y="194" width="70" height="36" rx="18" fill="#132247" stroke="#60a5fa" stroke-width="1.6"/>' +
+          '<text x="47" y="217" text-anchor="middle" fill="#ffffff" font-size="15.5" font-weight="800" font-family="system-ui,sans-serif">Back</text>' +
+          '<line x1="84" y1="212" x2="122" y2="212" stroke="#60a5fa" stroke-width="3.2" stroke-linecap="round"/>' +
+          '<polygon points="128,212 116,205.5 116,218.5" fill="#93c5fd"/>' +
+        '</g>' +
+        /* Callout: OK -> curved arrow to center OK */
+        '<g filter="url(#tvCalloutGlow)">' +
+          '<rect x="248" y="194" width="62" height="36" rx="18" fill="url(#tvRemBlue)" stroke="#ffffff" stroke-width="1.8"/>' +
+          '<text x="279" y="217" text-anchor="middle" fill="#ffffff" font-size="16" font-weight="800" font-family="system-ui,sans-serif">OK</text>' +
+          '<path d="M246 212 C214 209 194 190 179 162" stroke="#60a5fa" stroke-width="3.2" stroke-linecap="round" fill="none"/>' +
+          '<polygon points="175,155 186,162 175.5,168" fill="#93c5fd"/>' +
+        '</g>' +
+      '</svg>';
+    instructionsPanel.appendChild(instructionsVisual);
+
+    var instructionsContent = el("div", "tv-player-instructions-content");
+    var instructionsHead = el("div", "tv-player-instructions-head");
     var instructionsTitleEl = el("h2", "tv-player-instructions-title", uiText("instrTitle"));
-    instructionsPanel.appendChild(instructionsTitleEl);
+    var instructionsSubtitleEl = el(
+      "p",
+      "tv-player-instructions-subtitle",
+      apkBridge ? uiText("instrSubtitleApk") : uiText("instrSubtitleBrowser")
+    );
+    instructionsHead.appendChild(instructionsTitleEl);
+    instructionsHead.appendChild(instructionsSubtitleEl);
+    instructionsContent.appendChild(instructionsHead);
+
     var instructionsList = el("div", "tv-player-instructions-list");
-    var instructionTextEls = [];
+    var instructionRowEls = [];
 
     function getInstructionRows() {
       var rows = [
-        ["OK", uiText("instrOk")],
-        ["◀ ▶", uiText("instrSeek")],
+        { key: "OK", primary: true, title: uiText("instrOk"), sub: "" },
+        { key: "◀  ▶", primary: false, title: uiText("instrSeek"), sub: uiText("instrSeekSub") },
       ];
       if (apkBridge) {
-        rows.push(["▲", uiText("instrApkUp")]);
-        rows.push(["▼", uiText("instrApkDown")]);
-        rows.push(["Back", uiText("instrApkBack")]);
+        rows.push({ key: "▲", primary: false, title: uiText("instrApkUp"), sub: uiText("instrApkUpSub") });
+        rows.push({ key: "▼", primary: false, title: uiText("instrApkDown"), sub: uiText("instrApkDownSub") });
+        rows.push({ key: "Back", primary: false, title: uiText("instrApkBack"), sub: uiText("instrApkBackSub") });
       } else {
-        rows.push(["Back", uiText("instrBack")]);
+        rows.push({ key: "Back", primary: false, title: uiText("instrBack"), sub: uiText("instrBackSub") });
       }
       return rows;
     }
 
     getInstructionRows().forEach(function (row) {
       var rowEl = el("div", "tv-player-instruction-row");
-      rowEl.appendChild(el("span", "tv-player-instruction-key", row[0]));
-      var textEl = el("span", "tv-player-instruction-text", row[1]);
-      instructionTextEls.push(textEl);
-      rowEl.appendChild(textEl);
+      rowEl.appendChild(
+        el(
+          "span",
+          "tv-player-instruction-key" + (row.primary ? " tv-player-instruction-key-primary" : ""),
+          row.key
+        )
+      );
+      var copyEl = el("div", "tv-player-instruction-copy");
+      var titleNode = el("div", "tv-player-instruction-text", row.title);
+      copyEl.appendChild(titleNode);
+      var subNode = null;
+      if (row.sub) {
+        subNode = el("div", "tv-player-instruction-sub", row.sub);
+        copyEl.appendChild(subNode);
+      }
+      instructionRowEls.push({ titleEl: titleNode, subEl: subNode });
+      rowEl.appendChild(copyEl);
       instructionsList.appendChild(rowEl);
     });
-    instructionsPanel.appendChild(instructionsList);
-    var instructionsTipEl = el(
-      "p",
-      "tv-player-instructions-tip",
-      apkBridge ? uiText("instrTipApk") : uiText("instrTipBrowser")
+    instructionsContent.appendChild(instructionsList);
+
+    var instructionsTipEl = el("div", "tv-player-instructions-tip");
+    var tipIconEl = el("span", "tv-player-instructions-tip-icon", "i");
+    tipIconEl.setAttribute("aria-hidden", "true");
+    var tipBodyEl = el("p", "tv-player-instructions-tip-body");
+    var tipLeadEl = el(
+      "strong",
+      "",
+      apkBridge ? uiText("instrTipLeadApk") : uiText("instrTipLeadBrowser")
     );
-    instructionsPanel.appendChild(instructionsTipEl);
+    var tipRestNode = document.createTextNode(
+      " " + (apkBridge ? uiText("instrTipApk") : uiText("instrTipBrowser"))
+    );
+    tipBodyEl.appendChild(tipLeadEl);
+    tipBodyEl.appendChild(tipRestNode);
+    instructionsTipEl.appendChild(tipIconEl);
+    instructionsTipEl.appendChild(tipBodyEl);
+    instructionsContent.appendChild(instructionsTipEl);
+
     var instructionsActions = el("div", "tv-player-instructions-actions");
     var btnBackInstr = makePillButton("dark", ICONS.back, uiText("back"));
-    var btnLangInstr = makePillButton("dark", ICONS.language, getTvUiLanguageToggleLabel());
+    var btnLangInstr = makeUiLanguageButton();
     var btnWatchNow = makePillButton("primary", ICONS.play, uiText("watchNow"));
+    btnWatchNow.classList.add("tv-btn-play-big", "tv-btn-watch-wide");
     instructionsActions.appendChild(btnBackInstr);
     instructionsActions.appendChild(btnLangInstr);
     instructionsActions.appendChild(btnWatchNow);
-    instructionsPanel.appendChild(instructionsActions);
+    instructionsContent.appendChild(instructionsActions);
+    instructionsPanel.appendChild(instructionsContent);
     instructionsEl.appendChild(instructionsPanel);
     stage.appendChild(instructionsEl);
 
@@ -4572,6 +4870,9 @@
       var spans = btn.getElementsByTagName("span");
       if (spans && spans.length > 0) {
         spans[spans.length - 1].textContent = label;
+      } else {
+        btn.setAttribute("aria-label", label);
+        btn.title = label;
       }
     }
 
@@ -4720,11 +5021,17 @@
     // playback is never restarted by a re-render.
     function applyPlayerLanguage() {
       instructionsTitleEl.textContent = uiText("instrTitle");
+      instructionsSubtitleEl.textContent = apkBridge
+        ? uiText("instrSubtitleApk")
+        : uiText("instrSubtitleBrowser");
       var rowsNow = getInstructionRows();
-      instructionTextEls.forEach(function (textEl, idx) {
-        if (rowsNow[idx]) textEl.textContent = rowsNow[idx][1];
+      instructionRowEls.forEach(function (entry, idx) {
+        if (!rowsNow[idx]) return;
+        entry.titleEl.textContent = rowsNow[idx].title;
+        if (entry.subEl) entry.subEl.textContent = rowsNow[idx].sub;
       });
-      instructionsTipEl.textContent = apkBridge ? uiText("instrTipApk") : uiText("instrTipBrowser");
+      tipLeadEl.textContent = apkBridge ? uiText("instrTipLeadApk") : uiText("instrTipLeadBrowser");
+      tipRestNode.nodeValue = " " + (apkBridge ? uiText("instrTipApk") : uiText("instrTipBrowser"));
       updateButtonText(btnBackInstr, uiText("back"));
       updateButtonText(btnLangInstr, getTvUiLanguageToggleLabel());
       updateButtonText(btnWatchNow, uiText("watchNow"));
@@ -5072,10 +5379,6 @@
       iframe.title = "ArvlFlix TV Player";
       iframe.allowFullscreen = true;
       iframe.setAttribute("allow", "autoplay; fullscreen; encrypted-media; picture-in-picture");
-      iframe.setAttribute(
-        "sandbox",
-        "allow-scripts allow-same-origin allow-forms allow-presentation allow-fullscreen"
-      );
       iframe.setAttribute("scrolling", "no");
       iframe.setAttribute("tabindex", "0");
       iframe.onerror = function () {

@@ -40,6 +40,7 @@ interface AniListMedia {
   } | null;
   streamingEpisodes?: {
     title?: string | null;
+    thumbnail?: string | null;
   }[];
   relations?: {
     edges?: AniListRelationEdge[];
@@ -469,7 +470,7 @@ export async function fetchAnimeDetails(
     query ($id: Int) {
       Media(id: $id, type: ANIME) {
         ${MEDIA_CARD_FIELDS}
-        streamingEpisodes { title }
+        streamingEpisodes { title thumbnail }
         relations {
           edges {
             relationType
@@ -543,8 +544,9 @@ export async function fetchAnimeDetails(
     }
   }
 
-  // Extract clean episode titles from AniList streamingEpisodes when available
+  // Extract clean episode titles & thumbnails from AniList streamingEpisodes when available
   const episodeTitles = new Map<number, string>();
+  const episodeThumbnails = new Map<number, string>();
   for (const item of raw.streamingEpisodes ?? []) {
     if (!item.title) continue;
     const match = /^Episode\s+(\d+)\s*[-–:]\s*(.+)$/i.exec(item.title.trim());
@@ -552,6 +554,9 @@ export async function fetchAnimeDetails(
       const num = Number.parseInt(match[1], 10);
       if (Number.isFinite(num)) {
         episodeTitles.set(num, match[2].trim());
+        if (item.thumbnail) {
+          episodeThumbnails.set(num, item.thumbnail);
+        }
       }
     }
   }
@@ -564,6 +569,7 @@ export async function fetchAnimeDetails(
       {
         number: 1,
         title: anime.title,
+        image: anime.backdrop || anime.poster || undefined,
         torrents:
           movieStreams.length > 0 ? movieStreams : allTorrents.slice(0, 8),
       },
@@ -582,6 +588,7 @@ export async function fetchAnimeDetails(
         return {
           number: num,
           title: episodeTitles.get(num) || `Episode ${num}`,
+          image: episodeThumbnails.get(num) || undefined,
           torrents: (torrentsByEp.get(num) ?? []).slice(0, 5),
         };
       });
@@ -590,6 +597,7 @@ export async function fetchAnimeDetails(
         {
           number: 1,
           title: "Available Releases",
+          image: anime.backdrop || anime.poster || undefined,
           torrents: allTorrents.slice(0, 8),
         },
       ];
