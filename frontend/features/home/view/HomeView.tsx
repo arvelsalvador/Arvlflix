@@ -15,6 +15,8 @@ import MovieGrid from "@/features/movies/view/MovieGridContainer";
 import SeriesGrid from "@/features/series/view/SeriesGridContainer";
 import AnimeGrid from "@/features/anime/view/AnimeGridContainer";
 import type { HomeController } from "@/features/home/controller/useHomeController";
+import { getUiVisibility, useAppContext } from "@/lib/appContext";
+import { useDeviceType } from "@/lib/deviceDetection";
 
 interface HomeViewProps {
   controller: HomeController;
@@ -22,6 +24,9 @@ interface HomeViewProps {
 
 export default function HomeView({ controller }: HomeViewProps) {
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const appContext = useAppContext();
+  const deviceType = useDeviceType();
+  const { showGetTvAppLink } = getUiVisibility(appContext, deviceType);
   const {
     activeTab,
     query,
@@ -236,12 +241,14 @@ export default function HomeView({ controller }: HomeViewProps) {
                 </button>
               )
             )}
-            <Link
-              href="/tv-app"
-              className="text-slate-400 hover:text-emerald-300 transition-colors"
-            >
-              Get the TV app
-            </Link>
+            {showGetTvAppLink && (
+              <Link
+                href="/tv-app"
+                className="text-slate-400 hover:text-emerald-300 transition-colors"
+              >
+                Get the TV app
+              </Link>
+            )}
           </div>
         </div>
       </footer>

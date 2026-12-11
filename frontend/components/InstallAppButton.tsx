@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import qrcode from "qrcode-generator";
 import { useDeviceType } from "@/lib/deviceDetection";
+import { getUiVisibility, useAppContext } from "@/lib/appContext";
 
 const APK_DOWNLOAD_PATH = "/downloads/ArvlFlix-TV.apk?v=1.1";
 const APK_PUBLIC_PATH = "/downloads/ArvlFlix-TV.apk";
@@ -120,6 +121,8 @@ function DownloadIcon() {
 export default function InstallAppButton() {
   const [showModal, setShowModal] = useState(false);
   const deviceType = useDeviceType();
+  const appContext = useAppContext();
+  const { showDownloadAppButton } = getUiVisibility(appContext, deviceType);
   const isStandalone = useSyncExternalStore(
     subscribeNoop,
     detectStandalone,
@@ -143,7 +146,7 @@ export default function InstallAppButton() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [showModal]);
 
-  if (isStandalone) return null;
+  if (isStandalone || !showDownloadAppButton) return null;
 
   // Android phone / tablet: download the APK directly
   if (deviceType === "android") {

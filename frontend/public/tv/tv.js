@@ -4,6 +4,7 @@
 
   var TV_MODE_KEY = "arvlflix_mode";
   var LEGACY_TV_MODE_KEY = "arvlflix_tv_mode";
+  var APP_CONTEXT_KEY = "arvlflix_app_context";
   var MY_LIST_KEY = "arvlflix_my_list";
   var LAST_WATCHED_KEY = "arvlflix_tv_last_watched";
   var SUBTITLE_LANG_KEY = "arvlflix_tv_sub_lang";
@@ -852,6 +853,46 @@
     );
   }
 
+  function parseAppQueryFlag(search) {
+    if (!search) return null;
+    var match = /[?&]app=([^&#]+)/i.exec(String(search));
+    if (!match) return null;
+    var val = "";
+    try {
+      val = decodeURIComponent(match[1]).trim().toLowerCase();
+    } catch (e) {
+      val = String(match[1]).trim().toLowerCase();
+    }
+    if (val === "tv" || val === "tv-app") return "tv-app";
+    if (val === "mobile" || val === "phone" || val === "phone-app") return "phone-app";
+    if (val === "browser" || val === "web") return "browser";
+    return null;
+  }
+
+  function resolveTvAppContext(signals) {
+    signals = signals || {};
+    var queryCtx = parseAppQueryFlag(signals.search);
+    if (queryCtx) return queryCtx;
+
+    var ua = String(signals.userAgent || "");
+    if (signals.hasTvAppBridge || /\bArvlFlixTV\b/i.test(ua)) return "tv-app";
+    if (signals.hasMobileAppBridge || /\bArvlFlixMobile\b/i.test(ua)) return "phone-app";
+
+    if (signals.storedContext === "tv-app" || signals.storedContext === "phone-app") {
+      return signals.storedContext;
+    }
+
+    if (signals.isStandalone && (/iPad|iPhone|iPod|\bAndroid\b/i.test(ua)) && !/Android\s*TV|Google\s*TV|GoogleTV|BRAVIA|MIBOX|SHIELD|Fire\s*TV|\bAFT[A-Z0-9]{1,5}\b|Chromecast/i.test(ua)) {
+      return "phone-app";
+    }
+
+    return "browser";
+  }
+
+  function shouldShowFullDesignButton(appContext) {
+    return appContext === "browser";
+  }
+
   // Export pure helpers when loaded in Node for testing
   if (typeof module !== "undefined" && module.exports) {
     module.exports = {
@@ -885,6 +926,8 @@
       uiText: uiText,
       formatTvGenreLabel: formatTvGenreLabel,
       TV_GENRE_LABELS_TL: TV_GENRE_LABELS_TL,
+      resolveTvAppContext: resolveTvAppContext,
+      shouldShowFullDesignButton: shouldShowFullDesignButton,
     };
   }
 
@@ -1443,7 +1486,46 @@
     });
   }
 
+  function getTvAppContext() {
+    var search = (window.location && window.location.search) || "";
+    var stored = null;
+    try {
+      stored = window.localStorage.getItem(APP_CONTEXT_KEY);
+    } catch (e) {
+      stored = null;
+    }
+    var isStandalone = false;
+    try {
+      isStandalone = Boolean(
+        (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+        (window.navigator && window.navigator.standalone)
+      );
+    } catch (e) {
+      isStandalone = false;
+    }
+    var ctx = resolveTvAppContext({
+      search: search,
+      userAgent: (window.navigator && window.navigator.userAgent) || "",
+      hasTvAppBridge: Boolean(window.ArvlFlixTvApp),
+      hasMobileAppBridge: Boolean(window.ArvlFlixMobileApp),
+      isStandalone: isStandalone,
+      storedContext: stored,
+    });
+    try {
+      var qFlag = parseAppQueryFlag(search);
+      if (qFlag === "browser") {
+        window.localStorage.removeItem(APP_CONTEXT_KEY);
+      } else if (ctx === "tv-app" || ctx === "phone-app") {
+        window.localStorage.setItem(APP_CONTEXT_KEY, ctx);
+      }
+    } catch (e) {
+      // Ignore
+    }
+    return ctx;
+  }
+
   function exitToFullDesign() {
+    if (!shouldShowFullDesignButton(getTvAppContext())) return;
     try {
       window.localStorage.setItem(TV_MODE_KEY, "standard");
       window.localStorage.removeItem(LEGACY_TV_MODE_KEY);
@@ -1901,10 +1983,13 @@
     var actions = el("div", "tv-header-actions");
     var btnSearch = makeIconButton("dark", ICONS.search, uiText("search"));
     var btnLang = makeIconButton("dark", ICONS.language, getTvUiLanguageToggleLabel());
-    var btnFull = makeIconButton("muted", ICONS.monitor, uiText("fullDesign"));
+    var showFullDesign = shouldShowFullDesignButton(getTvAppContext());
+    var btnFull = showFullDesign
+      ? makeIconButton("muted", ICONS.monitor, uiText("fullDesign"))
+      : null;
     actions.appendChild(btnSearch);
     actions.appendChild(btnLang);
-    actions.appendChild(btnFull);
+    if (btnFull) actions.appendChild(btnFull);
 
     var scopeLabelKeys = {
       movies: "tabMovies",
@@ -1929,12 +2014,14 @@
       },
     });
     topRow.push(makeUiLanguageFocusItem(btnLang));
-    topRow.push({
-      el: btnFull,
-      title: uiText("fullDesign"),
-      subtitle: uiText("fullDesignSub"),
-      onActivate: exitToFullDesign,
-    });
+    if (btnFull) {
+      topRow.push({
+        el: btnFull,
+        title: uiText("fullDesign"),
+        subtitle: uiText("fullDesignSub"),
+        onActivate: exitToFullDesign,
+      });
+    }
 
     header.appendChild(left);
     header.appendChild(actions);
@@ -5836,6 +5923,12 @@
   });
 
   // ---------- Boot ----------
+
+  var bootAppContext = getTvAppContext();
+  if (bootAppContext === "phone-app") {
+    window.location.replace("/");
+    return;
+  }
 
   try {
     window.localStorage.setItem(TV_MODE_KEY, "tv");

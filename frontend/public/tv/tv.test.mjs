@@ -339,3 +339,19 @@ test("buildUniversalPlayerQuery carries subtitle language for anime too", () => 
   assert.equal(q.get("sub"), "tl");
   assert.equal(q.get("episode"), "1");
 });
+
+test("resolveTvAppContext distinguishes tv-app, phone-app, and browser", () => {
+  assert.equal(tv.resolveTvAppContext({ search: "?app=tv" }), "tv-app");
+  assert.equal(tv.resolveTvAppContext({ hasTvAppBridge: true }), "tv-app");
+  assert.equal(tv.resolveTvAppContext({ userAgent: "Mozilla/5.0 ArvlFlixTV" }), "tv-app");
+  assert.equal(tv.resolveTvAppContext({ search: "?app=mobile" }), "phone-app");
+  assert.equal(tv.resolveTvAppContext({ userAgent: "Mozilla/5.0 ArvlFlixMobile" }), "phone-app");
+  assert.equal(tv.resolveTvAppContext({ storedContext: "phone-app" }), "phone-app");
+  assert.equal(tv.resolveTvAppContext({ userAgent: "Mozilla/5.0 (Web0S; SmartTV)" }), "browser");
+});
+
+test("shouldShowFullDesignButton hides leave-TV-mode button inside tv-app and phone-app", () => {
+  assert.equal(tv.shouldShowFullDesignButton("tv-app"), false);
+  assert.equal(tv.shouldShowFullDesignButton("phone-app"), false);
+  assert.equal(tv.shouldShowFullDesignButton("browser"), true);
+});

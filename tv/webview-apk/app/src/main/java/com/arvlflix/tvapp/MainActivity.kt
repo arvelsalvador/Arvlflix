@@ -160,6 +160,9 @@ class MainActivity : AppCompatActivity() {
         settings.javaScriptCanOpenWindowsAutomatically = false
         settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
         settings.cacheMode = WebSettings.LOAD_DEFAULT
+        if (!settings.userAgentString.contains("ArvlFlixTV")) {
+            settings.userAgentString = "${settings.userAgentString} ArvlFlixTV"
+        }
 
         runCatching {
             CookieManager.getInstance().setAcceptCookie(true)

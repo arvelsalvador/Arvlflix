@@ -10,6 +10,7 @@ import SavedListOverlay from "@/components/SavedListOverlay";
 import SearchCommandOverlay from "@/components/SearchCommandOverlay";
 import { useLowEndMode } from "@/lib/lowEndMode";
 import { saveStoredDeviceMode, useDeviceType } from "@/lib/deviceDetection";
+import { getUiVisibility, useAppContext } from "@/lib/appContext";
 
 export type NavTab = "home" | "movies" | "series" | "anime" | "sports";
 
@@ -38,7 +39,9 @@ export default function Navbar({
   const [savedListOpen, setSavedListOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const { lowEndMode, toggleLowEndMode } = useLowEndMode();
-  const isTvBrowser = useDeviceType() === "tv";
+  const deviceType = useDeviceType();
+  const appContext = useAppContext();
+  const { showTvModeButton } = getUiVisibility(appContext, deviceType);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -97,7 +100,7 @@ export default function Navbar({
         {/* Right: Minimal icons */}
         <div className="flex items-center gap-2 sm:gap-4">
           {/* Full document load to static zero-framework TV Mode (shown only on detected TV browsers) */}
-          {isTvBrowser && (
+          {showTvModeButton && (
             <a
               href="/tv"
               onClick={() => saveStoredDeviceMode("tv")}

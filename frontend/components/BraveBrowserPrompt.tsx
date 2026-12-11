@@ -6,6 +6,7 @@ import {
   HELP_LANG_STORAGE_KEY,
   type HelpLang,
 } from "@/components/WatchHelpButton";
+import { getAppContext } from "@/lib/appContext";
 
 const DISMISSED_KEY = "arvlflix_brave_prompt_dismissed";
 const SNOOZE_UNTIL_KEY = "arvlflix_brave_prompt_snooze_until";
@@ -93,7 +94,7 @@ export default function BraveBrowserPrompt() {
   }, []);
 
   useEffect(() => {
-    if (isPromptSuppressed()) return;
+    if (getAppContext() !== "browser" || isPromptSuppressed()) return;
 
     let cancelled = false;
     let timer: number | undefined;

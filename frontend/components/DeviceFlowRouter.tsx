@@ -7,9 +7,12 @@ import {
   getClientDeviceType,
   readStoredDeviceMode,
   saveStoredDeviceMode,
-  shouldAutoRedirectToTv,
-  shouldShowDeviceFallback,
 } from "@/lib/deviceDetection";
+import {
+  getAppContext,
+  getAppRouteRedirect,
+  shouldShowBrowserDeviceFallback,
+} from "@/lib/appContext";
 
 const POST_SPLASH_DELAY_MS = 560;
 
@@ -23,31 +26,46 @@ export default function DeviceFlowRouter() {
       (typeof window !== "undefined" ? window.location.pathname : "/");
     const search =
       typeof window !== "undefined" ? window.location.search || "" : "";
+    const appContext = getAppContext();
     const storedMode = readStoredDeviceMode();
     const deviceType = getClientDeviceType();
 
-    const needsTvRedirect = shouldAutoRedirectToTv({
+    const redirectTarget = getAppRouteRedirect({
+      appContext,
       pathname: currentPath,
       search,
       storedMode,
       deviceType,
     });
+
+    // Installed apps redirect blocked routes immediately without waiting for splash
+    if (redirectTarget && appContext !== "browser") {
+      if (redirectTarget === "/tv") {
+        saveStoredDeviceMode("tv");
+      }
+      window.location.replace(redirectTarget);
+      return;
+    }
+
     const needsFallback =
-      !needsTvRedirect &&
-      shouldShowDeviceFallback({
+      !redirectTarget &&
+      shouldShowBrowserDeviceFallback({
+        appContext,
         pathname: currentPath,
         search,
         storedMode,
         deviceType,
       });
 
-    if (!needsTvRedirect && !needsFallback) return;
+    if (!redirectTarget && !needsFallback) return;
 
     const delay = getLowEndModeSnapshot() ? 0 : POST_SPLASH_DELAY_MS;
     const timer = window.setTimeout(() => {
-      if (needsTvRedirect) {
-        saveStoredDeviceMode("tv");
-        window.location.replace("/tv");
+      if (redirectTarget) {
+        if (redirectTarget === "/tv") {
+          saveStoredDeviceMode("tv");
+        }
+        window.location.replace(redirectTarget);
         return;
       }
       setShowFallback(true);
