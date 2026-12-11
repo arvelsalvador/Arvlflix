@@ -1293,24 +1293,43 @@
       mediaId: nextRoute.mediaId || parsed.mediaId,
     };
 
+    var pushedHistory = false;
     if (currentRoute && !opts.replace) {
+      try {
+        if (typeof window.history.pushState === "function") {
+          window.history.pushState({ tvRoute: merged }, "", routeToUrl(merged));
+          pushedHistory = true;
+        }
+      } catch (e) {
+        // Ignore history errors
+      }
       navStack.push({
         route: currentRoute,
         focusRow: focusRow,
         focusCol: focusCol,
+        hasHistory: pushedHistory,
       });
     }
     currentRoute = merged;
-    try {
-      window.history.replaceState({ tvRoute: merged }, "", routeToUrl(merged));
-    } catch (e) {
-      // Ignore history errors
+    if (!pushedHistory) {
+      try {
+        window.history.replaceState({ tvRoute: merged }, "", routeToUrl(merged));
+      } catch (e) {
+        // Ignore history errors
+      }
     }
     renderCurrentRoute(opts.focusRow, opts.focusCol, opts.keepPagerId || null);
   }
 
-  function goBack() {
+  function goBack(fromPopstate) {
     if (currentRoute && currentRoute._onBack && currentRoute._onBack()) {
+      if (fromPopstate) {
+        try {
+          window.history.pushState({ tvRoute: currentRoute }, "", routeToUrl(currentRoute));
+        } catch (e) {
+          // Ignore
+        }
+      }
       return;
     }
 
@@ -1322,6 +1341,11 @@
     }
 
     if (navStack.length > 0) {
+      if (!fromPopstate && navStack[navStack.length - 1].hasHistory && typeof window.history.back === "function") {
+        // Keep WebView/browser history aligned with navStack; popstate completes the transition.
+        window.history.back();
+        return;
+      }
       var prev = navStack.pop();
       currentRoute = prev.route;
       try {
@@ -4615,7 +4639,20 @@
 
     topbar.appendChild(btnBack);
     topbar.appendChild(topbarActions);
-    if (!cursorOnly) stage.appendChild(topbar);
+    if (cursorOnly) {
+      btnServers.classList.add("tv-cursor-server-btn");
+      btnServers.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        if (menuMode === "server") {
+          closeMenu();
+        } else {
+          openServerMenu();
+        }
+      });
+      stage.appendChild(btnServers);
+    } else {
+      stage.appendChild(topbar);
+    }
 
     // Bottom control row: quick server hop and (series/anime) next episode
     // without opening the top menus. Player Settings lives in the topbar.
@@ -4641,7 +4678,7 @@
 
     var serverMenu = el("div", "tv-server-menu");
     serverMenu.style.display = "none";
-    if (!cursorOnly) stage.appendChild(serverMenu);
+    stage.appendChild(serverMenu);
 
     // Pre-play instructions: shown before any server/media is loaded.
     // Playback only starts when the user confirms with the Watch button.
@@ -5145,20 +5182,24 @@
       if (!menuMode) return false;
       menuMode = null;
       serverMenu.style.display = "none";
-      registerPlayerRows(0, typeof focusColIdx === "number" ? focusColIdx : 1);
-      syncApkContext(true);
-      scheduleHudHide();
+      if (!cursorOnly) {
+        registerPlayerRows(0, typeof focusColIdx === "number" ? focusColIdx : 1);
+        syncApkContext(true);
+        scheduleHudHide();
+      }
       return true;
     }
 
     function openServerMenu() {
       if (serversList.length === 0) return;
       menuMode = "server";
-      if (hudTimer) clearTimeout(hudTimer);
-      topbar.classList.remove("tv-player-topbar-hidden");
-      bottombar.classList.remove("tv-player-bottombar-hidden");
-      hintBar.classList.remove("tv-player-hud-hidden");
-      syncApkContext(true);
+      if (!cursorOnly) {
+        if (hudTimer) clearTimeout(hudTimer);
+        topbar.classList.remove("tv-player-topbar-hidden");
+        bottombar.classList.remove("tv-player-bottombar-hidden");
+        hintBar.classList.remove("tv-player-hud-hidden");
+        syncApkContext(true);
+      }
       serverMenu.innerHTML = "";
       serverMenu.appendChild(el("div", "tv-server-menu-title", uiText("selectServer")));
       serverMenu.appendChild(el("div", "tv-server-menu-note", uiText("serverMenuNote")));
@@ -5174,6 +5215,13 @@
           (idx + 1) + ". " + srv.label + (isDead ? uiText("unavailableSuffix") : "")
         );
         btn.type = "button";
+        if (cursorOnly) {
+          btn.addEventListener("click", function (ev) {
+            ev.stopPropagation();
+            closeMenu();
+            loadServer(idx, true);
+          });
+        }
         serverMenu.appendChild(btn);
         menuRows.push([
           {
@@ -5193,7 +5241,9 @@
       });
 
       serverMenu.style.display = "flex";
-      registerRows(menuRows, clamp(currentServerIdx, 0, menuRows.length - 1), 0);
+      if (!cursorOnly) {
+        registerRows(menuRows, clamp(currentServerIdx, 0, menuRows.length - 1), 0);
+      }
     }
 
     function openSubtitleMenu() {
@@ -5782,7 +5832,7 @@
   });
 
   window.addEventListener("popstate", function () {
-    goBack();
+    goBack(true);
   });
 
   // ---------- Boot ----------
