@@ -441,48 +441,40 @@ class MainActivity : AppCompatActivity() {
         ev.recycle()
     }
 
-    private fun obtainMouseEvent(downTime: Long, eventTime: Long, action: Int, buttonState: Int): MotionEvent {
+    private fun obtainTouchEvent(downTime: Long, eventTime: Long, action: Int, x: Float, y: Float): MotionEvent {
         val props = arrayOf(MotionEvent.PointerProperties().apply {
             id = 0
-            toolType = MotionEvent.TOOL_TYPE_MOUSE
+            toolType = MotionEvent.TOOL_TYPE_FINGER
         })
         val coords = arrayOf(MotionEvent.PointerCoords().apply {
-            x = cursorX
-            y = cursorY
-            pressure = 1f
+            this.x = x
+            this.y = y
+            pressure = if (action == MotionEvent.ACTION_UP) 0f else 1f
             size = 1f
         })
         return MotionEvent.obtain(
             downTime, eventTime, action, 1, props, coords,
-            0, buttonState, 1f, 1f, 0, 0, InputDevice.SOURCE_MOUSE, 0
+            0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0
         )
     }
 
     private fun dispatchCursorClick() {
         val target = activeTargetView() ?: return
-        // Hover first so hover-only player toolbars appear, then click.
-        dispatchCursorHover()
+        val x = cursorX
+        val y = cursorY
         val downTime = SystemClock.uptimeMillis()
-        if (customView != null) {
-            // Embed's native fullscreen view: plain taps work reliably.
-            val down = MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN, cursorX, cursorY, 0)
-            val up = MotionEvent.obtain(downTime, downTime + 45L, MotionEvent.ACTION_UP, cursorX, cursorY, 0)
-            down.source = InputDevice.SOURCE_TOUCHSCREEN
-            up.source = InputDevice.SOURCE_TOUCHSCREEN
-            target.dispatchTouchEvent(down)
+        val down = obtainTouchEvent(downTime, downTime, MotionEvent.ACTION_DOWN, x, y)
+        target.dispatchTouchEvent(down)
+        down.recycle()
+
+        // Separate press and release in real time so Chromium's touch-to-click pipeline fires inside iframes.
+        target.postDelayed({
+            if (!target.isAttachedToWindow) return@postDelayed
+            val up = obtainTouchEvent(downTime, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, x, y)
             target.dispatchTouchEvent(up)
-            down.recycle()
             up.recycle()
-        } else {
-            // Chromium only turns mouse presses into clicks via the touch
-            // path with a mouse tool type + primary button state.
-            val down = obtainMouseEvent(downTime, downTime, MotionEvent.ACTION_DOWN, MotionEvent.BUTTON_PRIMARY)
-            val up = obtainMouseEvent(downTime, downTime + 45L, MotionEvent.ACTION_UP, 0)
-            target.dispatchTouchEvent(down)
-            target.dispatchTouchEvent(up)
-            down.recycle()
-            up.recycle()
-        }
+        }, 50L)
+
         cursorOverlay.triggerClickRipple()
     }
 

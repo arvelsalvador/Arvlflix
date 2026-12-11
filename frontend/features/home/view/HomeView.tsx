@@ -1,7 +1,6 @@
 "use client";
 
 import { useRef, ViewTransition } from "react";
-import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import HeroSection from "@/components/HeroSection";
 import BraveBrowserPrompt from "@/components/BraveBrowserPrompt";
@@ -236,12 +235,15 @@ export default function HomeView({ controller }: HomeViewProps) {
                 </button>
               )
             )}
+<<<<<<< HEAD
             <Link
               href="/tv-app"
               className="text-slate-400 hover:text-emerald-300 transition-colors"
             >
               Get the TV app
             </Link>
+=======
+>>>>>>> da7dfa075667d4a09039e5ce0350ab66f9256f32
           </div>
         </div>
       </footer>
