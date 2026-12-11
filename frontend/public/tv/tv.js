@@ -272,6 +272,17 @@
       lowEndOffSub: "Turn on Low end devices mode to remove animations, blurs, shadows and gradients",
       upcomingUnavailableSub: "Upcoming · {time} · Available when live",
       upcomingNotLiveYet: "This game hasn't started yet. Playback unlocks once it goes live.",
+      help: "Help",
+      helpSub: "See what each top bar icon does",
+      helpModalTitle: "TV Mode Help",
+      helpModalSubtitle: "What each button in the top bar does:",
+      helpLanguageTitle: "Language (Globe)",
+      helpLanguageDesc: "Switch TV Mode interface language between English and Tagalog.",
+      helpSearchDesc: "Search movies, series, anime, and live sports.",
+      helpLowEndDesc: "Turns off animations, blurs, shadows, and gradients for smoother performance on older TVs.",
+      helpFullDesignDesc: "Leave TV Mode and return to the standard ArvlFlix website.",
+      helpRemoteHint: "Remote: Arrows to move · OK to select · Back to close or return",
+      close: "Close",
     },
     tl: {
       back: "Bumalik",
@@ -473,6 +484,17 @@
       lowEndOffSub: "I-on ang Low end devices upang alisin ang animations, blur, shadow at gradient",
       upcomingUnavailableSub: "Paparating · {time} · Mapapanood kapag live na",
       upcomingNotLiveYet: "Hindi pa nagsisimula ang laban na ito. Magiging available ang playback kapag live na.",
+      help: "Tulong",
+      helpSub: "Tingnan ang gamit ng bawat icon sa top bar",
+      helpModalTitle: "Tulong sa TV Mode",
+      helpModalSubtitle: "Ang gamit ng bawat button sa top bar:",
+      helpLanguageTitle: "Wika (Globo)",
+      helpLanguageDesc: "Palitan ang wika ng TV Mode sa pagitan ng English at Tagalog.",
+      helpSearchDesc: "Maghanap ng mga pelikula, serye, anime, at live sports.",
+      helpLowEndDesc: "Pinapatay ang animations, blur, shadow, at gradient para mas mabilis sa lumang TV.",
+      helpFullDesignDesc: "Lumabas sa TV Mode at bumalik sa karaniwang ArvlFlix website.",
+      helpRemoteHint: "Remote: Arrows upang gumalaw · OK upang pumili · Back upang isara o bumalik",
+      close: "Isara",
     },
   };
 
@@ -1001,6 +1023,8 @@
       '<svg class="tv-btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 2.6 3.9 5.7 3.9 9s-1.4 6.4-3.9 9c-2.5-2.6-3.9-5.7-3.9-9S9.5 5.6 12 3"/></svg>',
     bolt:
       '<svg class="tv-btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>',
+    help:
+      '<svg class="tv-btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>',
     external:
       '<svg class="tv-btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>',
     externalLarge:
@@ -1407,6 +1431,17 @@
   }
 
   function goBack(fromPopstate) {
+    if (closeHelpModal()) {
+      if (fromPopstate) {
+        try {
+          window.history.pushState({ tvRoute: currentRoute }, "", routeToUrl(currentRoute));
+        } catch (e) {
+          // Ignore
+        }
+      }
+      return;
+    }
+
     if (currentRoute && currentRoute._onBack && currentRoute._onBack()) {
       if (fromPopstate) {
         try {
@@ -1978,15 +2013,14 @@
     var btns = document.querySelectorAll("[data-tv-low-end-toggle]");
     for (var i = 0; i < btns.length; i++) {
       var btn = btns[i];
+      var stateLabel = enabled ? uiText("lowEndOn") : uiText("lowEndOff");
+      var fullLabel = uiText("lowEndDevices") + ": " + stateLabel;
       btn.setAttribute("aria-pressed", enabled ? "true" : "false");
+      btn.setAttribute("aria-label", fullLabel);
+      btn.title = fullLabel;
       btn.classList.toggle("tv-btn-low-end-active", enabled);
-      var stateEl = btn.querySelector(".tv-low-end-state");
-      if (stateEl) {
-        stateEl.textContent = enabled ? uiText("lowEndOn") : uiText("lowEndOff");
-      }
       if (btn._tvCoords && btn._tvCoords.meta) {
-        btn._tvCoords.meta.title =
-          uiText("lowEndDevices") + ": " + (enabled ? uiText("lowEndOn") : uiText("lowEndOff"));
+        btn._tvCoords.meta.title = fullLabel;
         btn._tvCoords.meta.subtitle = enabled ? uiText("lowEndOnSub") : uiText("lowEndOffSub");
       }
     }
@@ -2010,18 +2044,18 @@
 
   function makeLowEndToggleButton() {
     var enabled = getLowEndMode();
-    var btn = el("button", "tv-btn tv-btn-low-end" + (enabled ? " tv-btn-low-end-active" : ""));
+    var stateLabel = enabled ? uiText("lowEndOn") : uiText("lowEndOff");
+    var fullLabel = uiText("lowEndDevices") + ": " + stateLabel;
+    var btn = el(
+      "button",
+      "tv-btn tv-btn-dark tv-btn-icon-only tv-btn-low-end" + (enabled ? " tv-btn-low-end-active" : "")
+    );
     btn.type = "button";
     btn.setAttribute("data-tv-low-end-toggle", "true");
     btn.setAttribute("aria-pressed", enabled ? "true" : "false");
-    btn.setAttribute("aria-label", uiText("lowEndDevices"));
-    btn.innerHTML =
-      ICONS.bolt +
-      "<span>" +
-      escapeHtml(uiText("lowEndDevices")) +
-      '</span><span class="tv-low-end-state">' +
-      escapeHtml(enabled ? uiText("lowEndOn") : uiText("lowEndOff")) +
-      "</span>";
+    btn.setAttribute("aria-label", fullLabel);
+    btn.title = fullLabel;
+    btn.innerHTML = ICONS.bolt + '<span class="tv-low-end-dot" aria-hidden="true"></span>';
     return btn;
   }
 
@@ -2035,6 +2069,128 @@
         saveLowEndMode(!getLowEndMode());
       },
     };
+  }
+
+  var activeHelpModal = null;
+
+  function closeHelpModal() {
+    if (!activeHelpModal) return false;
+    var state = activeHelpModal;
+    activeHelpModal = null;
+    if (state.el && state.el.parentNode) {
+      state.el.parentNode.removeChild(state.el);
+    }
+    if (state.prevRows && state.prevRows.length > 0) {
+      registerRows(state.prevRows, state.prevRow, state.prevCol);
+    }
+    return true;
+  }
+
+  function openHelpModal() {
+    if (activeHelpModal) {
+      closeHelpModal();
+      return;
+    }
+
+    var prevRows = focusRows.slice();
+    var prevRow = focusRow;
+    var prevCol = focusCol;
+
+    var overlay = el("div", "tv-help-modal");
+    overlay.setAttribute("role", "dialog");
+    overlay.setAttribute("aria-modal", "true");
+    overlay.setAttribute("aria-label", uiText("helpModalTitle"));
+
+    var panel = el("div", "tv-help-panel");
+    var head = el("div", "tv-help-head");
+    var titleWrap = el("div", "tv-help-title-wrap");
+    titleWrap.appendChild(el("h2", "tv-help-title", uiText("helpModalTitle")));
+    titleWrap.appendChild(el("p", "tv-help-subtitle", uiText("helpModalSubtitle")));
+    head.appendChild(titleWrap);
+    panel.appendChild(head);
+
+    var lowEndEnabled = getLowEndMode();
+    var items = [
+      {
+        icon: ICONS.bolt,
+        iconActive: lowEndEnabled,
+        title:
+          uiText("lowEndDevices") +
+          " (" +
+          (lowEndEnabled ? uiText("lowEndOn") : uiText("lowEndOff")) +
+          ")",
+        desc: uiText("helpLowEndDesc"),
+      },
+      {
+        icon: ICONS.search,
+        iconActive: false,
+        title: uiText("search"),
+        desc: uiText("helpSearchDesc"),
+      },
+      {
+        icon: ICONS.language,
+        iconActive: false,
+        title: uiText("helpLanguageTitle"),
+        desc: uiText("helpLanguageDesc"),
+      },
+    ];
+
+    if (shouldShowFullDesignButton(getTvAppContext())) {
+      items.push({
+        icon: ICONS.monitor,
+        iconActive: false,
+        title: uiText("fullDesign"),
+        desc: uiText("helpFullDesignDesc"),
+      });
+    }
+
+    var listEl = el("div", "tv-help-list");
+    items.forEach(function (entry) {
+      var rowEl = el("div", "tv-help-item");
+      var badge = el("div", "tv-help-icon-box" + (entry.iconActive ? " tv-help-icon-box-active" : ""));
+      badge.innerHTML = entry.icon;
+      var textWrap = el("div", "tv-help-item-text");
+      textWrap.appendChild(el("div", "tv-help-item-title", entry.title));
+      textWrap.appendChild(el("div", "tv-help-item-desc", entry.desc));
+      rowEl.appendChild(badge);
+      rowEl.appendChild(textWrap);
+      listEl.appendChild(rowEl);
+    });
+    panel.appendChild(listEl);
+
+    var footer = el("div", "tv-help-footer");
+    footer.appendChild(el("span", "tv-help-remote-hint", uiText("helpRemoteHint")));
+    var btnClose = makePillButton("primary", "", uiText("close"));
+    footer.appendChild(btnClose);
+    panel.appendChild(footer);
+
+    overlay.appendChild(panel);
+    overlay.addEventListener("click", function (ev) {
+      if (ev.target === overlay) closeHelpModal();
+    });
+    document.body.appendChild(overlay);
+
+    activeHelpModal = {
+      el: overlay,
+      prevRows: prevRows,
+      prevRow: prevRow,
+      prevCol: prevCol,
+    };
+
+    registerRows(
+      [
+        [
+          {
+            el: btnClose,
+            title: uiText("close"),
+            subtitle: uiText("helpModalTitle"),
+            onActivate: closeHelpModal,
+          },
+        ],
+      ],
+      0,
+      0
+    );
   }
 
   function buildTopNav(activeTab, searchScope) {
@@ -2107,6 +2263,8 @@
     var btnLowEnd = makeLowEndToggleButton();
     var btnSearch = makeIconButton("dark", ICONS.search, uiText("search"));
     var btnLang = makeIconButton("dark", ICONS.language, getTvUiLanguageToggleLabel());
+    var btnHelp = makePillButton("dark", ICONS.help, uiText("help"));
+    btnHelp.classList.add("tv-btn-help");
     var showFullDesign = shouldShowFullDesignButton(getTvAppContext());
     var btnFull = showFullDesign
       ? makeIconButton("muted", ICONS.monitor, uiText("fullDesign"))
@@ -2114,6 +2272,7 @@
     actions.appendChild(btnLowEnd);
     actions.appendChild(btnSearch);
     actions.appendChild(btnLang);
+    actions.appendChild(btnHelp);
     if (btnFull) actions.appendChild(btnFull);
 
     var scopeLabelKeys = {
@@ -2140,6 +2299,12 @@
       },
     });
     topRow.push(makeUiLanguageFocusItem(btnLang));
+    topRow.push({
+      el: btnHelp,
+      title: uiText("help"),
+      subtitle: uiText("helpSub"),
+      onActivate: openHelpModal,
+    });
     if (btnFull) {
       topRow.push({
         el: btnFull,

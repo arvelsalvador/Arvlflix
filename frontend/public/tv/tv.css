@@ -2551,6 +2551,8 @@ body.tv-player-mode .tv-root {
   .tv-server-menu,
   .tv-player-instructions,
   .tv-player-instructions-panel,
+  .tv-help-modal,
+  .tv-help-panel,
   .tv-grid.tv-enter-next,
   .tv-grid.tv-enter-prev,
   .tv-card-enter,
@@ -3174,14 +3176,10 @@ body.tv-player-mode .tv-root {
   margin-bottom: 0.75rem;
 }
 
-/* ---------- Low-End Devices Toggle Button ---------- */
+/* ---------- Low-End Devices Toggle Button (Icon-only) ---------- */
 
 .tv-btn-low-end {
-  padding: 0.52rem 0.95rem;
-  font-size: 0.92rem;
-  background-color: #0c152d;
-  border-color: #243661;
-  color: #cbd5e1;
+  position: relative;
 }
 
 .tv-btn-low-end-active {
@@ -3190,22 +3188,139 @@ body.tv-player-mode .tv-root {
   color: #ffffff;
 }
 
-.tv-low-end-state {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.12rem 0.42rem;
+.tv-low-end-dot {
+  position: absolute;
+  top: 0.28rem;
+  right: 0.28rem;
+  width: 0.42rem;
+  height: 0.42rem;
   border-radius: 999px;
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  background-color: rgba(255, 255, 255, 0.14);
-  color: #94a3b8;
+  background-color: #34d399;
+  opacity: 0;
+  transform: scale(0.5);
+  transition:
+    opacity var(--tv-dur-fast) var(--tv-ease-out),
+    transform var(--tv-dur-fast) var(--tv-ease-out);
+  pointer-events: none;
 }
 
-.tv-btn-low-end-active .tv-low-end-state {
-  background-color: #ffffff;
-  color: #1d4ed8;
+.tv-btn-low-end-active .tv-low-end-dot {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* ---------- Help Button & Modal ---------- */
+
+.tv-btn-help {
+  padding: 0.56rem 1rem;
+  font-size: 0.96rem;
+}
+
+.tv-help-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+  background-color: rgba(2, 5, 14, 0.84);
+  animation: tvFadeIn var(--tv-dur-fast) var(--tv-ease-out) both;
+}
+
+.tv-help-panel {
+  width: min(44rem, 94vw);
+  max-height: 88vh;
+  overflow-y: auto;
+  border-radius: 1.15rem;
+  border: 2px solid #243661;
+  background-color: #081229;
+  padding: 1.65rem 1.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  animation: tvPopupIn var(--tv-dur-mid) var(--tv-ease-out) both;
+}
+
+.tv-help-title {
+  font-size: 1.65rem;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: -0.02em;
+}
+
+.tv-help-subtitle {
+  margin-top: 0.25rem;
+  font-size: 0.96rem;
+  color: #9db0d9;
+}
+
+.tv-help-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.tv-help-item {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.85rem 1rem;
+  border-radius: 0.85rem;
+  border: 1px solid rgba(148, 168, 205, 0.18);
+  background-color: rgba(12, 21, 45, 0.85);
+}
+
+.tv-help-icon-box {
+  width: 2.75rem;
+  height: 2.75rem;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.7rem;
+  background-color: #0c152d;
+  border: 2px solid #243661;
+  color: #ffffff;
+}
+
+.tv-help-icon-box-active {
+  background-color: #1d4ed8;
+  border-color: #60a5fa;
+}
+
+.tv-help-item-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+}
+
+.tv-help-item-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.tv-help-item-desc {
+  font-size: 0.92rem;
+  color: #9db0d9;
+  line-height: 1.35;
+}
+
+.tv-help-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding-top: 0.4rem;
+  border-top: 1px solid rgba(148, 168, 205, 0.16);
+}
+
+.tv-help-remote-hint {
+  font-size: 0.88rem;
+  color: #94a3b8;
 }
 
 /* ---------- Upcoming (Non-Playable) Sports & Fixture Cards ---------- */
