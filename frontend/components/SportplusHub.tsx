@@ -4,15 +4,41 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import WatchHelpButton from "@/components/WatchHelpButton";
+import { useLowEndMode } from "@/lib/lowEndMode";
 import {
   fetchSportplusMatchDetailClient,
   fetchSportplusMatchesClient,
   fetchSportplusSidebarClient,
+  type SportplusEmbedStream,
   type SportplusFixture,
   type SportplusMatchDetail,
   type SportplusOddEntry,
   type SportplusSidebarSport,
 } from "@/lib/sportplus";
+
+const SPORTS_QUALITY_PREF_KEY = "arvlflix_sports_quality_pref";
+
+function isSdEmbedStream(stream: SportplusEmbedStream): boolean {
+  if (stream.quality?.toUpperCase() === "SD") return true;
+  const combined = `${stream.label ?? ""} ${stream.url ?? ""}`;
+  return /\bSD\b|540p|480p|360p|low[-_\s]?res/i.test(combined);
+}
+
+function isSlowConnection(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const nav = navigator as Navigator & {
+    connection?: { saveData?: boolean; effectiveType?: string; downlink?: number };
+  };
+  const conn = nav.connection;
+  if (!conn) return false;
+  if (conn.saveData) return true;
+  const eff = (conn.effectiveType || "").toLowerCase();
+  if (eff === "slow-2g" || eff === "2g" || eff === "3g") return true;
+  if (typeof conn.downlink === "number" && conn.downlink > 0 && conn.downlink < 3) {
+    return true;
+  }
+  return false;
+}
 
 interface SportplusHubProps {
   initialSidebar: SportplusSidebarSport[];
@@ -333,27 +359,32 @@ export default function SportplusHub({
     });
   }, [matches, liveOnly, searchQuery]);
 
-  // Auto-refresh live lists every 30s (paused while tab is hidden)
+  // Pause background polling while a live stream is playing so 100% of CPU & Wi-Fi goes to the video
+  const isWatchingStream = Boolean(
+    selectedFixture && (detail?.embed_streams?.length ?? 0) > 0
+  );
+
+  // Auto-refresh live lists every 30s (paused while tab is hidden or watching a stream)
   useEffect(() => {
-    if (!hasLiveInList) return;
+    if (!hasLiveInList || isWatchingStream) return;
     const timer = window.setInterval(() => {
       if (!document.hidden) {
         void loadMatches(selectedSportId, selectedTournamentId, true);
       }
     }, 30_000);
     return () => window.clearInterval(timer);
-  }, [hasLiveInList, loadMatches, selectedSportId, selectedTournamentId]);
+  }, [hasLiveInList, isWatchingStream, loadMatches, selectedSportId, selectedTournamentId]);
 
-  // Auto-refresh live detail every 20s (paused while tab is hidden)
+  // Auto-refresh live detail every 20s (paused while tab is hidden or watching a stream)
   useEffect(() => {
-    if (!selectedFixture || !detail?.is_live) return;
+    if (!selectedFixture || !detail?.is_live || isWatchingStream) return;
     const timer = window.setInterval(() => {
       if (!document.hidden) {
         void loadDetail(selectedFixture, true);
       }
     }, 20_000);
     return () => window.clearInterval(timer);
-  }, [selectedFixture, detail?.is_live, loadDetail]);
+  }, [selectedFixture, detail?.is_live, isWatchingStream, loadDetail]);
 
   // Close fullscreen preview on phone Back button (popstate), Escape key, and lock background scroll while open
   useEffect(() => {
@@ -891,12 +922,49 @@ function DetailSkeleton() {
 }
 
 function MatchDetailCard({ detail }: { detail: SportplusMatchDetail }) {
+  const { lowEndMode } = useLowEndMode();
   const [activeStreamIdx, setActiveStreamIdx] = useState(0);
-  const embedStreams = detail.embed_streams ?? [];
+  const [sdPref, setSdPref] = useState<"auto" | "sd" | "hd">(() => {
+    if (typeof window === "undefined") return "auto";
+    try {
+      const raw = window.localStorage.getItem(SPORTS_QUALITY_PREF_KEY);
+      return raw === "sd" || raw === "hd" ? raw : "auto";
+    } catch {
+      return "auto";
+    }
+  });
+  const rawEmbedStreams = detail.embed_streams ?? [];
+  const preferSd =
+    sdPref === "sd" || (sdPref === "auto" && (lowEndMode || isSlowConnection()));
+  const hasSdStream = useMemo(
+    () => rawEmbedStreams.some(isSdEmbedStream),
+    [rawEmbedStreams]
+  );
+  const embedStreams = useMemo(() => {
+    if (!preferSd) return rawEmbedStreams;
+    const sd: SportplusEmbedStream[] = [];
+    const hd: SportplusEmbedStream[] = [];
+    for (const s of rawEmbedStreams) {
+      if (isSdEmbedStream(s)) sd.push(s);
+      else hd.push(s);
+    }
+    return [...sd, ...hd];
+  }, [rawEmbedStreams, preferSd]);
   const canPlayEmbed = embedStreams.length > 0;
   const canPlayLive = canPlayEmbed;
   const currentEmbed = embedStreams[activeStreamIdx] ?? embedStreams[0] ?? null;
   const hasScores = detail.home_score !== null && detail.away_score !== null;
+
+  const toggleSdFirst = () => {
+    const next = preferSd ? "hd" : "sd";
+    setSdPref(next);
+    setActiveStreamIdx(0);
+    try {
+      window.localStorage.setItem(SPORTS_QUALITY_PREF_KEY, next);
+    } catch {
+      // Ignore storage errors
+    }
+  };
 
   useEffect(() => {
     setActiveStreamIdx(0);
@@ -1004,14 +1072,41 @@ function MatchDetailCard({ detail }: { detail: SportplusMatchDetail }) {
                 </button>
               ))}
             </div>
-            <a
-              href={currentEmbed.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="rounded-full border border-white/15 px-3 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-white/30 hover:text-white"
-            >
-              Open in new tab ↗
-            </a>
+            <div className="flex flex-wrap items-center gap-2">
+              {embedStreams.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setActiveStreamIdx((prev) => (prev + 1) % embedStreams.length)
+                  }
+                  className="cursor-pointer rounded-full border border-white/15 bg-white/[0.05] px-3 py-1 text-[11px] font-medium text-zinc-200 transition hover:border-white/30 hover:text-white"
+                >
+                  Next Stream
+                </button>
+              )}
+              {hasSdStream && (
+                <button
+                  type="button"
+                  onClick={toggleSdFirst}
+                  title="Prefer lower-resolution SD streams for smoother playback on slower internet"
+                  className={`cursor-pointer rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+                    preferSd
+                      ? "border-emerald-500/70 bg-emerald-600/20 text-emerald-300"
+                      : "border-white/15 text-zinc-400 hover:border-white/30 hover:text-white"
+                  }`}
+                >
+                  {preferSd ? "SD First: ON" : "SD First: OFF"}
+                </button>
+              )}
+              <a
+                href={currentEmbed.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded-full border border-white/15 px-3 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-white/30 hover:text-white"
+              >
+                Open in new tab ↗
+              </a>
+            </div>
           </div>
         </div>
       )}

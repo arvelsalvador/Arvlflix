@@ -20,7 +20,11 @@ const DEFAULT_PPV_DOMAINS = [
   "ppv.ug",
 ] as const;
 
-const CACHE_TTL_MS = 60_000;
+// Tiered refresh TTLs: live = 15s, starting within 1h = 60s, upcoming = 5m, final/empty = 10m
+const TTL_LIVE_MS = 15_000;
+const TTL_SOON_MS = 60_000;
+const TTL_UPCOMING_MS = 5 * 60_000;
+const TTL_FINAL_MS = 10 * 60_000;
 
 interface PpvSubstream {
   id?: string | number;
@@ -54,6 +58,7 @@ interface PpvCategoryBlock {
 
 interface GlobalSportsSnapshot {
   expiresAt: number;
+  ttlMs: number;
   sidebar: SportplusSidebarSport[];
   allFixtures: SportplusFixture[];
   detailsById: Map<number, SportplusMatchDetail>;
@@ -61,6 +66,32 @@ interface GlobalSportsSnapshot {
 
 let snapshotCache: GlobalSportsSnapshot | null = null;
 let snapshotInFlight: Promise<GlobalSportsSnapshot> | null = null;
+
+function computeGlobalTtlMs(fixtures: SportplusFixture[], nowMs = Date.now()): number {
+  if (!fixtures || fixtures.length === 0) return TTL_FINAL_MS;
+  let hasLive = false;
+  let hasSoon = false;
+  let hasUpcoming = false;
+
+  for (const f of fixtures) {
+    if (f.is_live) {
+      hasLive = true;
+      break;
+    }
+    const startMs = Date.parse(f.start);
+    if (!Number.isNaN(startMs) && startMs > nowMs - 30 * 60_000) {
+      hasUpcoming = true;
+      if (startMs - nowMs <= 60 * 60_000) {
+        hasSoon = true;
+      }
+    }
+  }
+
+  if (hasLive) return TTL_LIVE_MS;
+  if (hasSoon) return TTL_SOON_MS;
+  if (hasUpcoming) return TTL_UPCOMING_MS;
+  return TTL_FINAL_MS;
+}
 
 function hashPositiveInt(input: string): number {
   let h = 2166136261;
@@ -367,16 +398,38 @@ async function buildGlobalSnapshot(): Promise<GlobalSportsSnapshot> {
       };
     });
 
+  const ttlMs = computeGlobalTtlMs(allFixtures);
+
   return {
-    expiresAt: Date.now() + CACHE_TTL_MS,
+    expiresAt: Date.now() + ttlMs,
+    ttlMs,
     sidebar,
     allFixtures,
     detailsById,
   };
 }
 
+function triggerGlobalBackgroundRefresh(): void {
+  if (snapshotInFlight) return;
+  snapshotInFlight = buildGlobalSnapshot()
+    .then((snap) => {
+      snapshotCache = snap;
+      return snap;
+    })
+    .catch(() => snapshotCache as GlobalSportsSnapshot)
+    .finally(() => {
+      snapshotInFlight = null;
+    });
+}
+
 async function getGlobalSnapshot(): Promise<GlobalSportsSnapshot> {
-  if (snapshotCache && Date.now() < snapshotCache.expiresAt) {
+  const now = Date.now();
+  if (snapshotCache) {
+    if (now < snapshotCache.expiresAt) {
+      return snapshotCache;
+    }
+    // Stale-while-revalidate: serve last good snapshot instantly, refresh in background.
+    triggerGlobalBackgroundRefresh();
     return snapshotCache;
   }
   if (snapshotInFlight) return snapshotInFlight;
@@ -391,6 +444,11 @@ async function getGlobalSnapshot(): Promise<GlobalSportsSnapshot> {
     });
 
   return snapshotInFlight;
+}
+
+export function getSportplusSnapshotTtlSeconds(): number {
+  if (!snapshotCache) return 15;
+  return Math.max(10, Math.round(snapshotCache.ttlMs / 1000));
 }
 
 export async function getFallbackSportplusSidebar(): Promise<SportplusSidebarSport[]> {
