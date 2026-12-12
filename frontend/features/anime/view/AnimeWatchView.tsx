@@ -24,6 +24,7 @@ import {
   useEmbedAvailability,
   type SourceAvailability,
 } from "@/lib/useEmbedAvailability";
+import { useEmbedReloadResume } from "@/lib/useEmbedReloadResume";
 import { useEmbedAutoNext } from "@/lib/useEmbedAutoNext";
 import type {
   AnimeDetailResponse,
@@ -117,7 +118,14 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
   });
   const [copied, setCopied] = useState(false);
 
+  const embedIframeRef = useRef<HTMLIFrameElement | null>(null);
   const autoPlayedEpRef = useRef<string | null>(null);
+
+  const { reloadNonce, resumeLabel, handleReload } = useEmbedReloadResume({
+    mediaKey: `anime:${animeId}:e${selectedEpisode?.number ?? 0}`,
+    embedUrl,
+    iframeRef: embedIframeRef,
+  });
 
   const saveContinueWatching = useCallback(
     (currentTime: number, duration: number) => {
@@ -612,7 +620,8 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                 {embedUrl ? (
                   <>
                     <iframe
-                      key={embedUrl}
+                      ref={embedIframeRef}
+                      key={`${embedUrl}::${reloadNonce}`}
                       src={embedUrl}
                       title={anime.title}
                       className="absolute top-0 left-0 h-full w-full border-0 bg-black"
@@ -625,6 +634,8 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                       selectedServer={selectedServer}
                       deadServerIndices={deadServerIndices}
                       disabled={streamLoading}
+                      onReload={handleReload}
+                      resumeLabel={resumeLabel}
                       onSelectServer={(index) => {
                         setSelectedServerOverride(index);
                         void startEmbed(selectedEpisode, index);

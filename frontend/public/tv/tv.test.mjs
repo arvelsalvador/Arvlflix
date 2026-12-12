@@ -466,3 +466,20 @@ test("sports SD-first helpers detect SD mirrors, slow connections, and reorder m
     ["HD 1", "SD 1", "HD 2", "SD 2"]
   );
 });
+
+test("TV embed resume helpers format timestamps and parse BingeAPI messages", () => {
+  assert.equal(tv.formatTvResumeTime(0), null);
+  assert.equal(tv.formatTvResumeTime(4.9), null);
+  assert.equal(tv.formatTvResumeTime(1800), "30:00");
+  assert.equal(tv.formatTvResumeTime(3665), "1:01:05");
+
+  assert.deepEqual(
+    tv.parseTvEmbedMessage({ source: "bingeapi_player", event: "time", info: 1812.5 }),
+    { isBingeApi: true, event: "time", seconds: 1812.5 }
+  );
+  assert.deepEqual(
+    tv.parseTvEmbedMessage(JSON.stringify({ type: "PLAYER_EVENT", data: { event: "timeupdate", currentTime: 600 } })),
+    { isBingeApi: false, event: "timeupdate", seconds: 600 }
+  );
+  assert.equal(tv.parseTvEmbedMessage({ unrelated: true }), null);
+});

@@ -256,6 +256,8 @@
       nextEpisodeSub: "Play the next episode",
       selectServer: "Select Server",
       serverMenuNote: "Switching server restarts playback from the beginning.",
+      scrollUp: "Up",
+      scrollDown: "Down",
       unavailableSuffix: " (unavailable)",
       serverUnavailableSub: "Currently unavailable — may still be tried",
       currentServerSub: "Current server",
@@ -476,6 +478,8 @@
       nextEpisodeSub: "Panoorin ang susunod na episode",
       selectServer: "Pumili ng Server",
       serverMenuNote: "Ang pagpapalit ng server ay magsisimula ulit ng playback mula sa simula.",
+      scrollUp: "Taas",
+      scrollDown: "Baba",
       unavailableSuffix: " (hindi available)",
       serverUnavailableSub: "Hindi available ngayon — maaari pa ring subukan",
       currentServerSub: "Kasalukuyang server",
@@ -1135,9 +1139,51 @@
     return groups.filter(function (g) { return g.items.length > 0; });
   }
 
+  function formatTvResumeTime(seconds) {
+    if (typeof seconds !== "number" || !isFinite(seconds) || seconds < 5) return null;
+    var total = Math.floor(seconds);
+    var hrs = Math.floor(total / 3600);
+    var mins = Math.floor((total % 3600) / 60);
+    var secs = total % 60;
+    var pad = function (n) { return n < 10 ? "0" + n : String(n); };
+    return hrs > 0 ? hrs + ":" + pad(mins) + ":" + pad(secs) : mins + ":" + pad(secs);
+  }
+
+  function parseTvEmbedMessage(data) {
+    var payload = data;
+    if (typeof payload === "string") {
+      try {
+        payload = JSON.parse(payload);
+      } catch (e) {
+        return null;
+      }
+    }
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) return null;
+
+    if (payload.source === "bingeapi_player" && typeof payload.event === "string") {
+      var info = typeof payload.info === "number" && isFinite(payload.info) ? payload.info : null;
+      return {
+        isBingeApi: true,
+        event: payload.event.toLowerCase(),
+        seconds: info,
+      };
+    }
+
+    if (payload.type === "PLAYER_EVENT" && payload.data && typeof payload.data === "object") {
+      var inner = payload.data;
+      var ev = typeof inner.event === "string" ? inner.event.toLowerCase() : "";
+      var rawTime = inner.currentTime !== undefined ? inner.currentTime : inner.time;
+      var secs = typeof rawTime === "number" && isFinite(rawTime) ? rawTime : null;
+      if (ev) return { isBingeApi: false, event: ev, seconds: secs };
+    }
+    return null;
+  }
+
   // Export pure helpers when loaded in Node for testing
   if (typeof module !== "undefined" && module.exports) {
     module.exports = {
+      formatTvResumeTime: formatTvResumeTime,
+      parseTvEmbedMessage: parseTvEmbedMessage,
       toSmallPoster: toSmallPoster,
       toHeroBackdrop: toHeroBackdrop,
       getHomeRowLimit: getHomeRowLimit,
@@ -5435,8 +5481,19 @@
     topbar.appendChild(btnBack);
     topbar.appendChild(topbarActions);
     if (cursorOnly) {
+      var cursorActions = el("div", "tv-cursor-player-actions");
+      btnReload.classList.add("tv-cursor-server-btn");
+      btnReload._tvBound = true;
+      btnReload.addEventListener("click", function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        closeMenu();
+        reloadCurrentServer();
+      });
       btnServers.classList.add("tv-cursor-server-btn");
+      btnServers._tvBound = true;
       btnServers.addEventListener("click", function (ev) {
+        ev.preventDefault();
         ev.stopPropagation();
         if (menuMode === "server") {
           closeMenu();
@@ -5444,7 +5501,9 @@
           openServerMenu();
         }
       });
-      stage.appendChild(btnServers);
+      cursorActions.appendChild(btnReload);
+      cursorActions.appendChild(btnServers);
+      stage.appendChild(cursorActions);
     } else {
       stage.appendChild(topbar);
     }
@@ -5881,7 +5940,7 @@
       title: uiText("reload"),
       subtitle: uiText("reloadSub"),
       onActivate: function () {
-        loadServer(currentServerIdx, true);
+        reloadCurrentServer();
       },
     };
     topbarFocusRow.push(reloadFocusItem);
@@ -6025,7 +6084,7 @@
       menuMode = null;
       serverMenu.style.display = "none";
       if (cursorOnly) {
-        registerRows([[serversFocusItem]], 0, 0);
+        registerRows([[reloadFocusItem, serversFocusItem]], 0, 1);
       } else {
         registerPlayerRows(0, typeof focusColIdx === "number" ? focusColIdx : 1);
         syncApkContext(true);
@@ -6037,12 +6096,200 @@
     var currentAudioPref = kind === "anime" ? getAnimeAudioPref() : "sub";
     var triedServers = {};
     var embedLoadTimer = null;
+    var currentEmbedUrl = "";
+    var savedEmbedSeconds = 0;
+    var savedEmbedDuration = 0;
+    var lastSavedUiSeconds = 0;
+    var pendingResume = null;
+
+    function syncReloadButtonLabel() {
+      var label = formatTvResumeTime(savedEmbedSeconds);
+      updateButtonText(
+        btnReload,
+        label ? uiText("reload") + " · " + label : uiText("reload")
+      );
+    }
+
+    function sendBingeSeek(targetSeconds) {
+      if (!activePlayerEl || activePlayerEl.tagName !== "IFRAME") return;
+      var win = activePlayerEl.contentWindow;
+      if (!win) return;
+      try {
+        win.postMessage(
+          {
+            source: "bingeapi_player_command",
+            command: "seek",
+            value: Math.floor(targetSeconds),
+          },
+          "*"
+        );
+      } catch (e) {
+        // Ignore cross-origin postMessage errors
+      }
+    }
+
+    function onEmbedMessage(ev) {
+      if (token !== renderToken) return;
+      if (
+        activePlayerEl &&
+        activePlayerEl.tagName === "IFRAME" &&
+        activePlayerEl.contentWindow &&
+        ev.source &&
+        ev.source !== activePlayerEl.contentWindow
+      ) {
+        return;
+      }
+
+      var parsed = parseTvEmbedMessage(ev.data);
+      if (!parsed) return;
+
+      if (parsed.event === "duration" && parsed.seconds && parsed.seconds > 0) {
+        savedEmbedDuration = parsed.seconds;
+      }
+
+      if (parsed.event === "ended") {
+        savedEmbedSeconds = 0;
+        lastSavedUiSeconds = 0;
+        pendingResume = null;
+        syncReloadButtonLabel();
+        return;
+      }
+
+      if (pendingResume) {
+        var now = Date.now();
+        if (now > pendingResume.expiresAt) {
+          pendingResume = null;
+        } else {
+          if (
+            (parsed.event === "time" || parsed.event === "seek") &&
+            parsed.seconds !== null &&
+            Math.abs(parsed.seconds - pendingResume.target) <= 8
+          ) {
+            pendingResume = null;
+            savedEmbedSeconds = parsed.seconds;
+            lastSavedUiSeconds = parsed.seconds;
+            syncReloadButtonLabel();
+            return;
+          }
+          if (
+            parsed.isBingeApi &&
+            (parsed.event === "duration" || parsed.event === "play" || parsed.event === "time") &&
+            pendingResume.attempts < 4 &&
+            now - pendingResume.lastAttemptAt >= 600
+          ) {
+            pendingResume.attempts += 1;
+            pendingResume.lastAttemptAt = now;
+            sendBingeSeek(pendingResume.target);
+          }
+          return;
+        }
+      }
+
+      if (
+        (parsed.event === "time" || parsed.event === "timeupdate" || parsed.event === "seek") &&
+        parsed.seconds !== null &&
+        parsed.seconds >= 5
+      ) {
+        if (
+          savedEmbedDuration > 0 &&
+          parsed.seconds > Math.max(savedEmbedDuration * 0.97, savedEmbedDuration - 30)
+        ) {
+          savedEmbedSeconds = 0;
+          lastSavedUiSeconds = 0;
+          syncReloadButtonLabel();
+          return;
+        }
+        savedEmbedSeconds = parsed.seconds;
+        if (parsed.event === "seek" || Math.abs(parsed.seconds - lastSavedUiSeconds) >= 5) {
+          lastSavedUiSeconds = parsed.seconds;
+          syncReloadButtonLabel();
+        }
+      }
+    }
+
+    window.addEventListener("message", onEmbedMessage);
+
+    function reloadCurrentServer() {
+      if (token !== renderToken) return;
+      if (activePlayerEl && activePlayerEl.tagName === "VIDEO" && isFinite(activePlayerEl.currentTime)) {
+        if (activePlayerEl.currentTime >= 5) {
+          savedEmbedSeconds = activePlayerEl.currentTime;
+          lastSavedUiSeconds = savedEmbedSeconds;
+          syncReloadButtonLabel();
+        }
+      }
+      var target = Math.floor(savedEmbedSeconds);
+      if (target >= 5) {
+        pendingResume = {
+          target: target,
+          attempts: 0,
+          lastAttemptAt: 0,
+          expiresAt: Date.now() + 25000,
+        };
+      } else {
+        pendingResume = null;
+      }
+      if (currentEmbedUrl) {
+        mountEmbed(currentEmbedUrl, function () {
+          fallbackFromServer(
+            currentServerIdx,
+            serversList[currentServerIdx] && serversList[currentServerIdx].label
+          );
+        });
+      } else {
+        loadServer(currentServerIdx, true, true);
+      }
+    }
 
     function clearEmbedLoadTimer() {
       if (embedLoadTimer) {
         clearTimeout(embedLoadTimer);
         embedLoadTimer = null;
       }
+    }
+
+    function buildScrollableMenuList(itemCount) {
+      var listEl = el("div", "tv-server-menu-list");
+      var showArrows = itemCount > 5;
+      var btnUp = null;
+      var btnDown = null;
+
+      function updateArrowStates() {
+        if (!btnUp || !btnDown) return;
+        var canUp = listEl.scrollTop > 2;
+        var canDown = listEl.scrollTop + listEl.clientHeight < listEl.scrollHeight - 2;
+        btnUp.disabled = !canUp;
+        btnDown.disabled = !canDown;
+      }
+
+      if (showArrows) {
+        btnUp = el("button", "tv-server-scroll-btn", "▲ " + uiText("scrollUp"));
+        btnUp.type = "button";
+        btnUp.addEventListener("click", function (ev) {
+          ev.stopPropagation();
+          var step = Math.max(160, Math.round((listEl.clientHeight || 240) * 0.72));
+          listEl.scrollTop = Math.max(0, listEl.scrollTop - step);
+          updateArrowStates();
+        });
+        serverMenu.appendChild(btnUp);
+      }
+
+      serverMenu.appendChild(listEl);
+
+      if (showArrows) {
+        btnDown = el("button", "tv-server-scroll-btn", "▼ " + uiText("scrollDown"));
+        btnDown.type = "button";
+        btnDown.addEventListener("click", function (ev) {
+          ev.stopPropagation();
+          var step = Math.max(160, Math.round((listEl.clientHeight || 240) * 0.72));
+          listEl.scrollTop = Math.min(listEl.scrollHeight, listEl.scrollTop + step);
+          updateArrowStates();
+        });
+        serverMenu.appendChild(btnDown);
+        listEl.addEventListener("scroll", updateArrowStates);
+      }
+
+      return { listEl: listEl, updateArrowStates: updateArrowStates };
     }
 
     function openServerMenu() {
@@ -6104,6 +6351,7 @@
       }
 
       var serverRowOffset = menuRows.length;
+      var scrollArea = buildScrollableMenuList(serversList.length);
       serversList.forEach(function (srv, idx) {
         var isDead = Array.isArray(deadServerIdx) && deadServerIdx.indexOf(idx) !== -1;
         var btn = el(
@@ -6114,7 +6362,7 @@
           (idx + 1) + ". " + srv.label + (isDead ? uiText("unavailableSuffix") : "")
         );
         btn.type = "button";
-        serverMenu.appendChild(btn);
+        scrollArea.listEl.appendChild(btn);
         menuRows.push([
           {
             el: btn,
@@ -6143,6 +6391,7 @@
         clamp(currentServerIdx + serverRowOffset, 0, menuRows.length - 1),
         0
       );
+      setTimeout(scrollArea.updateArrowStates, 0);
     }
 
     function openSubtitleMenu() {
@@ -6167,6 +6416,7 @@
 
       var menuRows = [];
       var activeLangIdx = 0;
+      var scrollArea = buildScrollableMenuList(TV_SUBTITLE_LANGUAGES.length);
       TV_SUBTITLE_LANGUAGES.forEach(function (lang, idx) {
         var isActive = lang.code === currentSubLang;
         if (isActive) activeLangIdx = idx;
@@ -6176,7 +6426,7 @@
           lang.label + (isActive ? " ✓" : "")
         );
         btn.type = "button";
-        serverMenu.appendChild(btn);
+        scrollArea.listEl.appendChild(btn);
         menuRows.push([
           {
             el: btn,
@@ -6202,11 +6452,12 @@
 
       serverMenu.style.display = "flex";
       registerRows(menuRows, clamp(activeLangIdx, 0, menuRows.length - 1), 0);
+      setTimeout(scrollArea.updateArrowStates, 0);
     }
 
     // Instructions own focus first (default: Watch now); HUD rows register on dismiss.
     if (cursorOnly) {
-      registerRows([[serversFocusItem]], 0, 0);
+      registerRows([[reloadFocusItem, serversFocusItem]], 0, 1);
       if (!apkBridge) ensurePlayerGuard();
     } else if (instructionsOpen) {
       registerRows([instructionsFocusRow], 0, 2);
@@ -6321,6 +6572,7 @@
         activeHlsInstance = null;
       }
       window.removeEventListener("mousemove", onPointerMove);
+      window.removeEventListener("message", onEmbedMessage);
       try {
         delete window.__arvlTvExitPlayer;
         delete window.__arvlTvMediaKey;
@@ -6338,6 +6590,7 @@
     };
 
     function mountEmbed(url, onFail) {
+      currentEmbedUrl = url || "";
       if (activeHlsInstance) {
         try {
           activeHlsInstance.destroy();
@@ -6362,6 +6615,19 @@
         video.onerror = function () {
           if (onFail) onFail();
         };
+        if (pendingResume && pendingResume.target >= 5) {
+          var directResumeTarget = pendingResume.target;
+          pendingResume = null;
+          video.addEventListener("loadedmetadata", function () {
+            try {
+              if (!isFinite(video.duration) || directResumeTarget < video.duration - 5) {
+                video.currentTime = directResumeTarget;
+              }
+            } catch (e) {
+              // Ignore seek errors
+            }
+          }, { once: true });
+        }
         var isHlsStream = /\.m3u8(\?|$)/i.test(url);
         if (isHlsStream && window.Hls && typeof window.Hls.isSupported === "function" && window.Hls.isSupported()) {
           var hls = new window.Hls({
@@ -6461,9 +6727,16 @@
       }
     }
 
-    function loadServer(idx, manual) {
+    function loadServer(idx, manual, preserveResume) {
       if (token !== renderToken) return;
       clearEmbedLoadTimer();
+      if (!preserveResume) {
+        pendingResume = null;
+        savedEmbedSeconds = 0;
+        savedEmbedDuration = 0;
+        lastSavedUiSeconds = 0;
+        syncReloadButtonLabel();
+      }
       if (idx < 0 || idx >= serversList.length) {
         statusBox.style.display = "block";
         statusBox.textContent = uiText("noWorkingServer");

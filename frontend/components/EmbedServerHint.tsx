@@ -8,6 +8,8 @@ interface EmbedServerHintProps {
   selectedServer: number;
   deadServerIndices?: readonly number[];
   onSelectServer: (index: number) => void;
+  onReload?: () => void;
+  resumeLabel?: string | null;
   disabled?: boolean;
 }
 
@@ -17,6 +19,8 @@ export default function EmbedServerHint({
   selectedServer,
   deadServerIndices = [],
   onSelectServer,
+  onReload,
+  resumeLabel = null,
   disabled = false,
 }: EmbedServerHintProps) {
   const anchorRef = useRef<HTMLSpanElement | null>(null);
@@ -222,6 +226,48 @@ export default function EmbedServerHint({
                 className="pointer-events-none absolute -right-[4px] top-1/2 h-2 w-2 -translate-y-1/2 rotate-45 border-r border-t border-[#2F6BFF]/50 bg-[#0E1630]"
               />
             </div>
+          )}
+
+          {onReload && (
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => {
+                setShowButtonCallout(false);
+                onReload();
+              }}
+              title={
+                resumeLabel
+                  ? `Reload player & resume at ${resumeLabel}`
+                  : "Reload player"
+              }
+              aria-label={
+                resumeLabel
+                  ? `Reload player and resume at ${resumeLabel}`
+                  : "Reload player"
+              }
+              className="pointer-events-auto inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-white/20 bg-[#0F1836]/90 px-2 py-1 text-[10.5px] font-semibold text-white shadow-[0_6px_18px_rgba(0,0,0,0.6)] backdrop-blur-md transition hover:border-[#5B9BFF] hover:bg-[#192857] disabled:opacity-50 cursor-pointer sm:gap-1.5 sm:rounded-xl sm:px-2.5 sm:py-1.5 sm:text-xs"
+            >
+              <svg
+                className="h-3 w-3 shrink-0 text-emerald-300 sm:h-3.5 sm:w-3.5"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" />
+                <path d="M21 3v5h-5" />
+              </svg>
+              <span>Reload</span>
+              {resumeLabel && (
+                <span className="hidden text-[10px] font-medium text-emerald-300/95 sm:inline">
+                  {resumeLabel}
+                </span>
+              )}
+            </button>
           )}
 
           <button

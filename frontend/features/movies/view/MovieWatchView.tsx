@@ -26,6 +26,7 @@ import {
   useEmbedAvailability,
   type SourceAvailability,
 } from "@/lib/useEmbedAvailability";
+import { useEmbedReloadResume } from "@/lib/useEmbedReloadResume";
 import type {
   Movie,
   MovieDetailResponse,
@@ -142,8 +143,15 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
   const [showDownloadModal, setShowDownloadModal] = useState(false);
 
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const embedIframeRef = useRef<HTMLIFrameElement | null>(null);
   const autoPlayedRef = useRef(false);
   const lastEmbedSaveAtRef = useRef(0);
+
+  const { reloadNonce, resumeLabel, handleReload } = useEmbedReloadResume({
+    mediaKey: `movie:${movieId}`,
+    embedUrl,
+    iframeRef: embedIframeRef,
+  });
 
   const downloadableTorrents = useMemo(
     () => getDownloadableTorrents(movie?.torrents),
@@ -526,7 +534,8 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                   {embedUrl ? (
                     <>
                       <iframe
-                        key={embedUrl}
+                        ref={embedIframeRef}
+                        key={`${embedUrl}::${reloadNonce}`}
                         src={embedUrl}
                         title={movie.title_english}
                         className="absolute top-0 left-0 h-full w-full border-0 bg-black"
@@ -540,6 +549,8 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                         selectedServer={selectedServer}
                         deadServerIndices={deadServerIndices}
                         disabled={streamLoading || !movie.imdb_code}
+                        onReload={handleReload}
+                        resumeLabel={resumeLabel}
                         onSelectServer={(index) => {
                           setSelectedServerOverride(index);
                           void startEmbed(movie, index);

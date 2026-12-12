@@ -192,10 +192,22 @@ export interface TmdbReleaseDatesResponse {
   }[];
 }
 
+interface TmdbCollectionResponse {
+  id?: number;
+  name?: string;
+  parts?: TmdbMovieListItem[];
+}
+
 interface TmdbMovieDetailResponse extends TmdbMovieListItem {
   imdb_id?: string | null;
   runtime?: number | null;
   genres?: { id?: number; name?: string }[];
+  belongs_to_collection?: {
+    id?: number;
+    name?: string;
+    poster_path?: string | null;
+    backdrop_path?: string | null;
+  } | null;
   external_ids?: { imdb_id?: string | null };
   credits?: {
     cast?: {
@@ -1033,8 +1045,140 @@ export async function fetchTmdbSeriesDetails(
 }
 
 /**
+ * Order other movies in the same TMDB franchise collection:
+ * sequels released after the current movie first (chronological ascending),
+ * followed by earlier installments (chronological ascending).
+ */
+export function orderTmdbCollectionParts(
+  parts: TmdbMovieListItem[] | undefined,
+  currentTmdbId: number,
+  currentReleaseDate?: string
+): TmdbMovieListItem[] {
+  if (!Array.isArray(parts) || parts.length === 0) return [];
+
+  const seen = new Set<number>([currentTmdbId]);
+  const candidates: TmdbMovieListItem[] = [];
+  for (const part of parts) {
+    if (!part?.id || seen.has(part.id) || !part.poster_path) continue;
+    seen.add(part.id);
+    candidates.push(part);
+  }
+
+  const dateKey = (item: TmdbMovieListItem) => (item.release_date || "").trim();
+  const compareChronological = (a: TmdbMovieListItem, b: TmdbMovieListItem) => {
+    const da = dateKey(a);
+    const db = dateKey(b);
+    if (da && db && da !== db) return da < db ? -1 : 1;
+    if (da && !db) return -1;
+    if (!da && db) return 1;
+    return (a.id ?? 0) - (b.id ?? 0);
+  };
+
+  const currentDate = (currentReleaseDate || "").trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(currentDate)) {
+    return candidates.sort(compareChronological);
+  }
+
+  const sequels = candidates
+    .filter((item) => {
+      const d = dateKey(item);
+      return d !== "" && d > currentDate;
+    })
+    .sort(compareChronological);
+  const earlier = candidates
+    .filter((item) => {
+      const d = dateKey(item);
+      return d === "" || d <= currentDate;
+    })
+    .sort(compareChronological);
+
+  return [...sequels, ...earlier];
+}
+
+/**
+ * Build "More like this" movie suggestions.
+ * If the movie belongs to a franchise/collection, available collection parts
+ * (sequels first, then earlier installments) are placed first without any recency penalty.
+ * Remaining slots (or all slots for standalone movies) are filled with related,
+ * recent (last 5 years), popularity-ranked TMDB recommendations + similar movies.
+ */
+export function buildTmdbMovieSuggestions(options: {
+  currentTmdbId: number;
+  collectionParts?: Movie[];
+  recommendations?: TmdbMovieListItem[];
+  similar?: TmdbMovieListItem[];
+  now?: Date;
+  limit?: number;
+}): Movie[] {
+  const {
+    currentTmdbId,
+    collectionParts = [],
+    recommendations = [],
+    similar = [],
+    now = new Date(),
+    limit = 10,
+  } = options;
+
+  const suggestions: Movie[] = [];
+  const seenRelated = new Set<number>([currentTmdbId]);
+
+  for (const part of collectionParts) {
+    const partTmdbId = movieIdToTmdbId(part.id);
+    if (partTmdbId) {
+      if (seenRelated.has(partTmdbId)) continue;
+      seenRelated.add(partTmdbId);
+    }
+    suggestions.push(part);
+    if (suggestions.length >= limit) return suggestions;
+  }
+
+  const rankedRaw: { item: TmdbMovieListItem; isRec: boolean }[] = [];
+  for (const item of recommendations) {
+    if (!item?.id || seenRelated.has(item.id) || !item.poster_path) continue;
+    seenRelated.add(item.id);
+    rankedRaw.push({ item, isRec: true });
+  }
+  for (const item of similar) {
+    if (!item?.id || seenRelated.has(item.id) || !item.poster_path) continue;
+    seenRelated.add(item.id);
+    rankedRaw.push({ item, isRec: false });
+  }
+
+  // Score by popularity + vote count (with a boost for direct TMDB recommendations)
+  // Prefer movies released within the last 5 years from now; only backfill older ones if < 5 recent exist
+  const minRecentYear = now.getFullYear() - 5;
+  const extractYear = (releaseDate?: string) => {
+    const y = Number((releaseDate || "").slice(0, 4));
+    return Number.isFinite(y) ? y : 0;
+  };
+
+  const scoreRelated = (entry: { item: TmdbMovieListItem; isRec: boolean }) => {
+    const pop = typeof entry.item.popularity === "number" ? entry.item.popularity : 0;
+    const votes = typeof entry.item.vote_count === "number" ? entry.item.vote_count : 0;
+    const rating = typeof entry.item.vote_average === "number" ? entry.item.vote_average : 0;
+    return pop * 2 + Math.log10(votes + 1) * 25 + rating * 3 + (entry.isRec ? 30 : 0);
+  };
+
+  const recentRelated = rankedRaw
+    .filter((entry) => extractYear(entry.item.release_date) >= minRecentYear)
+    .sort((a, b) => scoreRelated(b) - scoreRelated(a));
+  const olderRelated = rankedRaw
+    .filter((entry) => extractYear(entry.item.release_date) < minRecentYear)
+    .sort((a, b) => scoreRelated(b) - scoreRelated(a));
+
+  for (const entry of [...recentRelated, ...olderRelated]) {
+    const normalized = normalizeTmdbListItem(entry.item);
+    if (normalized) suggestions.push(normalized);
+    if (suggestions.length >= limit) break;
+  }
+
+  return suggestions;
+}
+
+/**
  * Fetch full TMDB movie details including IMDb ID, cast, runtime, and trailer
- * in 1 single API call using `append_to_response`.
+ * in 1 single API call using `append_to_response`, plus collection sequels when
+ * the movie belongs to a franchise.
  */
 export async function fetchTmdbMovieDetails(
   tmdbId: number
@@ -1095,57 +1239,33 @@ export async function fetchTmdbMovieDetails(
     yt_trailer_code: trailer?.key || undefined,
   };
 
-  // Build popular, related suggestions from TMDB recommendations + similar
-  const recItems = Array.isArray(data.recommendations?.results)
-    ? data.recommendations.results
-    : [];
-  const simItems = Array.isArray(data.similar?.results)
-    ? data.similar.results
-    : [];
-
-  const seenRelated = new Set<number>([tmdbId]);
-  const rankedRaw: { item: TmdbMovieListItem; isRec: boolean }[] = [];
-  for (const item of recItems) {
-    if (!item?.id || seenRelated.has(item.id) || !item.poster_path) continue;
-    seenRelated.add(item.id);
-    rankedRaw.push({ item, isRec: true });
-  }
-  for (const item of simItems) {
-    if (!item?.id || seenRelated.has(item.id) || !item.poster_path) continue;
-    seenRelated.add(item.id);
-    rankedRaw.push({ item, isRec: false });
+  // If this movie belongs to a franchise collection, fetch available sequels/parts
+  let collectionParts: Movie[] = [];
+  const collectionId = data.belongs_to_collection?.id;
+  if (typeof collectionId === "number" && Number.isInteger(collectionId) && collectionId > 0) {
+    const collectionData = await fetchTmdbJson<TmdbCollectionResponse>(
+      `/collection/${collectionId}`,
+      { language: "en-US" },
+      2500
+    );
+    const orderedRawParts = orderTmdbCollectionParts(
+      collectionData?.parts,
+      tmdbId,
+      data.release_date
+    );
+    if (orderedRawParts.length > 0) {
+      collectionParts = await filterAvailableTmdbMovies(orderedRawParts);
+    }
   }
 
-  // Score by popularity + vote count (with a boost for direct TMDB recommendations)
-  // Prefer movies released within the last 5 years from now; only backfill older ones if < 5 recent exist
-  const minRecentYear = new Date().getFullYear() - 5;
-  const extractYear = (releaseDate?: string) => {
-    const y = Number((releaseDate || "").slice(0, 4));
-    return Number.isFinite(y) ? y : 0;
-  };
-
-  const scoreRelated = (entry: { item: TmdbMovieListItem; isRec: boolean }) => {
-    const pop = typeof entry.item.popularity === "number" ? entry.item.popularity : 0;
-    const votes = typeof entry.item.vote_count === "number" ? entry.item.vote_count : 0;
-    const rating = typeof entry.item.vote_average === "number" ? entry.item.vote_average : 0;
-    return pop * 2 + Math.log10(votes + 1) * 25 + rating * 3 + (entry.isRec ? 30 : 0);
-  };
-
-  const recentRelated = rankedRaw
-    .filter((entry) => extractYear(entry.item.release_date) >= minRecentYear)
-    .sort((a, b) => scoreRelated(b) - scoreRelated(a));
-  const olderRelated = rankedRaw
-    .filter((entry) => extractYear(entry.item.release_date) < minRecentYear)
-    .sort((a, b) => scoreRelated(b) - scoreRelated(a));
-
-  const orderedRelated = [...recentRelated, ...olderRelated];
-
-  const suggestions: Movie[] = [];
-  for (const entry of orderedRelated) {
-    const normalized = normalizeTmdbListItem(entry.item);
-    if (normalized) suggestions.push(normalized);
-    if (suggestions.length >= 10) break;
-  }
+  const suggestions = buildTmdbMovieSuggestions({
+    currentTmdbId: tmdbId,
+    collectionParts,
+    recommendations: Array.isArray(data.recommendations?.results)
+      ? data.recommendations.results
+      : [],
+    similar: Array.isArray(data.similar?.results) ? data.similar.results : [],
+  });
 
   return { movie, imdbCode, suggestions };
 }

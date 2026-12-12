@@ -25,6 +25,7 @@ import {
   useEmbedAvailability,
   type SourceAvailability,
 } from "@/lib/useEmbedAvailability";
+import { useEmbedReloadResume } from "@/lib/useEmbedReloadResume";
 import { useEmbedAutoNext } from "@/lib/useEmbedAutoNext";
 import type {
   SeriesDetailResponse,
@@ -124,7 +125,14 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
   });
   const [copied, setCopied] = useState(false);
 
+  const embedIframeRef = useRef<HTMLIFrameElement | null>(null);
   const autoPlayedEpRef = useRef<string | null>(null);
+
+  const { reloadNonce, resumeLabel, handleReload } = useEmbedReloadResume({
+    mediaKey: `series:${seriesId}:s${selectedEpisode?.season ?? 0}:e${selectedEpisode?.number ?? 0}`,
+    embedUrl,
+    iframeRef: embedIframeRef,
+  });
 
   const saveContinueWatching = useCallback(
     (currentTime: number, duration: number) => {
@@ -568,7 +576,8 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
                 {embedUrl ? (
                   <>
                     <iframe
-                      key={embedUrl}
+                      ref={embedIframeRef}
+                      key={`${embedUrl}::${reloadNonce}`}
                       src={embedUrl}
                       title={`${show.name} ${epCode}`}
                       className="absolute top-0 left-0 h-full w-full border-0 bg-black"
@@ -582,6 +591,8 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
                       selectedServer={selectedServer}
                       deadServerIndices={deadServerIndices}
                       disabled={streamLoading || !show.imdb_id}
+                      onReload={handleReload}
+                      resumeLabel={resumeLabel}
                       onSelectServer={(index) => {
                         setSelectedServerOverride(index);
                         if (selectedEpisode) {

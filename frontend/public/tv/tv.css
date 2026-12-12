@@ -2562,6 +2562,16 @@ body.tv-player-mode .tv-root {
   }
 }
 
+.tv-cursor-player-actions {
+  position: fixed;
+  top: 1.25rem;
+  right: 1.75rem;
+  z-index: 135;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
 .tv-cursor-server-btn {
   position: fixed;
   top: 1.25rem;
@@ -2573,6 +2583,12 @@ body.tv-player-mode .tv-root {
   border: 1.5px solid rgba(59, 130, 246, 0.45);
   opacity: 0.85;
   cursor: pointer;
+}
+
+.tv-cursor-player-actions .tv-cursor-server-btn {
+  position: static;
+  top: auto;
+  right: auto;
 }
 
 .tv-cursor-server-btn:hover,
@@ -2589,7 +2605,7 @@ body.tv-player-mode .tv-root {
   z-index: 130;
   width: 20rem;
   max-height: 70vh;
-  overflow-y: auto;
+  overflow: hidden;
   background-color: #071029;
   border: 2px solid #243661;
   border-radius: 0.8rem;
@@ -2597,6 +2613,46 @@ body.tv-player-mode .tv-root {
   display: flex;
   flex-direction: column;
   gap: 0.55rem;
+}
+
+.tv-server-menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 0.15rem;
+}
+
+.tv-server-scroll-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border-radius: 0.55rem;
+  border: 1.5px solid #2b447c;
+  background-color: #102048;
+  color: #dbeafe;
+  font-family: inherit;
+  font-size: 1.05rem;
+  font-weight: 800;
+  padding: 0.45rem 0.75rem;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.tv-server-scroll-btn:hover:not(:disabled),
+.tv-server-scroll-btn:focus:not(:disabled) {
+  background-color: #1d3a80;
+  border-color: #60a5fa;
+  color: #ffffff;
+}
+
+.tv-server-scroll-btn:disabled {
+  opacity: 0.32;
+  cursor: default;
 }
 
 .tv-server-menu-title {
