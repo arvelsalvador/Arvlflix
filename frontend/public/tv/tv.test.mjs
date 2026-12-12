@@ -385,14 +385,17 @@ test("anime audio preference and fallback order prioritize matching Sub/Dub serv
   assert.equal(tv.normalizeAnimeAudioPref("SUB"), "sub");
   assert.equal(tv.normalizeAnimeAudioPref(null), "sub");
 
-  // Default Sub starts at 0 (BingeAPI); Dub starts at JustPlay Dub (5)
-  assert.equal(tv.getInitialAnimeServerIndex(servers, -1, "sub"), 0);
+  // Default Sub prefers TV-reliable JustPlay Sub (1) over BingeAPI (0); Dub starts at JustPlay Dub (5)
+  assert.equal(tv.getInitialAnimeServerIndex(servers, -1, "sub"), 1);
   assert.equal(tv.getInitialAnimeServerIndex(servers, -1, "dub"), 5);
-  // Saved server matching audio preference is honored
+  // Saved server matching audio preference is honored unless skipped
+  assert.equal(tv.getInitialAnimeServerIndex(servers, 0, "sub"), 0);
   assert.equal(tv.getInitialAnimeServerIndex(servers, 1, "sub"), 1);
   assert.equal(tv.getInitialAnimeServerIndex(servers, 5, "dub"), 5);
-  // Saved server mismatching audio preference falls back to first matching audio server
-  assert.equal(tv.getInitialAnimeServerIndex(servers, 5, "sub"), 0);
+  // Skipped/broken servers are avoided automatically
+  assert.equal(tv.getInitialAnimeServerIndex(servers, 1, "sub", { 1: true }), 0);
+  // Saved server mismatching audio preference falls back to TV-preferred matching audio server
+  assert.equal(tv.getInitialAnimeServerIndex(servers, 5, "sub"), 1);
 
   // Fallback stays within Sub servers first, then crosses to Dub once exhausted
   const tried = { 0: true };
@@ -417,5 +420,49 @@ test("groupGlobalSearchResults groups global results by Movies, Series, Anime, S
       ["anime", 1],
       ["sports", 2],
     ]
+  );
+});
+
+test("low-end mode reduces backdrop size and page/row limits", () => {
+  const url = "https://image.tmdb.org/t/p/original/abc.jpg";
+  assert.equal(tv.toHeroBackdrop(url, false), "https://image.tmdb.org/t/p/w780/abc.jpg");
+  assert.equal(tv.toHeroBackdrop(url, true), "https://image.tmdb.org/t/p/w300/abc.jpg");
+  assert.ok(tv.getHomeRowLimit(true) < tv.getHomeRowLimit(false));
+  assert.ok(tv.getPosterPageSize(true) < tv.getPosterPageSize(false));
+  assert.ok(tv.getSportsPageSize(true) < tv.getSportsPageSize(false));
+});
+
+test("broken server skipping and faster embed timeout work cleanly", () => {
+  assert.equal(tv.EMBED_LOAD_TIMEOUT_MS, 5500);
+  const servers = [{ label: "A" }, { label: "B" }, { label: "C" }];
+  assert.equal(tv.getInitialStandardServerIndex(servers, 0, { 0: true }), 1);
+  assert.equal(tv.getInitialStandardServerIndex(servers, 2, { 0: true }), 2);
+  assert.equal(tv.getInitialStandardServerIndex(servers, -1, { 0: true, 1: true }), 2);
+});
+
+test("sports SD-first helpers detect SD mirrors, slow connections, and reorder mirrors", () => {
+  assert.equal(tv.isSdSportsMirror({ label: "PPV — SD Backup", url: "https://x.test/1" }), true);
+  assert.equal(tv.isSdSportsMirror({ label: "Mirror 1", quality: "SD", url: "https://x.test/1" }), true);
+  assert.equal(tv.isSdSportsMirror({ label: "Mirror 1 480p", url: "https://x.test/1" }), true);
+  assert.equal(tv.isSdSportsMirror({ label: "PPV — HD Server", quality: "HD", url: "https://x.test/2" }), false);
+
+  assert.equal(tv.isSlowNetworkConnection({ effectiveType: "3g" }), true);
+  assert.equal(tv.isSlowNetworkConnection({ saveData: true, effectiveType: "4g" }), true);
+  assert.equal(tv.isSlowNetworkConnection({ effectiveType: "4g", downlink: 1.5 }), true);
+  assert.equal(tv.isSlowNetworkConnection({ effectiveType: "4g", downlink: 15 }), false);
+
+  const mirrors = [
+    { label: "HD 1", quality: "HD", url: "https://x.test/hd1" },
+    { label: "SD 1", quality: "SD", url: "https://x.test/sd1" },
+    { label: "HD 2", quality: "HD", url: "https://x.test/hd2" },
+    { label: "SD 2", quality: "SD", url: "https://x.test/sd2" },
+  ];
+  assert.deepEqual(
+    tv.orderSportsMirrors(mirrors, true).map((m) => m.label),
+    ["SD 1", "SD 2", "HD 1", "HD 2"]
+  );
+  assert.deepEqual(
+    tv.orderSportsMirrors(mirrors, false).map((m) => m.label),
+    ["HD 1", "SD 1", "HD 2", "SD 2"]
   );
 });

@@ -160,9 +160,16 @@ class MainActivity : AppCompatActivity() {
         settings.javaScriptCanOpenWindowsAutomatically = false
         settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
         settings.cacheMode = WebSettings.LOAD_DEFAULT
-        if (!settings.userAgentString.contains("ArvlFlixTV")) {
-            settings.userAgentString = "${settings.userAgentString} ArvlFlixTV"
-        }
+        // Use a clean Desktop Chrome User-Agent (no "; wv" or Mobile WebView markers)
+        // so embed servers like BingeAPI treat the TV like a desktop browser instead of
+        // serving broken/blocked WebView pages. Keep the ArvlFlixTV token for app detection.
+        val chromeVersion = Regex("Chrome/([0-9.]+)")
+            .find(settings.userAgentString)
+            ?.groupValues
+            ?.getOrNull(1)
+            ?: "131.0.0.0"
+        settings.userAgentString =
+            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/$chromeVersion Safari/537.36 ArvlFlixTV"
 
         runCatching {
             CookieManager.getInstance().setAcceptCookie(true)

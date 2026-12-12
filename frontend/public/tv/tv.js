@@ -9,13 +9,17 @@
   var LAST_WATCHED_KEY = "arvlflix_tv_last_watched";
   var SUBTITLE_LANG_KEY = "arvlflix_tv_sub_lang";
   var LOW_END_MODE_STORAGE_KEY = "arvlflix_low_end_mode";
+  var SPORTS_QUALITY_PREF_KEY = "arvlflix_sports_quality_pref";
   var ANIME_AUDIO_PREF_KEY = "arvlflix_anime_audio_pref";
-  var EMBED_LOAD_TIMEOUT_MS = 8000;
+  var EMBED_LOAD_TIMEOUT_MS = 5500;
   var GLOBAL_FIXTURES_URL = "/sports/sportplus";
 
   var HOME_ROW_LIMIT = 10;
+  var LOW_END_HOME_ROW_LIMIT = 6;
   var POSTER_PAGE_SIZE = 30;
+  var LOW_END_POSTER_PAGE_SIZE = 18;
   var SPORTS_PAGE_SIZE = 15;
+  var LOW_END_SPORTS_PAGE_SIZE = 10;
   var SEARCH_DEBOUNCE_MS = 250;
   var SEARCH_MAX_RESULTS = 20;
   var PLAYER_HUD_HIDE_MS = 4500;
@@ -247,7 +251,7 @@
       subtitlesSub: "Select default subtitle language",
       playerSettingsSub: "Pointer appears to click HD, CC, or Settings inside this server's player",
       reloadSub: "Reload current server",
-      nextServerSub: "Switch to the next server (playback restarts)",
+      nextServerSub: "Blank screen or lag? Switch to the next server",
       nextEpisodeSub: "Play the next episode",
       selectServer: "Select Server",
       serverMenuNote: "Switching server restarts playback from the beginning.",
@@ -289,6 +293,9 @@
       animeAudioSubHint: "Switch to Subtitled anime servers",
       animeAudioDubHint: "Switch to English Dub anime servers",
       switchingNextServer: "{label} timed out — trying {next}...",
+      sdFirstOn: "Low Quality (SD): ON",
+      sdFirstOff: "Low Quality (SD): OFF",
+      sdFirstSub: "Prefer lower-resolution SD streams for smoother live sports on slower internet",
     },
     tl: {
       back: "Bumalik",
@@ -506,6 +513,9 @@
       animeAudioSubHint: "Lumipat sa mga Subtitled na anime server",
       animeAudioDubHint: "Lumipat sa mga English Dub na anime server",
       switchingNextServer: "Nag-timeout ang {label} — sinusubukan ang {next}...",
+      sdFirstOn: "Mababang Kalidad (SD): ON",
+      sdFirstOff: "Mababang Kalidad (SD): OFF",
+      sdFirstSub: "Unahin ang mas mababang kalidad na SD stream para mas tuloy-tuloy sa mabagal na internet",
     },
   };
 
@@ -570,12 +580,25 @@
     return url;
   }
 
-  function toHeroBackdrop(url) {
+  function toHeroBackdrop(url, lowEnd) {
     if (!url || typeof url !== "string") return "";
     if (url.indexOf("image.tmdb.org/t/p/") !== -1) {
-      return url.replace(/\/t\/p\/(?:original|w\d+)\//, "/t/p/w780/");
+      var targetSize = lowEnd ? "/t/p/w300/" : "/t/p/w780/";
+      return url.replace(/\/t\/p\/(?:original|w\d+)\//, targetSize);
     }
     return url;
+  }
+
+  function getHomeRowLimit(lowEnd) {
+    return lowEnd ? LOW_END_HOME_ROW_LIMIT : HOME_ROW_LIMIT;
+  }
+
+  function getPosterPageSize(lowEnd) {
+    return lowEnd ? LOW_END_POSTER_PAGE_SIZE : POSTER_PAGE_SIZE;
+  }
+
+  function getSportsPageSize(lowEnd) {
+    return lowEnd ? LOW_END_SPORTS_PAGE_SIZE : SPORTS_PAGE_SIZE;
   }
 
   function clamp(value, min, max) {
@@ -916,21 +939,86 @@
     }
   }
 
-  function getInitialAnimeServerIndex(serversList, savedServerIdx, audioPref) {
+  function getInitialAnimeServerIndex(serversList, savedServerIdx, audioPref, skippedMap) {
     if (!Array.isArray(serversList) || serversList.length === 0) return 0;
     var wantDub = normalizeAnimeAudioPref(audioPref) === "dub";
+    var skipped = skippedMap || {};
     if (
       typeof savedServerIdx === "number" &&
       savedServerIdx >= 0 &&
       savedServerIdx < serversList.length &&
+      !skipped[savedServerIdx] &&
       isAnimeDubServer(serversList[savedServerIdx] && serversList[savedServerIdx].label) === wantDub
     ) {
       return savedServerIdx;
     }
+    // On TV browsers/WebViews, prefer native AniList ID servers (JustPlay Sub)
+    // ahead of BingeAPI so anime plays reliably without AniList->TMDB failures.
+    if (!wantDub) {
+      for (var p = 0; p < serversList.length; p++) {
+        if (skipped[p]) continue;
+        var pLabel = String((serversList[p] && serversList[p].label) || "").toLowerCase();
+        if (pLabel.indexOf("justplay") !== -1 && !isAnimeDubServer(pLabel)) {
+          return p;
+        }
+      }
+    }
     for (var i = 0; i < serversList.length; i++) {
+      if (skipped[i]) continue;
       if (isAnimeDubServer(serversList[i] && serversList[i].label) === wantDub) {
         return i;
       }
+    }
+    for (var k = 0; k < serversList.length; k++) {
+      if (isAnimeDubServer(serversList[k] && serversList[k].label) === wantDub) {
+        return k;
+      }
+    }
+    return 0;
+  }
+
+  function isSdSportsMirror(mirror) {
+    if (!mirror) return false;
+    if (String(mirror.quality || "").toUpperCase() === "SD") return true;
+    var combined = [mirror.label || "", mirror.name || "", mirror.url || ""].join(" ");
+    return /\bSD\b|540p|480p|360p|low[-_\s]?res/i.test(combined);
+  }
+
+  function isSlowNetworkConnection(conn) {
+    if (!conn || typeof conn !== "object") return false;
+    if (conn.saveData === true) return true;
+    var eff = String(conn.effectiveType || "").toLowerCase();
+    if (eff === "slow-2g" || eff === "2g" || eff === "3g") return true;
+    if (typeof conn.downlink === "number" && conn.downlink > 0 && conn.downlink < 3) return true;
+    return false;
+  }
+
+  function orderSportsMirrors(mirrors, preferSd) {
+    if (!Array.isArray(mirrors)) return [];
+    var list = mirrors.slice();
+    if (!preferSd) return list;
+    var sd = [];
+    var hd = [];
+    for (var i = 0; i < list.length; i++) {
+      if (isSdSportsMirror(list[i])) sd.push(list[i]);
+      else hd.push(list[i]);
+    }
+    return sd.concat(hd);
+  }
+
+  function getInitialStandardServerIndex(serversList, savedServerIdx, skippedMap) {
+    if (!Array.isArray(serversList) || serversList.length === 0) return 0;
+    var skipped = skippedMap || {};
+    if (
+      typeof savedServerIdx === "number" &&
+      savedServerIdx >= 0 &&
+      savedServerIdx < serversList.length &&
+      !skipped[savedServerIdx]
+    ) {
+      return savedServerIdx;
+    }
+    for (var i = 0; i < serversList.length; i++) {
+      if (!skipped[i]) return i;
     }
     return 0;
   }
@@ -1047,6 +1135,15 @@
   if (typeof module !== "undefined" && module.exports) {
     module.exports = {
       toSmallPoster: toSmallPoster,
+      toHeroBackdrop: toHeroBackdrop,
+      getHomeRowLimit: getHomeRowLimit,
+      getPosterPageSize: getPosterPageSize,
+      getSportsPageSize: getSportsPageSize,
+      EMBED_LOAD_TIMEOUT_MS: EMBED_LOAD_TIMEOUT_MS,
+      isSdSportsMirror: isSdSportsMirror,
+      isSlowNetworkConnection: isSlowNetworkConnection,
+      orderSportsMirrors: orderSportsMirrors,
+      getInitialStandardServerIndex: getInitialStandardServerIndex,
       moveFocusCoords: moveFocusCoords,
       classifyRemoteKey: classifyRemoteKey,
       getNavTabIndex: getNavTabIndex,
@@ -2091,6 +2188,58 @@
     return null;
   }
 
+  var sessionBrokenServers = {};
+
+  function markSessionServerBroken(kind, idx) {
+    if (!kind || typeof idx !== "number" || idx < 0) return;
+    if (!sessionBrokenServers[kind]) sessionBrokenServers[kind] = {};
+    sessionBrokenServers[kind][idx] = true;
+  }
+
+  function getSessionBrokenMap(kind, totalServers) {
+    var map = sessionBrokenServers[kind];
+    if (!map) return {};
+    var count = 0;
+    for (var k in map) {
+      if (Object.prototype.hasOwnProperty.call(map, k) && map[k]) count += 1;
+    }
+    // Reset if every server has been marked broken so the user is never locked out.
+    if (typeof totalServers === "number" && totalServers > 0 && count >= totalServers) {
+      sessionBrokenServers[kind] = {};
+      return {};
+    }
+    return map;
+  }
+
+  function getSportsSdFirstPref() {
+    try {
+      var raw = window.localStorage.getItem(SPORTS_QUALITY_PREF_KEY);
+      if (raw === "sd" || raw === "hd") return raw;
+      return "auto";
+    } catch (e) {
+      return "auto";
+    }
+  }
+
+  function saveSportsSdFirstPref(pref) {
+    var val = pref === "sd" || pref === "hd" ? pref : "auto";
+    try {
+      window.localStorage.setItem(SPORTS_QUALITY_PREF_KEY, val);
+    } catch (e) {
+      // Ignore storage errors
+    }
+  }
+
+  function shouldPreferSdSports() {
+    var pref = getSportsSdFirstPref();
+    if (pref === "sd") return true;
+    if (pref === "hd") return false;
+    var conn =
+      typeof navigator !== "undefined" &&
+      (navigator.connection || navigator.mozConnection || navigator.webkitConnection);
+    return getLowEndMode() || isSlowNetworkConnection(conn);
+  }
+
   function getLowEndMode() {
     try {
       return parseLowEndModeValue(window.localStorage.getItem(LOW_END_MODE_STORAGE_KEY));
@@ -3116,11 +3265,13 @@
           activeFeaturedRaw = featuredPool[heroIdx];
           activeFeatured = normalizeItem("movie", activeFeaturedRaw);
 
+          var lowEndNow = getLowEndMode();
           var heroBgUrl = toHeroBackdrop(
             activeFeaturedRaw.background_image_original ||
               activeFeaturedRaw.background_image ||
               activeFeaturedRaw.large_cover_image ||
-              activeFeatured.poster
+              activeFeatured.poster,
+            lowEndNow
           );
           if (heroBgUrl) {
             bgImg.src = heroBgUrl;
@@ -3144,12 +3295,14 @@
             heroArt.appendChild(el("div", "tv-poster-fallback", activeFeatured.title));
           }
 
-          // Dynamic accent color from poster
-          var slideToken = heroIdx;
-          extractPosterAccent(activeFeatured.poster, activeFeaturedRaw.genres, function (rgb) {
-            if (token !== renderToken || heroIdx !== slideToken) return;
-            applyHeroAccent(hero, rgb);
-          });
+          // Dynamic accent color from poster (skip canvas sampling in Low End Mode)
+          if (!lowEndNow) {
+            var slideToken = heroIdx;
+            extractPosterAccent(activeFeatured.poster, activeFeaturedRaw.genres, function (rgb) {
+              if (token !== renderToken || heroIdx !== slideToken) return;
+              applyHeroAccent(hero, rgb);
+            });
+          }
 
           // Badges: FEATURED + up to 2 genres + HD
           badgesRow.innerHTML = "";
@@ -3222,13 +3375,13 @@
 
         paintHeroSlide(0);
 
-        if (featuredPool.length > 1) {
+        if (featuredPool.length > 1 && !getLowEndMode()) {
           var heroTimer = setInterval(function () {
             if (token !== renderToken) {
               clearInterval(heroTimer);
               return;
             }
-            if (document.hidden || focusRow === 1) return;
+            if (document.hidden || focusRow === 1 || getLowEndMode()) return;
             paintHeroSlide((heroIdx + 1) % featuredPool.length);
           }, 8000);
           activeCleanup = function () {
@@ -3241,11 +3394,13 @@
         allRows.push(heroRow);
       }
 
+      var homeRowLimit = getHomeRowLimit(getLowEndMode());
+
       // Movies row (vertical poster tiles + caption below + See more > at the end)
       var movieTrack = sectionTracks.movies;
       movieTrack.innerHTML = "";
       var movieRow = [];
-      moviesList.slice(0, HOME_ROW_LIMIT).forEach(function (m) {
+      moviesList.slice(0, homeRowLimit).forEach(function (m) {
         var card = makeHomePosterTile(normalizeItem("movie", m));
         movieTrack.appendChild(card.tileEl);
         movieRow.push(card);
@@ -3260,7 +3415,7 @@
       var seriesTrack = sectionTracks.series;
       seriesTrack.innerHTML = "";
       var seriesRow = [];
-      results[1].items.slice(0, HOME_ROW_LIMIT).forEach(function (s) {
+      results[1].items.slice(0, homeRowLimit).forEach(function (s) {
         var card = makeHomePosterTile(normalizeItem("series", s));
         seriesTrack.appendChild(card.tileEl);
         seriesRow.push(card);
@@ -3275,7 +3430,7 @@
       var animeTrack = sectionTracks.anime;
       animeTrack.innerHTML = "";
       var animeRow = [];
-      results[2].items.slice(0, HOME_ROW_LIMIT).forEach(function (a) {
+      results[2].items.slice(0, homeRowLimit).forEach(function (a) {
         var card = makeHomePosterTile(normalizeItem("anime", a));
         animeTrack.appendChild(card.tileEl);
         animeRow.push(card);
@@ -3286,7 +3441,7 @@
       animeRow._resetColOnEnter = true;
       allRows.push(animeRow);
 
-      // Sports row (Global Fixtures & Odds first, 10 events, See more > at the end)
+      // Sports row (Global Fixtures & Odds first, events, See more > at the end)
       var sportsTrack = sectionTracks.sports;
       sportsTrack.innerHTML = "";
       var sportsRow = [];
@@ -3294,7 +3449,7 @@
       sportsTrack.appendChild(fixturesCard.el);
       sportsRow.push(fixturesCard);
 
-      results[3].slice(0, HOME_ROW_LIMIT).forEach(function (ev) {
+      results[3].slice(0, homeRowLimit).forEach(function (ev) {
         var card = makeSportsCard(normalizeItem("sports", ev));
         sportsTrack.appendChild(card.el);
         sportsRow.push(card);
@@ -3329,7 +3484,8 @@
     var label = titles[kind] || uiText("browse");
     var isSports = kind === "sports";
     var cols = isSports ? 3 : 6;
-    var pageSize = isSports ? SPORTS_PAGE_SIZE : POSTER_PAGE_SIZE;
+    var lowEndPage = getLowEndMode();
+    var pageSize = isSports ? getSportsPageSize(lowEndPage) : getPosterPageSize(lowEndPage);
     var activeGenre = genre || "All";
 
     var nav = buildTopNav(kind, "");
@@ -3592,7 +3748,7 @@
     var activeSportId = sportId ? String(sportId) : "";
     var activeTournamentId = tournamentId ? String(tournamentId) : "";
     var isLiveOnly = Boolean(liveOnly);
-    var pageSize = SPORTS_PAGE_SIZE;
+    var pageSize = getSportsPageSize(getLowEndMode());
 
     var nav = buildTopNav("sports", "");
     appEl.appendChild(nav.header);
@@ -4488,11 +4644,12 @@
 
         bgHost.innerHTML = "";
         var fxLogo = getSportsBackdropLogo([fxTourney, fxSport, fxTitle].join(" "));
-        if (fxLogo) {
+        if (fxLogo && !getLowEndMode()) {
           var fxBgImg = document.createElement("img");
           fxBgImg.className = "tv-detail-bg tv-detail-bg-logo";
           fxBgImg.src = fxLogo.src;
           fxBgImg.alt = "";
+          fxBgImg.decoding = "async";
           fxBgImg.onerror = function () {
             fxBgImg.style.display = "none";
           };
@@ -4740,11 +4897,12 @@
             ? [item.backdrop]
             : [];
 
+      var lowEndDetail = getLowEndMode();
       var backdropUrl = "";
       for (var bi = 0; bi < backdropCandidates.length; bi++) {
         var candBg = backdropCandidates[bi];
         if (!candBg || rawPosterSet[candBg]) continue;
-        var sizedBg = toHeroBackdrop(candBg);
+        var sizedBg = toHeroBackdrop(candBg, lowEndDetail);
         if (sizedBg && !rawPosterSet[sizedBg]) {
           backdropUrl = sizedBg;
           break;
@@ -4755,21 +4913,23 @@
       var sportsLogo = isSports
         ? getSportsBackdropLogo([item.league, item.title].join(" "))
         : null;
-      if (backdropUrl) {
+      if (backdropUrl && !lowEndDetail) {
         var bgImg = document.createElement("img");
         bgImg.className = "tv-detail-bg";
         bgImg.src = backdropUrl;
         bgImg.alt = "";
+        bgImg.decoding = "async";
         bgImg.onerror = function () {
           bgImg.style.display = "none";
         };
         bgHost.appendChild(bgImg);
         bgHost.appendChild(el("div", "tv-detail-scrim"));
-      } else if (sportsLogo) {
+      } else if (sportsLogo && !lowEndDetail) {
         var sportBgImg = document.createElement("img");
         sportBgImg.className = "tv-detail-bg tv-detail-bg-logo";
         sportBgImg.src = sportsLogo.src;
         sportBgImg.alt = "";
+        sportBgImg.decoding = "async";
         sportBgImg.onerror = function () {
           sportBgImg.style.display = "none";
         };
@@ -5285,11 +5445,23 @@
       stage.appendChild(topbar);
     }
 
-    // Bottom control row: quick server hop and (series/anime) next episode
-    // without opening the top menus. Player Settings lives in the topbar.
+    // Bottom control row: quick server hop, sports SD-first toggle, and
+    // (series/anime) next episode without opening the top menus.
     var bottombar = el("div", "tv-player-bottombar");
     var btnNextServer = makePillButton("dark", ICONS.servers, uiText("nextServer"));
     bottombar.appendChild(btnNextServer);
+    var isSportsPlayer = kind === "sports" || kind === "fixture";
+    var sdFirstActive = isSportsPlayer ? shouldPreferSdSports() : false;
+    var btnSdFirst = isSportsPlayer
+      ? makePillButton(
+          sdFirstActive ? "green" : "dark",
+          ICONS.bolt,
+          sdFirstActive ? uiText("sdFirstOn") : uiText("sdFirstOff")
+        )
+      : null;
+    if (btnSdFirst) {
+      bottombar.appendChild(btnSdFirst);
+    }
     var btnNextEpisode =
       kind === "series" || kind === "anime"
         ? makePillButton("dark", ICONS.play, uiText("nextEpisode"))
@@ -5518,7 +5690,9 @@
     var hudVisible = !cursorOnly;
     var menuMode = null; // "server" | "subtitle" | null
     var activePlayerEl = null;
+    var activeHlsInstance = null;
     var serversList = [];
+    var rawSportsMirrors = [];
     var currentServerIdx = 0;
     var universalId = "";
     var hasPlayerGuard = false;
@@ -5714,10 +5888,35 @@
       subtitle: uiText("nextServerSub"),
       onActivate: function () {
         if (serversList.length === 0) return;
+        if (!isSportsPlayer) {
+          markSessionServerBroken(kind, currentServerIdx);
+        }
         loadServer((currentServerIdx + 1) % serversList.length, true);
       },
     };
     var bottomFocusRow = [nextServerFocusItem];
+    var sdFirstFocusItem = null;
+    if (btnSdFirst) {
+      sdFirstFocusItem = {
+        el: btnSdFirst,
+        title: sdFirstActive ? uiText("sdFirstOn") : uiText("sdFirstOff"),
+        subtitle: uiText("sdFirstSub"),
+        onActivate: function () {
+          sdFirstActive = !sdFirstActive;
+          saveSportsSdFirstPref(sdFirstActive ? "sd" : "hd");
+          btnSdFirst.className = "tv-btn " + (sdFirstActive ? "tv-btn-green" : "tv-btn-dark") + " tv-focusable";
+          var nextLabel = sdFirstActive ? uiText("sdFirstOn") : uiText("sdFirstOff");
+          updateButtonText(btnSdFirst, nextLabel);
+          sdFirstFocusItem.title = nextLabel;
+          if (rawSportsMirrors.length > 0) {
+            serversList = orderSportsMirrors(rawSportsMirrors, sdFirstActive);
+            loadServer(0, true);
+          }
+          applyFocus(false);
+        },
+      };
+      bottomFocusRow.push(sdFirstFocusItem);
+    }
     var nextEpisodeFocusItem = null;
     if (btnNextEpisode) {
       nextEpisodeFocusItem = {
@@ -5771,6 +5970,14 @@
       updateButtonText(btnLangPlayer, getTvUiLanguageToggleLabel());
       updateButtonText(btnReload, uiText("reload"));
       updateButtonText(btnNextServer, uiText("nextServer"));
+      if (btnSdFirst) {
+        var sdLabel = sdFirstActive ? uiText("sdFirstOn") : uiText("sdFirstOff");
+        updateButtonText(btnSdFirst, sdLabel);
+        if (sdFirstFocusItem) {
+          sdFirstFocusItem.title = sdLabel;
+          sdFirstFocusItem.subtitle = uiText("sdFirstSub");
+        }
+      }
       if (btnNextEpisode) updateButtonText(btnNextEpisode, uiText("nextEpisode"));
 
       backFocusItem.title = uiText("back");
@@ -6101,6 +6308,14 @@
     activeCleanup = function () {
       if (hudTimer) clearTimeout(hudTimer);
       clearEmbedLoadTimer();
+      if (activeHlsInstance) {
+        try {
+          activeHlsInstance.destroy();
+        } catch (e) {
+          // Ignore
+        }
+        activeHlsInstance = null;
+      }
       window.removeEventListener("mousemove", onPointerMove);
       try {
         delete window.__arvlTvExitPlayer;
@@ -6119,6 +6334,14 @@
     };
 
     function mountEmbed(url, onFail) {
+      if (activeHlsInstance) {
+        try {
+          activeHlsInstance.destroy();
+        } catch (e) {
+          // Ignore
+        }
+        activeHlsInstance = null;
+      }
       mediaSlot.innerHTML = "";
       statusBox.style.display = "none";
 
@@ -6128,7 +6351,6 @@
       if (isDirectVideo) {
         var video = document.createElement("video");
         video.className = "tv-player-video";
-        video.src = url;
         video.controls = true;
         video.autoplay = true;
         video.playsInline = true;
@@ -6136,6 +6358,35 @@
         video.onerror = function () {
           if (onFail) onFail();
         };
+        var isHlsStream = /\.m3u8(\?|$)/i.test(url);
+        if (isHlsStream && window.Hls && typeof window.Hls.isSupported === "function" && window.Hls.isSupported()) {
+          var hls = new window.Hls({
+            capLevelToPlayerSize: true,
+            startLevel: sdFirstActive || getLowEndMode() ? 0 : -1,
+          });
+          hls.loadSource(url);
+          hls.attachMedia(video);
+          hls.on(window.Hls.Events.MANIFEST_PARSED, function (_ev, data) {
+            if ((sdFirstActive || getLowEndMode()) && data && Array.isArray(data.levels) && data.levels.length > 1) {
+              var maxIdx = 0;
+              for (var li = 0; li < data.levels.length; li++) {
+                if (data.levels[li] && data.levels[li].height <= 480) maxIdx = li;
+              }
+              hls.autoLevelCapping = maxIdx;
+            }
+            try {
+              video.play();
+            } catch (e) {
+              // Ignore
+            }
+          });
+          hls.on(window.Hls.Events.ERROR, function (_ev, data) {
+            if (data && data.fatal && onFail) onFail();
+          });
+          activeHlsInstance = hls;
+        } else {
+          video.src = url;
+        }
         mediaSlot.appendChild(video);
         activePlayerEl = video;
         try {
@@ -6184,6 +6435,7 @@
 
     function fallbackFromServer(failedIdx, failedLabel) {
       triedServers[failedIdx] = true;
+      markSessionServerBroken(kind, failedIdx);
       var nextIdx = getNextFallbackServerIndex(
         kind,
         failedIdx,
@@ -6307,16 +6559,23 @@
                 ? fxPreview.embed_streams
                 : [];
           var seenFxUrl = {};
-          serversList = [];
+          rawSportsMirrors = [];
           fxStreams.forEach(function (st, i) {
             if (st && st.url && !seenFxUrl[st.url]) {
               seenFxUrl[st.url] = true;
-              serversList.push({
-                label: st.label || uiText("streamNum", { number: i + 1 }),
+              var fxBaseLabel = st.label || uiText("streamNum", { number: i + 1 });
+              var fxEntry = {
+                label: fxBaseLabel,
                 url: st.url,
-              });
+                quality: st.quality,
+              };
+              if (isSdSportsMirror(fxEntry) && !/\bSD\b/i.test(fxEntry.label)) {
+                fxEntry.label = fxEntry.label + " [SD]";
+              }
+              rawSportsMirrors.push(fxEntry);
             }
           });
+          serversList = orderSportsMirrors(rawSportsMirrors, sdFirstActive);
           if (serversList.length === 0) {
             statusBox.textContent = uiText("noLiveStreamYet");
             showHud(true);
@@ -6338,16 +6597,23 @@
           if (payload && Array.isArray(payload.streams)) mirrors = mirrors.concat(payload.streams);
           if (payload && Array.isArray(payload.mirrors)) mirrors = mirrors.concat(payload.mirrors);
           var seenUrl = {};
-          serversList = [];
+          rawSportsMirrors = [];
           mirrors.forEach(function (m, i) {
             if (m && m.url && !seenUrl[m.url]) {
               seenUrl[m.url] = true;
-              serversList.push({
-                label: m.label || m.name || uiText("streamNum", { number: i + 1 }),
+              var spBaseLabel = m.label || m.name || uiText("streamNum", { number: i + 1 });
+              var spEntry = {
+                label: spBaseLabel,
                 url: m.url,
-              });
+                quality: m.quality,
+              };
+              if (isSdSportsMirror(spEntry) && !/\bSD\b/i.test(spEntry.label)) {
+                spEntry.label = spEntry.label + " [SD]";
+              }
+              rawSportsMirrors.push(spEntry);
             }
           });
+          serversList = orderSportsMirrors(rawSportsMirrors, sdFirstActive);
           if (serversList.length === 0) {
             statusBox.textContent = uiText("noLiveStreamYet");
             showHud(true);
@@ -6402,14 +6668,14 @@
         }
 
         var preferredIdx = getPreferredTvServer(kind);
+        var brokenMap = getSessionBrokenMap(kind, serversList.length);
         var preferredServerIdx =
           kind === "anime"
-            ? getInitialAnimeServerIndex(serversList, preferredIdx, currentAudioPref)
-            : preferredIdx >= 0 && preferredIdx < serversList.length
-              ? preferredIdx
-              : 0;
+            ? getInitialAnimeServerIndex(serversList, preferredIdx, currentAudioPref, brokenMap)
+            : getInitialStandardServerIndex(serversList, preferredIdx, brokenMap);
         var useExplicitServer =
-          kind === "anime" && (preferredIdx >= 0 || currentAudioPref === "dub");
+          preferredServerIdx > 0 ||
+          (kind === "anime" && (preferredIdx >= 0 || currentAudioPref === "dub"));
         triedServers = {};
         startPlaybackWhenReady(function () {
           loadServer(preferredServerIdx, useExplicitServer);

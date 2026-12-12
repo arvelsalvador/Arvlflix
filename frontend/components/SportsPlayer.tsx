@@ -1,14 +1,39 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import TvRemoteNavigation from "@/components/TvRemoteNavigation";
+import { useLowEndMode } from "@/lib/lowEndMode";
 import type {
   SportsHighlight,
   SportsMirror,
   SportsYoutubeHighlight,
 } from "@/lib/sports";
+
+const SPORTS_QUALITY_PREF_KEY = "arvlflix_sports_quality_pref";
+
+function isSdMirror(mirror: SportsMirror): boolean {
+  if (mirror.quality?.toUpperCase() === "SD") return true;
+  const combined = `${mirror.label ?? ""} ${mirror.name ?? ""} ${mirror.url ?? ""}`;
+  return /\bSD\b|540p|480p|360p|low[-_\s]?res/i.test(combined);
+}
+
+function isSlowConnection(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const nav = navigator as Navigator & {
+    connection?: { saveData?: boolean; effectiveType?: string; downlink?: number };
+  };
+  const conn = nav.connection;
+  if (!conn) return false;
+  if (conn.saveData) return true;
+  const eff = (conn.effectiveType || "").toLowerCase();
+  if (eff === "slow-2g" || eff === "2g" || eff === "3g") return true;
+  if (typeof conn.downlink === "number" && conn.downlink > 0 && conn.downlink < 3) {
+    return true;
+  }
+  return false;
+}
 
 interface SportsPlayerProps {
   slug: string;
@@ -41,12 +66,46 @@ export default function SportsPlayer({
   startsAt,
 }: SportsPlayerProps) {
   const pathname = usePathname();
+  const { lowEndMode } = useLowEndMode();
   const [activeMirrorIndex, setActiveMirrorIndex] = useState(0);
   const [activeYoutubeIndex, setActiveYoutubeIndex] = useState(0);
   const [playerEngine, setPlayerEngine] = useState<"jw" | "clappr">("jw");
+  const [sdPref, setSdPref] = useState<"auto" | "sd" | "hd">(() => {
+    if (typeof window === "undefined") return "auto";
+    try {
+      const raw = window.localStorage.getItem(SPORTS_QUALITY_PREF_KEY);
+      return raw === "sd" || raw === "hd" ? raw : "auto";
+    } catch {
+      return "auto";
+    }
+  });
   const [nowMs, setNowMs] = useState<number | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
-  const sortedMirrors = mirrors;
+
+  const preferSd = sdPref === "sd" || (sdPref === "auto" && (lowEndMode || isSlowConnection()));
+  const hasSdMirror = useMemo(() => mirrors.some(isSdMirror), [mirrors]);
+
+  const sortedMirrors = useMemo(() => {
+    if (!preferSd) return mirrors;
+    const sd: SportsMirror[] = [];
+    const hd: SportsMirror[] = [];
+    for (const m of mirrors) {
+      if (isSdMirror(m)) sd.push(m);
+      else hd.push(m);
+    }
+    return [...sd, ...hd];
+  }, [mirrors, preferSd]);
+
+  const toggleSdFirst = () => {
+    const next = preferSd ? "hd" : "sd";
+    setSdPref(next);
+    setActiveMirrorIndex(0);
+    try {
+      window.localStorage.setItem(SPORTS_QUALITY_PREF_KEY, next);
+    } catch {
+      // Ignore storage errors
+    }
+  };
 
   const isOnThisMatchPage = pathname === `/sports/${slug}`;
 
@@ -341,7 +400,21 @@ export default function SportsPlayer({
           })}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {hasSdMirror && (
+            <button
+              type="button"
+              onClick={toggleSdFirst}
+              title="Prefer lower-resolution SD mirrors for smoother playback on slower internet"
+              className={`cursor-pointer rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+                preferSd
+                  ? "border-emerald-500/70 bg-emerald-600/20 text-emerald-300"
+                  : "border-white/15 text-zinc-400 hover:border-white/30 hover:text-white"
+              }`}
+            >
+              {preferSd ? "SD First: ON" : "SD First: OFF"}
+            </button>
+          )}
           <span className="text-xs text-zinc-500">Player:</span>
           {(["jw", "clappr"] as const).map((engine) => (
             <button
