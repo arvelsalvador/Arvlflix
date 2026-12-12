@@ -98,9 +98,14 @@ const TV_SERVERS: EmbedServer[] = [
 ];
 
 // Ordered best to last — ad-free / popup-free anime servers (no QR pop-up spam):
+// MegaPlay Sub/Dub & JustPlay Sub/Dub use native AniList IDs directly (works even without TMDB mapping)
 // BingeAPI, CineSrc, EmbedWave, VixSrc use AniList -> TMDB/IMDb + season mapping (via api.ani.zip)
-// JustPlay Sub & JustPlay Dub use native AniList IDs directly (works even without TMDB mapping)
 const ANIME_SERVERS: EmbedServer[] = [
+  {
+    name: 'MegaPlay Sub',
+    url: 'https://megaplay.buzz/stream/ani',
+    animeTemplate: (id, ep) => `https://megaplay.buzz/stream/ani/${id}/${ep}/sub`,
+  },
   {
     name: 'BingeAPI',
     url: 'https://bingeapi.st/embed/tv',
@@ -153,6 +158,11 @@ const ANIME_SERVERS: EmbedServer[] = [
       const s = mapping?.seasonNumber && mapping.seasonNumber > 0 ? mapping.seasonNumber : 1;
       return `https://vixsrc.to/tv/${encodeURIComponent(targetId)}/${s}/${ep}`;
     },
+  },
+  {
+    name: 'MegaPlay Dub',
+    url: 'https://megaplay.buzz/stream/ani',
+    animeTemplate: (id, ep) => `https://megaplay.buzz/stream/ani/${id}/${ep}/dub`,
   },
   {
     name: 'JustPlay Dub',
@@ -728,11 +738,15 @@ async function probeSingleServer(
   );
   if (!url) return false;
   try {
+    const probeHeaders: Record<string, string> = {
+      'User-Agent': PROBE_USER_AGENT,
+      Accept: PROBE_ACCEPT_HEADER,
+    };
+    if (/megaplay\.buzz/i.test(url)) {
+      probeHeaders.Referer = 'https://arvlflix.vercel.app/';
+    }
     const response = await fetch(url, {
-      headers: {
-        'User-Agent': PROBE_USER_AGENT,
-        Accept: PROBE_ACCEPT_HEADER,
-      },
+      headers: probeHeaders,
       cache: 'no-store',
       signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
     });

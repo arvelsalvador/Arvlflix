@@ -54,7 +54,8 @@
     "Rive", "Embed.su", "VidKing", "VidSpark", "VidBolt", "VidRush",
   ];
   var ANIME_SERVERS = [
-    "BingeAPI", "JustPlay Sub", "CineSrc", "EmbedWave", "VixSrc", "JustPlay Dub",
+    "MegaPlay Sub", "BingeAPI", "JustPlay Sub", "CineSrc", "EmbedWave", "VixSrc",
+    "MegaPlay Dub", "JustPlay Dub",
   ];
 
   // Single source of truth for the top navbar order. The navbar is focus
@@ -952,14 +953,17 @@
     ) {
       return savedServerIdx;
     }
-    // On TV browsers/WebViews, prefer native AniList ID servers (JustPlay Sub)
-    // ahead of BingeAPI so anime plays reliably without AniList->TMDB failures.
+    // On TV browsers/WebViews, prefer native AniList ID servers (MegaPlay Sub first,
+    // then JustPlay Sub) ahead of BingeAPI so anime plays reliably without AniList->TMDB failures.
     if (!wantDub) {
-      for (var p = 0; p < serversList.length; p++) {
-        if (skipped[p]) continue;
-        var pLabel = String((serversList[p] && serversList[p].label) || "").toLowerCase();
-        if (pLabel.indexOf("justplay") !== -1 && !isAnimeDubServer(pLabel)) {
-          return p;
+      var preferredNative = ["megaplay", "justplay"];
+      for (var n = 0; n < preferredNative.length; n++) {
+        for (var p = 0; p < serversList.length; p++) {
+          if (skipped[p]) continue;
+          var pLabel = String((serversList[p] && serversList[p].label) || "").toLowerCase();
+          if (pLabel.indexOf(preferredNative[n]) !== -1 && !isAnimeDubServer(pLabel)) {
+            return p;
+          }
         }
       }
     }
