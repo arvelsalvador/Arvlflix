@@ -21,8 +21,17 @@ const DEFAULT_PPV_DOMAINS = [
 ] as const;
 
 const ONDEMAND_API_URL = "https://ondemand.st/papi/api/streams";
+const NBA_CDN_SCOREBOARD_URL =
+  "https://cdn.nba.com/static/json/liveData/scoreboard/todaysScoreboard_00.json";
+const NHL_CDN_SCOREBOARD_URL = "https://api-web.nhle.com/v1/scoreboard/now";
 
-const SNAPSHOT_TTL_MS = 60_000;
+// Tiered refresh TTLs based on live game state:
+// live = 15s, starting within 1h = 60s, upcoming = 5min, all final = 10min.
+const TTL_LIVE_MS = 15_000;
+const TTL_SOON_MS = 60_000;
+const TTL_UPCOMING_MS = 5 * 60_000;
+const TTL_FINAL_MS = 10 * 60_000;
+const MULTI_DAY_SCHEDULE_TTL_MS = 5 * 60_000;
 const PPV_HOSTS_TTL_MS = 10 * 60_000;
 
 interface EmbedCandidate {
@@ -36,6 +45,7 @@ interface EmbedCandidate {
 
 interface SportsSnapshot {
   expiresAt: number;
+  ttlMs: number;
   events: SportsEvent[];
   eventsBySlug: Map<string, SportsEvent>;
   mirrorsBySlug: Map<string, SportsMirror[]>;
@@ -44,6 +54,36 @@ interface SportsSnapshot {
 let snapshotCache: SportsSnapshot | null = null;
 let snapshotInFlight: Promise<SportsSnapshot> | null = null;
 let ppvHostsCache: { expiresAt: number; list: string[] } | null = null;
+let multiDayEspnCache: { expiresAt: number; events: SportsEvent[] } | null = null;
+
+export function computeTieredSportsTtlMs(
+  events: Pick<SportsEvent, "status" | "starts_at">[],
+  nowMs = Date.now()
+): number {
+  if (!events || events.length === 0) return TTL_FINAL_MS;
+  let hasLive = false;
+  let hasStartingSoon = false;
+  let hasUpcoming = false;
+
+  for (const ev of events) {
+    if (ev.status === "in") {
+      hasLive = true;
+      break;
+    }
+    if (ev.status === "pre") {
+      hasUpcoming = true;
+      const startMs = Date.parse(ev.starts_at);
+      if (!Number.isNaN(startMs) && startMs - nowMs <= 60 * 60_000 && startMs - nowMs >= -30 * 60_000) {
+        hasStartingSoon = true;
+      }
+    }
+  }
+
+  if (hasLive) return TTL_LIVE_MS;
+  if (hasStartingSoon) return TTL_SOON_MS;
+  if (hasUpcoming) return TTL_UPCOMING_MS;
+  return TTL_FINAL_MS;
+}
 
 function slugify(input: string): string {
   return input
@@ -174,7 +214,162 @@ interface EspnEvent {
   competitions?: EspnCompetition[];
 }
 
-async function fetchEspnFixtures(): Promise<SportsEvent[]> {
+interface LiveOverlayUpdate {
+  league: "nba" | "nhl";
+  homeAbbr: string;
+  awayAbbr: string;
+  status: "pre" | "in" | "post";
+  statusDetail: string | null;
+  homeScore: string | null;
+  awayScore: string | null;
+}
+
+async function fetchNbaCdnLiveOverlay(): Promise<LiveOverlayUpdate[]> {
+  try {
+    const res = await fetch(NBA_CDN_SCOREBOARD_URL, {
+      cache: "no-store",
+      headers: {
+        "User-Agent": UA,
+        Referer: "https://www.nba.com/",
+        Origin: "https://www.nba.com",
+        Accept: "application/json",
+      },
+      signal: AbortSignal.timeout(3_000),
+    });
+    if (!res.ok) return [];
+    const data = (await res.json()) as {
+      scoreboard?: {
+        games?: Array<{
+          gameStatus?: number;
+          gameStatusText?: string;
+          homeTeam?: { teamTricode?: string; score?: number };
+          awayTeam?: { teamTricode?: string; score?: number };
+        }>;
+      };
+    };
+    const games = data?.scoreboard?.games ?? [];
+    const updates: LiveOverlayUpdate[] = [];
+    for (const g of games) {
+      const homeAbbr = g.homeTeam?.teamTricode?.trim();
+      const awayAbbr = g.awayTeam?.teamTricode?.trim();
+      if (!homeAbbr || !awayAbbr) continue;
+      const status: "pre" | "in" | "post" =
+        g.gameStatus === 2 ? "in" : g.gameStatus === 3 ? "post" : "pre";
+      updates.push({
+        league: "nba",
+        homeAbbr,
+        awayAbbr,
+        status,
+        statusDetail: g.gameStatusText?.trim() || null,
+        homeScore: typeof g.homeTeam?.score === "number" ? String(g.homeTeam.score) : null,
+        awayScore: typeof g.awayTeam?.score === "number" ? String(g.awayTeam.score) : null,
+      });
+    }
+    return updates;
+  } catch {
+    return [];
+  }
+}
+
+async function fetchNhlCdnLiveOverlay(): Promise<LiveOverlayUpdate[]> {
+  try {
+    const res = await fetch(NHL_CDN_SCOREBOARD_URL, {
+      cache: "no-store",
+      headers: { "User-Agent": UA, Accept: "application/json" },
+      signal: AbortSignal.timeout(3_500),
+    });
+    if (!res.ok) return [];
+    const data = (await res.json()) as {
+      gamesByDate?: Array<{
+        games?: Array<{
+          gameState?: string;
+          period?: number;
+          clock?: { timeRemaining?: string; inIntermission?: boolean };
+          homeTeam?: { abbrev?: string; score?: number };
+          awayTeam?: { abbrev?: string; score?: number };
+        }>;
+      }>;
+    };
+    const updates: LiveOverlayUpdate[] = [];
+    for (const day of data?.gamesByDate ?? []) {
+      for (const g of day.games ?? []) {
+        const homeAbbr = g.homeTeam?.abbrev?.trim();
+        const awayAbbr = g.awayTeam?.abbrev?.trim();
+        if (!homeAbbr || !awayAbbr) continue;
+        const rawState = String(g.gameState || "").toUpperCase();
+        const status: "pre" | "in" | "post" =
+          rawState === "LIVE" || rawState === "CRIT"
+            ? "in"
+            : rawState === "FINAL" || rawState === "OFF"
+              ? "post"
+              : "pre";
+        let statusDetail: string | null = null;
+        if (status === "in") {
+          const per = typeof g.period === "number" && g.period > 0 ? `P${g.period}` : "LIVE";
+          const clk = g.clock?.inIntermission
+            ? "INT"
+            : g.clock?.timeRemaining || "";
+          statusDetail = clk ? `${per} ${clk}` : per;
+        } else if (status === "post") {
+          statusDetail = "Final";
+        }
+        updates.push({
+          league: "nhl",
+          homeAbbr,
+          awayAbbr,
+          status,
+          statusDetail,
+          homeScore: typeof g.homeTeam?.score === "number" ? String(g.homeTeam.score) : null,
+          awayScore: typeof g.awayTeam?.score === "number" ? String(g.awayTeam.score) : null,
+        });
+      }
+    }
+    return updates;
+  } catch {
+    return [];
+  }
+}
+
+function applyLiveCdnOverlays(
+  eventsBySlug: Map<string, SportsEvent>,
+  overlays: LiveOverlayUpdate[]
+): void {
+  if (overlays.length === 0) return;
+  const byKey = new Map<string, LiveOverlayUpdate>();
+  for (const ov of overlays) {
+    byKey.set(
+      `${ov.league}:${normalize(ov.homeAbbr)}:${normalize(ov.awayAbbr)}`,
+      ov
+    );
+  }
+  for (const ev of eventsBySlug.values()) {
+    const leagueKey = ev.league.toLowerCase();
+    if (leagueKey !== "nba" && leagueKey !== "nhl") continue;
+    if (!ev.home_abbr || !ev.away_abbr) continue;
+    const key = `${leagueKey}:${normalize(ev.home_abbr)}:${normalize(ev.away_abbr)}`;
+    const match = byKey.get(key);
+    if (!match) continue;
+    // Only apply today's live overlay to games within +/- 18h of now so we never overwrite a different day's rematch.
+    const startMs = Date.parse(ev.starts_at);
+    if (!Number.isNaN(startMs) && Math.abs(startMs - Date.now()) > 18 * 60 * 60_000) {
+      continue;
+    }
+    ev.status = match.status;
+    if (match.statusDetail) ev.status_detail = match.statusDetail;
+    if (match.homeScore !== null) ev.home_score = match.homeScore;
+    if (match.awayScore !== null) ev.away_score = match.awayScore;
+    if (match.status === "post" && match.homeScore !== null && match.awayScore !== null) {
+      const h = Number(match.homeScore);
+      const a = Number(match.awayScore);
+      if (!Number.isNaN(h) && !Number.isNaN(a) && h !== a) {
+        ev.home_winner = h > a;
+        ev.away_winner = a > h;
+      }
+    }
+  }
+}
+
+async function fetchEspnForOffsets(offsets: number[], includeUfcDefault: boolean): Promise<SportsEvent[]> {
   const tasks: Array<{
     date: string;
     league: string;
@@ -182,7 +377,7 @@ async function fetchEspnFixtures(): Promise<SportsEvent[]> {
     defaultBoard?: boolean;
   }> = [];
 
-  for (const offsetDays of [-1, 0, 1, 2, 3]) {
+  for (const offsetDays of offsets) {
     const date = new Date(Date.now() + offsetDays * 864e5)
       .toISOString()
       .slice(0, 10)
@@ -192,12 +387,14 @@ async function fetchEspnFixtures(): Promise<SportsEvent[]> {
     }
   }
 
-  tasks.push({
-    date: new Date().toISOString().slice(0, 10).replace(/-/g, ""),
-    league: "ufc",
-    espnPath: ESPN_LEAGUE_PATHS.ufc,
-    defaultBoard: true,
-  });
+  if (includeUfcDefault) {
+    tasks.push({
+      date: new Date().toISOString().slice(0, 10).replace(/-/g, ""),
+      league: "ufc",
+      espnPath: ESPN_LEAGUE_PATHS.ufc,
+      defaultBoard: true,
+    });
+  }
 
   const batches = await Promise.all(
     tasks.map(async ({ date, league, espnPath, defaultBoard }) => {
@@ -314,6 +511,35 @@ async function fetchEspnFixtures(): Promise<SportsEvent[]> {
   }
 
   return [...bySlug.values()];
+}
+
+async function fetchEspnFixtures(): Promise<SportsEvent[]> {
+  const now = Date.now();
+  const multiDayPromise =
+    multiDayEspnCache && now < multiDayEspnCache.expiresAt
+      ? Promise.resolve(multiDayEspnCache.events)
+      : fetchEspnForOffsets([-1, 1, 2, 3], false).then((events) => {
+          multiDayEspnCache = {
+            expiresAt: Date.now() + MULTI_DAY_SCHEDULE_TTL_MS,
+            events,
+          };
+          return events;
+        });
+
+  const [todayEvents, multiDayEvents] = await Promise.all([
+    fetchEspnForOffsets([0], true),
+    multiDayPromise,
+  ]);
+
+  // Merge multi-day schedule first, then overwrite with today's freshest board.
+  const merged = new Map<string, SportsEvent>();
+  for (const ev of multiDayEvents) {
+    merged.set(ev.slug, { ...ev });
+  }
+  for (const ev of todayEvents) {
+    merged.set(ev.slug, { ...ev });
+  }
+  return [...merged.values()];
 }
 
 interface PpvSubstream {
@@ -728,16 +954,20 @@ async function fetchOnDemandCandidates(): Promise<EmbedCandidate[]> {
 }
 
 async function buildSnapshot(): Promise<SportsSnapshot> {
-  const [espnEvents, ppvResult, onDemandCandidates] = await Promise.all([
-    fetchEspnFixtures(),
-    fetchPpvData(),
-    fetchOnDemandCandidates(),
-  ]);
+  const [espnEvents, nbaOverlays, nhlOverlays, ppvResult, onDemandCandidates] =
+    await Promise.all([
+      fetchEspnFixtures(),
+      fetchNbaCdnLiveOverlay(),
+      fetchNhlCdnLiveOverlay(),
+      fetchPpvData(),
+      fetchOnDemandCandidates(),
+    ]);
 
   const eventsBySlug = new Map<string, SportsEvent>();
   for (const ev of espnEvents) {
     eventsBySlug.set(ev.slug, ev);
   }
+  applyLiveCdnOverlays(eventsBySlug, [...nbaOverlays, ...nhlOverlays]);
   for (const combat of ppvResult.combatEvents) {
     if (!eventsBySlug.has(combat.slug)) {
       eventsBySlug.set(combat.slug, combat);
@@ -778,18 +1008,41 @@ async function buildSnapshot(): Promise<SportsSnapshot> {
     return Date.parse(a.starts_at) - Date.parse(b.starts_at);
   });
 
+  const ttlMs = computeTieredSportsTtlMs(events);
+
   return {
-    expiresAt: Date.now() + SNAPSHOT_TTL_MS,
+    expiresAt: Date.now() + ttlMs,
+    ttlMs,
     events,
     eventsBySlug,
     mirrorsBySlug,
   };
 }
 
+function triggerBackgroundRefresh(): void {
+  if (snapshotInFlight) return;
+  snapshotInFlight = buildSnapshot()
+    .then((snap) => {
+      snapshotCache = snap;
+      return snap;
+    })
+    .catch(() => snapshotCache as SportsSnapshot)
+    .finally(() => {
+      snapshotInFlight = null;
+    });
+}
+
 async function getSnapshot(): Promise<SportsSnapshot> {
-  if (snapshotCache && Date.now() < snapshotCache.expiresAt) {
+  const now = Date.now();
+  if (snapshotCache) {
+    if (now < snapshotCache.expiresAt) {
+      return snapshotCache;
+    }
+    // Stale-while-revalidate: serve last good snapshot instantly, refresh in background.
+    triggerBackgroundRefresh();
     return snapshotCache;
   }
+
   if (snapshotInFlight) return snapshotInFlight;
 
   snapshotInFlight = buildSnapshot()
@@ -802,6 +1055,11 @@ async function getSnapshot(): Promise<SportsSnapshot> {
     });
 
   return snapshotInFlight;
+}
+
+export function getSportsSnapshotTtlSeconds(): number {
+  if (!snapshotCache) return 15;
+  return Math.max(10, Math.round(snapshotCache.ttlMs / 1000));
 }
 
 export async function getFallbackSportsEvents(

@@ -49,13 +49,13 @@
 
   // Ordered to match frontend/app/api/universal/route.ts
   var MOVIE_TV_SERVERS = [
-    "BingeAPI", "VidFast", "CineSrc", "EmbedWave", "VidRock", "VixSrc",
+    "BingeAPI", "VidPlus", "VidFast", "CineSrc", "EmbedWave", "VidRock", "VixSrc",
     "Vidora", "MappleTV", "VidLink", "VidSrc V2", "VidSrc V1", "VidCore",
     "Rive", "Embed.su", "VidKing", "VidSpark", "VidBolt", "VidRush",
   ];
   var ANIME_SERVERS = [
-    "MegaPlay Sub", "BingeAPI", "JustPlay Sub", "CineSrc", "EmbedWave", "VixSrc",
-    "MegaPlay Dub", "JustPlay Dub",
+    "MegaPlay Sub", "VidPlus Sub", "BingeAPI", "JustPlay Sub", "CineSrc", "EmbedWave", "VixSrc",
+    "MegaPlay Dub", "VidPlus Dub", "JustPlay Dub",
   ];
 
   // Single source of truth for the top navbar order. The navbar is focus
@@ -954,9 +954,9 @@
       return savedServerIdx;
     }
     // On TV browsers/WebViews, prefer native AniList ID servers (MegaPlay Sub first,
-    // then JustPlay Sub) ahead of BingeAPI so anime plays reliably without AniList->TMDB failures.
+    // then VidPlus Sub, then JustPlay Sub) ahead of BingeAPI so anime plays reliably.
     if (!wantDub) {
-      var preferredNative = ["megaplay", "justplay"];
+      var preferredNative = ["megaplay", "vidplus", "justplay"];
       for (var n = 0; n < preferredNative.length; n++) {
         for (var p = 0; p < serversList.length; p++) {
           if (skipped[p]) continue;

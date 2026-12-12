@@ -30,11 +30,12 @@ export interface EmbedServer {
 const DEFAULT_SUBTITLE_LANG = 'en';
 
 // Ordered best to last and grouped by function:
-// 0..7: Multi-Server players (built-in server selector inside player; BingeAPI is ad-free #1)
-// 8..17: Direct players (no built-in server selector)
+// 0..8: Multi-Server players (built-in server selector inside player; BingeAPI #1, VidPlus #2)
+// 9..18: Direct players (no built-in server selector)
 const MOVIE_SERVERS: EmbedServer[] = [
   // Multi-Server players
   { name: 'BingeAPI', url: 'https://bingeapi.st/embed/movie', idType: 'tmdb_or_imdb' },
+  { name: 'VidPlus', url: 'https://player.vidplus.to/embed/movie', idType: 'tmdb' },
   { name: 'VidFast', url: 'https://vidfast.pro/movie', subtitleParam: 'sub' },
   { name: 'CineSrc', url: 'https://cinesrc.st/embed/movie', idType: 'tmdb_or_imdb' },
   { name: 'EmbedWave', url: 'https://embedwave.cc/embed/movie', idType: 'tmdb' },
@@ -63,6 +64,7 @@ const MOVIE_SERVERS: EmbedServer[] = [
 const TV_SERVERS: EmbedServer[] = [
   // Multi-Server players
   { name: 'BingeAPI', url: 'https://bingeapi.st/embed/tv', idType: 'tmdb_or_imdb', episodeSep: '/' },
+  { name: 'VidPlus', url: 'https://player.vidplus.to/embed/tv', idType: 'tmdb', episodeSep: '/' },
   { name: 'VidFast', url: 'https://vidfast.pro/tv', episodeSep: '/', subtitleParam: 'sub' },
   {
     name: 'CineSrc',
@@ -98,13 +100,18 @@ const TV_SERVERS: EmbedServer[] = [
 ];
 
 // Ordered best to last — ad-free / popup-free anime servers (no QR pop-up spam):
-// MegaPlay Sub/Dub & JustPlay Sub/Dub use native AniList IDs directly (works even without TMDB mapping)
+// MegaPlay Sub/Dub, VidPlus Sub/Dub & JustPlay Sub/Dub use native AniList IDs directly (works even without TMDB mapping)
 // BingeAPI, CineSrc, EmbedWave, VixSrc use AniList -> TMDB/IMDb + season mapping (via api.ani.zip)
 const ANIME_SERVERS: EmbedServer[] = [
   {
     name: 'MegaPlay Sub',
     url: 'https://megaplay.buzz/stream/ani',
     animeTemplate: (id, ep) => `https://megaplay.buzz/stream/ani/${id}/${ep}/sub`,
+  },
+  {
+    name: 'VidPlus Sub',
+    url: 'https://player.vidplus.to/embed/anime',
+    animeTemplate: (id, ep) => `https://player.vidplus.to/embed/anime/${id}/${ep}?dub=false`,
   },
   {
     name: 'BingeAPI',
@@ -163,6 +170,11 @@ const ANIME_SERVERS: EmbedServer[] = [
     name: 'MegaPlay Dub',
     url: 'https://megaplay.buzz/stream/ani',
     animeTemplate: (id, ep) => `https://megaplay.buzz/stream/ani/${id}/${ep}/dub`,
+  },
+  {
+    name: 'VidPlus Dub',
+    url: 'https://player.vidplus.to/embed/anime',
+    animeTemplate: (id, ep) => `https://player.vidplus.to/embed/anime/${id}/${ep}?dub=true`,
   },
   {
     name: 'JustPlay Dub',
@@ -752,6 +764,11 @@ async function probeSingleServer(
     });
 
     if (!response.ok) {
+      // VidPlus sits behind Cloudflare bot protection that returns 403 to server-side probes
+      // while still working normally inside browser/TV iframes.
+      if (response.status === 403 && /vidplus\.to/i.test(url)) {
+        return true;
+      }
       return false;
     }
 
