@@ -126,10 +126,12 @@
       ratedOf: "Rated {rating} out of 10",
       featuredPick: "Featured pick on ArvlFlix",
       seeMore: "See more >",
+      seeMoreLabel: "See more",
       seeMoreTitle: "See more {label}",
       seeMoreSub: "Browse all {label}",
       seeMoreMoviesTitle: "See more Movies",
       browseAllMovies: "Browse all movies",
+      browseAllSimilar: "Browse all similar titles",
       browse: "Browse",
       catSportsSub: "Live & upcoming matches",
       browseByGenre: "Browse by genre",
@@ -348,10 +350,12 @@
       ratedOf: "Na-rate ng {rating} sa 10",
       featuredPick: "Tampok na pinili sa ArvlFlix",
       seeMore: "Tingnan pa >",
+      seeMoreLabel: "Tingnan pa",
       seeMoreTitle: "Tingnan pa ang {label}",
       seeMoreSub: "I-browse lahat ng {label}",
       seeMoreMoviesTitle: "Tingnan pa ang Mga Pelikula",
       browseAllMovies: "I-browse lahat ng mga pelikula",
+      browseAllSimilar: "I-browse lahat ng katulad",
       browse: "Mag-browse",
       catSportsSub: "Mga live at paparating na laban",
       browseByGenre: "Mag-browse ayon sa genre",
@@ -3177,13 +3181,43 @@
     };
   }
 
+  function populateSeeMoreCard(btn, headingText, subText) {
+    btn.innerHTML =
+      '<div class="tv-seemore-visual" aria-hidden="true">' +
+        '<div class="tv-seemore-stack">' +
+          '<span class="tv-seemore-poster tv-seemore-poster-left"></span>' +
+          '<span class="tv-seemore-poster tv-seemore-poster-right"></span>' +
+          '<span class="tv-seemore-poster tv-seemore-poster-front">' +
+            '<span class="tv-seemore-line tv-seemore-line-lg"></span>' +
+            '<span class="tv-seemore-line tv-seemore-line-sm"></span>' +
+          '</span>' +
+        '</div>' +
+        '<span class="tv-seemore-arrow">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">' +
+            '<path d="M5 12h14"></path>' +
+            '<path d="m13 6 6 6-6 6"></path>' +
+          '</svg>' +
+        '</span>' +
+      '</div>' +
+      '<div class="tv-seemore-copy">' +
+        '<span class="tv-seemore-heading"></span>' +
+        '<span class="tv-seemore-sub"></span>' +
+      '</div>';
+    var headingEl = btn.querySelector(".tv-seemore-heading");
+    var subEl = btn.querySelector(".tv-seemore-sub");
+    if (headingEl) headingEl.textContent = headingText || uiText("seeMoreLabel");
+    if (subEl) subEl.textContent = subText || "";
+  }
+
   function makeSeeMoreCard(label, categoryPath, isWide) {
-    var btn = el("button", "tv-seemore-card" + (isWide ? " tv-seemore-card-wide" : ""), uiText("seeMore"));
+    var subText = uiText("seeMoreSub", { label: label.toLowerCase() });
+    var btn = el("button", "tv-seemore-card" + (isWide ? " tv-seemore-card-wide" : ""));
     btn.type = "button";
+    populateSeeMoreCard(btn, uiText("seeMoreLabel"), subText);
     return {
       el: btn,
       title: uiText("seeMoreTitle", { label: label }),
-      subtitle: uiText("seeMoreSub", { label: label.toLowerCase() }),
+      subtitle: subText,
       onActivate: function () {
         navigate({ path: categoryPath, page: 1, scope: "", query: "", genre: "All" });
       },
@@ -5350,13 +5384,14 @@
             });
           }
           if (kind === "movie") {
-            var moreBtn = el("button", "tv-more-seemore", uiText("seeMore"));
+            var moreBtn = el("button", "tv-more-seemore");
             moreBtn.type = "button";
+            populateSeeMoreCard(moreBtn, uiText("seeMoreLabel"), uiText("browseAllSimilar"));
             mTrack.appendChild(moreBtn);
             moreRow.push({
               el: moreBtn,
               title: uiText("seeMoreMoviesTitle"),
-              subtitle: uiText("browseAllMovies"),
+              subtitle: uiText("browseAllSimilar"),
               onActivate: function () {
                 navigate({ path: "/tv/movies", page: 1, scope: "", query: "", genre: "All" });
               },
@@ -5480,8 +5515,25 @@
 
     topbar.appendChild(btnBack);
     topbar.appendChild(topbarActions);
+    var cursorActions = null;
+    var cursorHoverZone = null;
     if (cursorOnly) {
-      var cursorActions = el("div", "tv-cursor-player-actions");
+      cursorHoverZone = el("div", "tv-cursor-player-hover-zone");
+      cursorActions = el("div", "tv-cursor-player-actions");
+
+      var cursorBrand = el("div", "tv-cursor-player-brand");
+      var cursorLogoImg = document.createElement("img");
+      cursorLogoImg.src = "/icons/logo-mark.png";
+      cursorLogoImg.alt = "ArvlFlix";
+      cursorLogoImg.className = "tv-cursor-player-logo-img";
+      var cursorLogoText = el("span", "tv-cursor-player-logo-text");
+      cursorLogoText.innerHTML = 'Arvl<span class="tv-logo-accent">Flix</span>';
+      cursorBrand.appendChild(cursorLogoImg);
+      cursorBrand.appendChild(cursorLogoText);
+
+      var cursorDivider = el("span", "tv-cursor-player-divider");
+      cursorDivider.setAttribute("aria-hidden", "true");
+
       btnReload.classList.add("tv-cursor-server-btn");
       btnReload._tvBound = true;
       btnReload.addEventListener("click", function (ev) {
@@ -5501,8 +5553,11 @@
           openServerMenu();
         }
       });
+      cursorActions.appendChild(cursorBrand);
+      cursorActions.appendChild(cursorDivider);
       cursorActions.appendChild(btnReload);
       cursorActions.appendChild(btnServers);
+      stage.appendChild(cursorHoverZone);
       stage.appendChild(cursorActions);
     } else {
       stage.appendChild(topbar);
@@ -5751,6 +5806,8 @@
 
     var hudTimer = null;
     var hudVisible = !cursorOnly;
+    var cursorActionsTimer = null;
+    var cursorActionsHovered = false;
     var menuMode = null; // "server" | "subtitle" | null
     var activePlayerEl = null;
     var activeHlsInstance = null;
@@ -5843,6 +5900,59 @@
       } catch (e) {
         // Ignore history errors
       }
+    }
+
+    function hideCursorActionsNow() {
+      if (!cursorOnly || !cursorActions || menuMode || cursorActionsHovered || token !== renderToken) {
+        return;
+      }
+      cursorActions.classList.add("tv-cursor-player-actions-hidden");
+      if (cursorHoverZone) {
+        cursorHoverZone.classList.add("tv-cursor-player-hover-zone-active");
+      }
+    }
+
+    function scheduleCursorActionsHide() {
+      if (cursorActionsTimer) {
+        clearTimeout(cursorActionsTimer);
+        cursorActionsTimer = null;
+      }
+      if (!cursorOnly || !cursorActions || menuMode || cursorActionsHovered) return;
+      cursorActionsTimer = setTimeout(hideCursorActionsNow, PLAYER_HUD_HIDE_MS);
+    }
+
+    function showCursorActions() {
+      if (!cursorOnly || !cursorActions || token !== renderToken) return;
+      cursorActions.classList.remove("tv-cursor-player-actions-hidden");
+      if (cursorHoverZone) {
+        cursorHoverZone.classList.remove("tv-cursor-player-hover-zone-active");
+      }
+      scheduleCursorActionsHide();
+    }
+
+    if (cursorOnly && cursorActions) {
+      cursorActions.addEventListener("mouseenter", function () {
+        cursorActionsHovered = true;
+        if (cursorActionsTimer) {
+          clearTimeout(cursorActionsTimer);
+          cursorActionsTimer = null;
+        }
+        cursorActions.classList.remove("tv-cursor-player-actions-hidden");
+        if (cursorHoverZone) {
+          cursorHoverZone.classList.remove("tv-cursor-player-hover-zone-active");
+        }
+      });
+      cursorActions.addEventListener("mouseleave", function () {
+        cursorActionsHovered = false;
+        scheduleCursorActionsHide();
+      });
+      if (cursorHoverZone) {
+        cursorHoverZone.addEventListener("mouseenter", showCursorActions);
+        cursorHoverZone.addEventListener("mousemove", showCursorActions, { passive: true });
+        cursorHoverZone.addEventListener("pointermove", showCursorActions, { passive: true });
+        cursorHoverZone.addEventListener("touchstart", showCursorActions, { passive: true });
+      }
+      scheduleCursorActionsHide();
     }
 
     function hideHudNow() {
@@ -6085,6 +6195,7 @@
       serverMenu.style.display = "none";
       if (cursorOnly) {
         registerRows([[reloadFocusItem, serversFocusItem]], 0, 1);
+        scheduleCursorActionsHide();
       } else {
         registerPlayerRows(0, typeof focusColIdx === "number" ? focusColIdx : 1);
         syncApkContext(true);
@@ -6295,7 +6406,18 @@
     function openServerMenu() {
       if (serversList.length === 0) return;
       menuMode = "server";
-      if (!cursorOnly) {
+      if (cursorOnly) {
+        if (cursorActionsTimer) {
+          clearTimeout(cursorActionsTimer);
+          cursorActionsTimer = null;
+        }
+        if (cursorActions) {
+          cursorActions.classList.remove("tv-cursor-player-actions-hidden");
+        }
+        if (cursorHoverZone) {
+          cursorHoverZone.classList.remove("tv-cursor-player-hover-zone-active");
+        }
+      } else {
         if (hudTimer) clearTimeout(hudTimer);
         topbar.classList.remove("tv-player-topbar-hidden");
         bottombar.classList.remove("tv-player-bottombar-hidden");
@@ -6555,13 +6677,21 @@
     };
 
     var onPointerMove = function () {
-      showHud(false);
+      if (cursorOnly) {
+        showCursorActions();
+      } else {
+        showHud(false);
+      }
     };
-    // Not in the APK: the native cursor's hover events would pop the HUD.
-    if (!cursorOnly) window.addEventListener("mousemove", onPointerMove);
+    window.addEventListener("mousemove", onPointerMove, { passive: true });
+    if (cursorOnly) {
+      window.addEventListener("pointermove", onPointerMove, { passive: true });
+      window.addEventListener("touchstart", onPointerMove, { passive: true });
+    }
 
     activeCleanup = function () {
       if (hudTimer) clearTimeout(hudTimer);
+      if (cursorActionsTimer) clearTimeout(cursorActionsTimer);
       clearEmbedLoadTimer();
       if (activeHlsInstance) {
         try {
@@ -6572,6 +6702,10 @@
         activeHlsInstance = null;
       }
       window.removeEventListener("mousemove", onPointerMove);
+      if (cursorOnly) {
+        window.removeEventListener("pointermove", onPointerMove);
+        window.removeEventListener("touchstart", onPointerMove);
+      }
       window.removeEventListener("message", onEmbedMessage);
       try {
         delete window.__arvlTvExitPlayer;
@@ -6944,7 +7078,7 @@
           }
         }
 
-        var preferredIdx = getPreferredTvServer(kind);
+        var preferredIdx = kind === "anime" ? getPreferredTvServer(kind) : -1;
         var brokenMap = getSessionBrokenMap(kind, serversList.length);
         var preferredServerIdx =
           kind === "anime"

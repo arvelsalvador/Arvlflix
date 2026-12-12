@@ -1279,29 +1279,182 @@ body::before {
   color: #3ddc97;
 }
 
-/* Keep the "See more >" card at the end of every Home row */
+/* Keep the "See more" card at the end of every Home row */
 .tv-seemore-card {
   flex: 0 0 auto;
   width: 11.2rem;
   height: 16.5rem;
-  border-radius: 0.85rem;
-  border: 2px solid #2f6bff;
-  background: linear-gradient(160deg, #1c3fa8 0%, #0a1a55 100%);
+  border-radius: 0.9rem;
+  border: 2px solid rgba(79, 139, 255, 0.34);
+  background: linear-gradient(180deg, #132146 0%, #0b142d 100%);
   color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  text-align: center;
+  padding: 1rem 0.75rem 0.9rem;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.tv-seemore-visual {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.tv-seemore-stack {
+  position: relative;
+  width: 5.1rem;
+  height: 6.9rem;
   display: flex;
   align-items: center;
   justify-content: center;
-  text-align: center;
-  padding: 1rem;
-  font-family: inherit;
-  font-size: 1.18rem;
+}
+
+.tv-seemore-poster {
+  position: absolute;
+  width: 4.55rem;
+  height: 6.45rem;
+  border-radius: 0.5rem;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.42);
+}
+
+.tv-seemore-poster-left {
+  background: linear-gradient(165deg, #c04b86 0%, #5b266d 100%);
+  transform: translate(-0.42rem, 0.2rem) rotate(-11deg);
+  opacity: 0.9;
+  z-index: 1;
+}
+
+.tv-seemore-poster-right {
+  background: linear-gradient(165deg, #d9823c 0%, #612f1f 100%);
+  transform: translate(0.42rem, 0.2rem) rotate(11deg);
+  opacity: 0.9;
+  z-index: 1;
+}
+
+.tv-seemore-poster-front {
+  background: linear-gradient(180deg, #4b94ff 0%, #1d4498 100%);
+  border: 1px solid rgba(147, 197, 253, 0.35);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.28rem;
+  padding: 0.6rem 0.55rem 0.75rem;
+}
+
+.tv-seemore-line {
+  display: block;
+  height: 0.22rem;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.24);
+}
+
+.tv-seemore-line-lg {
+  width: 78%;
+}
+
+.tv-seemore-line-sm {
+  width: 52%;
+}
+
+.tv-seemore-arrow {
+  position: relative;
+  z-index: 3;
+  margin-top: -1.15rem;
+  width: 2.3rem;
+  height: 2.3rem;
+  border-radius: 999px;
+  background-color: #102049;
+  border: 2px solid #4c7bf0;
+  color: #dbeafe;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.tv-seemore-arrow svg {
+  width: 1.05rem;
+  height: 1.05rem;
+  display: block;
+}
+
+.tv-seemore-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.18rem;
+  min-width: 0;
+}
+
+.tv-seemore-heading {
+  font-size: 1.06rem;
   font-weight: 800;
+  color: #ffffff;
+  line-height: 1.15;
+}
+
+.tv-seemore-sub {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: #8ea5d4;
+  line-height: 1.25;
+  max-width: 9.4rem;
+}
+
+.tv-seemore-card.tv-focused,
+.tv-seemore-card:hover,
+.tv-seemore-card:focus-visible,
+.tv-more-seemore.tv-focused,
+.tv-more-seemore:hover,
+.tv-more-seemore:focus-visible {
+  border-color: #60a5fa;
+  box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.28), 0 12px 28px rgba(8, 19, 48, 0.72);
+}
+
+.tv-seemore-card.tv-focused .tv-seemore-arrow,
+.tv-seemore-card:hover .tv-seemore-arrow,
+.tv-seemore-card:focus-visible .tv-seemore-arrow,
+.tv-more-seemore.tv-focused .tv-seemore-arrow,
+.tv-more-seemore:hover .tv-seemore-arrow,
+.tv-more-seemore:focus-visible .tv-seemore-arrow {
+  background-color: #4678f5;
+  border-color: #93c5fd;
+  color: #ffffff;
+  box-shadow: 0 0 18px rgba(70, 120, 245, 0.6);
 }
 
 .tv-seemore-card-wide {
   width: 27rem;
   height: 13.6rem;
   border-radius: 1rem;
+  flex-direction: row;
+  justify-content: center;
+  gap: 1.65rem;
+  padding: 1.15rem 1.75rem;
+  text-align: left;
+}
+
+.tv-seemore-card-wide .tv-seemore-copy {
+  align-items: flex-start;
+  gap: 0.28rem;
+}
+
+.tv-seemore-card-wide .tv-seemore-heading {
+  font-size: 1.3rem;
+}
+
+.tv-seemore-card-wide .tv-seemore-sub {
+  font-size: 0.88rem;
+  max-width: 12.5rem;
 }
 
 /* ---------- Category Pages (Heading + Genre Pills + Grid + Pager) ---------- */
@@ -2077,18 +2230,44 @@ body.tv-detail-mode .tv-info-left {
 .tv-more-seemore {
   width: 100%;
   height: 15.8rem;
-  border-radius: 0.8rem;
-  border: 2px solid #2f6bff;
-  background: linear-gradient(160deg, #1c3fa8 0%, #0a1a55 100%);
+  border-radius: 0.85rem;
+  border: 2px solid rgba(79, 139, 255, 0.34);
+  background: linear-gradient(180deg, #132146 0%, #0b142d 100%);
   color: #ffffff;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 0.45rem;
   text-align: center;
-  padding: 0.85rem;
+  padding: 0.85rem 0.65rem;
   font-family: inherit;
-  font-size: 1.05rem;
-  font-weight: 800;
+  cursor: pointer;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.tv-more-seemore .tv-seemore-stack {
+  width: 4.8rem;
+  height: 6.4rem;
+}
+
+.tv-more-seemore .tv-seemore-poster {
+  width: 4.25rem;
+  height: 6rem;
+}
+
+.tv-more-seemore .tv-seemore-arrow {
+  width: 2.15rem;
+  height: 2.15rem;
+  margin-top: -1.05rem;
+}
+
+.tv-more-seemore .tv-seemore-heading {
+  font-size: 1rem;
+}
+
+.tv-more-seemore .tv-seemore-sub {
+  font-size: 0.7rem;
 }
 
 .tv-more-card .tv-card-footer {
@@ -2562,14 +2741,76 @@ body.tv-player-mode .tv-root {
   }
 }
 
+.tv-cursor-player-hover-zone {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(34rem, 80vw);
+  height: 3.75rem;
+  z-index: 134;
+  background: transparent;
+  pointer-events: none;
+}
+
+.tv-cursor-player-hover-zone-active {
+  pointer-events: auto;
+}
+
 .tv-cursor-player-actions {
   position: fixed;
-  top: 1.25rem;
-  right: 1.75rem;
+  top: 1.05rem;
+  left: 50%;
+  transform: translateX(-50%);
   z-index: 135;
   display: flex;
   align-items: center;
   gap: 0.55rem;
+  padding: 0.35rem 0.5rem 0.35rem 0.8rem;
+  border-radius: 999px;
+  background-color: rgba(7, 16, 41, 0.84);
+  border: 1.5px solid rgba(59, 130, 246, 0.42);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+  opacity: 1;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.tv-cursor-player-actions-hidden {
+  opacity: 0;
+  transform: translate(-50%, -0.75rem);
+  pointer-events: none;
+}
+
+.tv-cursor-player-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-shrink: 0;
+  user-select: none;
+  padding-right: 0.15rem;
+}
+
+.tv-cursor-player-logo-img {
+  width: 1.35rem;
+  height: 1.35rem;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.tv-cursor-player-logo-text {
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+  line-height: 1;
+}
+
+.tv-cursor-player-divider {
+  width: 1px;
+  height: 1.25rem;
+  background-color: rgba(255, 255, 255, 0.18);
+  flex-shrink: 0;
 }
 
 .tv-cursor-server-btn {
@@ -2577,11 +2818,11 @@ body.tv-player-mode .tv-root {
   top: 1.25rem;
   right: 1.75rem;
   z-index: 135;
-  padding: 0.5rem 1.05rem;
-  font-size: 1.05rem;
-  background-color: rgba(7, 16, 41, 0.78);
+  padding: 0.45rem 0.95rem;
+  font-size: 1rem;
+  background-color: rgba(15, 24, 54, 0.88);
   border: 1.5px solid rgba(59, 130, 246, 0.45);
-  opacity: 0.85;
+  opacity: 0.92;
   cursor: pointer;
 }
 
@@ -2589,19 +2830,23 @@ body.tv-player-mode .tv-root {
   position: static;
   top: auto;
   right: auto;
+  border-radius: 999px;
+  opacity: 1;
 }
 
 .tv-cursor-server-btn:hover,
 .tv-cursor-server-btn:focus {
   opacity: 1;
-  background-color: rgba(15, 29, 68, 0.95);
+  background-color: rgba(25, 40, 87, 0.96);
   border-color: #60a5fa;
 }
 
 .tv-server-menu {
   position: fixed;
-  top: 5.5rem;
-  right: 3rem;
+  top: 5.1rem;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
   z-index: 130;
   width: 20rem;
   max-height: 70vh;

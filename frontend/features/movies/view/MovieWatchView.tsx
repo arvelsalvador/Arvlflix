@@ -34,7 +34,7 @@ import type {
 
 const AUTOPLAY_STORAGE_KEY = "arvlflix_autoplay";
 
-const MAIN_EMBED_SERVER_COUNT = 2;
+const MAIN_EMBED_SERVER_COUNT = 1;
 const MULTI_EMBED_SERVER_COUNT = 9;
 
 const EMBED_SERVERS = [

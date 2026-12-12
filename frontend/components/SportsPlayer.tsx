@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import TvRemoteNavigation from "@/components/TvRemoteNavigation";
+import EmbedServerHint from "@/components/EmbedServerHint";
 import { useLowEndMode } from "@/lib/lowEndMode";
 import type {
   SportsHighlight,
@@ -68,6 +69,7 @@ export default function SportsPlayer({
   const pathname = usePathname();
   const { lowEndMode } = useLowEndMode();
   const [activeMirrorIndex, setActiveMirrorIndex] = useState(0);
+  const [reloadNonce, setReloadNonce] = useState(0);
   const [activeYoutubeIndex, setActiveYoutubeIndex] = useState(0);
   const [playerEngine, setPlayerEngine] = useState<"jw" | "clappr">("jw");
   const [sdPref, setSdPref] = useState<"auto" | "sd" | "hd">(() => {
@@ -352,15 +354,25 @@ export default function SportsPlayer({
       <div>
         <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-white/10 bg-black">
           {isOnThisMatchPage && (
-            <iframe
-              key={iframeSrc}
-              src={iframeSrc}
-              title={`${title} — ${currentMirror.label || currentMirror.name || `Mirror ${activeMirrorIndex + 1}`}`}
-              className="h-full w-full border-0"
-              allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-              allowFullScreen
-              referrerPolicy="origin"
-            />
+            <>
+              <iframe
+                key={`${iframeSrc}::${reloadNonce}`}
+                src={iframeSrc}
+                title={`${title} — ${currentMirror.label || currentMirror.name || `Mirror ${activeMirrorIndex + 1}`}`}
+                className="h-full w-full border-0"
+                allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+                allowFullScreen
+                referrerPolicy="origin"
+              />
+              <EmbedServerHint
+                servers={sortedMirrors.map(
+                  (mirror, idx) => mirror.label || mirror.name || `Mirror ${idx + 1}`,
+                )}
+                selectedServer={activeMirrorIndex}
+                onSelectServer={setActiveMirrorIndex}
+                onReload={() => setReloadNonce((n) => n + 1)}
+              />
+            </>
           )}
         </div>
       </div>

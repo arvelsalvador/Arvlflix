@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import WatchHelpButton from "@/components/WatchHelpButton";
+import EmbedServerHint from "@/components/EmbedServerHint";
 import { useLowEndMode } from "@/lib/lowEndMode";
 import {
   fetchSportplusMatchDetailClient,
@@ -924,6 +925,7 @@ function DetailSkeleton() {
 function MatchDetailCard({ detail }: { detail: SportplusMatchDetail }) {
   const { lowEndMode } = useLowEndMode();
   const [activeStreamIdx, setActiveStreamIdx] = useState(0);
+  const [reloadNonce, setReloadNonce] = useState(0);
   const [sdPref, setSdPref] = useState<"auto" | "sd" | "hd">(() => {
     if (typeof window === "undefined") return "auto";
     try {
@@ -1046,13 +1048,19 @@ function MatchDetailCard({ detail }: { detail: SportplusMatchDetail }) {
         <div className="space-y-3">
           <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-white/[0.08] bg-black shadow-2xl">
             <iframe
-              key={currentEmbed.url}
+              key={`${currentEmbed.url}::${reloadNonce}`}
               src={currentEmbed.url}
               title={`${detail.name} — ${currentEmbed.label}`}
               className="h-full w-full border-0"
               allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
               allowFullScreen
               referrerPolicy="origin"
+            />
+            <EmbedServerHint
+              servers={embedStreams.map((stream) => stream.label)}
+              selectedServer={activeStreamIdx}
+              onSelectServer={setActiveStreamIdx}
+              onReload={() => setReloadNonce((n) => n + 1)}
             />
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2">

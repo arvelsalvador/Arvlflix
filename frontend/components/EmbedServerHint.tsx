@@ -1,6 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Image from "next/image";
+import logoMark from "@/public/icons/logo-mark.png";
+
+const CONTROLS_AUTO_HIDE_MS = 3500;
 
 interface EmbedServerHintProps {
   servers: readonly string[];
@@ -24,12 +28,67 @@ export default function EmbedServerHint({
   disabled = false,
 }: EmbedServerHintProps) {
   const anchorRef = useRef<HTMLSpanElement | null>(null);
+  const controlsHoveredRef = useRef(false);
+  const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [playerWidth, setPlayerWidth] = useState(0);
+  const [controlsVisible, setControlsVisible] = useState(true);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [showButtonCallout, setShowButtonCallout] = useState(false);
   const [calloutDismissed, setCalloutDismissed] = useState(false);
   const [showBingeGuide, setShowBingeGuide] = useState(false);
   const [bingeGuideDismissed, setBingeGuideDismissed] = useState(false);
+
+  const clearHideTimer = useCallback(() => {
+    if (hideTimerRef.current) {
+      clearTimeout(hideTimerRef.current);
+      hideTimerRef.current = null;
+    }
+  }, []);
+
+  const scheduleHideControls = useCallback(() => {
+    clearHideTimer();
+    if (controlsHoveredRef.current || pickerOpen) return;
+    hideTimerRef.current = setTimeout(() => {
+      if (!controlsHoveredRef.current) {
+        setControlsVisible(false);
+      }
+    }, CONTROLS_AUTO_HIDE_MS);
+  }, [clearHideTimer, pickerOpen]);
+
+  const revealControls = useCallback(() => {
+    setControlsVisible(true);
+    scheduleHideControls();
+  }, [scheduleHideControls]);
+
+  // Show controls on cursor movement / interaction, then auto-hide after idle
+  useEffect(() => {
+    if (pickerOpen) {
+      clearHideTimer();
+      return;
+    }
+
+    revealControls();
+
+    const parent = anchorRef.current?.parentElement;
+    const onActivity = () => revealControls();
+
+    window.addEventListener("mousemove", onActivity, { passive: true });
+    window.addEventListener("pointermove", onActivity, { passive: true });
+    window.addEventListener("touchstart", onActivity, { passive: true });
+    parent?.addEventListener("mousemove", onActivity, { passive: true });
+    parent?.addEventListener("pointermove", onActivity, { passive: true });
+    parent?.addEventListener("touchstart", onActivity, { passive: true });
+
+    return () => {
+      clearHideTimer();
+      window.removeEventListener("mousemove", onActivity);
+      window.removeEventListener("pointermove", onActivity);
+      window.removeEventListener("touchstart", onActivity);
+      parent?.removeEventListener("mousemove", onActivity);
+      parent?.removeEventListener("pointermove", onActivity);
+      parent?.removeEventListener("touchstart", onActivity);
+    };
+  }, [pickerOpen, selectedServer, revealControls, clearHideTimer]);
 
   const isBingeApi =
     (servers[selectedServer] ?? "").trim().toLowerCase() === "bingeapi";
@@ -159,14 +218,153 @@ export default function EmbedServerHint({
     }
   };
 
+  const isBarVisible = controlsVisible || (showButtonCallout && !calloutDismissed);
+
   return (
     <>
       <span ref={anchorRef} className="hidden" aria-hidden="true" />
-      {/* Top-right floating button + appearing side callout with arrow */}
+      {/* Invisible upper-middle hover zone so cursor movement over cross-origin iframes wakes the bar */}
+      {!pickerOpen && !isBarVisible && (
+        <div
+          aria-hidden="true"
+          onMouseEnter={revealControls}
+          onPointerMove={revealControls}
+          onTouchStart={revealControls}
+          className="pointer-events-auto absolute left-1/2 top-0 z-20 h-12 w-[min(86%,380px)] -translate-x-1/2 bg-transparent sm:h-14"
+        />
+      )}
+
+      {/* Upper-middle auto-hiding bar: ArvlFlix logo + Refresh + Server */}
       {!pickerOpen && (
-        <div className="pointer-events-none absolute left-2 right-2 top-2 z-20 flex items-center justify-end gap-1.5 sm:left-3 sm:right-3 sm:top-3 sm:gap-2">
+        <div
+          className={`pointer-events-none absolute left-1/2 top-2 z-20 flex max-w-[calc(100%-1rem)] -translate-x-1/2 flex-col items-center gap-2 transition-all duration-300 ease-out sm:top-3 ${
+            isBarVisible
+              ? "translate-y-0 opacity-100"
+              : "-translate-y-2 opacity-0"
+          }`}
+        >
+          <div
+            onMouseEnter={() => {
+              controlsHoveredRef.current = true;
+              clearHideTimer();
+              setControlsVisible(true);
+            }}
+            onMouseLeave={() => {
+              controlsHoveredRef.current = false;
+              scheduleHideControls();
+            }}
+            onFocus={() => {
+              controlsHoveredRef.current = true;
+              clearHideTimer();
+              setControlsVisible(true);
+            }}
+            onBlur={() => {
+              controlsHoveredRef.current = false;
+              scheduleHideControls();
+            }}
+            className={`${
+              isBarVisible ? "pointer-events-auto" : "pointer-events-none"
+            } inline-flex max-w-full items-center gap-1 rounded-full border border-white/15 bg-[#071029]/85 px-2 py-1 shadow-[0_10px_28px_rgba(0,0,0,0.65)] backdrop-blur-md sm:gap-1.5 sm:px-2.5 sm:py-1`}
+          >
+            {/* ArvlFlix logo */}
+            <div className="flex shrink-0 items-center gap-1 pr-0.5 select-none sm:gap-1.5 sm:pr-1">
+              <Image
+                src={logoMark}
+                alt="ArvlFlix"
+                width={18}
+                height={18}
+                className="h-3.5 w-3.5 shrink-0 object-contain sm:h-4 sm:w-4"
+              />
+              <span className="font-[family-name:var(--font-poppins)] text-[11px] font-bold tracking-tight sm:text-xs">
+                <span className="text-white">Arvl</span>
+                <span className="bg-gradient-to-r from-[#4F8BFF] to-[#7BA6FF] bg-clip-text text-transparent">
+                  Flix
+                </span>
+              </span>
+            </div>
+
+            <span
+              aria-hidden="true"
+              className="h-3.5 w-px shrink-0 bg-white/15 sm:h-4"
+            />
+
+            {onReload && (
+              <button
+                type="button"
+                disabled={disabled}
+                onClick={() => {
+                  setShowButtonCallout(false);
+                  onReload();
+                }}
+                title={
+                  resumeLabel
+                    ? `Reload player & resume at ${resumeLabel}`
+                    : "Reload player"
+                }
+                aria-label={
+                  resumeLabel
+                    ? `Reload player and resume at ${resumeLabel}`
+                    : "Reload player"
+                }
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-white/15 bg-[#0F1836]/90 px-2 py-0.5 text-[10.5px] font-semibold text-white transition hover:border-[#5B9BFF] hover:bg-[#192857] disabled:opacity-50 cursor-pointer sm:gap-1.5 sm:px-2.5 sm:py-1 sm:text-xs"
+              >
+                <svg
+                  className="h-3 w-3 shrink-0 text-emerald-300 sm:h-3.5 sm:w-3.5"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" />
+                  <path d="M21 3v5h-5" />
+                </svg>
+                <span>Reload</span>
+                {resumeLabel && (
+                  <span className="hidden text-[10px] font-medium text-emerald-300/95 sm:inline">
+                    {resumeLabel}
+                  </span>
+                )}
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                setShowButtonCallout(false);
+                setPickerOpen(true);
+              }}
+              title="Switch server"
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-[#2F6BFF]/55 bg-[#0F1836]/90 px-2 py-0.5 text-[10.5px] font-semibold text-white shadow-[0_0_12px_rgba(47,107,255,0.22)] transition hover:border-[#5B9BFF] hover:bg-[#192857] cursor-pointer sm:gap-1.5 sm:px-2.5 sm:py-1 sm:text-xs"
+            >
+              <svg
+                className="h-3 w-3 shrink-0 text-[#7CA8FF] sm:h-3.5 sm:w-3.5"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M3 12a9 9 0 0 1 15-6.7L21 8" />
+                <path d="M21 3v5h-5" />
+                <path d="M21 12a9 9 0 0 1-15 6.7L3 16" />
+                <path d="M8 16H3v5" />
+              </svg>
+              <span>Switch Server</span>
+            </button>
+          </div>
+
           {showButtonCallout && !calloutDismissed && (
-            <div className="pointer-events-auto relative flex max-w-[calc(100%-108px)] items-center gap-1.5 rounded-lg border border-[#2F6BFF]/50 bg-[#0E1630]/95 px-2 py-1 text-left shadow-[0_10px_24px_rgba(0,0,0,0.65),0_0_16px_rgba(47,107,255,0.22)] backdrop-blur-md animate-[fadeIn_200ms_ease-out] sm:max-w-none sm:rounded-xl sm:px-2.5 sm:py-1.5">
+            <div className="pointer-events-auto relative flex items-center gap-1.5 rounded-lg border border-[#2F6BFF]/50 bg-[#0E1630]/95 px-2 py-1 text-left shadow-[0_10px_24px_rgba(0,0,0,0.65),0_0_16px_rgba(47,107,255,0.22)] backdrop-blur-md animate-[fadeIn_200ms_ease-out] sm:rounded-xl sm:px-2.5 sm:py-1.5">
+              {/* Upward-pointing caret aimed at the centered controls */}
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-[4px] left-1/2 h-2 w-2 -translate-x-1/2 rotate-45 border-l border-t border-[#2F6BFF]/50 bg-[#0E1630]"
+              />
               <button
                 type="button"
                 onClick={() => {
@@ -181,19 +379,6 @@ export default function EmbedServerHint({
                     Click here
                   </strong>
                 </span>
-                <svg
-                  className="h-3 w-3 shrink-0 text-[#5B9BFF] animate-pulse sm:h-3.5 sm:w-3.5"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.4"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M5 12h14" />
-                  <path d="m13 6 6 6-6 6" />
-                </svg>
               </button>
 
               <button
@@ -219,83 +404,8 @@ export default function EmbedServerHint({
                   <path d="m6 6 12 12" />
                 </svg>
               </button>
-
-              {/* Right-pointing caret aimed directly at the button */}
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute -right-[4px] top-1/2 h-2 w-2 -translate-y-1/2 rotate-45 border-r border-t border-[#2F6BFF]/50 bg-[#0E1630]"
-              />
             </div>
           )}
-
-          {onReload && (
-            <button
-              type="button"
-              disabled={disabled}
-              onClick={() => {
-                setShowButtonCallout(false);
-                onReload();
-              }}
-              title={
-                resumeLabel
-                  ? `Reload player & resume at ${resumeLabel}`
-                  : "Reload player"
-              }
-              aria-label={
-                resumeLabel
-                  ? `Reload player and resume at ${resumeLabel}`
-                  : "Reload player"
-              }
-              className="pointer-events-auto inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-white/20 bg-[#0F1836]/90 px-2 py-1 text-[10.5px] font-semibold text-white shadow-[0_6px_18px_rgba(0,0,0,0.6)] backdrop-blur-md transition hover:border-[#5B9BFF] hover:bg-[#192857] disabled:opacity-50 cursor-pointer sm:gap-1.5 sm:rounded-xl sm:px-2.5 sm:py-1.5 sm:text-xs"
-            >
-              <svg
-                className="h-3 w-3 shrink-0 text-emerald-300 sm:h-3.5 sm:w-3.5"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" />
-                <path d="M21 3v5h-5" />
-              </svg>
-              <span>Reload</span>
-              {resumeLabel && (
-                <span className="hidden text-[10px] font-medium text-emerald-300/95 sm:inline">
-                  {resumeLabel}
-                </span>
-              )}
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => {
-              setShowButtonCallout(false);
-              setPickerOpen(true);
-            }}
-            title="Switch server"
-            className="pointer-events-auto inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-[#2F6BFF]/55 bg-[#0F1836]/90 px-2 py-1 text-[10.5px] font-semibold text-white shadow-[0_6px_18px_rgba(0,0,0,0.6),0_0_12px_rgba(47,107,255,0.25)] backdrop-blur-md transition hover:border-[#5B9BFF] hover:bg-[#192857] cursor-pointer sm:gap-1.5 sm:rounded-xl sm:px-2.5 sm:py-1.5 sm:text-xs"
-          >
-            <svg
-              className="h-3 w-3 shrink-0 text-[#7CA8FF] sm:h-3.5 sm:w-3.5"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M3 12a9 9 0 0 1 15-6.7L21 8" />
-              <path d="M21 3v5h-5" />
-              <path d="M21 12a9 9 0 0 1-15 6.7L3 16" />
-              <path d="M8 16H3v5" />
-            </svg>
-            <span>Switch Server</span>
-          </button>
         </div>
       )}
 

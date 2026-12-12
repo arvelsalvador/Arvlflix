@@ -764,9 +764,9 @@ async function probeSingleServer(
     });
 
     if (!response.ok) {
-      // VidPlus sits behind Cloudflare bot protection that returns 403 to server-side probes
-      // while still working normally inside browser/TV iframes.
-      if (response.status === 403 && /vidplus\.to/i.test(url)) {
+      // VidPlus and BingeAPI can sit behind Cloudflare bot protection that returns 403
+      // to server-side probes while still working normally inside browser/TV iframes.
+      if (response.status === 403 && /(?:vidplus\.to|bingeapi\.st)/i.test(url)) {
         return true;
       }
       return false;
@@ -917,6 +917,18 @@ async function probeAllServers(
     const healthyAvailableIndices = availableServerIndices.filter(
       (idx) => !deadSet.has(idx)
     );
+
+    // Keep BingeAPI (index 0) as the default main server for movies and series
+    // whenever the title is available and BingeAPI's host is healthy.
+    if (
+      (type === 'movie' || type === 'tv') &&
+      healthyAvailableIndices.length > 0 &&
+      !deadSet.has(0) &&
+      servers[0]?.name === 'BingeAPI' &&
+      !healthyAvailableIndices.includes(0)
+    ) {
+      healthyAvailableIndices.unshift(0);
+    }
 
     let outcome: ProbeOutcome;
     if (healthyAvailableIndices.length > 0) {
