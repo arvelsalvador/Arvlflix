@@ -40,9 +40,9 @@ const MOVIE_SERVERS: EmbedServer[] = [
   { name: 'CineSrc', url: 'https://cinesrc.st/embed/movie', idType: 'tmdb_or_imdb' },
   {
     name: 'VidPro',
-    url: 'https://111movies.net/movie',
+    url: 'https://player.vidmario.net/embed/movie',
     idType: 'tmdb',
-    movieTemplate: (id) => `https://111movies.net/movie/${id}?autoplay=true`,
+    movieTemplate: (id) => `https://player.vidmario.net/embed/movie/${id}?autoplay=true`,
   },
   { name: 'EmbedWave', url: 'https://embedwave.cc/embed/movie', idType: 'tmdb' },
   { name: 'VidRock', url: 'https://vidrock.net/movie', idType: 'tmdb' },
@@ -80,11 +80,11 @@ const TV_SERVERS: EmbedServer[] = [
   },
   {
     name: 'VidPro',
-    url: 'https://111movies.net/tv',
+    url: 'https://player.vidmario.net/embed/tv',
     idType: 'tmdb',
     episodeSep: '/',
     tvTemplate: (id, s, e) =>
-      `https://111movies.net/tv/${id}/${s}/${e}?autoplay=true`,
+      `https://player.vidmario.net/embed/tv/${id}/${s}/${e}?autoplay=true`,
   },
   { name: 'EmbedWave', url: 'https://embedwave.cc/embed/tv', idType: 'tmdb', episodeSep: '/' },
   { name: 'VidRock', url: 'https://vidrock.net/tv', idType: 'tmdb', episodeSep: '/' },
@@ -158,16 +158,16 @@ const ANIME_SERVERS: EmbedServer[] = [
   },
   {
     name: 'VidPro',
-    url: 'https://111movies.net/tv',
+    url: 'https://player.vidmario.net/embed/tv',
     needsAnimeMapping: true,
     animeTemplate: (_id, ep, _malId, mapping) => {
       const targetId = mapping?.tmdbId;
       if (!targetId) return '';
       if (mapping?.isMovie) {
-        return `https://111movies.net/movie/${encodeURIComponent(targetId)}?autoplay=true`;
+        return `https://player.vidmario.net/embed/movie/${encodeURIComponent(targetId)}?autoplay=true`;
       }
       const s = mapping?.seasonNumber && mapping.seasonNumber > 0 ? mapping.seasonNumber : 1;
-      return `https://111movies.net/tv/${encodeURIComponent(targetId)}/${s}/${ep}?autoplay=true`;
+      return `https://player.vidmario.net/embed/tv/${encodeURIComponent(targetId)}/${s}/${ep}?autoplay=true`;
     },
   },
   {
