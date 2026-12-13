@@ -2936,6 +2936,24 @@ body.tv-player-mode .tv-root {
   opacity: 0.45;
 }
 
+.tv-server-section-label {
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #34d399;
+  padding: 0.35rem 0.4rem 0.15rem 0.4rem;
+}
+
+.tv-server-section-label-ads {
+  color: #fbbf24;
+  margin-top: 0.45rem;
+}
+
+.tv-server-item-alt:not(.tv-server-item-active) {
+  border-color: rgba(251, 191, 36, 0.35);
+}
+
 .tv-server-menu-note {
   font-size: 1rem;
   line-height: 1.35;

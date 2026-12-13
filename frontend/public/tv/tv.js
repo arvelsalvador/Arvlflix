@@ -48,10 +48,12 @@
   var ANIME_GENRES = ["All", "Action", "Drama", "Comedy", "Sci-Fi", "Thriller", "Horror", "Romance", "Adventure", "Fantasy"];
 
   // Ordered to match frontend/app/api/universal/route.ts
+  var MOVIE_TV_MAIN_SERVER_COUNT = 4;
   var MOVIE_TV_SERVERS = [
-    "BingeAPI", "VidPlus", "VidFast", "CineSrc", "VidPro", "EmbedWave", "VidRock", "VidNest",
-    "Vidora", "MappleTV", "VidLink", "VidSrc V2", "VidSrc V1", "VidCore",
-    "Rive", "Embed.su", "VidKing", "VidSpark", "VidBolt", "VidRush",
+    // Main default servers (working / clean)
+    "BingeAPI", "VidPro", "EmbedWave", "VidLink",
+    // Alternative servers (full of ads; Vidora has minimal ads)
+    "VidFast", "CineSrc", "VidRock", "VixSrc", "Vidora",
   ];
   var ANIME_SERVERS = [
     "MegaPlay Sub", "VidPlus Sub", "BingeAPI", "JustPlay Sub", "CineSrc", "VidPro", "EmbedWave", "VidNest",
@@ -6749,12 +6751,24 @@
 
       var serverRowOffset = menuRows.length;
       var scrollArea = buildScrollableMenuList(serversList.length);
+      var showMovieTvSections = kind === "movie" || kind === "series";
       serversList.forEach(function (srv, idx) {
-        var isDead = Array.isArray(deadServerIdx) && deadServerIdx.indexOf(idx) !== -1;
+        if (showMovieTvSections && idx === 0) {
+          scrollArea.listEl.appendChild(
+            el("div", "tv-server-section-label", "Main Servers (Default)")
+          );
+        } else if (showMovieTvSections && idx === MOVIE_TV_MAIN_SERVER_COUNT) {
+          scrollArea.listEl.appendChild(
+            el("div", "tv-server-section-label tv-server-section-label-ads", "Alternative Servers (Full of Ads)")
+          );
+        }
+        var isAltAds = showMovieTvSections && idx >= MOVIE_TV_MAIN_SERVER_COUNT;
+        var isDead = !showMovieTvSections && Array.isArray(deadServerIdx) && deadServerIdx.indexOf(idx) !== -1;
         var btn = el(
           "button",
           "tv-server-item" +
             (idx === currentServerIdx ? " tv-server-item-active" : "") +
+            (isAltAds ? " tv-server-item-alt" : "") +
             (isDead ? " tv-server-item-dead" : ""),
           (idx + 1) + ". " + srv.label + (isDead ? uiText("unavailableSuffix") : "")
         );
@@ -7358,8 +7372,10 @@
         var preferredServerIdx =
           kind === "anime"
             ? getInitialAnimeServerIndex(serversList, preferredIdx, currentAudioPref, brokenMap)
-            : getInitialStandardServerIndex(serversList, preferredIdx, brokenMap);
+            : 0;
         var useExplicitServer =
+          kind === "movie" ||
+          kind === "series" ||
           preferredServerIdx > 0 ||
           (kind === "anime" && (preferredIdx >= 0 || currentAudioPref === "dub"));
         triedServers = {};

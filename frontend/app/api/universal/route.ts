@@ -29,15 +29,12 @@ export interface EmbedServer {
 
 const DEFAULT_SUBTITLE_LANG = 'en';
 
-// Ordered best to last and grouped by function:
-// 0..8: Multi-Server players (built-in server selector inside player; BingeAPI #1, VidPlus #2)
-// 9..18: Direct players (no built-in server selector)
+// Ordered best to last and grouped by section:
+// 0..3: Main default servers (clean / working)
+// 4..8: Alternative servers (full of ads; Vidora has minimal ads)
 const MOVIE_SERVERS: EmbedServer[] = [
-  // Multi-Server players
+  // Main default servers
   { name: 'BingeAPI', url: 'https://bingeapi.st/embed/movie', idType: 'tmdb_or_imdb' },
-  { name: 'VidPlus', url: 'https://player.vidplus.to/embed/movie', idType: 'tmdb' },
-  { name: 'VidFast', url: 'https://vidfast.pro/movie', subtitleParam: 'sub' },
-  { name: 'CineSrc', url: 'https://cinesrc.st/embed/movie', idType: 'tmdb_or_imdb' },
   {
     name: 'VidPro',
     url: 'https://player.vidmario.net/embed/movie',
@@ -45,39 +42,18 @@ const MOVIE_SERVERS: EmbedServer[] = [
     movieTemplate: (id) => `https://player.vidmario.net/embed/movie/${id}?autoplay=true`,
   },
   { name: 'EmbedWave', url: 'https://embedwave.cc/embed/movie', idType: 'tmdb' },
-  { name: 'VidRock', url: 'https://vidrock.net/movie', idType: 'tmdb' },
-  { name: 'VidNest', url: 'https://vidnest.fun/movie', idType: 'tmdb' },
-  { name: 'Vidora', url: 'https://vidora.ac/movie', idType: 'tmdb' },
-  { name: 'MappleTV', url: 'https://www.2embed.cc/embed' },
-  // Direct players (no built-in server selector)
   { name: 'VidLink', url: 'https://vidlink.pro/movie', idType: 'tmdb', subtitleParam: 'ds_lang' },
-  { name: 'VidSrc V2', url: 'https://vidsrc.me/embed/movie', subtitleParam: 'ds_lang' },
-  { name: 'VidSrc V1', url: 'https://vidsrc.to/embed/movie' },
-  { name: 'VidCore', url: 'https://vidcore.org/embed/movie', idType: 'tmdb' },
-  {
-    name: 'Rive',
-    url: 'https://rivestream.org/embed',
-    idType: 'tmdb',
-    movieTemplate: (id) => `https://rivestream.org/embed?type=movie&id=${id}`,
-  },
-  { name: 'Embed.su', url: 'https://embed.su/embed/movie', idType: 'tmdb' },
-  { name: 'VidKing', url: 'https://www.vidking.net/embed/movie', idType: 'tmdb' },
-  { name: 'VidSpark', url: 'https://vidspark.to/embed/movie', idType: 'tmdb' },
-  { name: 'VidBolt', url: 'https://vidbolt.io/embed/movie' },
-  { name: 'VidRush', url: 'https://vidrush.xyz/embed/movie' },
+  // Alternative servers (full of ads; Vidora has minimal ads)
+  { name: 'VidFast', url: 'https://vidfast.pro/movie', subtitleParam: 'sub' },
+  { name: 'CineSrc', url: 'https://cinesrc.st/embed/movie', idType: 'tmdb_or_imdb' },
+  { name: 'VidRock', url: 'https://vidrock.net/movie', idType: 'tmdb' },
+  { name: 'VixSrc', url: 'https://vixsrc.to/movie', idType: 'tmdb' },
+  { name: 'Vidora', url: 'https://vidora.ac/movie', idType: 'tmdb' },
 ];
 
 const TV_SERVERS: EmbedServer[] = [
-  // Multi-Server players
+  // Main default servers
   { name: 'BingeAPI', url: 'https://bingeapi.st/embed/tv', idType: 'tmdb_or_imdb', episodeSep: '/' },
-  { name: 'VidPlus', url: 'https://player.vidplus.to/embed/tv', idType: 'tmdb', episodeSep: '/' },
-  { name: 'VidFast', url: 'https://vidfast.pro/tv', episodeSep: '/', subtitleParam: 'sub' },
-  {
-    name: 'CineSrc',
-    url: 'https://cinesrc.st/embed/tv',
-    idType: 'tmdb_or_imdb',
-    tvTemplate: (id, s, e) => `https://cinesrc.st/embed/tv/${id}?s=${s}&e=${e}`,
-  },
   {
     name: 'VidPro',
     url: 'https://player.vidmario.net/embed/tv',
@@ -87,30 +63,18 @@ const TV_SERVERS: EmbedServer[] = [
       `https://player.vidmario.net/embed/tv/${id}/${s}/${e}?autoplay=true`,
   },
   { name: 'EmbedWave', url: 'https://embedwave.cc/embed/tv', idType: 'tmdb', episodeSep: '/' },
-  { name: 'VidRock', url: 'https://vidrock.net/tv', idType: 'tmdb', episodeSep: '/' },
-  { name: 'VidNest', url: 'https://vidnest.fun/tv', idType: 'tmdb', episodeSep: '/' },
-  { name: 'Vidora', url: 'https://vidora.ac/tv', idType: 'tmdb', episodeSep: '/' },
-  {
-    name: 'MappleTV',
-    url: 'https://www.2embed.cc/embedtv',
-    tvTemplate: (id, s, e) => `https://www.2embed.cc/embedtv/${id}&s=${s}&e=${e}`,
-  },
-  // Direct players (no built-in server selector)
   { name: 'VidLink', url: 'https://vidlink.pro/tv', idType: 'tmdb', episodeSep: '/', subtitleParam: 'ds_lang' },
-  { name: 'VidSrc V2', url: 'https://vidsrc.me/embed/tv', episodeSep: '-', subtitleParam: 'ds_lang' },
-  { name: 'VidSrc V1', url: 'https://vidsrc.to/embed/tv', episodeSep: '/' },
-  { name: 'VidCore', url: 'https://vidcore.org/embed/tv', idType: 'tmdb', episodeSep: '/' },
+  // Alternative servers (full of ads; Vidora has minimal ads)
+  { name: 'VidFast', url: 'https://vidfast.pro/tv', episodeSep: '/', subtitleParam: 'sub' },
   {
-    name: 'Rive',
-    url: 'https://rivestream.org/embed',
-    idType: 'tmdb',
-    tvTemplate: (id, s, e) => `https://rivestream.org/embed?type=tv&id=${id}&season=${s}&episode=${e}`,
+    name: 'CineSrc',
+    url: 'https://cinesrc.st/embed/tv',
+    idType: 'tmdb_or_imdb',
+    tvTemplate: (id, s, e) => `https://cinesrc.st/embed/tv/${id}?s=${s}&e=${e}`,
   },
-  { name: 'Embed.su', url: 'https://embed.su/embed/tv', idType: 'tmdb', episodeSep: '/' },
-  { name: 'VidKing', url: 'https://www.vidking.net/embed/tv', idType: 'tmdb', episodeSep: '/' },
-  { name: 'VidSpark', url: 'https://vidspark.to/embed/tv', idType: 'tmdb', episodeSep: '/' },
-  { name: 'VidBolt', url: 'https://vidbolt.io/embed/tv', episodeSep: '/' },
-  { name: 'VidRush', url: 'https://vidrush.xyz/embed/tv', episodeSep: '/' },
+  { name: 'VidRock', url: 'https://vidrock.net/tv', idType: 'tmdb', episodeSep: '/' },
+  { name: 'VixSrc', url: 'https://vixsrc.to/tv', idType: 'tmdb', episodeSep: '/' },
+  { name: 'Vidora', url: 'https://vidora.ac/tv', idType: 'tmdb', episodeSep: '/' },
 ];
 
 // Ordered best to last — ad-free / popup-free anime servers (no QR pop-up spam):
@@ -1024,7 +988,85 @@ export async function GET(request: Request) {
         ? ANIME_SERVERS
         : MOVIE_SERVERS;
 
-  // If the user explicitly picked a server index, return that server directly
+  // For movies and series, skip automatic server scanning: serve the requested
+  // server directly (defaulting to index 0, BingeAPI).
+  if (type === 'movie' || type === 'tv') {
+    const parsedIdx =
+      serverParam !== null && serverParam !== '' && serverParam !== 'auto'
+        ? Number.parseInt(serverParam, 10)
+        : 0;
+    const idx =
+      !Number.isNaN(parsedIdx) && parsedIdx >= 0 && parsedIdx < servers.length
+        ? parsedIdx
+        : 0;
+    const picked = servers[idx];
+
+    if (checkOnly) {
+      return NextResponse.json(
+        {
+          success: true,
+          available: true,
+          url: '',
+          server: picked.url,
+          serverIndex: idx,
+          serverName: picked.name,
+          availableServerIndices: servers.map((_, i) => i),
+          deadServerIndices: [],
+          supportsSubtitles: Boolean(picked.subtitleParam),
+        },
+        {
+          headers: {
+            'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
+          },
+        }
+      );
+    }
+
+    let tmdbId: string | null = null;
+    if (picked.idType === 'tmdb' || picked.idType === 'tmdb_or_imdb') {
+      tmdbId = await resolveTmdbId(imdbId, type);
+    }
+
+    const pickedUrl = buildServerUrl(
+      picked,
+      imdbId,
+      type,
+      season,
+      episode,
+      null,
+      tmdbId,
+      subLang,
+      null
+    );
+
+    if (!pickedUrl) {
+      return NextResponse.json(
+        { success: false, available: false, error: `${picked.name} is unavailable for this title.` },
+        { status: 404 }
+      );
+    }
+
+    return NextResponse.json(
+      {
+        success: true,
+        available: true,
+        url: pickedUrl,
+        server: picked.url,
+        serverIndex: idx,
+        serverName: picked.name,
+        availableServerIndices: servers.map((_, i) => i),
+        deadServerIndices: [],
+        supportsSubtitles: Boolean(picked.subtitleParam),
+      },
+      {
+        headers: {
+          'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
+        },
+      }
+    );
+  }
+
+  // If the user explicitly picked a server index (anime), return that server directly
   if (
     !checkOnly &&
     serverParam !== null &&
@@ -1134,16 +1176,13 @@ export async function GET(request: Request) {
     );
   }
 
-  const mediaLabel =
-    type === 'tv' ? 'episode' : type === 'anime' ? 'anime' : 'movie';
-
   return NextResponse.json(
     {
       success: false,
       available: false,
       availableServerIndices: [],
       deadServerIndices: outcome.deadServerIndices,
-      error: `This ${mediaLabel} is not available on any server.`,
+      error: 'This anime is not available on any server.',
     },
     {
       status: checkOnly ? 200 : 404,

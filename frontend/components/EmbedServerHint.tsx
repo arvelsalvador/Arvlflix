@@ -180,7 +180,7 @@ export default function EmbedServerHint({
 
   if (usableServers.length === 0) return null;
 
-  const featuredServers = usableServers.slice(0, 3);
+  const featuredServers = usableServers.slice(0, Math.max(3, mainServerCount));
 
   // Scale the BingeAPI tooltip + arrow position linearly with the player width
   const effectivePlayerWidth = playerWidth > 0 ? playerWidth : 430;
@@ -584,11 +584,11 @@ export default function EmbedServerHint({
                         >
                           {isCurrent
                             ? isMain
-                              ? "No ads · Playing now"
-                              : "Playing now"
+                              ? "Main server · Playing now"
+                              : "Alternative (has ads) · Playing now"
                             : isMain
-                              ? "No ads · Recommended"
-                              : "Alternative server"}
+                              ? "Main server · Recommended"
+                              : "Alternative server (has ads)"}
                         </p>
                       </div>
                     </div>

@@ -21,23 +21,15 @@ interface WatchTutorialButtonProps {
 const MULTI_SERVERS_PREVIEW: Record<TutorialVariant, readonly string[]> = {
   movie: [
     "BingeAPI",
-    "VidFast",
-    "CineSrc",
+    "VidPro",
     "EmbedWave",
-    "VidRock",
-    "VidNest",
-    "Vidora",
-    "MappleTV",
+    "VidLink",
   ],
   series: [
     "BingeAPI",
-    "VidFast",
-    "CineSrc",
+    "VidPro",
     "EmbedWave",
-    "VidRock",
-    "VidNest",
-    "Vidora",
-    "MappleTV",
+    "VidLink",
   ],
   anime: [
     "VidNest",

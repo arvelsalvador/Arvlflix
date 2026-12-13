@@ -21,10 +21,7 @@ import {
   selectSeriesEpisodeForResume,
 } from "@/lib/continueWatchingRoutes";
 import { formatBytes } from "@/lib/series";
-import {
-  useEmbedAvailability,
-  type SourceAvailability,
-} from "@/lib/useEmbedAvailability";
+import type { SourceAvailability } from "@/lib/useEmbedAvailability";
 import { useEmbedReloadResume } from "@/lib/useEmbedReloadResume";
 import { useEmbedAutoNext } from "@/lib/useEmbedAutoNext";
 import type {
@@ -35,32 +32,20 @@ import type {
 
 const AUTOPLAY_STORAGE_KEY = "arvlflix_series_autoplay";
 const AUTONEXT_STORAGE_KEY = "arvlflix_series_autonext";
-const MAIN_TV_EMBED_SERVER_COUNT = 1;
-const MULTI_TV_EMBED_SERVER_COUNT = 10;
+const MAIN_TV_EMBED_SERVER_COUNT = 4;
 
 const TV_EMBED_SERVERS = [
-  // Multi-Server players (built-in server selector inside player), best to last
+  // Main default servers (working / clean)
   "BingeAPI",
-  "VidPlus",
-  "VidFast",
-  "CineSrc",
   "VidPro",
   "EmbedWave",
-  "VidRock",
-  "VidNest",
-  "Vidora",
-  "MappleTV",
-  // Direct players (no built-in server selector), best to last
   "VidLink",
-  "VidSrc V2",
-  "VidSrc V1",
-  "VidCore",
-  "Rive",
-  "Embed.su",
-  "VidKing",
-  "VidSpark",
-  "VidBolt",
-  "VidRush",
+  // Alternative servers (full of ads; Vidora has minimal ads)
+  "VidFast",
+  "CineSrc",
+  "VidRock",
+  "VixSrc",
+  "Vidora",
 ] as const;
 
 interface SeriesWatchViewProps {
@@ -107,9 +92,8 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
   const [selectedServerOverride, setSelectedServerOverride] = useState<
     number | null
   >(null);
-  const [runtimeDeadServers, setRuntimeDeadServers] = useState<number[]>([]);
   const [streamStatusText, setStreamStatusText] = useState<string>(
-    "Finding fastest available server..."
+    `Connecting to ${TV_EMBED_SERVERS[0]}...`
   );
   const [streamLoading, setStreamLoading] = useState(false);
   const [streamError, setStreamError] = useState<string | null>(null);
@@ -150,25 +134,18 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
     [selectedEpisode, show]
   );
 
-  const embed = useEmbedAvailability({
-    id: show?.imdb_id,
-    type: "tv",
-    season: selectedEpisode?.season ?? null,
-    episode: selectedEpisode?.number ?? null,
-    detailsLoading,
-  });
-
-  const embedAvailability: SourceAvailability = embed.availability;
+  const embedAvailability: SourceAvailability =
+    show?.imdb_id && selectedEpisode
+      ? "available"
+      : detailsLoading
+        ? "loading"
+        : "unavailable";
 
   const hasAnyAvailableSource = embedAvailability === "available";
   const isCheckingSources = embedAvailability === "loading";
   const isEpisodeUnavailable = embedAvailability === "unavailable";
 
-  const selectedServer = selectedServerOverride ?? embed.defaultServerIndex;
-  const deadServerIndices = useMemo(
-    () => Array.from(new Set([...embed.deadServerIndices, ...runtimeDeadServers])),
-    [embed.deadServerIndices, runtimeDeadServers]
-  );
+  const selectedServer = selectedServerOverride ?? 0;
 
   useEffect(() => {
     let active = true;
@@ -269,14 +246,19 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
         return;
       }
 
+      const targetIdx =
+        typeof serverIndex === "number" &&
+        serverIndex >= 0 &&
+        serverIndex < TV_EMBED_SERVERS.length
+          ? serverIndex
+          : 0;
+
       setSelectedEpisode(episode);
       setEmbedUrl(null);
       setStreamError(null);
       setStreamLoading(true);
       setStreamStatusText(
-        typeof serverIndex === "number"
-          ? `Connecting to ${TV_EMBED_SERVERS[serverIndex] || "server"}...`
-          : "Finding fastest available server..."
+        `Connecting to ${TV_EMBED_SERVERS[targetIdx] || "server"}...`
       );
 
       try {
@@ -285,42 +267,33 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
           type: "tv",
           season: String(episode.season),
           episode: String(episode.number),
+          server: String(targetIdx),
         });
-        if (typeof serverIndex === "number") {
-          params.set("server", String(serverIndex));
-        }
 
         const res = await fetch(`/api/universal?${params.toString()}`);
         const data = (await res.json()) as {
           success?: boolean;
           url?: string;
           serverIndex?: number;
-          deadServer?: boolean;
           error?: string;
         };
 
         if (!res.ok || !data?.success || !data?.url) {
-          if (data?.deadServer && typeof serverIndex === "number") {
-            setRuntimeDeadServers((prev) =>
-              prev.includes(serverIndex) ? prev : [...prev, serverIndex]
-            );
-            setEmbedUrl(null);
-          }
           setStreamError(
             data?.error || "Embed server failed. Please try another server."
           );
           return;
         }
 
-        if (typeof data.serverIndex === "number") {
-          setSelectedServerOverride(data.serverIndex);
-        }
+        setSelectedServerOverride(
+          typeof data.serverIndex === "number" ? data.serverIndex : targetIdx
+        );
         setEmbedUrl(data.url);
       } catch {
         setStreamError("Network error while fetching embed server.");
       } finally {
         setStreamLoading(false);
-        setStreamStatusText("Finding fastest available server...");
+        setStreamStatusText(`Connecting to ${TV_EMBED_SERVERS[0]}...`);
       }
     },
     [show?.imdb_id]
@@ -590,7 +563,6 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
                       servers={TV_EMBED_SERVERS}
                       mainServerCount={MAIN_TV_EMBED_SERVER_COUNT}
                       selectedServer={selectedServer}
-                      deadServerIndices={deadServerIndices}
                       disabled={streamLoading || !show.imdb_id}
                       onReload={handleReload}
                       resumeLabel={resumeLabel}
@@ -890,23 +862,15 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
                       className="flex flex-col gap-2"
                     >
                       {(() => {
-                        const deadSet = new Set(deadServerIndices);
-                        const visible = TV_EMBED_SERVERS.map((serverName, index) => ({
+                        const list = TV_EMBED_SERVERS.map((serverName, index) => ({
                           serverName,
                           index,
-                        })).filter(({ index }) => !deadSet.has(index));
-                        const list =
-                          visible.length > 0
-                            ? visible
-                            : TV_EMBED_SERVERS.map((serverName, index) => ({
-                                serverName,
-                                index,
-                              }));
-                        const multiServers = list.filter(
-                          ({ index }) => index < MULTI_TV_EMBED_SERVER_COUNT
+                        }));
+                        const mainServers = list.filter(
+                          ({ index }) => index < MAIN_TV_EMBED_SERVER_COUNT
                         );
-                        const directServers = list.filter(
-                          ({ index }) => index >= MULTI_TV_EMBED_SERVER_COUNT
+                        const altServers = list.filter(
+                          ({ index }) => index >= MAIN_TV_EMBED_SERVER_COUNT
                         );
 
                         const renderButton = (
@@ -920,6 +884,13 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
                               key={serverName}
                               type="button"
                               disabled={streamLoading || !show.imdb_id}
+                              title={
+                                serverName === "Vidora"
+                                  ? "Minimal ads"
+                                  : !isMain
+                                    ? "Alternative server (full of ads)"
+                                    : "Main default server"
+                              }
                               onClick={() => {
                                 setSelectedServerOverride(index);
                                 if (selectedEpisode) {
@@ -931,7 +902,7 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
                                   ? "bg-[#2F6BFF] text-white shadow-[0_0_12px_rgba(47,107,255,0.4)]"
                                   : isMain
                                     ? "bg-emerald-500/15 text-emerald-200 border border-emerald-400/25 hover:bg-emerald-500/25 hover:text-white"
-                                    : "bg-white/[0.06] text-slate-300 hover:bg-white/[0.14] hover:text-white"
+                                    : "bg-amber-500/10 text-amber-200/90 border border-amber-400/20 hover:bg-amber-500/20 hover:text-white"
                               }`}
                             >
                               {serverName}
@@ -941,28 +912,28 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
 
                         return (
                           <>
-                            {multiServers.length > 0 && (
+                            {mainServers.length > 0 && (
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <span
-                                  title="Players with their own built-in server switcher"
+                                  title="Main default working servers"
                                   className="text-[11px] text-emerald-400/90 font-medium mr-0.5 shrink-0"
                                 >
-                                  Multi-Server:
+                                  Main Servers:
                                 </span>
-                                {multiServers.map(({ serverName, index }) =>
+                                {mainServers.map(({ serverName, index }) =>
                                   renderButton(serverName, index)
                                 )}
                               </div>
                             )}
-                            {directServers.length > 0 && (
+                            {altServers.length > 0 && (
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <span
-                                  title="Direct players without a built-in server switcher"
-                                  className="text-[11px] text-emerald-400/90 font-medium mr-0.5 shrink-0"
+                                  title="Alternative servers — full of ads (Vidora has minimal ads)"
+                                  className="text-[11px] text-amber-400/90 font-medium mr-0.5 shrink-0"
                                 >
-                                  Direct:
+                                  Alternative Servers (Full of Ads):
                                 </span>
-                                {directServers.map(({ serverName, index }) =>
+                                {altServers.map(({ serverName, index }) =>
                                   renderButton(serverName, index)
                                 )}
                               </div>

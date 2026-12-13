@@ -47,37 +47,38 @@ test("universal MOVIE_SERVERS and TV_SERVERS stay aligned with watch view server
   assert.strictEqual(new Set(movieRoute).size, movieRoute.length, "Duplicate movie server names");
   assert.strictEqual(new Set(tvRoute).size, tvRoute.length, "Duplicate TV server names");
   assert.strictEqual(new Set(animeRoute).size, animeRoute.length, "Duplicate anime server names");
-  for (const required of [
-    "VidFast",
-    "VidNest",
+  const expectedMovieTv = [
+    "BingeAPI",
+    "VidPro",
     "EmbedWave",
     "VidLink",
-    "BingeAPI",
-    "VidCore",
-    "VidSpark",
+    "VidFast",
     "CineSrc",
+    "VidRock",
+    "VixSrc",
     "Vidora",
+  ];
+  assert.deepStrictEqual(movieRoute, expectedMovieTv);
+  assert.deepStrictEqual(tvRoute, expectedMovieTv);
+  for (const removed of [
+    "VidPlus",
+    "MappleTV",
+    "VidSrc V2",
+    "VidSrc V1",
+    "VidCore",
     "Rive",
+    "Embed.su",
+    "VidKing",
+    "VidSpark",
+    "VidBolt",
+    "VidRush",
+    "VidNest",
+    "Videasy",
+    "VidMoly",
   ]) {
-    assert.ok(movieRoute.includes(required), `Missing ${required} in MOVIE_SERVERS`);
-    assert.ok(tvRoute.includes(required), `Missing ${required} in TV_SERVERS`);
-  }
-  for (const removed of ["Videasy", "VixSrc", "VidMoly"]) {
     assert.ok(!movieRoute.includes(removed), `${removed} should be removed from MOVIE_SERVERS`);
     assert.ok(!tvRoute.includes(removed), `${removed} should be removed from TV_SERVERS`);
   }
-  assert.deepStrictEqual(movieRoute.slice(0, 10), [
-    "BingeAPI",
-    "VidPlus",
-    "VidFast",
-    "CineSrc",
-    "VidPro",
-    "EmbedWave",
-    "VidRock",
-    "VidNest",
-    "Vidora",
-    "MappleTV",
-  ]);
   for (const removedAnime of [
     "VidRock",
     "VidSrc CC",
