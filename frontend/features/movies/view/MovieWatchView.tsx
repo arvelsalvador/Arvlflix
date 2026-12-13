@@ -35,7 +35,7 @@ import type {
 const AUTOPLAY_STORAGE_KEY = "arvlflix_autoplay";
 
 const MAIN_EMBED_SERVER_COUNT = 1;
-const MULTI_EMBED_SERVER_COUNT = 9;
+const MULTI_EMBED_SERVER_COUNT = 10;
 
 const EMBED_SERVERS = [
   // Multi-Server players (built-in server selector inside player), best to last
@@ -43,6 +43,7 @@ const EMBED_SERVERS = [
   "VidPlus",
   "VidFast",
   "CineSrc",
+  "VidPro",
   "EmbedWave",
   "VidRock",
   "VixSrc",

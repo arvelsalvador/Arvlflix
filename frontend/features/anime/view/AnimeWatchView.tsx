@@ -38,7 +38,7 @@ const AUTOPLAY_STORAGE_KEY = "arvlflix_anime_autoplay";
 const AUTONEXT_STORAGE_KEY = "arvlflix_anime_autonext";
 const ANIME_AUDIO_PREF_KEY = "arvlflix_anime_audio_pref";
 const ANIME_PREF_SERVER_KEY = "arvlflix_anime_pref_server";
-const SUB_ANIME_EMBED_SERVER_COUNT = 7;
+const SUB_ANIME_EMBED_SERVER_COUNT = 8;
 const ANIME_EMBED_SERVERS = [
   // Ad-free / clean Sub & multi-audio anime players, best to last
   "MegaPlay Sub",
@@ -46,6 +46,7 @@ const ANIME_EMBED_SERVERS = [
   "BingeAPI",
   "JustPlay Sub",
   "CineSrc",
+  "VidPro",
   "EmbedWave",
   "VixSrc",
   // Ad-free Dub anime players
