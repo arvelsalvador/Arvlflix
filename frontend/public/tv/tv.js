@@ -49,12 +49,12 @@
 
   // Ordered to match frontend/app/api/universal/route.ts
   var MOVIE_TV_SERVERS = [
-    "BingeAPI", "VidPlus", "VidFast", "CineSrc", "EmbedWave", "VidRock", "VixSrc",
+    "BingeAPI", "VidPlus", "VidFast", "CineSrc", "VidPro", "EmbedWave", "VidRock", "VixSrc",
     "Vidora", "MappleTV", "VidLink", "VidSrc V2", "VidSrc V1", "VidCore",
     "Rive", "Embed.su", "VidKing", "VidSpark", "VidBolt", "VidRush",
   ];
   var ANIME_SERVERS = [
-    "MegaPlay Sub", "VidPlus Sub", "BingeAPI", "JustPlay Sub", "CineSrc", "EmbedWave", "VixSrc",
+    "MegaPlay Sub", "VidPlus Sub", "BingeAPI", "JustPlay Sub", "CineSrc", "VidPro", "EmbedWave", "VixSrc",
     "MegaPlay Dub", "VidPlus Dub", "JustPlay Dub",
   ];
 
@@ -757,6 +757,131 @@
     return { solid: t.slice(0, mid), outline: t.slice(mid) };
   }
 
+  function computeHeroFocalPoint(rgba, width, height, faceBoxes) {
+    var isPortrait = Boolean(height && width && height > width);
+    var fallback = { x: 50, y: isPortrait ? 12 : 25 };
+    if (!rgba || !width || !height || width < 4 || height < 4) return fallback;
+    var pixelCount = width * height;
+    if (rgba.length < pixelCount * 4) return fallback;
+
+    var lum = new Float32Array(pixelCount);
+    var lumSum = 0;
+    var i, p;
+    for (i = 0; i < pixelCount; i++) {
+      p = i * 4;
+      var l = 0.299 * rgba[p] + 0.587 * rgba[p + 1] + 0.114 * rgba[p + 2];
+      lum[i] = l;
+      lumSum += l;
+    }
+    var meanLum = lumSum / pixelCount;
+
+    var rowScore = new Float32Array(height);
+    var rowWeightedX = new Float32Array(height);
+    var marginX = Math.max(1, Math.floor(width * 0.04));
+    var marginY = Math.max(1, Math.floor(height * 0.03));
+    // For vertical movie posters, restrict saliency to the upper section (top ~60%)
+    // so character faces and title win instead of bottom billing-block credits.
+    var scanEndY = isPortrait
+      ? Math.max(marginY + 2, Math.min(height - marginY, Math.round(height * 0.6)))
+      : height - marginY;
+    var totalScore = 0;
+
+    for (var y = marginY; y < scanEndY; y++) {
+      var rowOff = y * width;
+      for (var x = marginX; x < width - marginX; x++) {
+        var idx = rowOff + x;
+        var off = idx * 4;
+        if (rgba[off + 3] < 128) continue;
+
+        var gx = Math.abs(lum[idx + 1] - lum[idx - 1]);
+        var gy = Math.abs(lum[idx + width] - lum[idx - width]);
+        var edge = Math.min(1, (gx + gy) / 180);
+
+        var r = rgba[off];
+        var g = rgba[off + 1];
+        var b = rgba[off + 2];
+        var skin = 0;
+        if (r > 65 && r > g && r - b > 14 && g > b * 0.85) {
+          var cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
+          var cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
+          if (cb >= 77 && cb <= 127 && cr >= 133 && cr <= 173) {
+            var dCb = (cb - 102) / 25;
+            var dCr = (cr - 153) / 20;
+            var fit = Math.max(0, 1 - (dCb * dCb + dCr * dCr) * 0.5);
+            skin = fit * (0.35 + 0.65 * Math.min(1, edge * 2.5));
+          }
+        }
+
+        var contrast = Math.min(1, Math.abs(lum[idx] - meanLum) / 140) * Math.min(1, edge * 2.2 + 0.2);
+        var score = edge * 1.35 + skin * 2.4 + contrast * 0.65;
+        if (score > 0.02) {
+          rowScore[y] += score;
+          rowWeightedX[y] += score * x;
+          totalScore += score;
+        }
+      }
+    }
+
+    if (Array.isArray(faceBoxes) && faceBoxes.length > 0) {
+      var faceBoostBase = Math.max(6, (totalScore / Math.max(1, scanEndY)) * 3.5);
+      for (var fi = 0; fi < faceBoxes.length; fi++) {
+        var box = faceBoxes[fi];
+        if (!box || box.width <= 0 || box.height <= 0) continue;
+        var fTop = clamp(Math.floor(box.y * height), 0, scanEndY - 1);
+        var fBot = clamp(Math.ceil((box.y + box.height) * height), fTop + 1, scanEndY);
+        var fCenterX = clamp((box.x + box.width * 0.5) * (width - 1), 0, width - 1);
+        var fEyeY = (box.y + box.height * 0.42) * height;
+        var fHalfH = Math.max(1, box.height * height * 0.6);
+        for (var fy = fTop; fy < fBot; fy++) {
+          var dist = Math.abs(fy - fEyeY) / fHalfH;
+          var weight = faceBoostBase * Math.max(0.35, 1 - dist * 0.5);
+          rowScore[fy] += weight;
+          rowWeightedX[fy] += weight * fCenterX;
+          totalScore += weight;
+        }
+      }
+    }
+
+    if (totalScore < 0.05) return fallback;
+
+    var winH = Math.max(3, Math.min(scanEndY, Math.round(height * (isPortrait ? 0.28 : 0.38))));
+    var maxTop = Math.max(0, scanEndY - winH);
+    var preferFrac = isPortrait ? 0.16 : 0.35;
+    var bestTop = 0;
+    var bestMetric = -1;
+    for (var top = 0; top <= maxTop; top++) {
+      var winSum = 0;
+      for (var wy = top; wy < top + winH; wy++) {
+        winSum += rowScore[wy];
+      }
+      var centerFrac = (top + (winH - 1) * 0.5) / Math.max(1, height - 1);
+      var metric = winSum * (1 - 0.05 * Math.abs(centerFrac - preferFrac));
+      if (metric > bestMetric) {
+        bestMetric = metric;
+        bestTop = top;
+      }
+    }
+
+    var sumW = 0;
+    var sumY = 0;
+    var sumX = 0;
+    for (var ry = bestTop; ry < bestTop + winH; ry++) {
+      var rw = rowScore[ry];
+      if (rw <= 0) continue;
+      sumW += rw;
+      sumY += rw * ry;
+      sumX += rowWeightedX[ry];
+    }
+    if (sumW <= 0) return fallback;
+
+    var focusX = sumX / sumW;
+    var focusY = sumY / sumW;
+    return {
+      x: clamp(Math.round((focusX / Math.max(1, width - 1)) * 100), 20, 80),
+      y: clamp(Math.round((focusY / Math.max(1, height - 1)) * 100), isPortrait ? 0 : 10, isPortrait ? 45 : 78),
+    };
+  }
+
   function getTeamInitials(name) {
     var parts = String(name || "").trim().split(/\s+/).filter(Boolean);
     if (parts.length === 0) return "?";
@@ -1207,6 +1332,7 @@
       computeTotalPages: computeTotalPages,
       parseTvPath: parseTvPath,
       splitHeroTitle: splitHeroTitle,
+      computeHeroFocalPoint: computeHeroFocalPoint,
       getTeamInitials: getTeamInitials,
       formatFixtureOddLabel: formatFixtureOddLabel,
       formatFixtureOddValue: formatFixtureOddValue,
@@ -1324,6 +1450,7 @@
     detail: {},
     detailInFlight: {},
     posterAccent: {},
+    heroFocalPoint: {},
   };
 
   function rgbToHsl(r, g, b) {
@@ -1449,6 +1576,82 @@
           onColor(accentRgb);
         } catch (e) {
           // Canvas tainted by CORS — keep genre fallback silently
+        }
+      };
+      probe.src = imageUrl;
+    } catch (e) {
+      // Ignore probe errors
+    }
+  }
+
+  function extractHeroFocalPoint(imageUrl, onFocalPoint) {
+    var fallback = { x: 50, y: 12 };
+    if (!imageUrl) {
+      onFocalPoint(fallback);
+      return;
+    }
+    if (cache.heroFocalPoint[imageUrl]) {
+      onFocalPoint(cache.heroFocalPoint[imageUrl]);
+      return;
+    }
+    onFocalPoint(fallback);
+
+    try {
+      var probe = new Image();
+      probe.crossOrigin = "anonymous";
+      probe.onload = function () {
+        try {
+          var natW = probe.naturalWidth || 64;
+          var natH = probe.naturalHeight || 96;
+          var w = 64;
+          var h = clamp(Math.round((w * natH) / Math.max(1, natW)), 16, 96);
+          var canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          var ctx = canvas.getContext("2d");
+          if (!ctx) return;
+          ctx.drawImage(probe, 0, 0, w, h);
+          var data = ctx.getImageData(0, 0, w, h).data;
+
+          var finish = function (faceBoxes) {
+            var pt = computeHeroFocalPoint(data, w, h, faceBoxes);
+            cache.heroFocalPoint[imageUrl] = pt;
+            onFocalPoint(pt);
+          };
+
+          if (typeof window !== "undefined" && typeof window.FaceDetector === "function") {
+            try {
+              var detector = new window.FaceDetector({ fastMode: true, maxDetectedFaces: 5 });
+              detector.detect(probe).then(
+                function (faces) {
+                  var boxes = [];
+                  if (Array.isArray(faces)) {
+                    for (var i = 0; i < faces.length; i++) {
+                      var bb = faces[i] && faces[i].boundingBox;
+                      if (bb && bb.width > 0 && bb.height > 0) {
+                        boxes.push({
+                          x: bb.x / Math.max(1, natW),
+                          y: bb.y / Math.max(1, natH),
+                          width: bb.width / Math.max(1, natW),
+                          height: bb.height / Math.max(1, natH),
+                        });
+                      }
+                    }
+                  }
+                  finish(boxes);
+                },
+                function () {
+                  finish(null);
+                }
+              );
+              return;
+            } catch (e) {
+              // FaceDetector unavailable at runtime — fall back to pixel saliency
+            }
+          }
+          finish(null);
+        } catch (e) {
+          // Canvas tainted by CORS — keep default focal point silently
         }
       };
       probe.src = imageUrl;
@@ -3367,15 +3570,25 @@
 
           var lowEndNow = getLowEndMode();
           var heroBgUrl = toHeroBackdrop(
-            activeFeaturedRaw.background_image_original ||
-              activeFeaturedRaw.background_image ||
-              activeFeaturedRaw.large_cover_image ||
-              activeFeatured.poster,
-            lowEndNow
+            activeFeaturedRaw.large_cover_image ||
+              activeFeaturedRaw.medium_cover_image ||
+              activeFeatured.poster ||
+              activeFeaturedRaw.background_image_original ||
+              activeFeaturedRaw.background_image,
+            false
           );
+          var slideToken = heroIdx;
           if (heroBgUrl) {
             bgImg.src = heroBgUrl;
             bgImg.style.display = "block";
+            if (!lowEndNow) {
+              extractHeroFocalPoint(heroBgUrl, function (pt) {
+                if (token !== renderToken || heroIdx !== slideToken) return;
+                bgImg.style.objectPosition = pt.x + "% " + pt.y + "%";
+              });
+            } else {
+              bgImg.style.objectPosition = "50% 12%";
+            }
           } else {
             bgImg.style.display = "none";
           }
@@ -3397,7 +3610,6 @@
 
           // Dynamic accent color from poster (skip canvas sampling in Low End Mode)
           if (!lowEndNow) {
-            var slideToken = heroIdx;
             extractPosterAccent(activeFeatured.poster, activeFeaturedRaw.genres, function (rgb) {
               if (token !== renderToken || heroIdx !== slideToken) return;
               applyHeroAccent(hero, rgb);
@@ -5045,12 +5257,11 @@
             ? [item.backdrop]
             : [];
 
-      var lowEndDetail = getLowEndMode();
       var backdropUrl = "";
       for (var bi = 0; bi < backdropCandidates.length; bi++) {
         var candBg = backdropCandidates[bi];
         if (!candBg || rawPosterSet[candBg]) continue;
-        var sizedBg = toHeroBackdrop(candBg, lowEndDetail);
+        var sizedBg = toHeroBackdrop(candBg, false);
         if (sizedBg && !rawPosterSet[sizedBg]) {
           backdropUrl = sizedBg;
           break;
@@ -5061,7 +5272,7 @@
       var sportsLogo = isSports
         ? getSportsBackdropLogo([item.league, item.title].join(" "))
         : null;
-      if (backdropUrl && !lowEndDetail) {
+      if (backdropUrl) {
         var bgImg = document.createElement("img");
         bgImg.className = "tv-detail-bg";
         bgImg.src = backdropUrl;
@@ -5072,7 +5283,7 @@
         };
         bgHost.appendChild(bgImg);
         bgHost.appendChild(el("div", "tv-detail-scrim"));
-      } else if (sportsLogo && !lowEndDetail) {
+      } else if (sportsLogo) {
         var sportBgImg = document.createElement("img");
         sportBgImg.className = "tv-detail-bg tv-detail-bg-logo";
         sportBgImg.src = sportsLogo.src;

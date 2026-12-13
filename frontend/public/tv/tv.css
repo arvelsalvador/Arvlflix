@@ -45,10 +45,7 @@ body::before {
   left: 0;
   z-index: 0;
   pointer-events: none;
-  background:
-    radial-gradient(ellipse 75% 65% at 18% 12%, rgba(37, 99, 235, 0.58) 0%, rgba(29, 78, 216, 0.28) 40%, transparent 72%),
-    radial-gradient(ellipse 60% 50% at 85% 15%, rgba(30, 64, 175, 0.34) 0%, transparent 65%),
-    linear-gradient(155deg, #0b2258 0%, #071433 38%, #030712 72%, #000000 100%);
+  background: #02040a url("/tv/tv-bg.jpg") center / cover no-repeat;
 }
 
 /* Generous side margins on both sides of the screen + bottom clearance for fixed info bar */
@@ -415,10 +412,11 @@ body::before {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center 22%;
+  object-position: 50% 12%;
   display: block;
   z-index: 0;
-  opacity: 0.52;
+  opacity: 0.9;
+  transition: object-position 0.35s ease-out;
 }
 
 .tv-hero-scrim {
@@ -428,9 +426,15 @@ body::before {
   right: 0;
   bottom: 0;
   background:
-    radial-gradient(ellipse 55% 85% at 14% 50%, var(--hero-accent-soft) 0%, transparent 65%),
-    linear-gradient(90deg, rgba(5, 11, 28, 0.96) 0%, rgba(7, 14, 34, 0.9) 54%, rgba(7, 13, 28, 0.58) 100%),
-    linear-gradient(180deg, rgba(5, 11, 28, 0.35) 0%, transparent 38%, rgba(5, 11, 28, 0.72) 100%);
+    radial-gradient(ellipse 50% 85% at 14% 50%, var(--hero-accent-soft) 0%, transparent 62%),
+    linear-gradient(
+      90deg,
+      rgba(5, 11, 28, 0.88) 0%,
+      rgba(7, 14, 34, 0.68) 36%,
+      rgba(7, 13, 28, 0.24) 64%,
+      rgba(7, 13, 28, 0.12) 100%
+    ),
+    linear-gradient(180deg, rgba(5, 11, 28, 0.18) 0%, transparent 30%, transparent 72%, rgba(5, 11, 28, 0.44) 100%);
   z-index: 1;
 }
 
@@ -443,7 +447,8 @@ body::before {
   font-weight: 800;
   letter-spacing: -0.02em;
   color: #ffffff;
-  opacity: 0.9;
+  opacity: 0.92;
+  text-shadow: 0 1px 8px rgba(2, 6, 18, 0.85);
   pointer-events: none;
 }
 
@@ -599,12 +604,14 @@ body::before {
   font-size: 0.98rem;
   font-weight: 700;
   color: #e2e8f0;
+  text-shadow: 0 1px 6px rgba(2, 6, 18, 0.75);
 }
 
 .tv-hero-meta-sub {
   font-size: 0.88rem;
   font-weight: 500;
-  color: #94a3b8;
+  color: #cbd5e1;
+  text-shadow: 0 1px 6px rgba(2, 6, 18, 0.75);
 }
 
 .tv-hero-actions {
@@ -3823,13 +3830,11 @@ html[data-low-end-mode="true"] *::after {
 }
 
 html[data-low-end-mode="true"] body::before {
-  background: #040814 !important;
+  background: #040814 url("/tv/tv-bg.jpg") center / cover no-repeat !important;
 }
 
 html[data-low-end-mode="true"] .tv-hero,
-html[data-low-end-mode="true"] .tv-hero-scrim,
 html[data-low-end-mode="true"] .tv-poster-wrap,
-html[data-low-end-mode="true"] .tv-detail-scrim,
 html[data-low-end-mode="true"] .tv-ep-card-scrim,
 html[data-low-end-mode="true"] .tv-btn-primary.tv-btn-play-big,
 html[data-low-end-mode="true"] .tv-season-tab.tv-focused,
@@ -3844,12 +3849,8 @@ html[data-low-end-mode="true"] .tv-hero {
   background-color: #091229 !important;
 }
 
-html[data-low-end-mode="true"] .tv-hero-scrim {
-  background-color: rgba(5, 11, 28, 0.78) !important;
-}
-
-html[data-low-end-mode="true"] .tv-detail-scrim {
-  background-color: rgba(4, 8, 20, 0.88) !important;
+html[data-low-end-mode="true"] .tv-hero-bg {
+  transition: none !important;
 }
 
 html[data-low-end-mode="true"] .tv-ep-card-scrim {

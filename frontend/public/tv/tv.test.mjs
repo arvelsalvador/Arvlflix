@@ -385,24 +385,24 @@ test("anime audio preference and fallback order prioritize matching Sub/Dub serv
   assert.equal(tv.normalizeAnimeAudioPref("SUB"), "sub");
   assert.equal(tv.normalizeAnimeAudioPref(null), "sub");
 
-  // Default Sub prefers MegaPlay Sub (0); Dub starts at MegaPlay Dub (7)
+  // Default Sub prefers MegaPlay Sub (0); Dub starts at MegaPlay Dub (8)
   assert.equal(tv.getInitialAnimeServerIndex(servers, -1, "sub"), 0);
-  assert.equal(tv.getInitialAnimeServerIndex(servers, -1, "dub"), 7);
+  assert.equal(tv.getInitialAnimeServerIndex(servers, -1, "dub"), 8);
   // Saved server matching audio preference is honored unless skipped
   assert.equal(tv.getInitialAnimeServerIndex(servers, 0, "sub"), 0);
   assert.equal(tv.getInitialAnimeServerIndex(servers, 1, "sub"), 1);
-  assert.equal(tv.getInitialAnimeServerIndex(servers, 8, "dub"), 8);
+  assert.equal(tv.getInitialAnimeServerIndex(servers, 9, "dub"), 9);
   // Skipped/broken MegaPlay Sub (0) falls back to VidPlus Sub (1), then JustPlay Sub (3)
   assert.equal(tv.getInitialAnimeServerIndex(servers, 0, "sub", { 0: true }), 1);
   assert.equal(tv.getInitialAnimeServerIndex(servers, 0, "sub", { 0: true, 1: true }), 3);
   // Saved server mismatching audio preference falls back to TV-preferred matching audio server
-  assert.equal(tv.getInitialAnimeServerIndex(servers, 7, "sub"), 0);
+  assert.equal(tv.getInitialAnimeServerIndex(servers, 8, "sub"), 0);
 
   // Fallback stays within Sub servers first, then crosses to Dub once exhausted
   const tried = { 0: true };
   assert.equal(tv.getNextFallbackServerIndex("anime", 0, servers, tried, "sub"), 1);
-  // Once Dub servers (7, 8, 9) are exhausted, falls back to untried Sub server (0)
-  assert.equal(tv.getNextFallbackServerIndex("anime", 7, servers, { 7: true, 8: true, 9: true }, "dub"), 0);
+  // Once Dub servers (8, 9, 10) are exhausted, falls back to untried Sub server (0)
+  assert.equal(tv.getNextFallbackServerIndex("anime", 8, servers, { 8: true, 9: true, 10: true }, "dub"), 0);
 });
 
 test("groupGlobalSearchResults groups global results by Movies, Series, Anime, Sports", () => {
@@ -482,4 +482,67 @@ test("TV embed resume helpers format timestamps and parse BingeAPI messages", ()
     { isBingeApi: false, event: "timeupdate", seconds: 600 }
   );
   assert.equal(tv.parseTvEmbedMessage({ unrelated: true }), null);
+});
+
+test("computeHeroFocalPoint falls back cleanly on uniform or invalid images", () => {
+  assert.deepEqual(tv.computeHeroFocalPoint(null, 0, 0), { x: 50, y: 25 });
+  const makeFlat = (w, h) => {
+    const buf = new Uint8ClampedArray(w * h * 4);
+    for (let i = 0; i < w * h; i++) {
+      buf[i * 4] = 10;
+      buf[i * 4 + 1] = 16;
+      buf[i * 4 + 2] = 32;
+      buf[i * 4 + 3] = 255;
+    }
+    return buf;
+  };
+  assert.deepEqual(tv.computeHeroFocalPoint(makeFlat(32, 18), 32, 18), { x: 50, y: 25 });
+  assert.deepEqual(tv.computeHeroFocalPoint(makeFlat(24, 36), 24, 36), { x: 50, y: 12 });
+});
+
+test("computeHeroFocalPoint centers on faces and title in the upper section of posters", () => {
+  const w = 48;
+  const h = 72;
+  const buf = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0; i < w * h; i++) {
+    buf[i * 4] = 10;
+    buf[i * 4 + 1] = 14;
+    buf[i * 4 + 2] = 24;
+    buf[i * 4 + 3] = 255;
+  }
+
+  // Character face in the upper section (y ≈ 22%..34%)
+  for (let y = 16; y < 25; y++) {
+    for (let x = 22; x < 34; x++) {
+      const idx = (y * w + x) * 4;
+      const shade = (x + y) % 2 === 0 ? 1 : 0.72;
+      buf[idx] = Math.round(215 * shade);
+      buf[idx + 1] = Math.round(162 * shade);
+      buf[idx + 2] = Math.round(126 * shade);
+    }
+  }
+  // High-contrast billing-block text at the bottom (y ≈ 82%..92%) should be ignored on posters
+  for (let y = 59; y < 67; y++) {
+    for (let x = 6; x < 42; x++) {
+      if ((x + y) % 2 === 0) {
+        const idx = (y * w + x) * 4;
+        buf[idx] = 250;
+        buf[idx + 1] = 250;
+        buf[idx + 2] = 255;
+      }
+    }
+  }
+
+  const pt = tv.computeHeroFocalPoint(buf, w, h);
+  assert.ok(pt.y >= 15 && pt.y <= 38, `expected upper-poster face y, got ${pt.y}`);
+  assert.ok(pt.x >= 45 && pt.x <= 70, `expected face x, got ${pt.x}`);
+
+  // Explicit FaceDetector bounding box in the upper section centers on eye level
+  const boxPt = tv.computeHeroFocalPoint(
+    new Uint8ClampedArray(w * h * 4).fill(255),
+    w,
+    h,
+    [{ x: 0.35, y: 0.14, width: 0.24, height: 0.18 }]
+  );
+  assert.ok(boxPt.y >= 14 && boxPt.y <= 28, `expected face-box y near 21, got ${boxPt.y}`);
 });
