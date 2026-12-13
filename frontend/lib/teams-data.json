@@ -1,0 +1,6475 @@
+{
+  "generatedAt": "2026-12-12T15:41:39.916Z",
+  "teams": [
+    {
+      "espnId": "83",
+      "aliases": [
+        "Barcelona",
+        "BAR",
+        "Barça"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/83.png",
+      "color": "990000",
+      "altColor": "fce38a",
+      "leagueSlugs": [
+        "esp.1",
+        "esp.copa_del_rey",
+        "uefa.champions"
+      ]
+    },
+    {
+      "espnId": "84",
+      "aliases": [
+        "Mallorca",
+        "MLL"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/84.png",
+      "color": "c8142f",
+      "altColor": "ccff00",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "85",
+      "aliases": [
+        "Celta Vigo",
+        "CEL"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/85.png",
+      "color": "6cace4",
+      "altColor": "004996",
+      "leagueSlugs": [
+        "esp.1",
+        "esp.copa_del_rey",
+        "uefa.europa"
+      ]
+    },
+    {
+      "espnId": "86",
+      "aliases": [
+        "Real Madrid",
+        "RMA"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/86.png",
+      "color": "ffffff",
+      "altColor": "1b4d3e",
+      "leagueSlugs": [
+        "esp.1",
+        "esp.copa_del_rey",
+        "uefa.champions"
+      ]
+    },
+    {
+      "espnId": "87",
+      "aliases": [
+        "Racing Santander",
+        "Racing",
+        "RAC"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/87.png",
+      "color": "ffffff",
+      "altColor": "3b6c1a",
+      "leagueSlugs": [
+        "esp.1",
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "88",
+      "aliases": [
+        "Espanyol",
+        "ESP"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/88.png",
+      "color": "3366cc",
+      "altColor": "c8142f",
+      "leagueSlugs": [
+        "esp.1",
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "89",
+      "aliases": [
+        "Real Sociedad",
+        "RSO"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/89.png",
+      "color": "3366cc",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "esp.1",
+        "esp.copa_del_rey",
+        "uefa.europa"
+      ]
+    },
+    {
+      "espnId": "90",
+      "aliases": [
+        "Deportivo",
+        "DEP"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/90.png",
+      "color": "3366cc",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "esp.1",
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "91",
+      "aliases": [
+        "Real Zaragoza",
+        "ZAR"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/91.png",
+      "color": "000099",
+      "altColor": "1a1a1a",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "92",
+      "aliases": [
+        "Real Oviedo",
+        "OVI"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/92.png",
+      "color": "e23627",
+      "altColor": "ffd200",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "93",
+      "aliases": [
+        "Athletic Club",
+        "Athletic",
+        "ATH"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/93.png",
+      "color": "c8142f",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "esp.1",
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "94",
+      "aliases": [
+        "Valencia",
+        "VAL"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/94.png",
+      "color": "ffffff",
+      "altColor": "ff6f00",
+      "leagueSlugs": [
+        "esp.1",
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "95",
+      "aliases": [
+        "Real Valladolid",
+        "Valladolid",
+        "VLL"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/95.png",
+      "color": "7a2d9d",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "96",
+      "aliases": [
+        "Alavés",
+        "ALA"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/96.png",
+      "color": "0000ff",
+      "altColor": "ffc0cb",
+      "leagueSlugs": [
+        "esp.1",
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "97",
+      "aliases": [
+        "Osasuna",
+        "OSA"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/97.png",
+      "color": "cd0000",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "esp.1",
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "98",
+      "aliases": [
+        "Las Palmas",
+        "LPA"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/98.png",
+      "color": "ffff00",
+      "altColor": "3366cc",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "99",
+      "aliases": [
+        "Málaga",
+        "MCF"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/99.png",
+      "color": "b9e8f0",
+      "altColor": "d19ca4",
+      "leagueSlugs": [
+        "esp.1",
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "100",
+      "aliases": [
+        "Numancia",
+        "NUM"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/100.png",
+      "color": "c42a32",
+      "altColor": "1a1a1a",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "101",
+      "aliases": [
+        "Rayo Vallecano",
+        "Rayo",
+        "RAY"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/101.png",
+      "color": "ffffff",
+      "altColor": "cd0000",
+      "leagueSlugs": [
+        "esp.1",
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "102",
+      "aliases": [
+        "Villarreal",
+        "VIL"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/102.png",
+      "color": "ffff00",
+      "altColor": "6cace4",
+      "leagueSlugs": [
+        "esp.1",
+        "esp.copa_del_rey",
+        "uefa.champions"
+      ]
+    },
+    {
+      "espnId": "103",
+      "aliases": [
+        "AC Milan",
+        "Milan",
+        "MIL"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/103.png",
+      "color": "e4002b",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "ita.1",
+        "ita.coppa_italia",
+        "uefa.europa"
+      ]
+    },
+    {
+      "espnId": "104",
+      "aliases": [
+        "AS Roma",
+        "ROMA"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/104.png",
+      "color": "990a2c",
+      "altColor": "f5f3e5",
+      "leagueSlugs": [
+        "ita.1",
+        "ita.coppa_italia",
+        "uefa.champions"
+      ]
+    },
+    {
+      "espnId": "105",
+      "aliases": [
+        "Atalanta",
+        "ATA"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/105.png",
+      "color": "1157bf",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "ita.1",
+        "ita.coppa_italia"
+      ]
+    },
+    {
+      "espnId": "107",
+      "aliases": [
+        "Bologna",
+        "BOL"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/107.png",
+      "color": "04043d",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "ita.1",
+        "ita.coppa_italia"
+      ]
+    },
+    {
+      "espnId": "109",
+      "aliases": [
+        "Fiorentina",
+        "FIO"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/109.png",
+      "color": "4c1d84",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "ita.1",
+        "ita.coppa_italia"
+      ]
+    },
+    {
+      "espnId": "110",
+      "aliases": [
+        "Internazionale",
+        "Inter Milan",
+        "INT"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/110.png",
+      "color": "00239c",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "ita.1",
+        "ita.coppa_italia",
+        "uefa.champions"
+      ]
+    },
+    {
+      "espnId": "111",
+      "aliases": [
+        "Juventus",
+        "JUV"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/111.png",
+      "color": "000000",
+      "altColor": "e8a2b0",
+      "leagueSlugs": [
+        "ita.1",
+        "ita.coppa_italia",
+        "uefa.europa"
+      ]
+    },
+    {
+      "espnId": "112",
+      "aliases": [
+        "Lazio",
+        "LAZ"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/112.png",
+      "color": "74bde7",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "ita.1",
+        "ita.coppa_italia"
+      ]
+    },
+    {
+      "espnId": "113",
+      "aliases": [
+        "Lecce",
+        "LEC"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/113.png",
+      "color": "fced0b",
+      "altColor": "08305d",
+      "leagueSlugs": [
+        "ita.1",
+        "ita.coppa_italia"
+      ]
+    },
+    {
+      "espnId": "114",
+      "aliases": [
+        "Napoli",
+        "NAP"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/114.png",
+      "color": "0677d2",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "ita.1",
+        "ita.coppa_italia",
+        "uefa.champions"
+      ]
+    },
+    {
+      "espnId": "115",
+      "aliases": [
+        "Parma",
+        "PAR"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/115.png",
+      "color": "19161d",
+      "altColor": "ffdd30",
+      "leagueSlugs": [
+        "ita.1",
+        "ita.coppa_italia"
+      ]
+    },
+    {
+      "espnId": "118",
+      "aliases": [
+        "Udinese",
+        "UDI"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/118.png",
+      "color": "19161d",
+      "altColor": "0f1c3f",
+      "leagueSlugs": [
+        "ita.1",
+        "ita.coppa_italia"
+      ]
+    },
+    {
+      "espnId": "119",
+      "aliases": [
+        "Hellas Verona",
+        "Verona",
+        "VER"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/119.png",
+      "color": "00239c",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "ita.coppa_italia"
+      ]
+    },
+    {
+      "espnId": "120",
+      "aliases": [
+        "Vicenza",
+        "VIC"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/120.png",
+      "color": "1a1a1a",
+      "altColor": "1a1a1a",
+      "leagueSlugs": [
+        "ita.coppa_italia"
+      ]
+    },
+    {
+      "espnId": "121",
+      "aliases": [
+        "VfL Bochum",
+        "Bochum",
+        "BOC"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/121.png",
+      "color": "000055",
+      "altColor": "aac4f2",
+      "leagueSlugs": [
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "122",
+      "aliases": [
+        "FC Cologne",
+        "Cologne",
+        "KOE"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/122.png",
+      "color": "ffffff",
+      "altColor": "da0308",
+      "leagueSlugs": [
+        "ger.1",
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "123",
+      "aliases": [
+        "Energie Cottbus",
+        "Cottbus",
+        "COT"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/123.png",
+      "color": "cc0000",
+      "altColor": "ffff00",
+      "leagueSlugs": [
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "124",
+      "aliases": [
+        "Borussia Dortmund",
+        "Dortmund",
+        "DOR"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/124.png",
+      "color": "ffee00",
+      "altColor": "272726",
+      "leagueSlugs": [
+        "ger.1",
+        "ger.dfb_pokal",
+        "uefa.champions"
+      ]
+    },
+    {
+      "espnId": "125",
+      "aliases": [
+        "Eintracht Frankfurt",
+        "Frankfurt",
+        "SGE"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/125.png",
+      "color": "ffffff",
+      "altColor": "272726",
+      "leagueSlugs": [
+        "ger.1",
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "126",
+      "aliases": [
+        "SC Freiburg",
+        "Freiburg",
+        "SCF"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/126.png",
+      "color": "da0308",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "ger.1",
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "127",
+      "aliases": [
+        "Hamburg SV",
+        "Hamburg",
+        "HSV"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/127.png",
+      "color": "1a26af",
+      "altColor": "1a1a1a",
+      "leagueSlugs": [
+        "ger.1",
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "128",
+      "aliases": [
+        "Hansa Rostock",
+        "FCH"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/128.png",
+      "color": "324cba",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "129",
+      "aliases": [
+        "Hertha Berlin",
+        "Hertha",
+        "BSC"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/129.png",
+      "color": "0000dd",
+      "altColor": "091453",
+      "leagueSlugs": [
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "130",
+      "aliases": [
+        "Kaiserslautern",
+        "FCK"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/130.png",
+      "color": "8c273d",
+      "altColor": "1a1a1a",
+      "leagueSlugs": [
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "131",
+      "aliases": [
+        "Bayer Leverkusen",
+        "Leverkusen",
+        "B04"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/131.png",
+      "color": "da0308",
+      "altColor": "f9fbfc",
+      "leagueSlugs": [
+        "ger.1",
+        "ger.dfb_pokal",
+        "uefa.europa"
+      ]
+    },
+    {
+      "espnId": "132",
+      "aliases": [
+        "Bayern Munich",
+        "Bayern",
+        "MUN"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/132.png",
+      "color": "dc052d",
+      "altColor": "1a1a1a",
+      "leagueSlugs": [
+        "ger.1",
+        "ger.dfb_pokal",
+        "uefa.champions"
+      ]
+    },
+    {
+      "espnId": "133",
+      "aliases": [
+        "Schalke 04",
+        "Schalke",
+        "S04"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/133.png",
+      "color": "0000dd",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "ger.1",
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "134",
+      "aliases": [
+        "VfB Stuttgart",
+        "Stuttgart",
+        "VFB"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/134.png",
+      "color": "ffffff",
+      "altColor": "da0308",
+      "leagueSlugs": [
+        "ger.1",
+        "ger.dfb_pokal",
+        "uefa.champions"
+      ]
+    },
+    {
+      "espnId": "135",
+      "aliases": [
+        "TSV 1860 Munich",
+        "1860 Munich",
+        "TSV"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/135.png",
+      "color": "1a1a1a",
+      "altColor": "1a1a1a",
+      "leagueSlugs": [
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "137",
+      "aliases": [
+        "Werder Bremen",
+        "Bremen",
+        "SVW"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/137.png",
+      "color": "03915c",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "ger.1",
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "138",
+      "aliases": [
+        "VfL Wolfsburg",
+        "Wolfsburg",
+        "WOB"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/138.png",
+      "color": "81f733",
+      "altColor": "1a1a1a",
+      "leagueSlugs": [
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "139",
+      "aliases": [
+        "Ajax Amsterdam",
+        "Ajax",
+        "AJA"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/139.png",
+      "color": "df1b27",
+      "altColor": "4d6286",
+      "leagueSlugs": [
+        "ned.1"
+      ]
+    },
+    {
+      "espnId": "140",
+      "aliases": [
+        "AZ Alkmaar",
+        "AZ"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/140.png",
+      "color": "ef2f24",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "ned.1",
+        "uefa.europa"
+      ]
+    },
+    {
+      "espnId": "142",
+      "aliases": [
+        "Feyenoord Rotterdam",
+        "Feyenoord",
+        "FEY"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/142.png",
+      "color": "ef2f24",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "ned.1",
+        "uefa.champions"
+      ]
+    },
+    {
+      "espnId": "143",
+      "aliases": [
+        "Fortuna Sittard",
+        "Fortuna",
+        "FOR"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/143.png",
+      "color": "fcee33",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "ned.1"
+      ]
+    },
+    {
+      "espnId": "145",
+      "aliases": [
+        "FC Groningen",
+        "GRO"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/145.png",
+      "color": "ffffff",
+      "altColor": "30565c",
+      "leagueSlugs": [
+        "ned.1"
+      ]
+    },
+    {
+      "espnId": "146",
+      "aliases": [
+        "Heerenveen",
+        "HEE"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/146.png",
+      "color": "003eff",
+      "altColor": "1a316b",
+      "leagueSlugs": [
+        "ned.1"
+      ]
+    },
+    {
+      "espnId": "147",
+      "aliases": [
+        "NEC Nijmegen",
+        "NEC"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/147.png",
+      "color": "ef2f24",
+      "altColor": "84aee7",
+      "leagueSlugs": [
+        "ned.1",
+        "uefa.europa"
+      ]
+    },
+    {
+      "espnId": "148",
+      "aliases": [
+        "PSV Eindhoven",
+        "PSV"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/148.png",
+      "color": "ef2f24",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "ned.1",
+        "uefa.champions"
+      ]
+    },
+    {
+      "espnId": "151",
+      "aliases": [
+        "Sparta Rotterdam",
+        "Sparta",
+        "SPA"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/151.png",
+      "color": "f31522",
+      "altColor": "84aee7",
+      "leagueSlugs": [
+        "ned.1"
+      ]
+    },
+    {
+      "espnId": "152",
+      "aliases": [
+        "FC Twente",
+        "TWE"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/152.png",
+      "color": "f31522",
+      "altColor": "9df9f7",
+      "leagueSlugs": [
+        "ned.1"
+      ]
+    },
+    {
+      "espnId": "153",
+      "aliases": [
+        "FC Utrecht",
+        "UTR"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/153.png",
+      "color": "f31522",
+      "altColor": "1a316b",
+      "leagueSlugs": [
+        "ned.1"
+      ]
+    },
+    {
+      "espnId": "156",
+      "aliases": [
+        "Willem II",
+        "WIL"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/156.png",
+      "color": "1a316b",
+      "altColor": "96c0df",
+      "leagueSlugs": [
+        "ned.1"
+      ]
+    },
+    {
+      "espnId": "160",
+      "aliases": [
+        "Paris Saint-Germain",
+        "PSG"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/160.png",
+      "color": "011f68",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "fra.1",
+        "uefa.champions"
+      ]
+    },
+    {
+      "espnId": "166",
+      "aliases": [
+        "Lille",
+        "LILL"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/166.png",
+      "color": "c2051b",
+      "altColor": "e2d3d7",
+      "leagueSlugs": [
+        "fra.1",
+        "uefa.champions"
+      ]
+    },
+    {
+      "espnId": "167",
+      "aliases": [
+        "Lyon",
+        "LYON"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/167.png",
+      "color": "ffffff",
+      "altColor": "1a1a1a",
+      "leagueSlugs": [
+        "fra.1",
+        "uefa.europa"
+      ]
+    },
+    {
+      "espnId": "169",
+      "aliases": [
+        "Stade Rennais",
+        "Rennes",
+        "REN"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/169.png",
+      "color": "ef2f24",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "fra.1",
+        "uefa.europa"
+      ]
+    },
+    {
+      "espnId": "170",
+      "aliases": [
+        "Troyes",
+        "TRY"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/170.png",
+      "color": "0000bf",
+      "altColor": "fafafc",
+      "leagueSlugs": [
+        "fra.1"
+      ]
+    },
+    {
+      "espnId": "172",
+      "aliases": [
+        "AJ Auxerre",
+        "Auxerre",
+        "AUX"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/172.png",
+      "color": "ffffff",
+      "altColor": "1a1a1a",
+      "leagueSlugs": [
+        "fra.1"
+      ]
+    },
+    {
+      "espnId": "174",
+      "aliases": [
+        "AS Monaco",
+        "Monaco",
+        "MON"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/174.png",
+      "color": "e91514",
+      "altColor": "004c37",
+      "leagueSlugs": [
+        "fra.1"
+      ]
+    },
+    {
+      "espnId": "175",
+      "aliases": [
+        "Lens",
+        "RCL"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/175.png",
+      "color": "e91514",
+      "altColor": "004c37",
+      "leagueSlugs": [
+        "fra.1",
+        "uefa.champions"
+      ]
+    },
+    {
+      "espnId": "176",
+      "aliases": [
+        "Marseille",
+        "OLM"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/176.png",
+      "color": "ffffff",
+      "altColor": "011f68",
+      "leagueSlugs": [
+        "fra.1",
+        "uefa.europa"
+      ]
+    },
+    {
+      "espnId": "179",
+      "aliases": [
+        "Toulouse",
+        "TOU"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/179.png",
+      "color": "560080",
+      "altColor": "ffff00",
+      "leagueSlugs": [
+        "fra.1"
+      ]
+    },
+    {
+      "espnId": "180",
+      "aliases": [
+        "Strasbourg",
+        "STR"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/180.png",
+      "color": "0000bf",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "fra.1"
+      ]
+    },
+    {
+      "espnId": "182",
+      "aliases": [
+        "Chicago Fire FC",
+        "Chicago",
+        "CHI",
+        "Fire"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/182.png",
+      "color": "7ccdef",
+      "altColor": "ff0000",
+      "leagueSlugs": [
+        "usa.1"
+      ]
+    },
+    {
+      "espnId": "183",
+      "aliases": [
+        "Columbus Crew",
+        "Columbus",
+        "CLB",
+        "Crew"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/183.png",
+      "color": "000000",
+      "altColor": "fedd00",
+      "leagueSlugs": [
+        "usa.1"
+      ]
+    },
+    {
+      "espnId": "184",
+      "aliases": [
+        "Colorado Rapids",
+        "Colorado",
+        "COL",
+        "Rapids"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/184.png",
+      "color": "8a2432",
+      "altColor": "8ab7e9",
+      "leagueSlugs": [
+        "usa.1"
+      ]
+    },
+    {
+      "espnId": "185",
+      "aliases": [
+        "FC Dallas",
+        "Dallas",
+        "DAL"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/185.png",
+      "color": "c6093b",
+      "altColor": "001f5b",
+      "leagueSlugs": [
+        "usa.1"
+      ]
+    },
+    {
+      "espnId": "186",
+      "aliases": [
+        "Sporting Kansas City",
+        "Kansas City",
+        "SKC",
+        "Sporting"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/186.png",
+      "color": "a7c6ed",
+      "altColor": "0a2240",
+      "leagueSlugs": [
+        "usa.1"
+      ]
+    },
+    {
+      "espnId": "187",
+      "aliases": [
+        "LA Galaxy",
+        "LA",
+        "Galaxy"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/187.png",
+      "color": "00235d",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "usa.1"
+      ]
+    },
+    {
+      "espnId": "189",
+      "aliases": [
+        "New England Revolution",
+        "New England",
+        "NE",
+        "Revolution"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/189.png",
+      "color": "022166",
+      "altColor": "ce0e2d",
+      "leagueSlugs": [
+        "usa.1"
+      ]
+    },
+    {
+      "espnId": "190",
+      "aliases": [
+        "Red Bull New York",
+        "Red Bull NY",
+        "RBNY",
+        "Red Bulls"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/190.png",
+      "color": "ba0c2f",
+      "altColor": "ffc72c",
+      "leagueSlugs": [
+        "usa.1"
+      ]
+    },
+    {
+      "espnId": "191",
+      "aliases": [
+        "San Jose Earthquakes",
+        "San Jose",
+        "SJ",
+        "Earthquakes"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/191.png",
+      "color": "003da6",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "usa.1"
+      ]
+    },
+    {
+      "espnId": "193",
+      "aliases": [
+        "D.C. United",
+        "DC",
+        "United"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/193.png",
+      "color": "000000",
+      "altColor": "d61018",
+      "leagueSlugs": [
+        "usa.1"
+      ]
+    },
+    {
+      "espnId": "239",
+      "aliases": [
+        "Torino",
+        "TOR"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/239.png",
+      "color": "9f0000",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "ita.1",
+        "ita.coppa_italia"
+      ]
+    },
+    {
+      "espnId": "243",
+      "aliases": [
+        "Sevilla",
+        "SEV"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/243.png",
+      "color": "ffffff",
+      "altColor": "d81022",
+      "leagueSlugs": [
+        "esp.1",
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "244",
+      "aliases": [
+        "Real Betis",
+        "Betis",
+        "BET"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/244.png",
+      "color": "288a00",
+      "altColor": "0a422d",
+      "leagueSlugs": [
+        "esp.1",
+        "esp.copa_del_rey",
+        "uefa.champions"
+      ]
+    },
+    {
+      "espnId": "245",
+      "aliases": [
+        "Tenerife",
+        "TEN"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/245.png",
+      "color": "008bc4",
+      "altColor": "1a1a1a",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "256",
+      "aliases": [
+        "Celtic",
+        "CEL"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/256.png",
+      "color": "009921",
+      "altColor": "f9e900",
+      "leagueSlugs": [
+        "uefa.europa"
+      ]
+    },
+    {
+      "espnId": "268",
+      "aliases": [
+        "Borussia Mönchengladbach",
+        "Gladbach",
+        "BMG"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/268.png",
+      "color": "ffffff",
+      "altColor": "03915c",
+      "leagueSlugs": [
+        "ger.1",
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "269",
+      "aliases": [
+        "1. FC Nürnberg",
+        "FCN"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/269.png",
+      "color": "9f0000",
+      "altColor": "1a1a1a",
+      "leagueSlugs": [
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "270",
+      "aliases": [
+        "St. Pauli",
+        "STP"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/270.png",
+      "color": "442e23",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "273",
+      "aliases": [
+        "Lorient",
+        "LOR"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/273.png",
+      "color": "f46100",
+      "altColor": "1a1a1a",
+      "leagueSlugs": [
+        "fra.1"
+      ]
+    },
+    {
+      "espnId": "279",
+      "aliases": [
+        "Doncaster Rovers",
+        "Doncaster",
+        "DON",
+        "Rovers"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/279.png",
+      "color": "c8142f",
+      "altColor": "000099",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "280",
+      "aliases": [
+        "Barnet",
+        "BAR",
+        "Bees"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/280.png",
+      "color": "fe7a00",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "282",
+      "aliases": [
+        "Forest Green Rovers",
+        "Forest Green",
+        "FGR",
+        "Rovers"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/282.png",
+      "color": "aeff2b",
+      "altColor": "1a1a1a",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "284",
+      "aliases": [
+        "Yeovil Town",
+        "Yeovil",
+        "YEO",
+        "Town"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/284.png",
+      "color": "378464",
+      "altColor": "1a1a1a",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "285",
+      "aliases": [
+        "Stevenage",
+        "STE"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/285.png",
+      "color": "ffffff",
+      "altColor": "091453",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "293",
+      "aliases": [
+        "Dover Athletic",
+        "Dover",
+        "DOV",
+        "Whites"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/293.png",
+      "color": "ffffff",
+      "altColor": "ffd700",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "301",
+      "aliases": [
+        "Luton Town",
+        "Luton",
+        "LTN",
+        "Hatters"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/301.png",
+      "color": "ff4f00",
+      "altColor": "1d428a",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "302",
+      "aliases": [
+        "Shrewsbury Town",
+        "Shrewsbury",
+        "SHR",
+        "Shrews"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/302.png",
+      "color": "0000fa",
+      "altColor": "29088a",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "303",
+      "aliases": [
+        "Rochdale",
+        "RCH",
+        "Dale"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/303.png",
+      "color": "101087",
+      "altColor": "c6d4db",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "304",
+      "aliases": [
+        "Mansfield Town",
+        "Mansfield",
+        "MNF",
+        "Stags"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/304.png",
+      "color": "fecd32",
+      "altColor": "1a1a1a",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "306",
+      "aliases": [
+        "Hull City",
+        "Hull",
+        "HUL",
+        "Tigers"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/306.png",
+      "color": "f28800",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "eng.1",
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "307",
+      "aliases": [
+        "Plymouth Argyle",
+        "Plymouth",
+        "PLY",
+        "Argyle"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/307.png",
+      "color": "003e00",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "308",
+      "aliases": [
+        "Bristol Rovers",
+        "BRI",
+        "Rovers"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/308.png",
+      "color": "000099",
+      "altColor": "425679",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "309",
+      "aliases": [
+        "Leyton Orient",
+        "LEY",
+        "Orient"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/309.png",
+      "color": "c8142f",
+      "altColor": "0e00f7",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "311",
+      "aliases": [
+        "Oxford United",
+        "Oxford Utd",
+        "OXF",
+        "U's"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/311.png",
+      "color": "ffff00",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "312",
+      "aliases": [
+        "FC Halifax Town",
+        "Halifax",
+        "HAL",
+        "Shaymen"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/312.png",
+      "color": "0000ff",
+      "altColor": "b9ff4d",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "313",
+      "aliases": [
+        "Scunthorpe United",
+        "Scunthorpe",
+        "SCU",
+        "Iron"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/313.png",
+      "color": "82dbf5",
+      "altColor": "228b22",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "314",
+      "aliases": [
+        "Lincoln City",
+        "LCN",
+        "Red Imps"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/314.png",
+      "color": "c8142f",
+      "altColor": "c6d4db",
+      "leagueSlugs": [
+        "eng.2",
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "315",
+      "aliases": [
+        "York City",
+        "YORK",
+        "Minstermen"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/315.png",
+      "color": "c8142f",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "318",
+      "aliases": [
+        "Swansea City",
+        "Swansea",
+        "SWA",
+        "Swans"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/318.png",
+      "color": "ffffff",
+      "altColor": "1d428a",
+      "leagueSlugs": [
+        "eng.2",
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "319",
+      "aliases": [
+        "Kidderminster Harriers",
+        "Kid'minster",
+        "KID",
+        "Harriers"
+      ],
+      "logoUrl": null,
+      "color": "c8142f",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "320",
+      "aliases": [
+        "Cheltenham Town",
+        "Cheltenham",
+        "CHL",
+        "Robins"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/320.png",
+      "color": "c8142f",
+      "altColor": "82dbf5",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "322",
+      "aliases": [
+        "Carlisle United",
+        "Carlisle",
+        "CAR",
+        "United"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/322.png",
+      "color": "0e00f7",
+      "altColor": "b0ffe1",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "324",
+      "aliases": [
+        "Exeter City",
+        "Exeter",
+        "EXE",
+        "Grecians"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/324.png",
+      "color": "c8142f",
+      "altColor": "87ceeb",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "331",
+      "aliases": [
+        "Brighton & Hove Albion",
+        "Brighton",
+        "BHA",
+        "Seagulls"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/331.png",
+      "color": "0606fa",
+      "altColor": "005f60",
+      "leagueSlugs": [
+        "eng.1",
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "332",
+      "aliases": [
+        "Oldham Athletic",
+        "Oldham",
+        "OLD",
+        "Latics"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/332.png",
+      "color": "0e00f7",
+      "altColor": "f7aa25",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "333",
+      "aliases": [
+        "Bristol City",
+        "BRC",
+        "Robins"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/333.png",
+      "color": "f42727",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "eng.2",
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "334",
+      "aliases": [
+        "Queens Park Rangers",
+        "QPR",
+        "Rangers"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/334.png",
+      "color": "0000d4",
+      "altColor": "1a1a1a",
+      "leagueSlugs": [
+        "eng.2",
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "335",
+      "aliases": [
+        "Huddersfield Town",
+        "Huddersfield",
+        "HUD",
+        "Terriers"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/335.png",
+      "color": "0074d0",
+      "altColor": "f4e874",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "336",
+      "aliases": [
+        "Stoke City",
+        "Stoke",
+        "STK",
+        "Potters"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/336.png",
+      "color": "f42727",
+      "altColor": "1a1a1a",
+      "leagueSlugs": [
+        "eng.2",
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "337",
+      "aliases": [
+        "Brentford",
+        "BRE"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/337.png",
+      "color": "f42727",
+      "altColor": "0f1c3f",
+      "leagueSlugs": [
+        "eng.1",
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "338",
+      "aliases": [
+        "Reading",
+        "REA",
+        "Royals"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/338.png",
+      "color": "0000fa",
+      "altColor": "e4c8de",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "339",
+      "aliases": [
+        "Colchester United",
+        "Colchester",
+        "COL",
+        "U's"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/339.png",
+      "color": "0e00f7",
+      "altColor": "1a1a1a",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "340",
+      "aliases": [
+        "Notts County",
+        "NCO",
+        "Magpies"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/340.png",
+      "color": "1a1a1a",
+      "altColor": "378464",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "341",
+      "aliases": [
+        "Swindon Town",
+        "Swindon",
+        "SWI",
+        "Robins"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/341.png",
+      "color": "c8142f",
+      "altColor": "cdcdcd",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "342",
+      "aliases": [
+        "Peterborough United",
+        "Peterborough",
+        "PET",
+        "Peterborou"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/342.png",
+      "color": "0000fa",
+      "altColor": "ebebeb",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "343",
+      "aliases": [
+        "Chesterfield",
+        "CHES",
+        "Spireites"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/343.png",
+      "color": "000099",
+      "altColor": "1a1a1a",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "344",
+      "aliases": [
+        "Wycombe Wanderers",
+        "Wycombe",
+        "WYC",
+        "Chairboys"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/344.png",
+      "color": "4cb8e5",
+      "altColor": "ffff00",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "345",
+      "aliases": [
+        "Tranmere Rovers",
+        "Tranmere",
+        "TRN",
+        "Rovers"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/345.png",
+      "color": "ffffff",
+      "altColor": "4c00b3",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "346",
+      "aliases": [
+        "Blackpool",
+        "BLP",
+        "Seasiders/Tangerines"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/346.png",
+      "color": "f5a12d",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "347",
+      "aliases": [
+        "Cardiff City",
+        "Cardiff",
+        "CAR",
+        "Bluebirds"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/347.png",
+      "color": "0000fa",
+      "altColor": "c6d4db",
+      "leagueSlugs": [
+        "eng.2",
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "348",
+      "aliases": [
+        "Port Vale",
+        "PTV",
+        "Valiants"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/348.png",
+      "color": "ffffff",
+      "altColor": "fecd32",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "349",
+      "aliases": [
+        "AFC Bournemouth",
+        "Bournemouth",
+        "BOU"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/349.png",
+      "color": "f42727",
+      "altColor": "b57edc",
+      "leagueSlugs": [
+        "eng.1",
+        "eng.fa",
+        "uefa.europa"
+      ]
+    },
+    {
+      "espnId": "350",
+      "aliases": [
+        "Wigan Athletic",
+        "Wigan",
+        "WGA",
+        "Latics"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/350.png",
+      "color": "0000fa",
+      "altColor": "1a1a1a",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "351",
+      "aliases": [
+        "Cambridge United",
+        "Cambridge",
+        "CAM",
+        "U's"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/351.png",
+      "color": "fecd32",
+      "altColor": "82dbf5",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "352",
+      "aliases": [
+        "Wrexham",
+        "WXM",
+        "Robins"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/352.png",
+      "color": "c8142f",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "eng.2",
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "353",
+      "aliases": [
+        "Northampton Town",
+        "Northampton",
+        "NHT",
+        "Cobblers"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/353.png",
+      "color": "8e003b",
+      "altColor": "1a1a1a",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "357",
+      "aliases": [
+        "Leeds United",
+        "Leeds",
+        "LEE"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/357.png",
+      "color": "ffffff",
+      "altColor": "ffcd00",
+      "leagueSlugs": [
+        "eng.1",
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "358",
+      "aliases": [
+        "Bolton Wanderers",
+        "Bolton",
+        "BOL",
+        "Trotters"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/358.png",
+      "color": "ffffff",
+      "altColor": "1a1a1a",
+      "leagueSlugs": [
+        "eng.2",
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "359",
+      "aliases": [
+        "Arsenal",
+        "ARS",
+        "Gunners"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/359.png",
+      "color": "e20520",
+      "altColor": "003399",
+      "leagueSlugs": [
+        "eng.1",
+        "eng.fa",
+        "uefa.champions"
+      ]
+    },
+    {
+      "espnId": "360",
+      "aliases": [
+        "Manchester United",
+        "Man Utd",
+        "MAN",
+        "Red Devils"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/360.png",
+      "color": "da020e",
+      "altColor": "4169e1",
+      "leagueSlugs": [
+        "eng.1",
+        "eng.fa",
+        "uefa.champions"
+      ]
+    },
+    {
+      "espnId": "361",
+      "aliases": [
+        "Newcastle United",
+        "Newcastle",
+        "NEW",
+        "Magpies/Toon"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/361.png",
+      "color": "000000",
+      "altColor": "0b1b3d",
+      "leagueSlugs": [
+        "eng.1",
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "362",
+      "aliases": [
+        "Aston Villa",
+        "AVL"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/362.png",
+      "color": "660e36",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "eng.1",
+        "eng.fa",
+        "uefa.champions"
+      ]
+    },
+    {
+      "espnId": "363",
+      "aliases": [
+        "Chelsea",
+        "CHE",
+        "Blues"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/363.png",
+      "color": "144992",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "eng.1",
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "364",
+      "aliases": [
+        "Liverpool",
+        "LIV",
+        "Reds"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/364.png",
+      "color": "d11317",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "eng.1",
+        "eng.fa",
+        "uefa.champions"
+      ]
+    },
+    {
+      "espnId": "365",
+      "aliases": [
+        "Blackburn Rovers",
+        "Blackburn",
+        "BLK",
+        "Rovers"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/365.png",
+      "color": "0000fa",
+      "altColor": "1a1a1a",
+      "leagueSlugs": [
+        "eng.2",
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "366",
+      "aliases": [
+        "Sunderland",
+        "SUN",
+        "Black Cats/Wearsiders"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/366.png",
+      "color": "eb172b",
+      "altColor": "ffb6c1",
+      "leagueSlugs": [
+        "eng.1",
+        "eng.fa",
+        "uefa.europa"
+      ]
+    },
+    {
+      "espnId": "367",
+      "aliases": [
+        "Tottenham Hotspur",
+        "Spurs",
+        "TOT"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/367.png",
+      "color": "ffffff",
+      "altColor": "0b1426",
+      "leagueSlugs": [
+        "eng.1",
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "368",
+      "aliases": [
+        "Everton",
+        "EVE",
+        "Toffees"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/368.png",
+      "color": "0606fa",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "eng.1",
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "369",
+      "aliases": [
+        "Middlesbrough",
+        "Boro",
+        "MID"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/369.png",
+      "color": "f42727",
+      "altColor": "87cced",
+      "leagueSlugs": [
+        "eng.2",
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "370",
+      "aliases": [
+        "Fulham",
+        "FUL"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/370.png",
+      "color": "ffffff",
+      "altColor": "cc0000",
+      "leagueSlugs": [
+        "eng.1",
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "371",
+      "aliases": [
+        "West Ham United",
+        "West Ham",
+        "WHU",
+        "Hammers/Iron"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/371.png",
+      "color": "7c2c3b",
+      "altColor": "f1e7e0",
+      "leagueSlugs": [
+        "eng.2",
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "372",
+      "aliases": [
+        "Charlton Athletic",
+        "Charlton",
+        "CHA",
+        "Addicks"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/372.png",
+      "color": "c8142f",
+      "altColor": "020202",
+      "leagueSlugs": [
+        "eng.2",
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "373",
+      "aliases": [
+        "Ipswich Town",
+        "Ipswich",
+        "IPS",
+        "Tractor Boys"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/373.png",
+      "color": "0000fa",
+      "altColor": "f5f2dc",
+      "leagueSlugs": [
+        "eng.1",
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "374",
+      "aliases": [
+        "Derby County",
+        "Derby",
+        "DER"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/374.png",
+      "color": "ffffff",
+      "altColor": "abebc5",
+      "leagueSlugs": [
+        "eng.2",
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "375",
+      "aliases": [
+        "Leicester City",
+        "Leicester",
+        "LEI",
+        "Foxes"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/375.png",
+      "color": "0202fb",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "376",
+      "aliases": [
+        "Southampton",
+        "SOU",
+        "Saints"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/376.png",
+      "color": "ed1a3b",
+      "altColor": "f1ee13",
+      "leagueSlugs": [
+        "eng.2",
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "379",
+      "aliases": [
+        "Burnley",
+        "BUR"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/379.png",
+      "color": "6c1d45",
+      "altColor": "00ffff",
+      "leagueSlugs": [
+        "eng.2",
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "380",
+      "aliases": [
+        "Wolverhampton Wanderers",
+        "Wolves",
+        "WOL"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/380.png",
+      "color": "fdb913",
+      "altColor": "32a8dd",
+      "leagueSlugs": [
+        "eng.2",
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "381",
+      "aliases": [
+        "Norwich City",
+        "NOR"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/381.png",
+      "color": "ffff00",
+      "altColor": "1d428a",
+      "leagueSlugs": [
+        "eng.2",
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "382",
+      "aliases": [
+        "Manchester City",
+        "Man City",
+        "MNC",
+        "Sky Blues"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/382.png",
+      "color": "99c5ea",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "eng.1",
+        "eng.fa",
+        "uefa.champions"
+      ]
+    },
+    {
+      "espnId": "383",
+      "aliases": [
+        "West Bromwich Albion",
+        "West Brom",
+        "WBA"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/383.png",
+      "color": "091453",
+      "altColor": "ffff00",
+      "leagueSlugs": [
+        "eng.2",
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "384",
+      "aliases": [
+        "Crystal Palace",
+        "C Palace",
+        "CRY",
+        "Eagles"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/384.png",
+      "color": "0202fb",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "eng.1",
+        "eng.fa",
+        "uefa.europa"
+      ]
+    },
+    {
+      "espnId": "385",
+      "aliases": [
+        "Portsmouth",
+        "POR",
+        "Pompey"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/385.png",
+      "color": "0000fa",
+      "altColor": "1a1a1a",
+      "leagueSlugs": [
+        "eng.2",
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "386",
+      "aliases": [
+        "Grimsby Town",
+        "Grimsby",
+        "GRI",
+        "Mariners"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/386.png",
+      "color": "1a1a1a",
+      "altColor": "0e00f7",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "387",
+      "aliases": [
+        "Bradford City",
+        "Bradford",
+        "BRA",
+        "Bantams"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/387.png",
+      "color": "890000",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "388",
+      "aliases": [
+        "Coventry City",
+        "Coventry",
+        "COV",
+        "Sky Blues"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/388.png",
+      "color": "87cced",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "eng.1",
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "389",
+      "aliases": [
+        "Gillingham",
+        "GIL",
+        "Gills"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/389.png",
+      "color": "000099",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "390",
+      "aliases": [
+        "Milton Keynes Dons",
+        "MK Dons",
+        "MKD",
+        "Dons"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/390.png",
+      "color": "ffffff",
+      "altColor": "ff4f00",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "391",
+      "aliases": [
+        "Millwall",
+        "MIL",
+        "Lions"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/391.png",
+      "color": "091453",
+      "altColor": "007066",
+      "leagueSlugs": [
+        "eng.2",
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "392",
+      "aliases": [
+        "Birmingham City",
+        "Birmingham",
+        "BIR",
+        "Blues"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/392.png",
+      "color": "0000fa",
+      "altColor": "fe5442",
+      "leagueSlugs": [
+        "eng.2",
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "393",
+      "aliases": [
+        "Nottingham Forest",
+        "Nottm Forest",
+        "NFO",
+        "Nottingham F."
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/393.png",
+      "color": "c8102e",
+      "altColor": "1b3624",
+      "leagueSlugs": [
+        "eng.1",
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "394",
+      "aliases": [
+        "Preston North End",
+        "Preston",
+        "PNE",
+        "Lilywhites"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/394.png",
+      "color": "ffffff",
+      "altColor": "87cced",
+      "leagueSlugs": [
+        "eng.2",
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "395",
+      "aliases": [
+        "Watford",
+        "WAT"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/395.png",
+      "color": "ffff00",
+      "altColor": "1d428a",
+      "leagueSlugs": [
+        "eng.2",
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "396",
+      "aliases": [
+        "Crewe Alexandra",
+        "Crewe",
+        "CAX",
+        "Alex"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/396.png",
+      "color": "c8142f",
+      "altColor": "fecd32",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "397",
+      "aliases": [
+        "Barnsley",
+        "BAR"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/397.png",
+      "color": "f42727",
+      "altColor": "065035",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "398",
+      "aliases": [
+        "Sheffield United",
+        "Sheffield Utd",
+        "SHU"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/398.png",
+      "color": "f42727",
+      "altColor": "1d428a",
+      "leagueSlugs": [
+        "eng.2",
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "399",
+      "aliases": [
+        "Sheffield Wednesday",
+        "Sheffield Wed",
+        "SHW",
+        "Owls"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/399.png",
+      "color": "0000ff",
+      "altColor": "ff4f00",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "400",
+      "aliases": [
+        "Stockport County",
+        "Stockport",
+        "STO"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/400.png",
+      "color": "0000ff",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "401",
+      "aliases": [
+        "Walsall",
+        "WAL",
+        "Saddlers"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/401.png",
+      "color": "c8142f",
+      "altColor": "74f544",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "402",
+      "aliases": [
+        "Rotherham United",
+        "Rotherham",
+        "ROT",
+        "Millers"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/402.png",
+      "color": "f42727",
+      "altColor": "1a1a1a",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "432",
+      "aliases": [
+        "Galatasaray",
+        "GAL"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/432.png",
+      "color": "aa0031",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "uefa.champions"
+      ]
+    },
+    {
+      "espnId": "433",
+      "aliases": [
+        "Sparta Prague",
+        "Sparta",
+        "SPP"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/433.png",
+      "color": "791b29",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "uefa.europa"
+      ]
+    },
+    {
+      "espnId": "435",
+      "aliases": [
+        "Olympiacos",
+        "OLY"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/435.png",
+      "color": "d01729",
+      "altColor": "0202fb",
+      "leagueSlugs": [
+        "uefa.europa"
+      ]
+    },
+    {
+      "espnId": "436",
+      "aliases": [
+        "Fenerbahce",
+        "FEN"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/436.png",
+      "color": "ffff00",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "uefa.champions"
+      ]
+    },
+    {
+      "espnId": "437",
+      "aliases": [
+        "FC Porto",
+        "FCP"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/437.png",
+      "color": "0000dd",
+      "altColor": "ffa000",
+      "leagueSlugs": [
+        "uefa.champions"
+      ]
+    },
+    {
+      "espnId": "441",
+      "aliases": [
+        "Anderlecht",
+        "AND"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/441.png",
+      "color": "695196",
+      "altColor": "fafafc",
+      "leagueSlugs": [
+        "uefa.europa"
+      ]
+    },
+    {
+      "espnId": "490",
+      "aliases": [
+        "Levski Sofia",
+        "LEV"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/490.png",
+      "color": "6182cf",
+      "altColor": "fcfcfc",
+      "leagueSlugs": [
+        "uefa.europa"
+      ]
+    },
+    {
+      "espnId": "493",
+      "aliases": [
+        "Shakhtar Donetsk",
+        "Shakhtar",
+        "SHK"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/493.png",
+      "color": "ff5900",
+      "altColor": "1a1a1a",
+      "leagueSlugs": [
+        "uefa.champions"
+      ]
+    },
+    {
+      "espnId": "494",
+      "aliases": [
+        "Slavia Prague",
+        "SLP"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/494.png",
+      "color": "dc1f26",
+      "altColor": "81c0ff",
+      "leagueSlugs": [
+        "uefa.champions"
+      ]
+    },
+    {
+      "espnId": "510",
+      "aliases": [
+        "Viking FK",
+        "VFK"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/510.png",
+      "color": "000080",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "uefa.champions"
+      ]
+    },
+    {
+      "espnId": "521",
+      "aliases": [
+        "Slovan Bratislava",
+        "S Bratislava",
+        "SLB"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/521.png",
+      "color": "81c0ff",
+      "altColor": "1a1a1a",
+      "leagueSlugs": [
+        "uefa.champions"
+      ]
+    },
+    {
+      "espnId": "570",
+      "aliases": [
+        "Club Brugge",
+        "BRU"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/570.png",
+      "color": "0081ff",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "uefa.champions"
+      ]
+    },
+    {
+      "espnId": "597",
+      "aliases": [
+        "Dinamo Zagreb",
+        "DZG"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/597.png",
+      "color": "0000bb",
+      "altColor": "ccff00",
+      "leagueSlugs": [
+        "uefa.europa"
+      ]
+    },
+    {
+      "espnId": "598",
+      "aliases": [
+        "1. FC Union Berlin",
+        "Union Berlin",
+        "FCU"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/598.png",
+      "color": "da0308",
+      "altColor": "d4d4d4",
+      "leagueSlugs": [
+        "ger.1",
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "617",
+      "aliases": [
+        "Omonia Nicosia",
+        "Omonia",
+        "OMON"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/617.png",
+      "color": "025719",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "uefa.europa"
+      ]
+    },
+    {
+      "espnId": "622",
+      "aliases": [
+        "Ferencvaros",
+        "FER"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/622.png",
+      "color": "239b56",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "uefa.europa"
+      ]
+    },
+    {
+      "espnId": "632",
+      "aliases": [
+        "Aldershot Town",
+        "Aldershot",
+        "ALD"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/632.png",
+      "color": "c8142f",
+      "altColor": "cdff00",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "633",
+      "aliases": [
+        "Altrincham",
+        "ALT"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/633.png",
+      "color": "c8142f",
+      "altColor": "cdcdcd",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "635",
+      "aliases": [
+        "Newport County",
+        "Newport",
+        "NEW"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/635.png",
+      "color": "fecd32",
+      "altColor": "cdcdcd",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "642",
+      "aliases": [
+        "Barrow",
+        "BRW"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/642.png",
+      "color": "ffffff",
+      "altColor": "deb887",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "649",
+      "aliases": [
+        "Worcester City",
+        "Worcester Ci"
+      ],
+      "logoUrl": null,
+      "color": null,
+      "altColor": null,
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "887",
+      "aliases": [
+        "AEK Athens",
+        "AEK"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/887.png",
+      "color": "ffff00",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "uefa.champions"
+      ]
+    },
+    {
+      "espnId": "987",
+      "aliases": [
+        "Lillestrom",
+        "LSK"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/987.png",
+      "color": "e8e337",
+      "altColor": "ff0000",
+      "leagueSlugs": [
+        "uefa.europa"
+      ]
+    },
+    {
+      "espnId": "1010",
+      "aliases": [
+        "OFI Crete",
+        "OFI"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/1010.png",
+      "color": "ffffff",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "uefa.europa"
+      ]
+    },
+    {
+      "espnId": "1068",
+      "aliases": [
+        "Atlético Madrid",
+        "Atlético",
+        "ATM"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/1068.png",
+      "color": "ca3624",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "esp.1",
+        "esp.copa_del_rey",
+        "uefa.champions"
+      ]
+    },
+    {
+      "espnId": "1538",
+      "aliases": [
+        "Levante",
+        "LEV"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/1538.png",
+      "color": "c8142f",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "esp.1",
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "1895",
+      "aliases": [
+        "Besiktas",
+        "BES"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/1895.png",
+      "color": "ffffff",
+      "altColor": "1a1a1a",
+      "leagueSlugs": [
+        "uefa.europa"
+      ]
+    },
+    {
+      "espnId": "1929",
+      "aliases": [
+        "Benfica",
+        "SLB"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/1929.png",
+      "color": "ca281d",
+      "altColor": "1a1a1a",
+      "leagueSlugs": [
+        "uefa.europa"
+      ]
+    },
+    {
+      "espnId": "2250",
+      "aliases": [
+        "Sporting CP",
+        "Sporting",
+        "SCP"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/2250.png",
+      "color": "008127",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "uefa.champions"
+      ]
+    },
+    {
+      "espnId": "2428",
+      "aliases": [
+        "Hannover 96",
+        "Hannover",
+        "H96"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/2428.png",
+      "color": "179d33",
+      "altColor": "1a1a1a",
+      "leagueSlugs": [
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "2502",
+      "aliases": [
+        "Nice",
+        "NICE"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/2502.png",
+      "color": "ef2f24",
+      "altColor": "e2d3d7",
+      "leagueSlugs": [
+        "fra.1"
+      ]
+    },
+    {
+      "espnId": "2506",
+      "aliases": [
+        "Arminia Bielefeld",
+        "Bielefeld",
+        "DSC"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/2506.png",
+      "color": "00599f",
+      "altColor": "2c2d37",
+      "leagueSlugs": [
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "2565",
+      "aliases": [
+        "PEC Zwolle",
+        "PEC"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/2565.png",
+      "color": "0000d4",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "ned.1"
+      ]
+    },
+    {
+      "espnId": "2566",
+      "aliases": [
+        "Excelsior",
+        "EXC"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/2566.png",
+      "color": "000000",
+      "altColor": "b41226",
+      "leagueSlugs": [
+        "ned.1"
+      ]
+    },
+    {
+      "espnId": "2567",
+      "aliases": [
+        "Burton Albion",
+        "BRT",
+        "Brewers"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/2567.png",
+      "color": "ffff00",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "2571",
+      "aliases": [
+        "Recreativo Huelva",
+        "R Huelva",
+        "HUE"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "2572",
+      "aliases": [
+        "Como",
+        "COMO"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/2572.png",
+      "color": "4169e1",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "ita.1",
+        "ita.coppa_italia",
+        "uefa.champions"
+      ]
+    },
+    {
+      "espnId": "2573",
+      "aliases": [
+        "Modena",
+        "MOD"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/2573.png",
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "ita.coppa_italia"
+      ]
+    },
+    {
+      "espnId": "2574",
+      "aliases": [
+        "Empoli",
+        "EMP"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/2574.png",
+      "color": "005bdd",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "ita.coppa_italia"
+      ]
+    },
+    {
+      "espnId": "2588",
+      "aliases": [
+        "Guiseley",
+        "GUI"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/2588.png",
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "2589",
+      "aliases": [
+        "Stafford Rangers",
+        "Stafford",
+        "STF"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "2594",
+      "aliases": [
+        "Crawley Town",
+        "Crawley",
+        "CRA"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/2594.png",
+      "color": "c8142f",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "2595",
+      "aliases": [
+        "Boreham Wood",
+        "BOR"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/2595.png",
+      "color": "ffffff",
+      "altColor": "aeeaff",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "2697",
+      "aliases": [
+        "Le Mans",
+        "MNS"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/2697.png",
+      "color": "d62b11",
+      "altColor": "d62b11",
+      "leagueSlugs": [
+        "fra.1"
+      ]
+    },
+    {
+      "espnId": "2726",
+      "aliases": [
+        "ADO Den Haag",
+        "ADO"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/2726.png",
+      "color": "307b64",
+      "altColor": "a0ffe5",
+      "leagueSlugs": [
+        "ned.1"
+      ]
+    },
+    {
+      "espnId": "2731",
+      "aliases": [
+        "Accrington Stanley",
+        "Accrington",
+        "ACC"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/2731.png",
+      "color": "c8142f",
+      "altColor": "5cbfeb",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "2734",
+      "aliases": [
+        "Sampdoria",
+        "SAM"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/2734.png",
+      "color": "2234a4",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "ita.coppa_italia"
+      ]
+    },
+    {
+      "espnId": "2737",
+      "aliases": [
+        "Albacete",
+        "ALB"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/2737.png",
+      "color": "bc0814",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "2790",
+      "aliases": [
+        "RB Salzburg",
+        "SLZ"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/2790.png",
+      "color": "d82c3a",
+      "altColor": "052a87",
+      "leagueSlugs": [
+        "uefa.europa"
+      ]
+    },
+    {
+      "espnId": "2922",
+      "aliases": [
+        "Getafe",
+        "GET"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/2922.png",
+      "color": "0000ff",
+      "altColor": "7f1734",
+      "leagueSlugs": [
+        "esp.1",
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "2923",
+      "aliases": [
+        "Palermo",
+        "PAL"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/2923.png",
+      "color": "f9bed4",
+      "altColor": "fafafc",
+      "leagueSlugs": [
+        "ita.coppa_italia"
+      ]
+    },
+    {
+      "espnId": "2925",
+      "aliases": [
+        "Cagliari",
+        "CAG"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/2925.png",
+      "color": "282846",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "ita.1",
+        "ita.coppa_italia"
+      ]
+    },
+    {
+      "espnId": "2950",
+      "aliases": [
+        "Mainz",
+        "M05"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/2950.png",
+      "color": "da0308",
+      "altColor": "000055",
+      "leagueSlugs": [
+        "ger.1",
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "2980",
+      "aliases": [
+        "Bodo/Glimt",
+        "BODO"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/2980.png",
+      "color": "fcee33",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "uefa.champions"
+      ]
+    },
+    {
+      "espnId": "2990",
+      "aliases": [
+        "Lech Poznan",
+        "LECH"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/2990.png",
+      "color": "004b92",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "uefa.europa"
+      ]
+    },
+    {
+      "espnId": "3067",
+      "aliases": [
+        "TSV Eintracht Braunschweig",
+        "E Braunschweig",
+        "EBS"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/3067.png",
+      "color": "ffde16",
+      "altColor": "1a1a1a",
+      "leagueSlugs": [
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "3070",
+      "aliases": [
+        "SpVgg Greuther Fürth",
+        "Greuther Furth",
+        "SGF"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/3070.png",
+      "color": "288a00",
+      "altColor": "1a1a1a",
+      "leagueSlugs": [
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "3129",
+      "aliases": [
+        "Bromley",
+        "BRO"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/3129.png",
+      "color": "ffffff",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "3231",
+      "aliases": [
+        "Sutton United",
+        "Sutton Utd",
+        "SUT"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/3231.png",
+      "color": "ffd700",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "3236",
+      "aliases": [
+        "Le Havre AC",
+        "HAC"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/3236.png",
+      "color": "011f68",
+      "altColor": "ededed",
+      "leagueSlugs": [
+        "fra.1"
+      ]
+    },
+    {
+      "espnId": "3257",
+      "aliases": [
+        "Catanzaro",
+        "CAT"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/3257.png",
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "ita.coppa_italia"
+      ]
+    },
+    {
+      "espnId": "3258",
+      "aliases": [
+        "Catania",
+        "CAT"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/3258.png",
+      "color": "409fff",
+      "altColor": "d91b25",
+      "leagueSlugs": [
+        "ita.coppa_italia"
+      ]
+    },
+    {
+      "espnId": "3263",
+      "aliases": [
+        "Genoa",
+        "GEN"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/3263.png",
+      "color": "08305d",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "ita.1",
+        "ita.coppa_italia"
+      ]
+    },
+    {
+      "espnId": "3307",
+      "aliases": [
+        "SC Paderborn 07",
+        "Paderborn",
+        "SCP"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/3307.png",
+      "color": "0000dd",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "ger.1",
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "3308",
+      "aliases": [
+        "MSV Duisburg",
+        "DUI"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/3308.png",
+      "color": "003399",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "3337",
+      "aliases": [
+        "Cesena",
+        "CES"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/3337.png",
+      "color": "1a1a1a",
+      "altColor": "000099",
+      "leagueSlugs": [
+        "ita.coppa_italia"
+      ]
+    },
+    {
+      "espnId": "3345",
+      "aliases": [
+        "Arezzo",
+        "ARE"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/3345.png",
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "ita.coppa_italia"
+      ]
+    },
+    {
+      "espnId": "3346",
+      "aliases": [
+        "Ascoli",
+        "ASC"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/3346.png",
+      "color": "aa0001",
+      "altColor": "aa0001",
+      "leagueSlugs": [
+        "ita.coppa_italia"
+      ]
+    },
+    {
+      "espnId": "3362",
+      "aliases": [
+        "NK Celje",
+        "NKC"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/3362.png",
+      "color": "000099",
+      "altColor": "ff6600",
+      "leagueSlugs": [
+        "uefa.europa"
+      ]
+    },
+    {
+      "espnId": "3706",
+      "aliases": [
+        "Go Ahead Eagles",
+        "GAE"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/3706.png",
+      "color": "f80017",
+      "altColor": "8f0058",
+      "leagueSlugs": [
+        "ned.1"
+      ]
+    },
+    {
+      "espnId": "3735",
+      "aliases": [
+        "Telstar",
+        "TEL"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/3735.png",
+      "color": "c60000",
+      "altColor": "fcee33",
+      "leagueSlugs": [
+        "ned.1"
+      ]
+    },
+    {
+      "espnId": "3736",
+      "aliases": [
+        "SC Cambuur",
+        "Cambuur",
+        "CAM"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/3736.png",
+      "color": "fcee33",
+      "altColor": "98994e",
+      "leagueSlugs": [
+        "ned.1"
+      ]
+    },
+    {
+      "espnId": "3746",
+      "aliases": [
+        "SK Sturm Graz",
+        "Sturm Graz",
+        "STG"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/3746.png",
+      "color": "ffffff",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "uefa.europa"
+      ]
+    },
+    {
+      "espnId": "3747",
+      "aliases": [
+        "Granada",
+        "GRA"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/3747.png",
+      "color": "c8142f",
+      "altColor": "3366cc",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "3748",
+      "aliases": [
+        "Pontevedra",
+        "PON"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "3751",
+      "aliases": [
+        "Elche",
+        "ELC"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/3751.png",
+      "color": "288a00",
+      "altColor": "4b2b67",
+      "leagueSlugs": [
+        "esp.1",
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "3752",
+      "aliases": [
+        "Eibar",
+        "EIB"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/3752.png",
+      "color": "c00000",
+      "altColor": "000099",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "3769",
+      "aliases": [
+        "SV Wehen Wiesbaden",
+        "Wiesbaden",
+        "WEH"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/3769.png",
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "3788",
+      "aliases": [
+        "Sporting Gijón",
+        "Gijón",
+        "RSG"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/3788.png",
+      "color": "c8142f",
+      "altColor": "1a1a1a",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "3802",
+      "aliases": [
+        "AFC Wimbledon",
+        "Wimbledon",
+        "WIM"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/3802.png",
+      "color": "0000d4",
+      "altColor": "ffff00",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "3812",
+      "aliases": [
+        "SV Darmstadt 98",
+        "Darmstadt",
+        "SVD"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/3812.png",
+      "color": "003399",
+      "altColor": "fafafc",
+      "leagueSlugs": [
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "3835",
+      "aliases": [
+        "Xerez",
+        "XER"
+      ],
+      "logoUrl": null,
+      "color": "206dbb",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "3841",
+      "aliases": [
+        "FC Augsburg",
+        "Augsburg",
+        "FCA"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/3841.png",
+      "color": "ffffff",
+      "altColor": "03915c",
+      "leagueSlugs": [
+        "ger.1",
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "3842",
+      "aliases": [
+        "Cádiz",
+        "CAD"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/3842.png",
+      "color": "ffff00",
+      "altColor": "1a1a1a",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "3849",
+      "aliases": [
+        "FC Erzgebirge Aue",
+        "Erzgebirge",
+        "ERZ"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/3849.png",
+      "color": "5d2c7a",
+      "altColor": "fbf9fc",
+      "leagueSlugs": [
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "3887",
+      "aliases": [
+        "Wealdstone",
+        "WEA"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/3887.png",
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "3891",
+      "aliases": [
+        "Fleetwood Town",
+        "FLE"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/3891.png",
+      "color": "c8142f",
+      "altColor": "ffff00",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "3897",
+      "aliases": [
+        "Eastleigh",
+        "ELH"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/3897.png",
+      "color": "0000ff",
+      "altColor": "e1e1e1",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "3952",
+      "aliases": [
+        "Padova",
+        "PAD"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/3952.png",
+      "color": "aa0001",
+      "altColor": "1a1a1a",
+      "leagueSlugs": [
+        "ita.coppa_italia"
+      ]
+    },
+    {
+      "espnId": "3956",
+      "aliases": [
+        "Pisa",
+        "PIS"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/3956.png",
+      "color": "1a1a1a",
+      "altColor": "1a1a1a",
+      "leagueSlugs": [
+        "ita.coppa_italia"
+      ]
+    },
+    {
+      "espnId": "3975",
+      "aliases": [
+        "Juve Stabia",
+        "JVS"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/3975.png",
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "ita.coppa_italia"
+      ]
+    },
+    {
+      "espnId": "3988",
+      "aliases": [
+        "Carrarese",
+        "CAR"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/3988.png",
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "ita.coppa_italia"
+      ]
+    },
+    {
+      "espnId": "3991",
+      "aliases": [
+        "Mantova",
+        "MAN"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/3991.png",
+      "color": "ff0000",
+      "altColor": "ff0000",
+      "leagueSlugs": [
+        "ita.coppa_italia"
+      ]
+    },
+    {
+      "espnId": "3997",
+      "aliases": [
+        "Sassuolo",
+        "SAS"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/3997.png",
+      "color": "0fa653",
+      "altColor": "adaeb0",
+      "leagueSlugs": [
+        "ita.1",
+        "ita.coppa_italia"
+      ]
+    },
+    {
+      "espnId": "4002",
+      "aliases": [
+        "Potenza",
+        "POT"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "ita.coppa_italia"
+      ]
+    },
+    {
+      "espnId": "4007",
+      "aliases": [
+        "Monza",
+        "MON"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/4007.png",
+      "color": "c8142f",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "ita.1",
+        "ita.coppa_italia"
+      ]
+    },
+    {
+      "espnId": "4050",
+      "aliases": [
+        "Cremonese",
+        "CRE"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/4050.png",
+      "color": "ff0000",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "ita.coppa_italia"
+      ]
+    },
+    {
+      "espnId": "4055",
+      "aliases": [
+        "US Avellino",
+        "Avellino",
+        "AVE"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/4055.png",
+      "color": "1a1a1a",
+      "altColor": "1a1a1a",
+      "leagueSlugs": [
+        "ita.coppa_italia"
+      ]
+    },
+    {
+      "espnId": "4057",
+      "aliases": [
+        "Frosinone",
+        "FRO"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/4057.png",
+      "color": "facf08",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "ita.1",
+        "ita.coppa_italia"
+      ]
+    },
+    {
+      "espnId": "4059",
+      "aliases": [
+        "Benevento",
+        "BEN"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/4059.png",
+      "color": "c60000",
+      "altColor": "ffff00",
+      "leagueSlugs": [
+        "ita.coppa_italia"
+      ]
+    },
+    {
+      "espnId": "4347",
+      "aliases": [
+        "Ravenna",
+        "RAV"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "ita.coppa_italia"
+      ]
+    },
+    {
+      "espnId": "4411",
+      "aliases": [
+        "LASK Linz",
+        "LAS"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/4411.png",
+      "color": "ffffff",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "uefa.champions"
+      ]
+    },
+    {
+      "espnId": "4438",
+      "aliases": [
+        "Castellón",
+        "CAS"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/4438.png",
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "4471",
+      "aliases": [
+        "Karlsruher SC",
+        "Karlsruher",
+        "KSC"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/4471.png",
+      "color": "2563b8",
+      "altColor": "2563b8",
+      "leagueSlugs": [
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "4475",
+      "aliases": [
+        "Conquense",
+        "CON"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "4489",
+      "aliases": [
+        "Oxford City",
+        "OXC"
+      ],
+      "logoUrl": null,
+      "color": "0000d4",
+      "altColor": "00ff00",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "4515",
+      "aliases": [
+        "Mirandés",
+        "MIR"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/4515.png",
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "4703",
+      "aliases": [
+        "Salford City",
+        "SAL"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/4703.png",
+      "color": "ff6600",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "4771",
+      "aliases": [
+        "Real Salt Lake",
+        "Salt Lake",
+        "RSL"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/4771.png",
+      "color": "a32035",
+      "altColor": "daa900",
+      "leagueSlugs": [
+        "usa.1"
+      ]
+    },
+    {
+      "espnId": "5401",
+      "aliases": [
+        "Real Jaen CF",
+        "JAEN"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "5404",
+      "aliases": [
+        "Ceuta",
+        "CEU"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/5404.png",
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "5413",
+      "aliases": [
+        "Huesca",
+        "HUE"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/5413.png",
+      "color": "000099",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "5419",
+      "aliases": [
+        "FC Cartagena",
+        "CAR"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/5419.png",
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "5421",
+      "aliases": [
+        "Barakaldo",
+        "BAR"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "5424",
+      "aliases": [
+        "Sant Andreu",
+        "AND"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "5463",
+      "aliases": [
+        "Ponferradina",
+        "PON"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/5463.png",
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "5464",
+      "aliases": [
+        "Portugalete",
+        "POR"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "5535",
+      "aliases": [
+        "Badajoz",
+        "BDJ"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "5807",
+      "aliases": [
+        "Union St.-Gilloise",
+        "Union SG",
+        "USG"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/5807.png",
+      "color": "fcee33",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "uefa.europa"
+      ]
+    },
+    {
+      "espnId": "6077",
+      "aliases": [
+        "Houston Dynamo FC",
+        "Houston",
+        "HOU",
+        "Dynamo"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/6077.png",
+      "color": "ff6b00",
+      "altColor": "101820",
+      "leagueSlugs": [
+        "usa.1"
+      ]
+    },
+    {
+      "espnId": "6318",
+      "aliases": [
+        "Hallescher FC",
+        "Hallescher",
+        "HAL"
+      ],
+      "logoUrl": null,
+      "color": "1a1a1a",
+      "altColor": "1a1a1a",
+      "leagueSlugs": [
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "6325",
+      "aliases": [
+        "SC Verl 1924",
+        "SCV"
+      ],
+      "logoUrl": null,
+      "color": "1a1a1a",
+      "altColor": "1a1a1a",
+      "leagueSlugs": [
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "6418",
+      "aliases": [
+        "1. FC Heidenheim 1846",
+        "Heidenheim",
+        "HDH"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/6418.png",
+      "color": "da0308",
+      "altColor": "003399",
+      "leagueSlugs": [
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "6610",
+      "aliases": [
+        "SV Waldhof Mannheim",
+        "SV Waldhof",
+        "SVW"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "6631",
+      "aliases": [
+        "SG Sonnenhof Großaspch",
+        "SG Sonnenhof",
+        "SGSG"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "6825",
+      "aliases": [
+        "Gimnastica Segoviana",
+        "Segoviana",
+        "GSCF"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "6827",
+      "aliases": [
+        "Alcoyano",
+        "ALC"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "6832",
+      "aliases": [
+        "Almería",
+        "ALM"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/6832.png",
+      "color": "c8142f",
+      "altColor": "1a1a1a",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "6851",
+      "aliases": [
+        "Paris FC",
+        "PAR"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/6851.png",
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "fra.1"
+      ]
+    },
+    {
+      "espnId": "6856",
+      "aliases": [
+        "Sestao",
+        "SES"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "6858",
+      "aliases": [
+        "Guijuelo",
+        "GUI"
+      ],
+      "logoUrl": null,
+      "color": "007e00",
+      "altColor": "b8b8b8",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "6997",
+      "aliases": [
+        "Brest",
+        "BRE"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/6997.png",
+      "color": "ef2f24",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "fra.1"
+      ]
+    },
+    {
+      "espnId": "7013",
+      "aliases": [
+        "VfL Osnabruck",
+        "Osnabruck",
+        "OSN"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/7013.png",
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "7017",
+      "aliases": [
+        "Dynamo Dresden",
+        "D Dresden",
+        "SGD"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/7017.png",
+      "color": "f2a71d",
+      "altColor": "962807",
+      "leagueSlugs": [
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "7041",
+      "aliases": [
+        "Peña Sport",
+        "PEN"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "7206",
+      "aliases": [
+        "UD Logroñés",
+        "LOG"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/7206.png",
+      "color": "c60000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "7277",
+      "aliases": [
+        "Bahlinger SC 1929",
+        "Bahlinger SC",
+        "BSC"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "7318",
+      "aliases": [
+        "Toronto FC",
+        "Toronto",
+        "TOR"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/7318.png",
+      "color": "aa182c",
+      "altColor": "a2a9ad",
+      "leagueSlugs": [
+        "usa.1"
+      ]
+    },
+    {
+      "espnId": "7320",
+      "aliases": [
+        "Eldense",
+        "ELD"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/7320.png",
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "7868",
+      "aliases": [
+        "Angers",
+        "ANG"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/7868.png",
+      "color": "1a1a1a",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "fra.1"
+      ]
+    },
+    {
+      "espnId": "7884",
+      "aliases": [
+        "Holstein Kiel",
+        "KSV"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/7884.png",
+      "color": "0754ba",
+      "altColor": "f9fbfc",
+      "leagueSlugs": [
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "7891",
+      "aliases": [
+        "Eintracht Trier",
+        "ET"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "7911",
+      "aliases": [
+        "TSG Hoffenheim",
+        "Hoffenheim",
+        "TSG"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/7911.png",
+      "color": "003399",
+      "altColor": "000055",
+      "leagueSlugs": [
+        "ger.1",
+        "ger.dfb_pokal",
+        "uefa.europa"
+      ]
+    },
+    {
+      "espnId": "8447",
+      "aliases": [
+        "Córdoba",
+        "COR"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/8447.png",
+      "color": "288a00",
+      "altColor": "1a1a1a",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "8678",
+      "aliases": [
+        "Real Unión Irun",
+        "Real Unión",
+        "RUN"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "8961",
+      "aliases": [
+        "Coruxo",
+        "COR"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "9028",
+      "aliases": [
+        "Rayo Majadahonda",
+        "MAJ"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/9028.png",
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "9141",
+      "aliases": [
+        "Don Benito",
+        "DON"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "9414",
+      "aliases": [
+        "Poblense",
+        "POB"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "9449",
+      "aliases": [
+        "Antequera CF",
+        "ANT"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "9705",
+      "aliases": [
+        "Rot-Weiss Essen",
+        "RWE"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "9707",
+      "aliases": [
+        "Fortuna Düsseldorf",
+        "Düsseldorf",
+        "F95"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/9707.png",
+      "color": "ffffff",
+      "altColor": "1a1a1a",
+      "leagueSlugs": [
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "9720",
+      "aliases": [
+        "CF Montréal",
+        "MTL",
+        "Impact"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/9720.png",
+      "color": "003da6",
+      "altColor": "c1c5c8",
+      "leagueSlugs": [
+        "usa.1"
+      ]
+    },
+    {
+      "espnId": "9723",
+      "aliases": [
+        "Portland Timbers",
+        "Portland",
+        "POR",
+        "Timbers"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/9723.png",
+      "color": "2c5234",
+      "altColor": "c99700",
+      "leagueSlugs": [
+        "usa.1"
+      ]
+    },
+    {
+      "espnId": "9726",
+      "aliases": [
+        "Seattle Sounders FC",
+        "Seattle",
+        "SEA",
+        "Sounders"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/9726.png",
+      "color": "2dc84d",
+      "altColor": "0033a0",
+      "leagueSlugs": [
+        "usa.1"
+      ]
+    },
+    {
+      "espnId": "9727",
+      "aliases": [
+        "Vancouver Whitecaps",
+        "Vancouver",
+        "VAN",
+        "Whitecaps"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/9727.png",
+      "color": "ffffff",
+      "altColor": "12284c",
+      "leagueSlugs": [
+        "usa.1"
+      ]
+    },
+    {
+      "espnId": "9812",
+      "aliases": [
+        "Girona",
+        "GIR"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/9812.png",
+      "color": "c60000",
+      "altColor": "004996",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "9865",
+      "aliases": [
+        "FC Carl Zeiss Jena",
+        "Carl Zeiss Jena",
+        "CZJ"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/9865.png",
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "9867",
+      "aliases": [
+        "Preußen Münster",
+        "PRM",
+        "Preussen Munster"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/9867.png",
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "10167",
+      "aliases": [
+        "AFC Hornchurch",
+        "Hornchurh",
+        "HOR"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "10382",
+      "aliases": [
+        "1. FC Magdeburg",
+        "Magdeburg",
+        "FCM"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/10382.png",
+      "color": "0068b2",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "10388",
+      "aliases": [
+        "SV Elversberg",
+        "Elversberg",
+        "ELV"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/10388.png",
+      "color": "000000",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "ger.1",
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "10629",
+      "aliases": [
+        "Cultural Leonesa",
+        "Leonesa",
+        "CLE"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/10629.png",
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "10739",
+      "aliases": [
+        "Philadelphia Union",
+        "Philadelphia",
+        "PHI",
+        "Union"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/10739.png",
+      "color": "051f31",
+      "altColor": "e0d0a6",
+      "leagueSlugs": [
+        "usa.1"
+      ]
+    },
+    {
+      "espnId": "11137",
+      "aliases": [
+        "Virtus Entella",
+        "ENT"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/11137.png",
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "ita.coppa_italia"
+      ]
+    },
+    {
+      "espnId": "11139",
+      "aliases": [
+        "Sudtirol",
+        "SUD"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/11139.png",
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "ita.coppa_italia"
+      ]
+    },
+    {
+      "espnId": "11420",
+      "aliases": [
+        "RB Leipzig",
+        "RBL"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/11420.png",
+      "color": "ffffff",
+      "altColor": "740c14",
+      "leagueSlugs": [
+        "ger.1",
+        "ger.dfb_pokal",
+        "uefa.champions"
+      ]
+    },
+    {
+      "espnId": "11487",
+      "aliases": [
+        "CD Sabadell",
+        "CDS"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/11487.png",
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "11505",
+      "aliases": [
+        "Jagiellonia Bialystok",
+        "Jagiellonia",
+        "JAG"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/11505.png",
+      "color": "ffed00",
+      "altColor": "d81921",
+      "leagueSlugs": [
+        "uefa.europa"
+      ]
+    },
+    {
+      "espnId": "11706",
+      "aliases": [
+        "Viktoria Plzen",
+        "PLZ"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/11706.png",
+      "color": "0000dd",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "uefa.europa"
+      ]
+    },
+    {
+      "espnId": "12011",
+      "aliases": [
+        "Orlando City SC",
+        "Orlando",
+        "ORL"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/12011.png",
+      "color": "60269e",
+      "altColor": "f0d283",
+      "leagueSlugs": [
+        "usa.1"
+      ]
+    },
+    {
+      "espnId": "12585",
+      "aliases": [
+        "CD Tudelano",
+        "TUD"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "12587",
+      "aliases": [
+        "Amorebieta",
+        "AMO"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/12587.png",
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "12597",
+      "aliases": [
+        "Burgos",
+        "BUR"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/12597.png",
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "13083",
+      "aliases": [
+        "Hapoel Be'er",
+        "HBE"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/13083.png",
+      "color": "fd0000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "uefa.europa"
+      ]
+    },
+    {
+      "espnId": "13884",
+      "aliases": [
+        "AFC Fylde",
+        "FYL"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/13884.png",
+      "color": "ffffff",
+      "altColor": "ffff00",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "14263",
+      "aliases": [
+        "Atlético Baleares",
+        "Baleares",
+        "BAL"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "17362",
+      "aliases": [
+        "Minnesota United FC",
+        "Minnesota",
+        "MIN"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/17362.png",
+      "color": "000000",
+      "altColor": "9bcde4",
+      "leagueSlugs": [
+        "usa.1"
+      ]
+    },
+    {
+      "espnId": "17491",
+      "aliases": [
+        "Würzburger Kickers",
+        "Würzburger K",
+        "FWK"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/17491.png",
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "17492",
+      "aliases": [
+        "Viktoria Köln",
+        "VKO"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "17530",
+      "aliases": [
+        "Venezia",
+        "VEN"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/17530.png",
+      "color": "000000",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "ita.1",
+        "ita.coppa_italia"
+      ]
+    },
+    {
+      "espnId": "17534",
+      "aliases": [
+        "Leganés",
+        "LEG",
+        "Leganes"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/17534.png",
+      "color": "6cace4",
+      "altColor": "32cd32",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "17565",
+      "aliases": [
+        "Zamora CF",
+        "ZAM"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "17569",
+      "aliases": [
+        "CD Varea",
+        "VAR"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "17570",
+      "aliases": [
+        "Gimnástica Torrelavega",
+        "Gim. Torrelavega",
+        "TOR"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "17573",
+      "aliases": [
+        "Trival Valderas",
+        "Trival Valde",
+        "TRI"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "17606",
+      "aliases": [
+        "New York City FC",
+        "NYCFC",
+        "NYC",
+        "NYC FC"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/17606.png",
+      "color": "9fd2ff",
+      "altColor": "000229",
+      "leagueSlugs": [
+        "usa.1"
+      ]
+    },
+    {
+      "espnId": "17888",
+      "aliases": [
+        "CD Laredo",
+        "Laredo",
+        "LAR"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "18267",
+      "aliases": [
+        "FC Cincinnati",
+        "Cincinnati",
+        "CIN"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/18267.png",
+      "color": "003087",
+      "altColor": "fe5000",
+      "leagueSlugs": [
+        "usa.1"
+      ]
+    },
+    {
+      "espnId": "18334",
+      "aliases": [
+        "AE Prat",
+        "AEP"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "18342",
+      "aliases": [
+        "San Sebastián de los Reyes",
+        "San Sebastiá",
+        "SEB"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "18418",
+      "aliases": [
+        "Atlanta United FC",
+        "Atlanta",
+        "ATL"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/18418.png",
+      "color": "9d2235",
+      "altColor": "aa9767",
+      "leagueSlugs": [
+        "usa.1"
+      ]
+    },
+    {
+      "espnId": "18741",
+      "aliases": [
+        "Saarbrücken",
+        "FCS"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/18741.png",
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "18747",
+      "aliases": [
+        "Lüneburger SK Hansa",
+        "Lüneburger",
+        "LSKH"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "18966",
+      "aliases": [
+        "LAFC"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/18966.png",
+      "color": "000000",
+      "altColor": "c7a36f",
+      "leagueSlugs": [
+        "usa.1"
+      ]
+    },
+    {
+      "espnId": "18986",
+      "aliases": [
+        "Nashville SC",
+        "Nashville",
+        "NSH"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/18986.png",
+      "color": "ece83a",
+      "altColor": "1f1646",
+      "leagueSlugs": [
+        "usa.1"
+      ]
+    },
+    {
+      "espnId": "19233",
+      "aliases": [
+        "SSV Jeddeloh II",
+        "Jeddeloh",
+        "SSV"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "19262",
+      "aliases": [
+        "Harrogate Town",
+        "Harrogate",
+        "HAR"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/19262.png",
+      "color": "ffff00",
+      "altColor": "aeeaff",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "19288",
+      "aliases": [
+        "CD Artistico Navalcarnero",
+        "CDA Navalcarnero",
+        "NAV"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "19294",
+      "aliases": [
+        "Unionistas de Salamanca",
+        "Salamanca",
+        "SAL"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "20024",
+      "aliases": [
+        "Ararat-Armenia",
+        "ARA"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/20024.png",
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "uefa.europa"
+      ]
+    },
+    {
+      "espnId": "20179",
+      "aliases": [
+        "FC Andorra",
+        "AND"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/20179.png",
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "20232",
+      "aliases": [
+        "Inter Miami CF",
+        "Miami",
+        "MIA"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/20232.png",
+      "color": "231f20",
+      "altColor": "f7b5cd",
+      "leagueSlugs": [
+        "usa.1"
+      ]
+    },
+    {
+      "espnId": "20735",
+      "aliases": [
+        "VSG Altglienicke",
+        "Altglienicke",
+        "VSGA"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "20770",
+      "aliases": [
+        "Cray Wanderers",
+        "Cray",
+        "CRWD"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "20771",
+      "aliases": [
+        "Marine",
+        "MAR"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "20776",
+      "aliases": [
+        "Anaitasuna",
+        "ANA"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "20821",
+      "aliases": [
+        "Coria",
+        "COR"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "20824",
+      "aliases": [
+        "Llanera",
+        "LLA"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "20906",
+      "aliases": [
+        "Austin FC",
+        "Austin",
+        "ATX"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/20906.png",
+      "color": "00b140",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "usa.1"
+      ]
+    },
+    {
+      "espnId": "21290",
+      "aliases": [
+        "CE Europa",
+        "Europa",
+        "CEE"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "21291",
+      "aliases": [
+        "CS Puertollano",
+        "CS Puerto",
+        "CSP"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "21299",
+      "aliases": [
+        "Aguilas",
+        "AGU"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "21300",
+      "aliases": [
+        "Charlotte FC",
+        "Charlotte",
+        "CLT"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/21300.png",
+      "color": "0085ca",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "usa.1"
+      ]
+    },
+    {
+      "espnId": "21508",
+      "aliases": [
+        "Schott",
+        "SCH",
+        "Tsv Schott Mai"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "21615",
+      "aliases": [
+        "Torreense",
+        "TOR"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/21615.png",
+      "color": "950025",
+      "altColor": "293d87",
+      "leagueSlugs": [
+        "uefa.europa"
+      ]
+    },
+    {
+      "espnId": "21711",
+      "aliases": [
+        "Alvechurch",
+        "ALV"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "21713",
+      "aliases": [
+        "Manacor",
+        "MNC"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "21717",
+      "aliases": [
+        "Atlético Paso",
+        "Atl Paso",
+        "PASO"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "21722",
+      "aliases": [
+        "Manresa",
+        "MNR"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "21723",
+      "aliases": [
+        "Utebo",
+        "UTB"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "21812",
+      "aliases": [
+        "St. Louis CITY SC",
+        "St. Louis",
+        "STL"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/21812.png",
+      "color": "ec1458",
+      "altColor": "001544",
+      "leagueSlugs": [
+        "usa.1"
+      ]
+    },
+    {
+      "espnId": "21922",
+      "aliases": [
+        "Sabah FK",
+        "Sabah",
+        "SAB"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/21922.png",
+      "color": "000000",
+      "altColor": "ff1493",
+      "leagueSlugs": [
+        "uefa.champions"
+      ]
+    },
+    {
+      "espnId": "21957",
+      "aliases": [
+        "Westfalia Rhynern",
+        "W Rhynern",
+        "WRH"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "22043",
+      "aliases": [
+        "Mijas Las Lagunas",
+        "ML Lagunas",
+        "MLL"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "22080",
+      "aliases": [
+        "Arosa",
+        "ARO"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "22084",
+      "aliases": [
+        "Covadonga",
+        "COV"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "22272",
+      "aliases": [
+        "1. FC Phönix Lübeck",
+        "Phönix Lübeck",
+        "LUB"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "22372",
+      "aliases": [
+        "CD Baztán",
+        "Baztán",
+        "BAZ"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "22430",
+      "aliases": [
+        "CD Extremadura",
+        "Extremadura",
+        "EXT"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "22432",
+      "aliases": [
+        "CD Cuarte",
+        "Cuarte",
+        "CUA"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "22437",
+      "aliases": [
+        "CD Minera",
+        "Minera",
+        "MIN"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "22439",
+      "aliases": [
+        "Real Ávila",
+        "AVI"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "22440",
+      "aliases": [
+        "Salamanca UDS",
+        "SAL"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "22468",
+      "aliases": [
+        "Harborough Town",
+        "Harborough",
+        "HAR"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "22529",
+      "aliases": [
+        "San Diego FC",
+        "San Diego",
+        "SD"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/22529.png",
+      "color": "697a7c",
+      "altColor": "f89e1a",
+      "leagueSlugs": [
+        "usa.1"
+      ]
+    },
+    {
+      "espnId": "131218",
+      "aliases": [
+        "Hemelingen",
+        "HEM"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "131403",
+      "aliases": [
+        "Atlético Calatayud",
+        "Calatayud",
+        "CAL",
+        "CALATAYUD"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "131412",
+      "aliases": [
+        "Maracena",
+        "MAR",
+        "MARACENA"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "131419",
+      "aliases": [
+        "Atlético Melilla",
+        "MEL",
+        "ATLÉTICOME"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "131463",
+      "aliases": [
+        "Alcalá",
+        "ALC"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "131465",
+      "aliases": [
+        "Atlético Tordesillas",
+        "Tordesillas",
+        "TORD"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "131466",
+      "aliases": [
+        "Cieza",
+        "CIE",
+        "CIEZA"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "131470",
+      "aliases": [
+        "Reus FC Reddis",
+        "Reus FCR",
+        "REUS",
+        "REDDIS"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "131474",
+      "aliases": [
+        "UD Ourense",
+        "UDO",
+        "UDOUR"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "131494",
+      "aliases": [
+        "Macclesfield FC",
+        "Macclesfield",
+        "MFC"
+      ],
+      "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/131494.png",
+      "color": "01153e",
+      "altColor": "ffffff",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "131554",
+      "aliases": [
+        "TBD Away"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "ita.coppa_italia",
+        "usa.1"
+      ]
+    },
+    {
+      "espnId": "131556",
+      "aliases": [
+        "TBD Home"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "ita.coppa_italia",
+        "usa.1"
+      ]
+    },
+    {
+      "espnId": "131785",
+      "aliases": [
+        "HEBC Hamburg",
+        "HEBC",
+        "HEB"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "131786",
+      "aliases": [
+        "VFB Krieschow",
+        "Krieschow",
+        "VFBK",
+        "KREISCHOW"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "131787",
+      "aliases": [
+        "SC St. Tönis",
+        "St. Tönis",
+        "STT",
+        "ST. TÖNIS"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "ger.dfb_pokal"
+      ]
+    },
+    {
+      "espnId": "131836",
+      "aliases": [
+        "Union Brescia",
+        "BRE",
+        "UNION BRES"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "ita.coppa_italia"
+      ]
+    },
+    {
+      "espnId": "132144",
+      "aliases": [
+        "Salisbury FC",
+        "Salisbury",
+        "SAL",
+        "SALISBURY"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "132350",
+      "aliases": [
+        "Berkhamsted",
+        "BER",
+        "BERKHAMSTD"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "132415",
+      "aliases": [
+        "AFC Rushden & Diamonds",
+        "AFC Rushden",
+        "AFC"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "132948",
+      "aliases": [
+        "Plymouth Parkway",
+        "Plymouth",
+        "PLY",
+        "PLYMOUTH"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "133366",
+      "aliases": [
+        "Sholing",
+        "SHO",
+        "SHOL"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "133370",
+      "aliases": [
+        "Wimborne Town",
+        "Wimborne",
+        "WBT",
+        "WIMBORNE"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "eng.fa"
+      ]
+    },
+    {
+      "espnId": "133831",
+      "aliases": [
+        "Sporting Hortaleza",
+        "Hortaleza",
+        "SPH",
+        "HORTALEZA"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "133832",
+      "aliases": [
+        "Atlético Pinatarense",
+        "Pinatarens",
+        "APN",
+        "PINATARENS"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "133833",
+      "aliases": [
+        "Atlético Unión Güímar",
+        "Guimar",
+        "AUG",
+        "GUIMAR"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "133834",
+      "aliases": [
+        "Ciudad De Lucena",
+        "Lucena",
+        "CDL",
+        "LUCENA"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "133835",
+      "aliases": [
+        "CD Pamplona",
+        "CDP",
+        "PAMPLONA"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "133836",
+      "aliases": [
+        "CD San José",
+        "San Jose",
+        "CSJ",
+        "SAN JOSE"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "133837",
+      "aliases": [
+        "CD Tarancon",
+        "CDT",
+        "TARANCON"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "133838",
+      "aliases": [
+        "CD Tedeón",
+        "Tedeon",
+        "TED",
+        "TEDEON"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "133839",
+      "aliases": [
+        "CF Calamocha",
+        "CF",
+        "CALAMOCHA"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "133840",
+      "aliases": [
+        "CF San Rafael",
+        "San Rafael",
+        "CFSR",
+        "SAN RAFAEL"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "133841",
+      "aliases": [
+        "CP Talayuela",
+        "Talayuela",
+        "CPT",
+        "TAKAYUELA"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "133842",
+      "aliases": [
+        "Ribadesella",
+        "RIB",
+        "RIBADESELL"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "133843",
+      "aliases": [
+        "Sporting de Alcázar",
+        "Alcázar",
+        "SDA",
+        "ALCAZAR CF"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "133844",
+      "aliases": [
+        "UB Lebrijana",
+        "Lebrijana",
+        "UBL",
+        "LEBRIJANA"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "133845",
+      "aliases": [
+        "UD Castellonense",
+        "UDC",
+        "CASTELLONE"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "133846",
+      "aliases": [
+        "Tavernes de la Valldigna",
+        "UE Tavernes",
+        "UET",
+        "VALLDIGNA"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "133847",
+      "aliases": [
+        "Auriense Cented Academy",
+        "Auriense CA",
+        "ACA",
+        "AURIENSE"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "000000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "133850",
+      "aliases": [
+        "SD Noja",
+        "Noja",
+        "SDN"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    },
+    {
+      "espnId": "133851",
+      "aliases": [
+        "Ceuta 6 de Junio",
+        "Ceuta 6",
+        "C6J"
+      ],
+      "logoUrl": null,
+      "color": "000000",
+      "altColor": "c60000",
+      "leagueSlugs": [
+        "esp.copa_del_rey"
+      ]
+    }
+  ]
+}

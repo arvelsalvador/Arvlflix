@@ -26,6 +26,13 @@ export interface SportplusTeam {
   pk_id: number;
   name: string;
   code?: string | null;
+  /** ESPN team id when resolved from the local teams snapshot. */
+  espnId?: string | null;
+  /** Crest URL: /api/img/{espnId} for ESPN teams, bare badge URL otherwise. */
+  logoUrl?: string | null;
+  /** Hex colour without #, e.g. "f42727". */
+  color?: string | null;
+  altColor?: string | null;
 }
 
 export interface SportplusOddEntry {
@@ -68,6 +75,11 @@ export interface SportplusFixture {
   sport_name?: string | null;
   tournament_name?: string | null;
   embed_streams?: SportplusEmbedStream[];
+  /** Per-team tile colours from the PPV stream (fallback when no crest/colour). */
+  home_color?: string | null;
+  away_color?: string | null;
+  poster?: string | null;
+  blurhash?: string | null;
 }
 
 export interface SportplusBookmakerLink {
@@ -92,6 +104,11 @@ export interface SportplusEmbedStream {
   url: string;
   quality?: "HD" | "SD";
   language?: string;
+  /** Server provider chain order is preserved in array order. */
+  provider?: "ppv" | "embedse";
+  /** "parent"/"failover" are playable candidates; "variant" = substream of a parent. */
+  kind?: "parent" | "variant" | "failover";
+  groupId?: string;
 }
 
 export interface SportplusMatchDetail extends SportplusFixture {

@@ -3091,6 +3091,62 @@ body.tv-player-mode .tv-root {
   font-weight: 800;
 }
 
+/* Global Fixtures filter bars: notification-style count badges at the top-right corner */
+.tv-fixtures-filter-row {
+  gap: 0.72rem;
+  padding-top: 0.72rem;
+  padding-right: 0.85rem;
+}
+
+.tv-filter-row-sub.tv-fixtures-filter-row {
+  margin-top: -0.9rem;
+}
+
+.tv-fixtures-filter-row .tv-filter-pill {
+  position: relative;
+  overflow: visible;
+}
+
+.tv-fixtures-filter-row .tv-filter-count {
+  position: absolute;
+  top: -0.52rem;
+  right: -0.48rem;
+  z-index: 2;
+  margin-left: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.32rem;
+  height: 1.32rem;
+  padding: 0 0.34rem;
+  border: 2px solid #071433;
+  border-radius: 999rem;
+  background-color: #2f6bff;
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.tv-filter-row-sub.tv-fixtures-filter-row .tv-filter-count {
+  top: -0.46rem;
+  right: -0.42rem;
+  min-width: 1.18rem;
+  height: 1.18rem;
+  padding: 0 0.28rem;
+  font-size: 0.66rem;
+}
+
+.tv-fixtures-filter-row .tv-filter-pill-live .tv-filter-count {
+  background-color: #e11d48;
+}
+
+.tv-fixtures-filter-row .tv-filter-pill.tv-focused .tv-filter-count,
+.tv-fixtures-filter-row .tv-filter-pill:focus .tv-filter-count {
+  border-color: #1d4ed8;
+}
+
 .tv-grid-fixtures {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
@@ -3473,8 +3529,14 @@ body.tv-player-mode .tv-root {
 .tv-fixtures-back-row {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 0.6rem;
   margin-bottom: 0.75rem;
+  width: 100%;
+}
+
+.tv-fixtures-back-row .tv-btn-page-search {
+  margin-left: auto;
 }
 
 .tv-btn-page-search {

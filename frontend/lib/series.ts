@@ -19,6 +19,7 @@ let preferredEztvHost: string | null = null;
 interface TvMazeRawShow {
   id: number;
   name: string;
+  type?: string | null;
   premiered?: string | null;
   status?: string | null;
   runtime?: number | null;
@@ -117,6 +118,19 @@ function normalizeShow(raw: TvMazeRawShow): SeriesShow {
   };
 }
 
+function isTvMazeAnimeShow(raw: TvMazeRawShow): boolean {
+  const genres = Array.isArray(raw.genres) ? raw.genres : [];
+  if (genres.some((g) => g.trim().toLowerCase() === "anime")) {
+    return true;
+  }
+  const isAnimation = (raw.type || "").trim().toLowerCase() === "animation";
+  const lang = (raw.language || "").trim().toLowerCase();
+  return (
+    isAnimation &&
+    (lang === "japanese" || lang === "chinese" || lang === "korean")
+  );
+}
+
 function matchesSeriesGenre(showGenres: string[] | undefined, target: string): boolean {
   if (!Array.isArray(showGenres) || showGenres.length === 0) return false;
   const normalizedTarget = target.trim().toLowerCase();
@@ -178,6 +192,7 @@ export async function fetchPopularSeriesPage(
   const trimmedGenre = genre?.trim();
   const filtered = rawShows
     .filter((s) => s.image?.original || s.image?.medium)
+    .filter((s) => !isTvMazeAnimeShow(s))
     .filter((s) => !trimmedGenre || matchesSeriesGenre(s.genres, trimmedGenre))
     .filter((s) => {
       const rating = s.rating?.average ?? 0;
@@ -234,7 +249,7 @@ export async function searchSeries(query: string): Promise<SeriesShow[]> {
 
   return results
     .map((r) => r.show)
-    .filter((s): s is TvMazeRawShow => Boolean(s && s.id))
+    .filter((s): s is TvMazeRawShow => Boolean(s && s.id && !isTvMazeAnimeShow(s)))
     .map(normalizeShow);
 }
 

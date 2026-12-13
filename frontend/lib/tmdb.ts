@@ -133,6 +133,7 @@ interface TmdbTvListItem {
   backdrop_path?: string | null;
   genre_ids?: number[];
   original_language?: string;
+  origin_country?: string[];
 }
 
 interface TmdbTvDetailResponse extends TmdbTvListItem {
@@ -768,7 +769,25 @@ export async function searchTmdbMovies(
   };
 }
 
+const TMDB_ANIMATION_GENRE_ID = 16;
+const TMDB_ANIME_LANGUAGES = new Set(["ja", "zh", "cn", "ko"]);
+const TMDB_ANIME_COUNTRIES = new Set(["JP", "CN", "TW", "HK", "KR"]);
+
+function isTmdbAnimeSeries(raw: TmdbTvListItem): boolean {
+  const genres = Array.isArray(raw.genre_ids) ? raw.genre_ids : [];
+  if (!genres.includes(TMDB_ANIMATION_GENRE_ID)) return false;
+
+  const lang = (raw.original_language || "").trim().toLowerCase();
+  if (TMDB_ANIME_LANGUAGES.has(lang)) return true;
+
+  const countries = Array.isArray(raw.origin_country) ? raw.origin_country : [];
+  return countries.some((code) =>
+    TMDB_ANIME_COUNTRIES.has(code.trim().toUpperCase())
+  );
+}
+
 function normalizeTmdbTvListItem(raw: TmdbTvListItem): SeriesShow | null {
+  if (isTmdbAnimeSeries(raw)) return null;
   const showId = tmdbIdToMovieId(raw.id);
   const name = (raw.name || raw.original_name || "").trim();
   if (!showId || !name) return null;

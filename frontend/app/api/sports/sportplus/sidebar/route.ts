@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSportplusSidebar } from "@/lib/sportplus";
-import { getSportplusSnapshotTtlSeconds } from "@/lib/sportplusFallback";
+import { getSportplusSnapshotStale } from "@/lib/sportplusFallback";
 
 export const dynamic = "force-dynamic";
 
@@ -22,15 +22,12 @@ export async function GET(request: NextRequest) {
   const sidebar = await getSportplusSidebar(lang);
   const body = JSON.stringify(sidebar);
   const etag = computeWeakEtag(body);
-  const ttlSec = getSportplusSnapshotTtlSeconds();
-  const sMaxAge = Math.min(ttlSec, 60);
-  const swr = Math.max(60, ttlSec * 2);
-
-  const headers = {
+  const headers: Record<string, string> = {
     "Content-Type": "application/json; charset=utf-8",
     ETag: etag,
-    "Cache-Control": `public, max-age=15, s-maxage=${sMaxAge}, stale-while-revalidate=${swr}`,
+    "Cache-Control": "public, s-maxage=30, stale-while-revalidate=120",
   };
+  if (getSportplusSnapshotStale()) headers["X-Stale"] = "1";
 
   if (request.headers.get("if-none-match") === etag) {
     return new NextResponse(null, { status: 304, headers });

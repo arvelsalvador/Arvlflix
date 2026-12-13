@@ -151,10 +151,10 @@
       fixturesPageSub: "Live scores, fixtures & odds across global leagues",
       liveSports: "Live Sports",
       liveSportsSub: "Return to the main Sports page",
-      liveOnly: "Live Only",
+      liveOnly: "Live",
       liveNowCount: "{count} Live",
       showAllFixtures: "Show All Fixtures",
-      filterLiveOnly: "Filter Live Only",
+      filterLiveOnly: "Filter Live",
       showAllFixturesSub: "Show both live and upcoming matches",
       liveOnlySub: "Show only matches currently in progress",
       sportFixturesTitle: "{sport} Fixtures",
@@ -164,7 +164,7 @@
       allLeaguesTitle: "{sport} — All Leagues",
       showAllCompetitions: "Show all {sport} competitions",
       liveNowSubShort: "{count} live now",
-      noLiveFixtures: "No live fixtures right now. Turn off Live Only to see upcoming matches.",
+      noLiveFixtures: "No live fixtures right now. Turn off Live to see upcoming matches.",
       noFixturesSelection: "No fixtures available for this selection.",
       failedGlobalFixtures: "Failed to load global fixtures.",
       fixturesCardSub: "Browse global live scores, fixtures, odds, and streams",
@@ -375,10 +375,10 @@
       fixturesPageSub: "Live scores, mga laban at odds sa mga liga sa buong mundo",
       liveSports: "Live Sports",
       liveSportsSub: "Bumalik sa pangunahing page ng Sports",
-      liveOnly: "Live Lang",
+      liveOnly: "Live",
       liveNowCount: "{count} Live",
       showAllFixtures: "Ipakita Lahat ng mga Laban",
-      filterLiveOnly: "I-filter ang Live Lang",
+      filterLiveOnly: "I-filter ang Live",
       showAllFixturesSub: "Ipakita ang live at paparating na mga laban",
       liveOnlySub: "Ipakita lang ang mga laban na kasalukuyang nilalaro",
       sportFixturesTitle: "Mga laban sa {sport}",
@@ -388,7 +388,7 @@
       allLeaguesTitle: "{sport} — Lahat ng Liga",
       showAllCompetitions: "Ipakita lahat ng kompetisyon ng {sport}",
       liveNowSubShort: "{count} live ngayon",
-      noLiveFixtures: "Walang live na laban ngayon. I-off ang Live Lang upang makita ang paparating na mga laban.",
+      noLiveFixtures: "Walang live na laban ngayon. I-off ang Live upang makita ang paparating na mga laban.",
       noFixturesSelection: "Walang available na laban para sa napiling ito.",
       failedGlobalFixtures: "Hindi na-load ang global na mga laban.",
       fixturesCardSub: "I-browse ang global live scores, mga laban, odds, at streams",
@@ -1316,6 +1316,7 @@
     sportsAll: null,
     fixturesSidebar: null,
     fixturesMatches: {},
+    fixturesMatchesAt: {},
     fixturesLastList: [],
     fixtureSportNames: {},
     fixtureTournamentNames: {},
@@ -2074,11 +2075,16 @@
       });
   }
 
+  var FIXTURES_CACHE_TTL_MS = 30000;
+
   function fetchFixturesMatches(sportId, tournamentId) {
     var sKey = sportId ? String(sportId) : "";
     var tKey = tournamentId ? String(tournamentId) : "";
     var key = sKey + ":" + tKey;
-    if (cache.fixturesMatches[key]) return Promise.resolve(cache.fixturesMatches[key]);
+    var cachedAt = cache.fixturesMatchesAt[key] || 0;
+    if (cache.fixturesMatches[key] && Date.now() - cachedAt < FIXTURES_CACHE_TTL_MS) {
+      return Promise.resolve(cache.fixturesMatches[key]);
+    }
 
     var qs = ["lang=en"];
     if (sKey) qs.push("sport_id=" + encodeURIComponent(sKey));
@@ -2091,7 +2097,17 @@
       })
       .then(function (payload) {
         var items = payload && Array.isArray(payload.items) ? payload.items : [];
+        items.forEach(function (m) {
+          if (!m) return;
+          if (typeof m.sport_id === "number" && m.sport_name) {
+            cache.fixtureSportNames[String(m.sport_id)] = m.sport_name;
+          }
+          if (typeof m.tournament_id === "number" && m.tournament_name) {
+            cache.fixtureTournamentNames[String(m.tournament_id)] = m.tournament_name;
+          }
+        });
         cache.fixturesMatches[key] = items;
+        cache.fixturesMatchesAt[key] = Date.now();
         cache.fixturesLastList = items;
         return items;
       });
@@ -3859,10 +3875,10 @@
     var sportsBackBar = el("div", "tv-fixtures-back-row");
     appEl.appendChild(sportsBackBar);
 
-    var sportFilterBar = el("div", "tv-filter-row tv-filter-row-nav");
+    var sportFilterBar = el("div", "tv-filter-row tv-filter-row-nav tv-fixtures-filter-row");
     appEl.appendChild(sportFilterBar);
 
-    var tourneyFilterBar = el("div", "tv-filter-row tv-filter-row-sub tv-filter-row-nav");
+    var tourneyFilterBar = el("div", "tv-filter-row tv-filter-row-sub tv-filter-row-nav tv-fixtures-filter-row");
     tourneyFilterBar.style.display = "none";
     appEl.appendChild(tourneyFilterBar);
 
@@ -3873,7 +3889,7 @@
     function buildSportsBackRow() {
       sportsBackBar.innerHTML = "";
       var btnSportsBack = makePillButton("dark", ICONS.back, uiText("liveSports"));
-      var fxSearchLabel = uiText("searchTitleScope", { scope: uiText("globalFixturesTitle") });
+      var fxSearchLabel = uiText("search");
       var btnFxSearch = makePillButton("dark", ICONS.search, fxSearchLabel);
       btnFxSearch.classList.add("tv-btn-page-search");
       sportsBackBar.appendChild(btnSportsBack);
@@ -3889,7 +3905,7 @@
         },
         {
           el: btnFxSearch,
-          title: fxSearchLabel,
+          title: uiText("searchTitleScope", { scope: uiText("globalFixturesTitle") }),
           subtitle: uiText("searchWithinSub", { scope: uiText("globalFixturesTitle") }),
           onActivate: function () {
             navigate({ path: "/tv/search", page: 1, scope: "fixtures", query: "" });
@@ -3910,8 +3926,10 @@
       liveBtn.innerHTML =
         '<span class="tv-fixtures-live-dot"></span><span>' +
         escapeHtml(uiText("liveOnly")) +
-        (liveCount > 0 ? " (" + liveCount + ")" : "") +
         "</span>";
+      if (liveCount > 0) {
+        liveBtn.appendChild(el("span", "tv-filter-count", String(liveCount)));
+      }
       sportFilterBar.appendChild(liveBtn);
       row.push({
         el: liveBtn,
@@ -4072,27 +4090,73 @@
     var initialSportRow = buildSportFilterRow([], 0);
     registerRows([topRow, sportsBackRow, initialSportRow], navFocus.row, navFocus.col);
 
-    Promise.all([
-      fetchFixturesSidebar().catch(function () { return []; }),
-      fetchFixturesMatches(activeSportId, activeTournamentId).catch(function () { return []; }),
-    ])
-      .then(function (results) {
+    function buildDerivedSportsList(allMatches) {
+      var bySport = {};
+      var list = [];
+      allMatches.forEach(function (m) {
+        if (!m || typeof m.sport_id !== "number") return;
+        var sKey = String(m.sport_id);
+        var sp = bySport[sKey];
+        if (!sp) {
+          sp = {
+            id: m.sport_id,
+            name: m.sport_name || cache.fixtureSportNames[sKey] || "Sports",
+            cs: { live: 0, not_started: 0 },
+            tournaments: [],
+            _tMap: {},
+          };
+          bySport[sKey] = sp;
+          list.push(sp);
+        }
+        var isLive = Boolean(m.is_live);
+        if (isLive) sp.cs.live += 1;
+        else sp.cs.not_started += 1;
+
+        if (typeof m.tournament_id === "number") {
+          var tKey = String(m.tournament_id);
+          var tObj = sp._tMap[tKey];
+          if (!tObj) {
+            tObj = {
+              id: m.tournament_id,
+              name: m.tournament_name || cache.fixtureTournamentNames[tKey] || sp.name,
+              cs: { live: 0, not_started: 0 },
+            };
+            sp._tMap[tKey] = tObj;
+            sp.tournaments.push(tObj);
+          }
+          if (isLive) tObj.cs.live += 1;
+          else tObj.cs.not_started += 1;
+        }
+      });
+
+      list.sort(function (a, b) {
+        if (b.cs.live !== a.cs.live) return b.cs.live - a.cs.live;
+        return b.cs.not_started - a.cs.not_started;
+      });
+      list.forEach(function (sp) {
+        sp.tournaments.sort(function (a, b) {
+          if (b.cs.live !== a.cs.live) return b.cs.live - a.cs.live;
+          return b.cs.not_started - a.cs.not_started;
+        });
+      });
+      return list;
+    }
+
+    fetchFixturesMatches("", "")
+      .catch(function () { return []; })
+      .then(function (allMatches) {
         if (token !== renderToken) return;
-        var rawSidebar = results[0] || [];
-        var rawMatches = results[1] || [];
+        var matchesPool = Array.isArray(allMatches) ? allMatches : [];
+        var sportsList = buildDerivedSportsList(matchesPool);
 
-        var sportsList = rawSidebar
-          .filter(function (s) {
-            return s && typeof s.id === "number" && Array.isArray(s.tournaments) && s.tournaments.length > 0;
-          })
-          .sort(function (a, b) {
-            var aLive = a.cs && a.cs.live ? a.cs.live : 0;
-            var bLive = b.cs && b.cs.live ? b.cs.live : 0;
-            if (aLive !== bLive) return bLive - aLive;
-            return (b.priority || 0) - (a.priority || 0);
-          });
+        var scopedMatches = matchesPool.filter(function (m) {
+          if (!m) return false;
+          if (activeSportId && String(m.sport_id) !== activeSportId) return false;
+          if (activeTournamentId && String(m.tournament_id) !== activeTournamentId) return false;
+          return true;
+        });
 
-        var liveCount = rawMatches.filter(function (m) {
+        var liveCount = scopedMatches.filter(function (m) {
           return Boolean(m && m.is_live);
         }).length;
 
@@ -4107,10 +4171,10 @@
         }
 
         var filtered = isLiveOnly
-          ? rawMatches.filter(function (m) {
+          ? scopedMatches.filter(function (m) {
               return Boolean(m && m.is_live);
             })
-          : rawMatches;
+          : scopedMatches;
 
         countEl.textContent = filtered.length ? "(" + filtered.length + ")" : "(0)";
 

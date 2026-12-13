@@ -14,6 +14,7 @@ import {
   type SportplusFixture,
   type SportplusMatchDetail,
   type SportplusOddEntry,
+  type SportplusTeam,
   type SportplusSidebarSport,
 } from "@/lib/sportplus";
 
@@ -59,6 +60,66 @@ function teamAvatarGradient(name: string): string {
   let h = 0;
   for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) | 0;
   return AVATAR_GRADIENTS[Math.abs(h) % AVATAR_GRADIENTS.length];
+}
+
+function textColorForHex(hex: string | null | undefined): string {
+  if (!hex) return "#ffffff";
+  const clean = hex.replace(/^#/, "");
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return "#ffffff";
+  const r = parseInt(clean.slice(0, 2), 16) / 255;
+  const g = parseInt(clean.slice(2, 4), 16) / 255;
+  const b = parseInt(clean.slice(4, 6), 16) / 255;
+  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return luminance > 0.55 ? "#111827" : "#ffffff";
+}
+
+function TeamCrest({
+  team,
+  streamColor,
+  className,
+}: {
+  team: SportplusTeam;
+  streamColor?: string | null;
+  className: string;
+}) {
+  const crestUrl = team.espnId ? `/api/img/${team.espnId}` : team.logoUrl ?? null;
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const imgFailed = failedUrl !== null && failedUrl === crestUrl;
+
+  if (crestUrl && !imgFailed) {
+    return (
+      <span className={`inline-flex shrink-0 items-center justify-center overflow-hidden bg-white/[0.06] ${className}`}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={crestUrl}
+          alt=""
+          width={48}
+          height={48}
+          loading="lazy"
+          onError={() => setFailedUrl(crestUrl)}
+          className="size-full object-contain p-0.5"
+        />
+      </span>
+    );
+  }
+
+  const tileColor = team.color ?? streamColor ?? null;
+  return (
+    <span
+      className={
+        tileColor
+          ? `flex shrink-0 items-center justify-center font-extrabold shadow-sm ${className}`
+          : `flex shrink-0 items-center justify-center bg-gradient-to-br text-white shadow-sm ${teamAvatarGradient(team.name)} ${className}`
+      }
+      style={
+        tileColor
+          ? { backgroundColor: `#${tileColor}`, color: textColorForHex(tileColor) }
+          : undefined
+      }
+    >
+      {teamInitials(team.name)}
+    </span>
+  );
 }
 
 function teamInitials(name: string): string {
@@ -747,11 +808,11 @@ export default function SportplusHub({
                         {/* Home Row */}
                         <div className="flex items-center justify-between gap-3">
                           <div className="flex min-w-0 items-center gap-3">
-                            <span
-                              className={`flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${teamAvatarGradient(fixture.home.name)} text-xs font-extrabold text-white shadow-sm`}
-                            >
-                              {teamInitials(fixture.home.name)}
-                            </span>
+                            <TeamCrest
+                              team={fixture.home}
+                              streamColor={fixture.home_color}
+                              className="size-9 rounded-xl text-xs"
+                            />
                             <div className="min-w-0 leading-snug">
                               {homeLines.map((line, idx) => (
                                 <p
@@ -788,11 +849,11 @@ export default function SportplusHub({
                         {/* Away Row */}
                         <div className="flex items-center justify-between gap-3">
                           <div className="flex min-w-0 items-center gap-3">
-                            <span
-                              className={`flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${teamAvatarGradient(fixture.away.name)} text-xs font-extrabold text-white shadow-sm`}
-                            >
-                              {teamInitials(fixture.away.name)}
-                            </span>
+                            <TeamCrest
+                              team={fixture.away}
+                              streamColor={fixture.away_color}
+                              className="size-9 rounded-xl text-xs"
+                            />
                             <div className="min-w-0 leading-snug">
                               {awayLines.map((line, idx) => (
                                 <p
@@ -957,10 +1018,51 @@ function MatchDetailCard({ detail }: { detail: SportplusMatchDetail }) {
   const currentEmbed = embedStreams[activeStreamIdx] ?? embedStreams[0] ?? null;
   const hasScores = detail.home_score !== null && detail.away_score !== null;
 
+  // Play-on-click: no iframe exists until the user presses play. Failover
+  // candidates are parents/failovers only; substreams are variants that are
+  // selectable only after a parent is already playing.
+  const [started, setStarted] = useState(false);
+  const [iframeLoaded, setIframeLoaded] = useState(false);
+  const [failoverNotice, setFailoverNotice] = useState<string | null>(null);
+  const candidateIndices = useMemo(
+    () =>
+      embedStreams
+        .map((s, i) => ({ kind: s.kind, i }))
+        .filter((x) => x.kind !== "variant")
+        .map((x) => x.i),
+    [embedStreams]
+  );
+
+  const advanceToNextCandidate = useCallback(() => {
+    const pos = candidateIndices.indexOf(activeStreamIdx);
+    const next = pos >= 0 && pos + 1 < candidateIndices.length ? candidateIndices[pos + 1] : undefined;
+    if (next === undefined) {
+      setFailoverNotice("No other source available");
+      return;
+    }
+    setActiveStreamIdx(next);
+    setIframeLoaded(false);
+    setFailoverNotice("Trying another source…");
+  }, [candidateIndices, activeStreamIdx]);
+
+  const handleSelectStream = useCallback((idx: number) => {
+    setActiveStreamIdx(idx);
+    setStarted(true);
+    setIframeLoaded(false);
+    setFailoverNotice(null);
+  }, []);
+
+  useEffect(() => {
+    if (!started || iframeLoaded || !currentEmbed) return;
+    const timer = window.setTimeout(advanceToNextCandidate, 15_000);
+    return () => window.clearTimeout(timer);
+  }, [started, iframeLoaded, currentEmbed, activeStreamIdx, advanceToNextCandidate]);
+
   const toggleSdFirst = () => {
     const next = preferSd ? "hd" : "sd";
     setSdPref(next);
     setActiveStreamIdx(0);
+    setIframeLoaded(false);
     try {
       window.localStorage.setItem(SPORTS_QUALITY_PREF_KEY, next);
     } catch {
@@ -968,9 +1070,14 @@ function MatchDetailCard({ detail }: { detail: SportplusMatchDetail }) {
     }
   };
 
-  useEffect(() => {
+  const [prevDetailId, setPrevDetailId] = useState(detail.id);
+  if (prevDetailId !== detail.id) {
+    setPrevDetailId(detail.id);
     setActiveStreamIdx(0);
-  }, [detail.id]);
+    setStarted(false);
+    setIframeLoaded(false);
+    setFailoverNotice(null);
+  }
 
   return (
     <div className="space-y-4">
@@ -994,11 +1101,11 @@ function MatchDetailCard({ detail }: { detail: SportplusMatchDetail }) {
         <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
           {/* Home Team */}
           <div className="flex flex-col items-center text-center">
-            <span
-              className={`flex size-12 items-center justify-center rounded-2xl bg-gradient-to-br ${teamAvatarGradient(detail.home.name)} text-sm font-extrabold text-white shadow-md`}
-            >
-              {teamInitials(detail.home.name)}
-            </span>
+            <TeamCrest
+              team={detail.home}
+              streamColor={detail.home_color}
+              className="size-12 rounded-2xl text-sm shadow-md"
+            />
             <p className="mt-2 line-clamp-2 text-xs sm:text-sm font-bold text-white">
               {detail.home.name}
             </p>
@@ -1031,11 +1138,11 @@ function MatchDetailCard({ detail }: { detail: SportplusMatchDetail }) {
 
           {/* Away Team */}
           <div className="flex flex-col items-center text-center">
-            <span
-              className={`flex size-12 items-center justify-center rounded-2xl bg-gradient-to-br ${teamAvatarGradient(detail.away.name)} text-sm font-extrabold text-white shadow-md`}
-            >
-              {teamInitials(detail.away.name)}
-            </span>
+            <TeamCrest
+              team={detail.away}
+              streamColor={detail.away_color}
+              className="size-12 rounded-2xl text-sm shadow-md"
+            />
             <p className="mt-2 line-clamp-2 text-xs sm:text-sm font-bold text-white">
               {detail.away.name}
             </p>
@@ -1043,33 +1150,78 @@ function MatchDetailCard({ detail }: { detail: SportplusMatchDetail }) {
         </div>
       </div>
 
-      {/* Third-party embed player */}
+      {/* Third-party embed player: poster + play button first, iframe only after click */}
       {canPlayEmbed && currentEmbed && (
         <div className="space-y-3">
+          {failoverNotice && (
+            <p role="status" className="text-xs font-semibold text-amber-300">
+              {failoverNotice}
+            </p>
+          )}
           <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-white/[0.08] bg-black shadow-2xl">
-            <iframe
-              key={`${currentEmbed.url}::${reloadNonce}`}
-              src={currentEmbed.url}
-              title={`${detail.name} — ${currentEmbed.label}`}
-              className="h-full w-full border-0"
-              allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-              allowFullScreen
-              referrerPolicy="origin"
-            />
-            <EmbedServerHint
-              servers={embedStreams.map((stream) => stream.label)}
-              selectedServer={activeStreamIdx}
-              onSelectServer={setActiveStreamIdx}
-              onReload={() => setReloadNonce((n) => n + 1)}
-            />
+            {!started ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setStarted(true);
+                  setIframeLoaded(false);
+                }}
+                aria-label={`Play ${detail.name}`}
+                className="group absolute inset-0 h-full w-full cursor-pointer"
+              >
+                {detail.poster ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={detail.poster} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+                ) : (
+                  <span className="absolute inset-0 bg-gradient-to-br from-[#0b2a5b] via-[#081a3a] to-black" />
+                )}
+                <span className="absolute inset-0 bg-black/45 transition group-hover:bg-black/35" />
+                <span className="absolute inset-0 flex flex-col items-center justify-center gap-2">
+                  <span className="flex size-16 items-center justify-center rounded-full bg-[#2F6BFF] text-xl text-white shadow-[0_8px_30px_rgba(47,107,255,0.5)] transition group-hover:scale-105">
+                    ▶
+                  </span>
+                  <span className="text-xs font-bold tracking-wide text-white">Play</span>
+                </span>
+              </button>
+            ) : (
+              <>
+                <iframe
+                  key={`${currentEmbed.url}::${reloadNonce}`}
+                  src={currentEmbed.url}
+                  title={`${detail.name} — ${currentEmbed.label}`}
+                  className="h-full w-full border-0"
+                  allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
+                  allowFullScreen
+                  referrerPolicy="origin"
+                  onLoad={() => {
+                    setIframeLoaded(true);
+                    setFailoverNotice(null);
+                  }}
+                  onError={() => advanceToNextCandidate()}
+                />
+                {!iframeLoaded && (
+                  <div aria-hidden="true" className="arvl-shimmer absolute inset-0 bg-[#0b1428]" />
+                )}
+                <EmbedServerHint
+                  servers={embedStreams.map((stream) => stream.label)}
+                  selectedServer={activeStreamIdx}
+                  onSelectServer={handleSelectStream}
+                  onReload={() => {
+                    setIframeLoaded(false);
+                    setReloadNonce((n) => n + 1);
+                  }}
+                />
+              </>
+            )}
           </div>
+          {started && (
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5">
               {embedStreams.map((stream, idx) => (
                 <button
                   key={stream.url}
                   type="button"
-                  onClick={() => setActiveStreamIdx(idx)}
+                  onClick={() => handleSelectStream(idx)}
                   className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold transition ${
                     idx === activeStreamIdx
                       ? "bg-[#4F8BFF] text-white shadow-[0_0_18px_rgba(79,139,255,0.45)]"
@@ -1081,12 +1233,10 @@ function MatchDetailCard({ detail }: { detail: SportplusMatchDetail }) {
               ))}
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              {embedStreams.length > 1 && (
+              {candidateIndices.length > 1 && (
                 <button
                   type="button"
-                  onClick={() =>
-                    setActiveStreamIdx((prev) => (prev + 1) % embedStreams.length)
-                  }
+                  onClick={() => advanceToNextCandidate()}
                   className="cursor-pointer rounded-full border border-white/15 bg-white/[0.05] px-3 py-1 text-[11px] font-medium text-zinc-200 transition hover:border-white/30 hover:text-white"
                 >
                   Next Stream
@@ -1116,6 +1266,7 @@ function MatchDetailCard({ detail }: { detail: SportplusMatchDetail }) {
               </a>
             </div>
           </div>
+          )}
         </div>
       )}
 
