@@ -48,7 +48,7 @@ const ANIME_EMBED_SERVERS = [
   "CineSrc",
   "VidPro",
   "EmbedWave",
-  "VixSrc",
+  "VidNest",
   // Ad-free Dub anime players
   "MegaPlay Dub",
   "VidPlus Dub",

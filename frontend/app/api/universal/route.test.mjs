@@ -49,7 +49,7 @@ test("universal MOVIE_SERVERS and TV_SERVERS stay aligned with watch view server
   assert.strictEqual(new Set(animeRoute).size, animeRoute.length, "Duplicate anime server names");
   for (const required of [
     "VidFast",
-    "VixSrc",
+    "VidNest",
     "EmbedWave",
     "VidLink",
     "BingeAPI",
@@ -62,17 +62,19 @@ test("universal MOVIE_SERVERS and TV_SERVERS stay aligned with watch view server
     assert.ok(movieRoute.includes(required), `Missing ${required} in MOVIE_SERVERS`);
     assert.ok(tvRoute.includes(required), `Missing ${required} in TV_SERVERS`);
   }
-  for (const removed of ["Videasy", "VidPlus", "VidMoly"]) {
+  for (const removed of ["Videasy", "VixSrc", "VidMoly"]) {
     assert.ok(!movieRoute.includes(removed), `${removed} should be removed from MOVIE_SERVERS`);
     assert.ok(!tvRoute.includes(removed), `${removed} should be removed from TV_SERVERS`);
   }
-  assert.deepStrictEqual(movieRoute.slice(0, 8), [
+  assert.deepStrictEqual(movieRoute.slice(0, 10), [
     "BingeAPI",
+    "VidPlus",
     "VidFast",
     "CineSrc",
+    "VidPro",
     "EmbedWave",
     "VidRock",
-    "VixSrc",
+    "VidNest",
     "Vidora",
     "MappleTV",
   ]);
@@ -81,7 +83,7 @@ test("universal MOVIE_SERVERS and TV_SERVERS stay aligned with watch view server
     "VidSrc CC",
     "VidSrc ICU",
     "AutoEmbed",
-    "VidNest",
+    "VixSrc",
     "VidNest Sub",
     "VidLink Sub",
     "Vidora Sub",
@@ -90,11 +92,16 @@ test("universal MOVIE_SERVERS and TV_SERVERS stay aligned with watch view server
     assert.ok(!animeRoute.includes(removedAnime), `${removedAnime} should be removed from ANIME_SERVERS`);
   }
   assert.deepStrictEqual(animeRoute, [
+    "MegaPlay Sub",
+    "VidPlus Sub",
     "BingeAPI",
     "JustPlay Sub",
     "CineSrc",
+    "VidPro",
     "EmbedWave",
-    "VixSrc",
+    "VidNest",
+    "MegaPlay Dub",
+    "VidPlus Dub",
     "JustPlay Dub",
   ]);
 });

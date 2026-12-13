@@ -46,7 +46,7 @@ const MOVIE_SERVERS: EmbedServer[] = [
   },
   { name: 'EmbedWave', url: 'https://embedwave.cc/embed/movie', idType: 'tmdb' },
   { name: 'VidRock', url: 'https://vidrock.net/movie', idType: 'tmdb' },
-  { name: 'VixSrc', url: 'https://vixsrc.to/movie', idType: 'tmdb' },
+  { name: 'VidNest', url: 'https://vidnest.fun/movie', idType: 'tmdb' },
   { name: 'Vidora', url: 'https://vidora.ac/movie', idType: 'tmdb' },
   { name: 'MappleTV', url: 'https://www.2embed.cc/embed' },
   // Direct players (no built-in server selector)
@@ -88,7 +88,7 @@ const TV_SERVERS: EmbedServer[] = [
   },
   { name: 'EmbedWave', url: 'https://embedwave.cc/embed/tv', idType: 'tmdb', episodeSep: '/' },
   { name: 'VidRock', url: 'https://vidrock.net/tv', idType: 'tmdb', episodeSep: '/' },
-  { name: 'VixSrc', url: 'https://vixsrc.to/tv', idType: 'tmdb', episodeSep: '/' },
+  { name: 'VidNest', url: 'https://vidnest.fun/tv', idType: 'tmdb', episodeSep: '/' },
   { name: 'Vidora', url: 'https://vidora.ac/tv', idType: 'tmdb', episodeSep: '/' },
   {
     name: 'MappleTV',
@@ -115,7 +115,8 @@ const TV_SERVERS: EmbedServer[] = [
 
 // Ordered best to last — ad-free / popup-free anime servers (no QR pop-up spam):
 // MegaPlay Sub/Dub, VidPlus Sub/Dub & JustPlay Sub/Dub use native AniList IDs directly (works even without TMDB mapping)
-// BingeAPI, CineSrc, EmbedWave, VixSrc use AniList -> TMDB/IMDb + season mapping (via api.ani.zip)
+// BingeAPI, CineSrc, EmbedWave use AniList -> TMDB/IMDb + season mapping (via api.ani.zip)
+// VidNest uses native AniList IDs directly
 const ANIME_SERVERS: EmbedServer[] = [
   {
     name: 'MegaPlay Sub',
@@ -183,16 +184,9 @@ const ANIME_SERVERS: EmbedServer[] = [
     },
   },
   {
-    name: 'VixSrc',
-    url: 'https://vixsrc.to/tv',
-    needsAnimeMapping: true,
-    animeTemplate: (_id, ep, _malId, mapping) => {
-      const targetId = mapping?.tmdbId;
-      if (!targetId) return '';
-      if (mapping?.isMovie) return `https://vixsrc.to/movie/${encodeURIComponent(targetId)}`;
-      const s = mapping?.seasonNumber && mapping.seasonNumber > 0 ? mapping.seasonNumber : 1;
-      return `https://vixsrc.to/tv/${encodeURIComponent(targetId)}/${s}/${ep}`;
-    },
+    name: 'VidNest',
+    url: 'https://vidnest.fun/anime',
+    animeTemplate: (id, ep) => `https://vidnest.fun/anime/${id}/${ep}/sub`,
   },
   {
     name: 'MegaPlay Dub',

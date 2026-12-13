@@ -283,7 +283,7 @@ test("tvServerSupportsSubtitles matches subtitleParam servers only", () => {
   assert.equal(tv.tvServerSupportsSubtitles("VidFast"), true);
   assert.equal(tv.tvServerSupportsSubtitles("VidLink"), true);
   assert.equal(tv.tvServerSupportsSubtitles("VidLink Dub"), true);
-  assert.equal(tv.tvServerSupportsSubtitles("VixSrc"), false);
+  assert.equal(tv.tvServerSupportsSubtitles("VidNest"), false);
   assert.equal(tv.tvServerSupportsSubtitles(""), false);
 });
 

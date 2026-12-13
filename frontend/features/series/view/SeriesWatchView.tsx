@@ -47,7 +47,7 @@ const TV_EMBED_SERVERS = [
   "VidPro",
   "EmbedWave",
   "VidRock",
-  "VixSrc",
+  "VidNest",
   "Vidora",
   "MappleTV",
   // Direct players (no built-in server selector), best to last

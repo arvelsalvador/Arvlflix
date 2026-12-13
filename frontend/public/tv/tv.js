@@ -49,12 +49,12 @@
 
   // Ordered to match frontend/app/api/universal/route.ts
   var MOVIE_TV_SERVERS = [
-    "BingeAPI", "VidPlus", "VidFast", "CineSrc", "VidPro", "EmbedWave", "VidRock", "VixSrc",
+    "BingeAPI", "VidPlus", "VidFast", "CineSrc", "VidPro", "EmbedWave", "VidRock", "VidNest",
     "Vidora", "MappleTV", "VidLink", "VidSrc V2", "VidSrc V1", "VidCore",
     "Rive", "Embed.su", "VidKing", "VidSpark", "VidBolt", "VidRush",
   ];
   var ANIME_SERVERS = [
-    "MegaPlay Sub", "VidPlus Sub", "BingeAPI", "JustPlay Sub", "CineSrc", "VidPro", "EmbedWave", "VixSrc",
+    "MegaPlay Sub", "VidPlus Sub", "BingeAPI", "JustPlay Sub", "CineSrc", "VidPro", "EmbedWave", "VidNest",
     "MegaPlay Dub", "VidPlus Dub", "JustPlay Dub",
   ];
 
