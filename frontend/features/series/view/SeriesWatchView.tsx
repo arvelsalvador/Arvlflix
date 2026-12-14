@@ -566,6 +566,7 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
                       disabled={streamLoading || !show.imdb_id}
                       onReload={handleReload}
                       resumeLabel={resumeLabel}
+                      embedKey={`${embedUrl}::${reloadNonce}`}
                       onSelectServer={(index) => {
                         setSelectedServerOverride(index);
                         if (selectedEpisode) {
@@ -854,7 +855,7 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
                   ) : isCheckingSources ? (
                     <div className="inline-flex items-center gap-2 text-[11px] font-medium text-slate-400">
                       <span className="h-3 w-3 rounded-full border-[1.5px] border-emerald-300 border-t-transparent animate-spin" />
-                      <span>Checking embed servers...</span>
+                      <span>Loading servers...</span>
                     </div>
                   ) : embedAvailability === "available" ? (
                     <div

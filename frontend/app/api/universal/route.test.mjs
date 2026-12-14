@@ -89,20 +89,47 @@ test("universal MOVIE_SERVERS and TV_SERVERS stay aligned with watch view server
     "VidLink Sub",
     "Vidora Sub",
     "VidSrc Su Sub",
+    "VidPlus Sub",
+    "JustPlay Sub",
+    "VidPlus Dub",
+    "JustPlay Dub",
   ]) {
     assert.ok(!animeRoute.includes(removedAnime), `${removedAnime} should be removed from ANIME_SERVERS`);
   }
   assert.deepStrictEqual(animeRoute, [
     "MegaPlay Sub",
-    "VidPlus Sub",
     "BingeAPI",
-    "JustPlay Sub",
-    "CineSrc",
     "VidPro",
     "EmbedWave",
-    "VidNest",
     "MegaPlay Dub",
-    "VidPlus Dub",
-    "JustPlay Dub",
+    "CineSrc",
+    "VidNest",
   ]);
+});
+
+test("EmbedWave templates target web.nxsha.app with awsply, one_server, English, and autoplay for movie, tv, and anime", () => {
+  const universalSrc = fs.readFileSync(
+    path.join(root, "app/api/universal/route.ts"),
+    "utf8"
+  );
+  assert.match(
+    universalSrc,
+    /const EMBEDWAVE_QUERY =\s*'server=awsply&one_server=true&lang=en&autoplay=1&disable_app_ad=true&disable_dl_button=true';/
+  );
+  assert.match(
+    universalSrc,
+    /https:\/\/web\.nxsha\.app\/embed\/movie\/\$\{id\}\?\$\{EMBEDWAVE_QUERY\}/
+  );
+  assert.match(
+    universalSrc,
+    /https:\/\/web\.nxsha\.app\/embed\/tv\/\$\{id\}\/\$\{s\}\/\$\{e\}\?\$\{EMBEDWAVE_QUERY\}/
+  );
+  assert.match(
+    universalSrc,
+    /https:\/\/web\.nxsha\.app\/embed\/movie\/\$\{encodeURIComponent\(targetId\)\}\?\$\{EMBEDWAVE_QUERY\}/
+  );
+  assert.match(
+    universalSrc,
+    /https:\/\/web\.nxsha\.app\/embed\/tv\/\$\{encodeURIComponent\(targetId\)\}\/\$\{s\}\/\$\{ep\}\?\$\{EMBEDWAVE_QUERY\}/
+  );
 });

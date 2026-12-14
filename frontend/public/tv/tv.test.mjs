@@ -385,24 +385,24 @@ test("anime audio preference and fallback order prioritize matching Sub/Dub serv
   assert.equal(tv.normalizeAnimeAudioPref("SUB"), "sub");
   assert.equal(tv.normalizeAnimeAudioPref(null), "sub");
 
-  // Default Sub prefers MegaPlay Sub (0); Dub starts at MegaPlay Dub (8)
+  // Default Sub prefers MegaPlay Sub (0); Dub starts at MegaPlay Dub (4)
   assert.equal(tv.getInitialAnimeServerIndex(servers, -1, "sub"), 0);
-  assert.equal(tv.getInitialAnimeServerIndex(servers, -1, "dub"), 8);
+  assert.equal(tv.getInitialAnimeServerIndex(servers, -1, "dub"), 4);
   // Saved server matching audio preference is honored unless skipped
   assert.equal(tv.getInitialAnimeServerIndex(servers, 0, "sub"), 0);
   assert.equal(tv.getInitialAnimeServerIndex(servers, 1, "sub"), 1);
-  assert.equal(tv.getInitialAnimeServerIndex(servers, 9, "dub"), 9);
-  // Skipped/broken MegaPlay Sub (0) falls back to VidPlus Sub (1), then JustPlay Sub (3)
+  assert.equal(tv.getInitialAnimeServerIndex(servers, 4, "dub"), 4);
+  // Skipped/broken MegaPlay Sub (0) falls back to BingeAPI (1), then VidPro (2)
   assert.equal(tv.getInitialAnimeServerIndex(servers, 0, "sub", { 0: true }), 1);
-  assert.equal(tv.getInitialAnimeServerIndex(servers, 0, "sub", { 0: true, 1: true }), 3);
+  assert.equal(tv.getInitialAnimeServerIndex(servers, 0, "sub", { 0: true, 1: true }), 2);
   // Saved server mismatching audio preference falls back to TV-preferred matching audio server
-  assert.equal(tv.getInitialAnimeServerIndex(servers, 8, "sub"), 0);
+  assert.equal(tv.getInitialAnimeServerIndex(servers, 4, "sub"), 0);
 
   // Fallback stays within Sub servers first, then crosses to Dub once exhausted
   const tried = { 0: true };
   assert.equal(tv.getNextFallbackServerIndex("anime", 0, servers, tried, "sub"), 1);
-  // Once Dub servers (8, 9, 10) are exhausted, falls back to untried Sub server (0)
-  assert.equal(tv.getNextFallbackServerIndex("anime", 8, servers, { 8: true, 9: true, 10: true }, "dub"), 0);
+  // Once Dub server (4) is exhausted, falls back to next untried Sub server (5)
+  assert.equal(tv.getNextFallbackServerIndex("anime", 4, servers, { 4: true }, "dub"), 5);
 });
 
 test("groupGlobalSearchResults groups global results by Movies, Series, Anime, Sports", () => {
@@ -632,6 +632,14 @@ test("getServerGuideConfig resolves BingeAPI and VidPro guides and returns null 
   assert.equal(vidLinkGuide.image, "/tv/guides/vidlink.png");
   assert.equal(vidLinkGuide.items.length, 5);
   assert.equal(tv.getServerGuideConfig("vid link"), vidLinkGuide);
+
+  const megaPlaySubGuide = tv.getServerGuideConfig("MegaPlay Sub");
+  assert.ok(megaPlaySubGuide, "expected MegaPlay Sub guide config");
+  assert.equal(megaPlaySubGuide.key, "megaplay");
+  assert.equal(megaPlaySubGuide.image, "/tv/guides/megaplay.png");
+  assert.equal(megaPlaySubGuide.items.length, 6);
+  assert.equal(tv.getServerGuideConfig("MegaPlay Dub"), megaPlaySubGuide);
+  assert.equal(tv.getServerGuideConfig("megaplay"), megaPlaySubGuide);
 
   assert.equal(tv.getServerGuideConfig("UnknownServer"), null);
   assert.equal(tv.getServerGuideConfig(""), null);

@@ -23,7 +23,8 @@
   var SEARCH_DEBOUNCE_MS = 250;
   var SEARCH_MAX_RESULTS = 20;
   var PLAYER_HUD_HIDE_MS = 4500;
-  var SERVER_GUIDE_AUTO_SHOW_DELAY_MS = 3800;
+  var APK_CURSOR_BANNER_MS = 3150;
+  var SERVER_GUIDE_AUTO_SHOW_DELAY_MS = 1000;
 
   var TV_SUBTITLE_LANGUAGES = [
     { code: "en", label: "English" },
@@ -56,9 +57,12 @@
     // Alternative servers (full of ads; Vidora has minimal ads)
     "VidFast", "CineSrc", "VidRock", "VixSrc", "Vidora",
   ];
+  var ANIME_MAIN_SERVER_COUNT = 5;
   var ANIME_SERVERS = [
-    "MegaPlay Sub", "VidPlus Sub", "BingeAPI", "JustPlay Sub", "CineSrc", "VidPro", "EmbedWave", "VidNest",
-    "MegaPlay Dub", "VidPlus Dub", "JustPlay Dub",
+    // Main default servers (working / clean)
+    "MegaPlay Sub", "BingeAPI", "VidPro", "EmbedWave", "MegaPlay Dub",
+    // Alternative servers (full of ads)
+    "CineSrc", "VidNest",
   ];
 
   // Single source of truth for the top navbar order. The navbar is focus
@@ -224,7 +228,7 @@
       upcomingBadge: "UPCOMING",
       todayAt: "TODAY · {time}",
       matchFallback: "Match",
-      findingFastest: "Finding fastest working server...",
+      findingFastest: "Loading player...",
       servers: "Servers",
       serverColon: "Server: {label}",
       subPrefix: "Sub: {label}",
@@ -351,6 +355,7 @@
       guideVidProFsTitle: "Fullscreen",
       guideVidProFsDesc: "Fill your whole screen, or tap again to go back to the normal view.",
       guideVidProFsTag: "Shortcut: F",
+      vidProPlayReminderTitle: "Click Play to start",
       guideEmbedWaveSubtitle: "Audio language and cloud servers are at the top-right; speed, subtitles, and fullscreen are on the bottom-right.",
       guideEmbedWaveStuckLead: "Stuck on loading?",
       guideEmbedWaveStuckBody: "Click the top-right cloud server (2) to switch mirrors, or change Audio (1) if the language is wrong.",
@@ -387,6 +392,27 @@
       guideVidLinkFsTitle: "Fullscreen",
       guideVidLinkFsDesc: "Fill your whole screen, or tap again to go back to the normal view.",
       guideVidLinkFsTag: "Shortcut: F",
+      guideMegaPlaySubtitle: "Every control sits cleanly along the bottom bar of the video. Here is what each one does.",
+      guideMegaPlayStuckLead: "Stuck on loading?",
+      guideMegaPlayStuckBody: "Lower quality in Settings (4) or switch to another server using the Server button in the top bar.",
+      guideMegaPlayPlayTitle: "Playback & volume",
+      guideMegaPlayPlayDesc: "Play or pause the video and mute or adjust the volume.",
+      guideMegaPlayPlayTag: "Space = play / pause",
+      guideMegaPlaySkipTitle: "Skip 10s",
+      guideMegaPlaySkipDesc: "Jump backward or forward 10 seconds at a time.",
+      guideMegaPlaySkipTag: "-10s / +10s buttons",
+      guideMegaPlayCcTitle: "Subtitles",
+      guideMegaPlayCcDesc: "Turn subtitles on or off and choose the caption language you want to read.",
+      guideMegaPlayCcTag: "CC button",
+      guideMegaPlayGearTitle: "Settings & quality",
+      guideMegaPlayGearDesc: "Change video resolution (1080p, 720p, Auto) and playback speed.",
+      guideMegaPlayGearTag: "Gear icon",
+      guideMegaPlayPipTitle: "Mini player",
+      guideMegaPlayPipDesc: "Pop the video out into a small floating picture-in-picture window.",
+      guideMegaPlayPipTag: "Picture-in-Picture",
+      guideMegaPlayFsTitle: "Fullscreen",
+      guideMegaPlayFsDesc: "Fill your whole screen, or tap again to go back to the normal view.",
+      guideMegaPlayFsTag: "Shortcut: F",
     },
     tl: {
       back: "Bumalik",
@@ -531,7 +557,7 @@
       upcomingBadge: "PAPARATING",
       todayAt: "NGAYON · {time}",
       matchFallback: "Laban",
-      findingFastest: "Naghahanap ng pinakamabilis na gumaganang server...",
+      findingFastest: "Nilo-load ang player...",
       servers: "Mga Server",
       serverColon: "Server: {label}",
       subPrefix: "Sub: {label}",
@@ -658,6 +684,7 @@
       guideVidProFsTitle: "Fullscreen",
       guideVidProFsDesc: "Punuin ang buong screen, o pindutin ulit para bumalik sa normal na view.",
       guideVidProFsTag: "Shortcut: F",
+      vidProPlayReminderTitle: "Pindutin ang Play",
       guideEmbedWaveSubtitle: "Nasa itaas-kanan ang wika ng audio at mga cloud server; nasa ibaba-kanan naman ang speed, subtitles, at fullscreen.",
       guideEmbedWaveStuckLead: "Hindi naglo-load?",
       guideEmbedWaveStuckBody: "Pindutin ang cloud server (2) sa itaas-kanan upang magpalit ng mirror, o palitan ang Audio (1) kung mali ang wika.",
@@ -694,6 +721,27 @@
       guideVidLinkFsTitle: "Fullscreen",
       guideVidLinkFsDesc: "Punuin ang buong screen, o pindutin ulit para bumalik sa normal na view.",
       guideVidLinkFsTag: "Shortcut: F",
+      guideMegaPlaySubtitle: "Nasa ibabang bar ng video ang lahat ng control. Heto ang gamit ng bawat isa.",
+      guideMegaPlayStuckLead: "Hindi naglo-load?",
+      guideMegaPlayStuckBody: "Babaan ang kalidad sa Settings (4) o lumipat ng ibang server gamit ang Server button sa itaas.",
+      guideMegaPlayPlayTitle: "Playback at volume",
+      guideMegaPlayPlayDesc: "I-play o i-pause ang video at i-mute o ayusin ang volume.",
+      guideMegaPlayPlayTag: "Space = play / pause",
+      guideMegaPlaySkipTitle: "Laktaw 10s",
+      guideMegaPlaySkipDesc: "Umatras o umabante nang 10 segundo sa bawat pindot.",
+      guideMegaPlaySkipTag: "-10s / +10s buttons",
+      guideMegaPlayCcTitle: "Subtitles",
+      guideMegaPlayCcDesc: "I-on o i-off ang subtitles at piliin ang wikang gusto mong basahin.",
+      guideMegaPlayCcTag: "CC button",
+      guideMegaPlayGearTitle: "Settings at kalidad",
+      guideMegaPlayGearDesc: "Palitan ang kalidad ng video (1080p, 720p, Auto) at bilis ng playback.",
+      guideMegaPlayGearTag: "Gear icon",
+      guideMegaPlayPipTitle: "Mini player",
+      guideMegaPlayPipDesc: "I-pop out ang video sa maliit na lumulutang na picture-in-picture window.",
+      guideMegaPlayPipTag: "Picture-in-Picture",
+      guideMegaPlayFsTitle: "Fullscreen",
+      guideMegaPlayFsDesc: "Punuin ang buong screen, o pindutin ulit para bumalik sa normal na view.",
+      guideMegaPlayFsTag: "Shortcut: F",
     },
   };
 
@@ -1496,11 +1544,86 @@
         },
       ],
     },
+    megaplay: {
+      key: "megaplay",
+      serverName: "MegaPlay",
+      image: "/tv/guides/megaplay.png",
+      ringWidthPct: 3.1,
+      subtitleKey: "guideMegaPlaySubtitle",
+      stuckLeadKey: "guideMegaPlayStuckLead",
+      stuckBodyKey: "guideMegaPlayStuckBody",
+      items: [
+        {
+          num: 1,
+          kind: "bracket",
+          startPct: 1.4,
+          endPct: 7.2,
+          xPct: 4.3,
+          titleKey: "guideMegaPlayPlayTitle",
+          descKey: "guideMegaPlayPlayDesc",
+          tagKey: "guideMegaPlayPlayTag",
+        },
+        {
+          num: 2,
+          kind: "bracket",
+          startPct: 78.8,
+          endPct: 85.0,
+          xPct: 81.9,
+          lane: 0,
+          titleKey: "guideMegaPlaySkipTitle",
+          descKey: "guideMegaPlaySkipDesc",
+          tagKey: "guideMegaPlaySkipTag",
+        },
+        {
+          num: 3,
+          kind: "ring",
+          xPct: 87.1,
+          yPct: 76.8,
+          lane: 1,
+          titleKey: "guideMegaPlayCcTitle",
+          descKey: "guideMegaPlayCcDesc",
+          tagKey: "guideMegaPlayCcTag",
+        },
+        {
+          num: 4,
+          kind: "ring",
+          xPct: 90.5,
+          yPct: 76.8,
+          lane: 2,
+          titleKey: "guideMegaPlayGearTitle",
+          descKey: "guideMegaPlayGearDesc",
+          tagKey: "guideMegaPlayGearTag",
+        },
+        {
+          num: 5,
+          kind: "ring",
+          xPct: 93.9,
+          yPct: 76.8,
+          lane: 3,
+          titleKey: "guideMegaPlayPipTitle",
+          descKey: "guideMegaPlayPipDesc",
+          tagKey: "guideMegaPlayPipTag",
+        },
+        {
+          num: 6,
+          kind: "ring",
+          xPct: 97.4,
+          yPct: 76.8,
+          lane: 4,
+          titleKey: "guideMegaPlayFsTitle",
+          descKey: "guideMegaPlayFsDesc",
+          tagKey: "guideMegaPlayFsTag",
+        },
+      ],
+    },
   };
 
   function getServerGuideConfig(serverLabel) {
     if (!serverLabel || typeof serverLabel !== "string") return null;
     var norm = serverLabel.trim().toLowerCase().replace(/\s+/g, "");
+    if (norm === "megaplaysub" || norm === "megaplaydub") {
+      norm = "megaplay";
+    }
     return TV_SERVER_GUIDES[norm] || null;
   }
 
@@ -1583,10 +1706,10 @@
     ) {
       return savedServerIdx;
     }
-    // On TV browsers/WebViews, prefer native AniList ID servers (MegaPlay Sub first,
-    // then VidPlus Sub, then JustPlay Sub) ahead of BingeAPI so anime plays reliably.
+    // On TV browsers/WebViews, prefer native AniList ID server (MegaPlay Sub)
+    // ahead of TMDB-mapped servers so anime plays reliably.
     if (!wantDub) {
-      var preferredNative = ["megaplay", "vidplus", "justplay"];
+      var preferredNative = ["megaplay"];
       for (var n = 0; n < preferredNative.length; n++) {
         for (var p = 0; p < serversList.length; p++) {
           if (skipped[p]) continue;
@@ -6278,7 +6401,12 @@
     var cursorHoverZone = null;
     if (cursorOnly) {
       cursorHoverZone = el("div", "tv-cursor-player-hover-zone");
-      cursorActions = el("div", "tv-cursor-player-actions");
+      cursorActions = el(
+        "div",
+        apkBridge
+          ? "tv-cursor-player-actions tv-cursor-player-actions-hidden"
+          : "tv-cursor-player-actions"
+      );
 
       var cursorBrand = el("div", "tv-cursor-player-brand");
       var cursorLogoImg = document.createElement("img");
@@ -6387,6 +6515,31 @@
     var serverGuideModal = el("div", "tv-server-guide-modal");
     serverGuideBackdrop.appendChild(serverGuideModal);
     stage.appendChild(serverGuideBackdrop);
+
+    var playReminderEl = el("div", "tv-play-reminder");
+    playReminderEl.style.display = "none";
+    playReminderEl.setAttribute("role", "status");
+    playReminderEl.setAttribute("aria-live", "polite");
+    stage.appendChild(playReminderEl);
+
+    function hidePlayReminder() {
+      playReminderEl.style.display = "none";
+    }
+
+    function showPlayReminder() {
+      playReminderEl.innerHTML = "";
+      var pill = el("div", "tv-play-reminder-pill");
+      pill.appendChild(el("span", "tv-play-reminder-label", uiText("vidProPlayReminderTitle")));
+      var arrow = el("div", "tv-play-reminder-arrow");
+      arrow.setAttribute("aria-hidden", "true");
+      arrow.innerHTML =
+        '<svg viewBox="0 0 24 28" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+          '<path d="M12 2V22M12 22L5 15M12 22L19 15" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>' +
+        '</svg>';
+      playReminderEl.appendChild(pill);
+      playReminderEl.appendChild(arrow);
+      playReminderEl.style.display = "flex";
+    }
 
     // Pre-play instructions: shown before any server/media is loaded.
     // Playback only starts when the user confirms with the Watch button.
@@ -6594,6 +6747,8 @@
     var hudTimer = null;
     var hudVisible = !cursorOnly;
     var cursorActionsTimer = null;
+    var cursorActionsDelayTimer = null;
+    var deferCursorActionsUntil = apkBridge ? Date.now() + APK_CURSOR_BANNER_MS : 0;
     var cursorActionsHovered = false;
     var menuMode = null; // "server" | "subtitle" | null
     var activeServerGuide = null;
@@ -6722,8 +6877,11 @@
       cursorActionsTimer = setTimeout(hideCursorActionsNow, PLAYER_HUD_HIDE_MS);
     }
 
-    function showCursorActions() {
+    function showCursorActions(force) {
       if (!cursorOnly || !cursorActions || token !== renderToken) return;
+      if (force !== true && deferCursorActionsUntil && Date.now() < deferCursorActionsUntil) {
+        return;
+      }
       cursorActions.classList.remove("tv-cursor-player-actions-hidden");
       if (cursorHoverZone) {
         cursorHoverZone.classList.remove("tv-cursor-player-hover-zone-active");
@@ -6775,7 +6933,15 @@
         cursorHoverZone.addEventListener("pointerdown", showCursorActions, { passive: true });
         cursorHoverZone.addEventListener("touchstart", showCursorActions, { passive: true });
       }
-      scheduleCursorActionsHide();
+      if (apkBridge) {
+        cursorActionsDelayTimer = setTimeout(function () {
+          cursorActionsDelayTimer = null;
+          deferCursorActionsUntil = 0;
+          showCursorActions(true);
+        }, APK_CURSOR_BANNER_MS);
+      } else {
+        scheduleCursorActionsHide();
+      }
     }
 
     function hideHudNow() {
@@ -7053,6 +7219,9 @@
         syncApkContext(true);
         scheduleHudHide();
       }
+      if (guideSuspendedEmbedUrl && !serverGuideOpen && !serverGuideAutoTimer && activeServerGuide) {
+        openServerGuide(activeServerGuide, true);
+      }
       return true;
     }
 
@@ -7095,6 +7264,10 @@
     }
 
     function pausePlaybackForGuide(isAutoShow) {
+      if (guideSuspendedEmbedUrl) {
+        // Already paused/suspended waiting for the user to click "Got it".
+        return;
+      }
       guidePausedVideo = false;
       guideSuspendedEmbedUrl = "";
       guideSuspendedEmbedFallback = null;
@@ -7137,9 +7310,14 @@
         guideSuspendedEmbedUrl = "";
         guideSuspendedEmbedFallback = null;
         if (savedEmbedSeconds >= 5) {
-          pendingResume = { seconds: Math.floor(savedEmbedSeconds), applied: false };
+          pendingResume = {
+            target: Math.floor(savedEmbedSeconds),
+            attempts: 0,
+            lastAttemptAt: 0,
+            expiresAt: Date.now() + 20000,
+          };
         }
-        mountEmbed(resumeUrl, resumeCb);
+        mountEmbed(resumeUrl, resumeCb, true);
         return;
       }
       if (!activePlayerEl) return;
@@ -7159,9 +7337,14 @@
 
     function closeServerGuide() {
       if (!serverGuideOpen) return false;
+      var wasSuspendedForGuide = Boolean(guideSuspendedEmbedUrl);
+      var closedGuide = activeServerGuide;
       serverGuideOpen = false;
       serverGuideBackdrop.style.display = "none";
       resumePlaybackAfterGuide();
+      if (wasSuspendedForGuide && closedGuide && closedGuide.key === "vidpro") {
+        showPlayReminder();
+      }
       if (cursorOnly) {
         var cRow = getCursorActionFocusRow();
         registerRows([cRow], 0, cRow.length - 1);
@@ -7397,6 +7580,7 @@
     function openServerGuide(guide, isAutoShow) {
       if (!guide || token !== renderToken) return;
       clearServerGuideAutoTimer();
+      hidePlayReminder();
       if (menuMode) closeMenu();
       activeServerGuide = guide;
       serverGuideOpen = true;
@@ -7430,7 +7614,7 @@
         if (cursorOnly && !menuMode && !serverGuideOpen) {
           registerRows([getCursorActionFocusRow()], 0, 1);
         }
-        if (autoShow && !shownServerGuides[guide.key]) {
+        if (autoShow) {
           var targetKey = guide.key;
           serverGuideAutoTimer = setTimeout(function () {
             serverGuideAutoTimer = null;
@@ -7438,13 +7622,11 @@
               token !== renderToken ||
               menuMode ||
               serverGuideOpen ||
-              shownServerGuides[targetKey] ||
               !activeServerGuide ||
               activeServerGuide.key !== targetKey
             ) {
               return;
             }
-            shownServerGuides[targetKey] = true;
             openServerGuide(activeServerGuide, true);
           }, SERVER_GUIDE_AUTO_SHOW_DELAY_MS);
         }
@@ -7524,6 +7706,14 @@
 
       var parsed = parseTvEmbedMessage(ev.data);
       if (!parsed) return;
+
+      if (
+        parsed.event === "play" ||
+        parsed.event === "playing" ||
+        (parsed.event === "timeupdate" && parsed.seconds !== null && parsed.seconds > 0)
+      ) {
+        hidePlayReminder();
+      }
 
       if (parsed.event === "duration" && parsed.seconds && parsed.seconds > 0) {
         savedEmbedDuration = parsed.seconds;
@@ -7623,7 +7813,17 @@
       }
     }
 
+    var embedPlayTimers = [];
+
+    function clearEmbedPlayTimers() {
+      for (var ti = 0; ti < embedPlayTimers.length; ti++) {
+        clearTimeout(embedPlayTimers[ti]);
+      }
+      embedPlayTimers = [];
+    }
+
     function clearEmbedLoadTimer() {
+      clearEmbedPlayTimers();
       if (embedLoadTimer) {
         clearTimeout(embedLoadTimer);
         embedLoadTimer = null;
@@ -7747,19 +7947,25 @@
 
       var serverRowOffset = menuRows.length;
       var scrollArea = buildScrollableMenuList(serversList.length);
-      var showMovieTvSections = kind === "movie" || kind === "series";
+      var mainServerCount =
+        kind === "movie" || kind === "series"
+          ? MOVIE_TV_MAIN_SERVER_COUNT
+          : kind === "anime"
+            ? ANIME_MAIN_SERVER_COUNT
+            : 0;
+      var showMainAltSections = mainServerCount > 0;
       serversList.forEach(function (srv, idx) {
-        if (showMovieTvSections && idx === 0) {
+        if (showMainAltSections && idx === 0) {
           scrollArea.listEl.appendChild(
             el("div", "tv-server-section-label", "Main Servers (Default)")
           );
-        } else if (showMovieTvSections && idx === MOVIE_TV_MAIN_SERVER_COUNT) {
+        } else if (showMainAltSections && idx === mainServerCount) {
           scrollArea.listEl.appendChild(
             el("div", "tv-server-section-label tv-server-section-label-ads", "Alternative Servers (Full of Ads)")
           );
         }
-        var isAltAds = showMovieTvSections && idx >= MOVIE_TV_MAIN_SERVER_COUNT;
-        var isDead = !showMovieTvSections && Array.isArray(deadServerIdx) && deadServerIdx.indexOf(idx) !== -1;
+        var isAltAds = showMainAltSections && idx >= mainServerCount;
+        var isDead = !showMainAltSections && Array.isArray(deadServerIdx) && deadServerIdx.indexOf(idx) !== -1;
         var btn = el(
           "button",
           "tv-server-item" +
@@ -7982,7 +8188,9 @@
     activeCleanup = function () {
       if (hudTimer) clearTimeout(hudTimer);
       if (cursorActionsTimer) clearTimeout(cursorActionsTimer);
+      if (cursorActionsDelayTimer) clearTimeout(cursorActionsDelayTimer);
       clearServerGuideAutoTimer();
+      hidePlayReminder();
       clearEmbedLoadTimer();
       if (activeHlsInstance) {
         try {
@@ -8014,7 +8222,7 @@
       }
     };
 
-    function mountEmbed(url, onFail) {
+    function mountEmbed(url, onFail, autoPlayOnLoad) {
       currentEmbedUrl = url || "";
       if (activeHlsInstance) {
         try {
@@ -8113,7 +8321,25 @@
       iframe.onload = function () {
         if (settled || token !== renderToken) return;
         settled = true;
-        clearEmbedLoadTimer();
+        if (embedLoadTimer) {
+          clearTimeout(embedLoadTimer);
+          embedLoadTimer = null;
+        }
+        if (autoPlayOnLoad && activePlayerEl === iframe && !serverGuideOpen) {
+          sendEmbedPlaybackCommand("play");
+          embedPlayTimers.push(
+            setTimeout(function () {
+              if (token === renderToken && activePlayerEl === iframe && !serverGuideOpen) {
+                sendEmbedPlaybackCommand("play");
+              }
+            }, 400),
+            setTimeout(function () {
+              if (token === renderToken && activePlayerEl === iframe && !serverGuideOpen) {
+                sendEmbedPlaybackCommand("play");
+              }
+            }, 1100)
+          );
+        }
         if (!menuMode && !hudVisible && !cursorOnly) {
           try {
             iframe.focus();
@@ -8155,12 +8381,18 @@
     function loadServer(idx, manual, preserveResume) {
       if (token !== renderToken) return;
       clearEmbedLoadTimer();
+      clearServerGuideAutoTimer();
+      hidePlayReminder();
+      guideSuspendedEmbedUrl = "";
+      guideSuspendedEmbedFallback = null;
       if (!preserveResume) {
         pendingResume = null;
         savedEmbedSeconds = 0;
         savedEmbedDuration = 0;
         lastSavedUiSeconds = 0;
         syncReloadButtonLabel();
+        mediaSlot.innerHTML = "";
+        activePlayerEl = null;
       }
       if (idx < 0 || idx >= serversList.length) {
         statusBox.style.display = "block";
@@ -8225,16 +8457,29 @@
               currentAudioPref = isAnimeDubServer(serversList[currentServerIdx].label) ? "dub" : "sub";
               setAnimeAudioPref(currentAudioPref);
             }
-            mountEmbed(data.url, function () {
-              fallbackFromServer(
-                currentServerIdx,
-                serversList[currentServerIdx] && serversList[currentServerIdx].label
-              );
-            });
-            syncServerGuideForActiveServer(
-              serversList[currentServerIdx] && serversList[currentServerIdx].label,
-              !preserveResume
-            );
+            var activeLabel = serversList[currentServerIdx] && serversList[currentServerIdx].label;
+            var activeGuideCfg =
+              kind === "movie" || kind === "series" || kind === "anime"
+                ? getServerGuideConfig(activeLabel)
+                : null;
+            var embedFallbackCb = function () {
+              fallbackFromServer(currentServerIdx, activeLabel);
+            };
+            if (activeGuideCfg && !preserveResume) {
+              // Keep video paused/suspended during the 1s delay and while the
+              // guide popup is open; playback starts when the user clicks "Got it".
+              currentEmbedUrl = data.url;
+              guideSuspendedEmbedUrl = data.url;
+              guideSuspendedEmbedFallback = embedFallbackCb;
+              mediaSlot.innerHTML = "";
+              activePlayerEl = null;
+              syncServerGuideForActiveServer(activeLabel, true);
+            } else {
+              guideSuspendedEmbedUrl = "";
+              guideSuspendedEmbedFallback = null;
+              mountEmbed(data.url, embedFallbackCb);
+              syncServerGuideForActiveServer(activeLabel, false);
+            }
             return;
           }
           var failedIdx = typeof data.serverIndex === "number" ? data.serverIndex : idx;
@@ -8382,8 +8627,8 @@
         var useExplicitServer =
           kind === "movie" ||
           kind === "series" ||
-          preferredServerIdx > 0 ||
-          (kind === "anime" && (preferredIdx >= 0 || currentAudioPref === "dub"));
+          kind === "anime" ||
+          preferredServerIdx > 0;
         triedServers = {};
         startPlaybackWhenReady(function () {
           loadServer(preferredServerIdx, useExplicitServer);

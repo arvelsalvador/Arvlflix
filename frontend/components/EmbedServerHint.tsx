@@ -15,6 +15,7 @@ interface EmbedServerHintProps {
   onReload?: () => void;
   resumeLabel?: string | null;
   disabled?: boolean;
+  embedKey?: string;
 }
 
 export default function EmbedServerHint({
@@ -26,6 +27,7 @@ export default function EmbedServerHint({
   onReload,
   resumeLabel = null,
   disabled = false,
+  embedKey,
 }: EmbedServerHintProps) {
   const anchorRef = useRef<HTMLSpanElement | null>(null);
   const controlsHoveredRef = useRef(false);
@@ -37,6 +39,7 @@ export default function EmbedServerHint({
   const [calloutDismissed, setCalloutDismissed] = useState(false);
   const [showBingeGuide, setShowBingeGuide] = useState(false);
   const [bingeGuideDismissed, setBingeGuideDismissed] = useState(false);
+  const [vidProStarted, setVidProStarted] = useState(false);
 
   const clearHideTimer = useCallback(() => {
     if (hideTimerRef.current) {
@@ -92,6 +95,48 @@ export default function EmbedServerHint({
 
   const isBingeApi =
     (servers[selectedServer] ?? "").trim().toLowerCase() === "bingeapi";
+  const isVidPro =
+    (servers[selectedServer] ?? "").trim().toLowerCase() === "vidpro";
+
+  // Reset and track VidPro playback start so the play reminder stays visible
+  // until the user clicks Play on VidPro.
+  useEffect(() => {
+    setVidProStarted(false);
+    if (!isVidPro) return;
+
+    const onMessage = (ev: MessageEvent) => {
+      let payload: unknown = ev.data;
+      if (typeof payload === "string") {
+        try {
+          payload = JSON.parse(payload);
+        } catch {
+          return;
+        }
+      }
+      if (!payload || typeof payload !== "object" || Array.isArray(payload)) return;
+      const msg = payload as {
+        type?: unknown;
+        data?: { event?: unknown; currentTime?: unknown; time?: unknown };
+      };
+      if (msg.type !== "PLAYER_EVENT" || !msg.data || typeof msg.data !== "object") return;
+      const eventName =
+        typeof msg.data.event === "string" ? msg.data.event.toLowerCase() : "";
+      const rawTime =
+        msg.data.currentTime !== undefined ? msg.data.currentTime : msg.data.time;
+      const seconds =
+        typeof rawTime === "number" && Number.isFinite(rawTime) ? rawTime : null;
+      if (
+        eventName === "play" ||
+        eventName === "playing" ||
+        (eventName === "timeupdate" && seconds !== null && seconds > 0)
+      ) {
+        setVidProStarted(true);
+      }
+    };
+
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [isVidPro, selectedServer, embedKey]);
 
   // Track the player container width so the BingeAPI arrow scales with the player
   useEffect(() => {
@@ -634,6 +679,32 @@ export default function EmbedServerHint({
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {isVidPro && !vidProStarted && !pickerOpen && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="pointer-events-none absolute left-3 bottom-[4.75rem] z-20 flex flex-col items-start gap-1 animate-bounce sm:left-4 sm:bottom-[5.25rem]"
+        >
+          <div className="whitespace-nowrap rounded-full border-[1.5px] border-blue-400/80 bg-[#0A1226]/95 px-3.5 py-1.5 text-xs font-extrabold text-white shadow-[0_10px_26px_rgba(0,0,0,0.55),0_0_18px_rgba(59,130,246,0.45)] sm:text-[13px]">
+            Click Play to start
+          </div>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 28"
+            fill="none"
+            className="ml-3.5 h-6 w-5 text-blue-400 drop-shadow-[0_2px_8px_rgba(59,130,246,0.75)]"
+          >
+            <path
+              d="M12 2V22M12 22L5 15M12 22L19 15"
+              stroke="currentColor"
+              strokeWidth="3"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
         </div>
       )}
     </>

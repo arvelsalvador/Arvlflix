@@ -528,6 +528,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                         disabled={streamLoading || !movie.imdb_code}
                         onReload={handleReload}
                         resumeLabel={resumeLabel}
+                        embedKey={`${embedUrl}::${reloadNonce}`}
                         onSelectServer={(index) => {
                           setSelectedServerOverride(index);
                           void startEmbed(movie, index);
@@ -721,7 +722,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                     ) : isCheckingSources ? (
                       <div className="inline-flex items-center gap-2 text-[11px] font-medium text-slate-400">
                         <span className="h-3 w-3 rounded-full border-[1.5px] border-emerald-300 border-t-transparent animate-spin" />
-                        <span>Checking embed servers...</span>
+                        <span>Loading servers...</span>
                       </div>
                     ) : embedAvailability === "available" ? (
                       <div
