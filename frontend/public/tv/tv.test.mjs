@@ -546,3 +546,93 @@ test("computeHeroFocalPoint centers on faces and title in the upper section of p
   );
   assert.ok(boxPt.y >= 14 && boxPt.y <= 28, `expected face-box y near 21, got ${boxPt.y}`);
 });
+
+test("pickDistinctBackdrop picks a distinct backdrop and never duplicates the poster", () => {
+  const movieWithBackdrop = {
+    medium_cover_image: "https://image.tmdb.org/t/p/w342/poster123.jpg",
+    large_cover_image: "https://image.tmdb.org/t/p/w500/poster123.jpg",
+    background_image: "https://image.tmdb.org/t/p/w1280/backdrop999.jpg",
+    background_image_original: "https://image.tmdb.org/t/p/w1280/backdrop999.jpg",
+  };
+  assert.equal(
+    tv.pickDistinctBackdrop(movieWithBackdrop, "movie", false),
+    "https://image.tmdb.org/t/p/w780/backdrop999.jpg"
+  );
+
+  // Same TMDB image at a different resolution must be rejected as a duplicate of the poster
+  const movieSameImageDifferentSize = {
+    medium_cover_image: "https://image.tmdb.org/t/p/w342/poster123.jpg",
+    large_cover_image: "https://image.tmdb.org/t/p/w500/poster123.jpg",
+    background_image: "https://image.tmdb.org/t/p/w1280/poster123.jpg",
+    background_image_original: "https://image.tmdb.org/t/p/original/poster123.jpg",
+  };
+  assert.equal(tv.pickDistinctBackdrop(movieSameImageDifferentSize, "movie", false), "");
+
+  // Falls back to distinct screenshot when background_image duplicates poster
+  const movieWithScreenshot = {
+    large_cover_image: "https://image.tmdb.org/t/p/w500/poster123.jpg",
+    background_image: "https://image.tmdb.org/t/p/w500/poster123.jpg",
+    large_screenshot_image1: "https://example.com/scene1.jpg",
+  };
+  assert.equal(
+    tv.pickDistinctBackdrop(movieWithScreenshot, "movie", false),
+    "https://example.com/scene1.jpg"
+  );
+
+  // Series / anime distinct backdrop check
+  assert.equal(
+    tv.pickDistinctBackdrop(
+      {
+        poster: "https://image.tmdb.org/t/p/w500/s1.jpg",
+        backdrop: "https://image.tmdb.org/t/p/w1280/s1_bg.jpg",
+      },
+      "series",
+      false
+    ),
+    "https://image.tmdb.org/t/p/w780/s1_bg.jpg"
+  );
+  assert.equal(
+    tv.pickDistinctBackdrop(
+      {
+        poster: "https://image.tmdb.org/t/p/w500/s1.jpg",
+        backdrop: "https://image.tmdb.org/t/p/w1280/s1.jpg",
+      },
+      "series",
+      false
+    ),
+    ""
+  );
+});
+
+test("getServerGuideConfig resolves BingeAPI and VidPro guides and returns null for unconfigured servers", () => {
+  const guide = tv.getServerGuideConfig("BingeAPI");
+  assert.ok(guide, "expected BingeAPI guide config");
+  assert.equal(guide.key, "bingeapi");
+  assert.equal(guide.image, "/tv/guides/bingeapi.png");
+  assert.equal(guide.items.length, 6);
+  assert.equal(tv.getServerGuideConfig("  binge api "), guide);
+
+  const vidProGuide = tv.getServerGuideConfig("VidPro");
+  assert.ok(vidProGuide, "expected VidPro guide config");
+  assert.equal(vidProGuide.key, "vidpro");
+  assert.equal(vidProGuide.image, "/tv/guides/vidpro.png");
+  assert.equal(vidProGuide.items.length, 6);
+  assert.equal(tv.getServerGuideConfig("vid pro"), vidProGuide);
+
+  const embedWaveGuide = tv.getServerGuideConfig("EmbedWave");
+  assert.ok(embedWaveGuide, "expected EmbedWave guide config");
+  assert.equal(embedWaveGuide.key, "embedwave");
+  assert.equal(embedWaveGuide.image, "/tv/guides/embedwave.png");
+  assert.equal(embedWaveGuide.items.length, 5);
+  assert.equal(tv.getServerGuideConfig("embed wave"), embedWaveGuide);
+
+  const vidLinkGuide = tv.getServerGuideConfig("VidLink");
+  assert.ok(vidLinkGuide, "expected VidLink guide config");
+  assert.equal(vidLinkGuide.key, "vidlink");
+  assert.equal(vidLinkGuide.image, "/tv/guides/vidlink.png");
+  assert.equal(vidLinkGuide.items.length, 5);
+  assert.equal(tv.getServerGuideConfig("vid link"), vidLinkGuide);
+
+  assert.equal(tv.getServerGuideConfig("UnknownServer"), null);
+  assert.equal(tv.getServerGuideConfig(""), null);
+});

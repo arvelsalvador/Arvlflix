@@ -23,6 +23,7 @@
   var SEARCH_DEBOUNCE_MS = 250;
   var SEARCH_MAX_RESULTS = 20;
   var PLAYER_HUD_HIDE_MS = 4500;
+  var SERVER_GUIDE_AUTO_SHOW_DELAY_MS = 3800;
 
   var TV_SUBTITLE_LANGUAGES = [
     { code: "en", label: "English" },
@@ -303,6 +304,89 @@
       sdFirstOn: "Low Quality (SD): ON",
       sdFirstOff: "Low Quality (SD): OFF",
       sdFirstSub: "Prefer lower-resolution SD streams for smoother live sports on slower internet",
+      guideBtn: "Guide",
+      guideBtnSub: "View controls guide for this server",
+      guideTitleSuffix: "Player controls",
+      guideGotIt: "Got it",
+      guideReopenTip: "Open this guide again anytime with the Guide button in the top bar.",
+      guideBingeSubtitle: "Every control sits on the bottom bar of the video. Here is what each one does.",
+      guideBingeStuckLead: "Stuck on loading?",
+      guideBingeStuckBody: "Switch the server (4) first, then lower the quality (2).",
+      guideBingePlayTitle: "Playback",
+      guideBingePlayDesc: "Play or pause, skip back or ahead 10 seconds, and change the volume.",
+      guideBingePlayTag: "Space = play / pause",
+      guideBingeHdTitle: "Video quality",
+      guideBingeHdDesc: "Pick 1080p, 720p or Auto. Choose a lower quality if the video keeps pausing.",
+      guideBingeHdTag: "Best for slow internet",
+      guideBingeCcTitle: "Subtitles",
+      guideBingeCcDesc: "Turn subtitles on or off and choose the language you want to read.",
+      guideBingeCcTag: "CC button",
+      guideBingeSrvTitle: "Server",
+      guideBingeSrvDesc: "Video not loading? Switch to another BingeAPI server and it will usually start right away.",
+      guideBingeSrvTag: "First fix to try",
+      guideBingeGearTitle: "Settings",
+      guideBingeGearDesc: "Change the playback speed, from 0.5x to 2x, and open extra player options.",
+      guideBingeGearTag: "Gear icon",
+      guideBingeFsTitle: "Fullscreen",
+      guideBingeFsDesc: "Fill your whole screen, or tap again to go back to the normal view.",
+      guideBingeFsTag: "Shortcut: F",
+      guideVidProSubtitle: "Server switching is at the top-left cloud icon, and playback controls are on the bottom bar.",
+      guideVidProStuckLead: "Stuck on loading?",
+      guideVidProStuckBody: "Click the cloud icon (1) at the top-left to switch servers, or lower quality in Settings (4).",
+      guideVidProSrvTitle: "Server",
+      guideVidProSrvDesc: "Video not loading? Click the cloud icon at the top-left to switch VidPro servers.",
+      guideVidProSrvTag: "Top-left cloud icon",
+      guideVidProPlayTitle: "Playback",
+      guideVidProPlayDesc: "Play or pause, skip back or ahead 10 seconds, and adjust or mute the volume.",
+      guideVidProPlayTag: "Space = play / pause",
+      guideVidProCcTitle: "Subtitles",
+      guideVidProCcDesc: "Turn subtitles on or off and choose the language you want to read.",
+      guideVidProCcTag: "CC button",
+      guideVidProGearTitle: "Settings & quality",
+      guideVidProGearDesc: "Change video resolution (1080p, 720p, Auto), playback speed, and audio.",
+      guideVidProGearTag: "Gear icon",
+      guideVidProPipTitle: "Mini player",
+      guideVidProPipDesc: "Pop the video out into a small floating picture-in-picture window.",
+      guideVidProPipTag: "Picture-in-Picture",
+      guideVidProFsTitle: "Fullscreen",
+      guideVidProFsDesc: "Fill your whole screen, or tap again to go back to the normal view.",
+      guideVidProFsTag: "Shortcut: F",
+      guideEmbedWaveSubtitle: "Audio language and cloud servers are at the top-right; speed, subtitles, and fullscreen are on the bottom-right.",
+      guideEmbedWaveStuckLead: "Stuck on loading?",
+      guideEmbedWaveStuckBody: "Click the top-right cloud server (2) to switch mirrors, or change Audio (1) if the language is wrong.",
+      guideEmbedWaveAudioTitle: "Audio language",
+      guideEmbedWaveAudioDesc: "Switch between Original Audio and other dubbed languages if available.",
+      guideEmbedWaveAudioTag: "Top-right audio",
+      guideEmbedWaveSrvTitle: "Server / Mirror",
+      guideEmbedWaveSrvDesc: "Video not loading or buffering? Click the top-right cloud button to switch EmbedWave servers.",
+      guideEmbedWaveSrvTag: "Top-right cloud",
+      guideEmbedWaveSpdTitle: "Speed",
+      guideEmbedWaveSpdDesc: "Change how fast or slow the video plays, from 0.5x up to 2x.",
+      guideEmbedWaveSpdTag: "Speed button",
+      guideEmbedWaveCcTitle: "Subtitles",
+      guideEmbedWaveCcDesc: "Turn subtitles on or off and pick the caption language you want to read.",
+      guideEmbedWaveCcTag: "Subtitles button",
+      guideEmbedWaveFsTitle: "Fullscreen",
+      guideEmbedWaveFsDesc: "Fill your whole screen, or tap again to go back to the normal view.",
+      guideEmbedWaveFsTag: "Shortcut: F",
+      guideVidLinkSubtitle: "Every control sits cleanly along the bottom bar of the video. Here is what each one does.",
+      guideVidLinkStuckLead: "Stuck on loading?",
+      guideVidLinkStuckBody: "Lower quality in Settings (3) or switch to another server using the Server button in the top bar.",
+      guideVidLinkPlayTitle: "Playback & volume",
+      guideVidLinkPlayDesc: "Play or pause the video and mute or slide to adjust the volume.",
+      guideVidLinkPlayTag: "Space = play / pause",
+      guideVidLinkCcTitle: "Subtitles",
+      guideVidLinkCcDesc: "Turn subtitles on or off and choose the caption language you want to read.",
+      guideVidLinkCcTag: "CC button",
+      guideVidLinkGearTitle: "Settings & quality",
+      guideVidLinkGearDesc: "Change video resolution (1080p, 720p, Auto), playback speed, and audio.",
+      guideVidLinkGearTag: "Gear icon",
+      guideVidLinkPipTitle: "Mini player",
+      guideVidLinkPipDesc: "Pop the video out into a small floating picture-in-picture window.",
+      guideVidLinkPipTag: "Picture-in-Picture",
+      guideVidLinkFsTitle: "Fullscreen",
+      guideVidLinkFsDesc: "Fill your whole screen, or tap again to go back to the normal view.",
+      guideVidLinkFsTag: "Shortcut: F",
     },
     tl: {
       back: "Bumalik",
@@ -527,6 +611,89 @@
       sdFirstOn: "Mababang Kalidad (SD): ON",
       sdFirstOff: "Mababang Kalidad (SD): OFF",
       sdFirstSub: "Unahin ang mas mababang kalidad na SD stream para mas tuloy-tuloy sa mabagal na internet",
+      guideBtn: "Gabay",
+      guideBtnSub: "Tingnan ang gabay sa mga control ng server na ito",
+      guideTitleSuffix: "Mga control ng player",
+      guideGotIt: "Nakuha ko",
+      guideReopenTip: "Buksan ulit ang gabay na ito anumang oras gamit ang Gabay button sa itaas.",
+      guideBingeSubtitle: "Nasa ibabang bar ng video ang lahat ng control. Heto ang gamit ng bawat isa.",
+      guideBingeStuckLead: "Hindi naglo-load?",
+      guideBingeStuckBody: "Palitan muna ang server (4), pagkatapos ay babaan ang kalidad (2).",
+      guideBingePlayTitle: "Playback",
+      guideBingePlayDesc: "Mag-play o pause, umatras o umabante ng 10 segundo, at ayusin ang volume.",
+      guideBingePlayTag: "Space = play / pause",
+      guideBingeHdTitle: "Kalidad ng video",
+      guideBingeHdDesc: "Pumili ng 1080p, 720p o Auto. Pumili ng mas mababa kung nagpuputol-putol.",
+      guideBingeHdTag: "Para sa mabagal na net",
+      guideBingeCcTitle: "Subtitles",
+      guideBingeCcDesc: "I-on o i-off ang subtitles at piliin ang wikang gusto mong basahin.",
+      guideBingeCcTag: "CC button",
+      guideBingeSrvTitle: "Server",
+      guideBingeSrvDesc: "Hindi naglo-load? Lumipat sa ibang BingeAPI server at karaniwang gagana agad.",
+      guideBingeSrvTag: "Unang subukan",
+      guideBingeGearTitle: "Settings",
+      guideBingeGearDesc: "Palitan ang bilis ng video mula 0.5x hanggang 2x at iba pang opsyon ng player.",
+      guideBingeGearTag: "Gear icon",
+      guideBingeFsTitle: "Fullscreen",
+      guideBingeFsDesc: "Punuin ang buong screen, o pindutin ulit para bumalik sa normal na view.",
+      guideBingeFsTag: "Shortcut: F",
+      guideVidProSubtitle: "Nasa cloud icon sa itaas-kaliwa ang pagpalit ng server, at nasa ibabang bar ang playback controls.",
+      guideVidProStuckLead: "Hindi naglo-load?",
+      guideVidProStuckBody: "Pindutin ang cloud icon (1) sa itaas-kaliwa upang magpalit ng server, o babaan ang kalidad sa Settings (4).",
+      guideVidProSrvTitle: "Server",
+      guideVidProSrvDesc: "Hindi naglo-load? Pindutin ang cloud icon sa itaas-kaliwa upang lumipat ng VidPro server.",
+      guideVidProSrvTag: "Cloud icon sa itaas",
+      guideVidProPlayTitle: "Playback",
+      guideVidProPlayDesc: "Mag-play o pause, umatras o umabante ng 10 segundo, at ayusin o i-mute ang volume.",
+      guideVidProPlayTag: "Space = play / pause",
+      guideVidProCcTitle: "Subtitles",
+      guideVidProCcDesc: "I-on o i-off ang subtitles at piliin ang wikang gusto mong basahin.",
+      guideVidProCcTag: "CC button",
+      guideVidProGearTitle: "Settings at kalidad",
+      guideVidProGearDesc: "Palitan ang kalidad ng video (1080p, 720p, Auto), bilis ng playback, at audio.",
+      guideVidProGearTag: "Gear icon",
+      guideVidProPipTitle: "Mini player",
+      guideVidProPipDesc: "I-pop out ang video sa maliit na lumulutang na picture-in-picture window.",
+      guideVidProPipTag: "Picture-in-Picture",
+      guideVidProFsTitle: "Fullscreen",
+      guideVidProFsDesc: "Punuin ang buong screen, o pindutin ulit para bumalik sa normal na view.",
+      guideVidProFsTag: "Shortcut: F",
+      guideEmbedWaveSubtitle: "Nasa itaas-kanan ang wika ng audio at mga cloud server; nasa ibaba-kanan naman ang speed, subtitles, at fullscreen.",
+      guideEmbedWaveStuckLead: "Hindi naglo-load?",
+      guideEmbedWaveStuckBody: "Pindutin ang cloud server (2) sa itaas-kanan upang magpalit ng mirror, o palitan ang Audio (1) kung mali ang wika.",
+      guideEmbedWaveAudioTitle: "Wika ng audio",
+      guideEmbedWaveAudioDesc: "Lumipat sa Original Audio o ibang dubbed na wika kung available.",
+      guideEmbedWaveAudioTag: "Audio sa itaas-kanan",
+      guideEmbedWaveSrvTitle: "Server / Mirror",
+      guideEmbedWaveSrvDesc: "Hindi naglo-load o nagba-buffer? Pindutin ang cloud button sa itaas-kanan upang magpalit ng server.",
+      guideEmbedWaveSrvTag: "Cloud sa itaas-kanan",
+      guideEmbedWaveSpdTitle: "Bilis (Speed)",
+      guideEmbedWaveSpdDesc: "Palitan kung gaano kabilis o kabagal ang video, mula 0.5x hanggang 2x.",
+      guideEmbedWaveSpdTag: "Speed button",
+      guideEmbedWaveCcTitle: "Subtitles",
+      guideEmbedWaveCcDesc: "I-on o i-off ang subtitles at piliin ang wikang gusto mong basahin.",
+      guideEmbedWaveCcTag: "Subtitles button",
+      guideEmbedWaveFsTitle: "Fullscreen",
+      guideEmbedWaveFsDesc: "Punuin ang buong screen, o pindutin ulit para bumalik sa normal na view.",
+      guideEmbedWaveFsTag: "Shortcut: F",
+      guideVidLinkSubtitle: "Nasa ibabang bar ng video ang lahat ng control. Heto ang gamit ng bawat isa.",
+      guideVidLinkStuckLead: "Hindi naglo-load?",
+      guideVidLinkStuckBody: "Babaan ang kalidad sa Settings (3) o lumipat ng ibang server gamit ang Server button sa itaas.",
+      guideVidLinkPlayTitle: "Playback at volume",
+      guideVidLinkPlayDesc: "I-play o i-pause ang video at i-mute o i-slide para ayusin ang volume.",
+      guideVidLinkPlayTag: "Space = play / pause",
+      guideVidLinkCcTitle: "Subtitles",
+      guideVidLinkCcDesc: "I-on o i-off ang subtitles at piliin ang wikang gusto mong basahin.",
+      guideVidLinkCcTag: "CC button",
+      guideVidLinkGearTitle: "Settings at kalidad",
+      guideVidLinkGearDesc: "Palitan ang kalidad ng video (1080p, 720p, Auto), bilis ng playback, at audio.",
+      guideVidLinkGearTag: "Gear icon",
+      guideVidLinkPipTitle: "Mini player",
+      guideVidLinkPipDesc: "I-pop out ang video sa maliit na lumulutang na picture-in-picture window.",
+      guideVidLinkPipTag: "Picture-in-Picture",
+      guideVidLinkFsTitle: "Fullscreen",
+      guideVidLinkFsDesc: "Punuin ang buong screen, o pindutin ulit para bumalik sa normal na view.",
+      guideVidLinkFsTag: "Shortcut: F",
     },
   };
 
@@ -598,6 +765,52 @@
       return url.replace(/\/t\/p\/(?:original|w\d+)\//, targetSize);
     }
     return url;
+  }
+
+  function normalizeImageIdentity(url) {
+    if (!url || typeof url !== "string") return "";
+    var trimmed = url.trim();
+    if (!trimmed) return "";
+    if (trimmed.indexOf("image.tmdb.org/t/p/") !== -1) {
+      return trimmed.replace(/\/t\/p\/(?:original|w\d+)\//, "/t/p/_/");
+    }
+    return trimmed;
+  }
+
+  function pickDistinctBackdrop(item, kind, lowEnd) {
+    if (!item || typeof item !== "object") return "";
+    var posterKeys = {};
+    var posterSources = [
+      item.medium_cover_image,
+      item.large_cover_image,
+      item.poster,
+    ];
+    for (var pi = 0; pi < posterSources.length; pi++) {
+      var pKey = normalizeImageIdentity(posterSources[pi]);
+      if (pKey) posterKeys[pKey] = true;
+    }
+
+    var candidates =
+      kind === "movie"
+        ? [
+            item.background_image_original,
+            item.background_image,
+            item.large_screenshot_image1,
+            item.large_screenshot_image2,
+            item.large_screenshot_image3,
+          ]
+        : kind === "series" || kind === "anime"
+          ? [item.backdrop]
+          : [];
+
+    for (var bi = 0; bi < candidates.length; bi++) {
+      var cand = candidates[bi];
+      var cKey = normalizeImageIdentity(cand);
+      if (!cKey || posterKeys[cKey]) continue;
+      var sized = toHeroBackdrop(cand, !!lowEnd);
+      if (sized) return sized;
+    }
+    return "";
   }
 
   function getHomeRowLimit(lowEnd) {
@@ -1009,6 +1222,288 @@
     return "English";
   }
 
+  // Per-server interactive controls guides (one-window popup + top navbar Guide button).
+  // Add new server entries here keyed by lowercase server name without spaces.
+  var TV_SERVER_GUIDES = {
+    bingeapi: {
+      key: "bingeapi",
+      serverName: "BingeAPI",
+      image: "/tv/guides/bingeapi.png",
+      subtitleKey: "guideBingeSubtitle",
+      stuckLeadKey: "guideBingeStuckLead",
+      stuckBodyKey: "guideBingeStuckBody",
+      items: [
+        {
+          num: 1,
+          kind: "bracket",
+          startPct: 1.8,
+          endPct: 20.6,
+          xPct: 11.2,
+          titleKey: "guideBingePlayTitle",
+          descKey: "guideBingePlayDesc",
+          tagKey: "guideBingePlayTag",
+        },
+        {
+          num: 2,
+          kind: "ring",
+          xPct: 75.2,
+          yPct: 76.4,
+          lane: 0,
+          titleKey: "guideBingeHdTitle",
+          descKey: "guideBingeHdDesc",
+          tagKey: "guideBingeHdTag",
+        },
+        {
+          num: 3,
+          kind: "ring",
+          xPct: 80.6,
+          yPct: 76.4,
+          lane: 1,
+          titleKey: "guideBingeCcTitle",
+          descKey: "guideBingeCcDesc",
+          tagKey: "guideBingeCcTag",
+        },
+        {
+          num: 4,
+          kind: "ring",
+          xPct: 85.8,
+          yPct: 76.4,
+          lane: 2,
+          titleKey: "guideBingeSrvTitle",
+          descKey: "guideBingeSrvDesc",
+          tagKey: "guideBingeSrvTag",
+        },
+        {
+          num: 5,
+          kind: "ring",
+          xPct: 91.2,
+          yPct: 76.4,
+          lane: 3,
+          titleKey: "guideBingeGearTitle",
+          descKey: "guideBingeGearDesc",
+          tagKey: "guideBingeGearTag",
+        },
+        {
+          num: 6,
+          kind: "ring",
+          xPct: 96.5,
+          yPct: 76.4,
+          lane: 4,
+          titleKey: "guideBingeFsTitle",
+          descKey: "guideBingeFsDesc",
+          tagKey: "guideBingeFsTag",
+        },
+      ],
+    },
+    vidpro: {
+      key: "vidpro",
+      serverName: "VidPro",
+      image: "/tv/guides/vidpro.png",
+      subtitleKey: "guideVidProSubtitle",
+      stuckLeadKey: "guideVidProStuckLead",
+      stuckBodyKey: "guideVidProStuckBody",
+      items: [
+        {
+          num: 1,
+          kind: "ring",
+          topIcon: true,
+          xPct: 3.8,
+          yPct: 14.9,
+          edgeXPct: 0.7,
+          turnYPct: 44,
+          lane: 1,
+          titleKey: "guideVidProSrvTitle",
+          descKey: "guideVidProSrvDesc",
+          tagKey: "guideVidProSrvTag",
+        },
+        {
+          num: 2,
+          kind: "bracket",
+          startPct: 1.6,
+          endPct: 16.8,
+          xPct: 9.2,
+          lane: 0,
+          titleKey: "guideVidProPlayTitle",
+          descKey: "guideVidProPlayDesc",
+          tagKey: "guideVidProPlayTag",
+        },
+        {
+          num: 3,
+          kind: "ring",
+          xPct: 77.3,
+          yPct: 87.8,
+          lane: 0,
+          titleKey: "guideVidProCcTitle",
+          descKey: "guideVidProCcDesc",
+          tagKey: "guideVidProCcTag",
+        },
+        {
+          num: 4,
+          kind: "ring",
+          xPct: 83.3,
+          yPct: 87.8,
+          lane: 1,
+          titleKey: "guideVidProGearTitle",
+          descKey: "guideVidProGearDesc",
+          tagKey: "guideVidProGearTag",
+        },
+        {
+          num: 5,
+          kind: "ring",
+          xPct: 89.4,
+          yPct: 87.8,
+          lane: 2,
+          titleKey: "guideVidProPipTitle",
+          descKey: "guideVidProPipDesc",
+          tagKey: "guideVidProPipTag",
+        },
+        {
+          num: 6,
+          kind: "ring",
+          xPct: 95.4,
+          yPct: 87.8,
+          lane: 3,
+          titleKey: "guideVidProFsTitle",
+          descKey: "guideVidProFsDesc",
+          tagKey: "guideVidProFsTag",
+        },
+      ],
+    },
+    embedwave: {
+      key: "embedwave",
+      serverName: "EmbedWave",
+      image: "/tv/guides/embedwave.png",
+      subtitleKey: "guideEmbedWaveSubtitle",
+      stuckLeadKey: "guideEmbedWaveStuckLead",
+      stuckBodyKey: "guideEmbedWaveStuckBody",
+      items: [
+        {
+          num: 1,
+          kind: "ring",
+          topIcon: true,
+          xPct: 82.7,
+          yPct: 8.4,
+          edgeXPct: 73.0,
+          turnYPct: 34,
+          lane: 0,
+          titleKey: "guideEmbedWaveAudioTitle",
+          descKey: "guideEmbedWaveAudioDesc",
+          tagKey: "guideEmbedWaveAudioTag",
+        },
+        {
+          num: 2,
+          kind: "ring",
+          topIcon: true,
+          xPct: 91.1,
+          yPct: 8.4,
+          edgeXPct: 78.5,
+          turnYPct: 48,
+          lane: 1,
+          titleKey: "guideEmbedWaveSrvTitle",
+          descKey: "guideEmbedWaveSrvDesc",
+          tagKey: "guideEmbedWaveSrvTag",
+        },
+        {
+          num: 3,
+          kind: "ring",
+          xPct: 84.9,
+          yPct: 96.5,
+          lane: 2,
+          titleKey: "guideEmbedWaveSpdTitle",
+          descKey: "guideEmbedWaveSpdDesc",
+          tagKey: "guideEmbedWaveSpdTag",
+        },
+        {
+          num: 4,
+          kind: "ring",
+          xPct: 91.4,
+          yPct: 96.5,
+          lane: 3,
+          titleKey: "guideEmbedWaveCcTitle",
+          descKey: "guideEmbedWaveCcDesc",
+          tagKey: "guideEmbedWaveCcTag",
+        },
+        {
+          num: 5,
+          kind: "ring",
+          xPct: 96.5,
+          yPct: 96.5,
+          lane: 4,
+          titleKey: "guideEmbedWaveFsTitle",
+          descKey: "guideEmbedWaveFsDesc",
+          tagKey: "guideEmbedWaveFsTag",
+        },
+      ],
+    },
+    vidlink: {
+      key: "vidlink",
+      serverName: "VidLink",
+      image: "/tv/guides/vidlink.png",
+      ringWidthPct: 2.1,
+      subtitleKey: "guideVidLinkSubtitle",
+      stuckLeadKey: "guideVidLinkStuckLead",
+      stuckBodyKey: "guideVidLinkStuckBody",
+      items: [
+        {
+          num: 1,
+          kind: "bracket",
+          startPct: 0.7,
+          endPct: 11.6,
+          xPct: 6.2,
+          titleKey: "guideVidLinkPlayTitle",
+          descKey: "guideVidLinkPlayDesc",
+          tagKey: "guideVidLinkPlayTag",
+        },
+        {
+          num: 2,
+          kind: "ring",
+          xPct: 92.3,
+          yPct: 93.1,
+          lane: 0,
+          titleKey: "guideVidLinkCcTitle",
+          descKey: "guideVidLinkCcDesc",
+          tagKey: "guideVidLinkCcTag",
+        },
+        {
+          num: 3,
+          kind: "ring",
+          xPct: 94.3,
+          yPct: 93.1,
+          lane: 1,
+          titleKey: "guideVidLinkGearTitle",
+          descKey: "guideVidLinkGearDesc",
+          tagKey: "guideVidLinkGearTag",
+        },
+        {
+          num: 4,
+          kind: "ring",
+          xPct: 96.3,
+          yPct: 93.1,
+          lane: 2,
+          titleKey: "guideVidLinkPipTitle",
+          descKey: "guideVidLinkPipDesc",
+          tagKey: "guideVidLinkPipTag",
+        },
+        {
+          num: 5,
+          kind: "ring",
+          xPct: 98.4,
+          yPct: 93.1,
+          lane: 3,
+          titleKey: "guideVidLinkFsTitle",
+          descKey: "guideVidLinkFsDesc",
+          tagKey: "guideVidLinkFsTag",
+        },
+      ],
+    },
+  };
+
+  function getServerGuideConfig(serverLabel) {
+    if (!serverLabel || typeof serverLabel !== "string") return null;
+    var norm = serverLabel.trim().toLowerCase().replace(/\s+/g, "");
+    return TV_SERVER_GUIDES[norm] || null;
+  }
+
   function buildUniversalPlayerQuery(kind, universalId, season, episode, serverIdx, manual, subLang) {
     var params = new URLSearchParams({
       id: String(universalId || ""),
@@ -1317,6 +1812,7 @@
       parseTvEmbedMessage: parseTvEmbedMessage,
       toSmallPoster: toSmallPoster,
       toHeroBackdrop: toHeroBackdrop,
+      pickDistinctBackdrop: pickDistinctBackdrop,
       getHomeRowLimit: getHomeRowLimit,
       getPosterPageSize: getPosterPageSize,
       getSportsPageSize: getSportsPageSize,
@@ -1347,6 +1843,7 @@
       getPreferredTvServer: getPreferredTvServer,
       setPreferredTvServer: setPreferredTvServer,
       tvServerSupportsSubtitles: tvServerSupportsSubtitles,
+      getServerGuideConfig: getServerGuideConfig,
       TIZEN_BACK: TIZEN_BACK,
       WEBOS_BACK: WEBOS_BACK,
       TV_UI_STRINGS: TV_UI_STRINGS,
@@ -3495,12 +3992,27 @@
       // Featured Hero Banner (dynamic poster-colored showcase with up to 4 featured movies)
       heroHost.innerHTML = "";
       if (moviesList.length > 0) {
-        var featuredPool = moviesList.slice(0, Math.min(4, moviesList.length));
+        var featuredWithBackdrop = [];
+        var featuredWithoutBackdrop = [];
+        for (var fi = 0; fi < moviesList.length; fi++) {
+          if (pickDistinctBackdrop(moviesList[fi], "movie", false)) {
+            featuredWithBackdrop.push(moviesList[fi]);
+          } else {
+            featuredWithoutBackdrop.push(moviesList[fi]);
+          }
+          if (featuredWithBackdrop.length >= 4) break;
+        }
+        var featuredPool = featuredWithBackdrop
+          .concat(featuredWithoutBackdrop)
+          .slice(0, Math.min(4, moviesList.length));
         var heroIdx = 0;
         var hero = el("section", "tv-hero");
         var bgImg = document.createElement("img");
         bgImg.className = "tv-hero-bg";
         bgImg.alt = "";
+        bgImg.onerror = function () {
+          bgImg.style.display = "none";
+        };
         hero.appendChild(bgImg);
         hero.appendChild(el("div", "tv-hero-scrim"));
         var heroWatermark = el("div", "tv-hero-watermark");
@@ -3571,14 +4083,7 @@
           activeFeatured = normalizeItem("movie", activeFeaturedRaw);
 
           var lowEndNow = getLowEndMode();
-          var heroBgUrl = toHeroBackdrop(
-            activeFeaturedRaw.large_cover_image ||
-              activeFeaturedRaw.medium_cover_image ||
-              activeFeatured.poster ||
-              activeFeaturedRaw.background_image_original ||
-              activeFeaturedRaw.background_image,
-            false
-          );
+          var heroBgUrl = pickDistinctBackdrop(activeFeaturedRaw, "movie", false);
           var slideToken = heroIdx;
           if (heroBgUrl) {
             bgImg.src = heroBgUrl;
@@ -3589,9 +4094,10 @@
                 bgImg.style.objectPosition = pt.x + "% " + pt.y + "%";
               });
             } else {
-              bgImg.style.objectPosition = "50% 12%";
+              bgImg.style.objectPosition = "50% 25%";
             }
           } else {
+            bgImg.removeAttribute("src");
             bgImg.style.display = "none";
           }
 
@@ -5240,35 +5746,7 @@
             : "";
 
       // Pick a distinct landscape backdrop/screenshot so it never duplicates the poster
-      var rawPosterSet = {};
-      if (item.medium_cover_image) rawPosterSet[item.medium_cover_image] = true;
-      if (item.large_cover_image) rawPosterSet[item.large_cover_image] = true;
-      if (item.poster) rawPosterSet[item.poster] = true;
-      if (posterUrl) rawPosterSet[posterUrl] = true;
-
-      var backdropCandidates =
-        kind === "movie"
-          ? [
-              item.background_image_original,
-              item.background_image,
-              item.large_screenshot_image1,
-              item.large_screenshot_image2,
-              item.large_screenshot_image3,
-            ]
-          : kind === "series" || kind === "anime"
-            ? [item.backdrop]
-            : [];
-
-      var backdropUrl = "";
-      for (var bi = 0; bi < backdropCandidates.length; bi++) {
-        var candBg = backdropCandidates[bi];
-        if (!candBg || rawPosterSet[candBg]) continue;
-        var sizedBg = toHeroBackdrop(candBg, false);
-        if (sizedBg && !rawPosterSet[sizedBg]) {
-          backdropUrl = sizedBg;
-          break;
-        }
-      }
+      var backdropUrl = pickDistinctBackdrop(item, kind, false);
 
       bgHost.innerHTML = "";
       var sportsLogo = isSports
@@ -5790,6 +6268,10 @@
     var btnReload = makePillButton("dark", ICONS.reload, uiText("reload"));
     topbarActions.appendChild(btnReload);
 
+    var btnGuide = makePillButton("dark", ICONS.help, uiText("guideBtn"));
+    btnGuide.style.display = "none";
+    topbarActions.appendChild(btnGuide);
+
     topbar.appendChild(btnBack);
     topbar.appendChild(topbarActions);
     var cursorActions = null;
@@ -5816,6 +6298,7 @@
       btnReload.addEventListener("click", function (ev) {
         ev.preventDefault();
         ev.stopPropagation();
+        closeServerGuide();
         closeMenu();
         reloadCurrentServer();
       });
@@ -5824,16 +6307,30 @@
       btnServers.addEventListener("click", function (ev) {
         ev.preventDefault();
         ev.stopPropagation();
+        closeServerGuide();
         if (menuMode === "server") {
           closeMenu();
         } else {
           openServerMenu();
         }
       });
+      btnGuide.classList.add("tv-cursor-server-btn", "tv-cursor-guide-btn");
+      btnGuide._tvBound = true;
+      btnGuide.addEventListener("click", function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        closeMenu();
+        if (serverGuideOpen) {
+          closeServerGuide();
+        } else if (activeServerGuide) {
+          openServerGuide(activeServerGuide);
+        }
+      });
       cursorActions.appendChild(cursorBrand);
       cursorActions.appendChild(cursorDivider);
       cursorActions.appendChild(btnReload);
       cursorActions.appendChild(btnServers);
+      cursorActions.appendChild(btnGuide);
       stage.appendChild(cursorHoverZone);
       stage.appendChild(cursorActions);
     } else {
@@ -5874,9 +6371,22 @@
     );
     if (!cursorOnly) stage.appendChild(hintBar);
 
+    var serverMenuBackdrop = el("div", "tv-server-menu-backdrop");
+    serverMenuBackdrop.style.display = "none";
+    serverMenuBackdrop.setAttribute("aria-hidden", "true");
+    stage.appendChild(serverMenuBackdrop);
+
     var serverMenu = el("div", "tv-server-menu");
     serverMenu.style.display = "none";
     stage.appendChild(serverMenu);
+
+    var serverGuideBackdrop = el("div", "tv-server-guide-backdrop");
+    serverGuideBackdrop.style.display = "none";
+    serverGuideBackdrop.setAttribute("role", "dialog");
+    serverGuideBackdrop.setAttribute("aria-modal", "true");
+    var serverGuideModal = el("div", "tv-server-guide-modal");
+    serverGuideBackdrop.appendChild(serverGuideModal);
+    stage.appendChild(serverGuideBackdrop);
 
     // Pre-play instructions: shown before any server/media is loaded.
     // Playback only starts when the user confirms with the Watch button.
@@ -6086,6 +6596,13 @@
     var cursorActionsTimer = null;
     var cursorActionsHovered = false;
     var menuMode = null; // "server" | "subtitle" | null
+    var activeServerGuide = null;
+    var serverGuideOpen = false;
+    var shownServerGuides = {};
+    var serverGuideAutoTimer = null;
+    var guidePausedVideo = false;
+    var guideSuspendedEmbedUrl = "";
+    var guideSuspendedEmbedFallback = null;
     var activePlayerEl = null;
     var activeHlsInstance = null;
     var serversList = [];
@@ -6179,12 +6696,19 @@
       }
     }
 
+    var cursorZoneActivatedAt = 0;
+    var cursorZoneLastX = null;
+    var cursorZoneLastY = null;
+
     function hideCursorActionsNow() {
-      if (!cursorOnly || !cursorActions || menuMode || cursorActionsHovered || token !== renderToken) {
+      if (!cursorOnly || !cursorActions || menuMode || serverGuideOpen || cursorActionsHovered || token !== renderToken) {
         return;
       }
       cursorActions.classList.add("tv-cursor-player-actions-hidden");
       if (cursorHoverZone) {
+        cursorZoneActivatedAt = Date.now();
+        cursorZoneLastX = null;
+        cursorZoneLastY = null;
         cursorHoverZone.classList.add("tv-cursor-player-hover-zone-active");
       }
     }
@@ -6194,7 +6718,7 @@
         clearTimeout(cursorActionsTimer);
         cursorActionsTimer = null;
       }
-      if (!cursorOnly || !cursorActions || menuMode || cursorActionsHovered) return;
+      if (!cursorOnly || !cursorActions || menuMode || serverGuideOpen || cursorActionsHovered) return;
       cursorActionsTimer = setTimeout(hideCursorActionsNow, PLAYER_HUD_HIDE_MS);
     }
 
@@ -6205,6 +6729,28 @@
         cursorHoverZone.classList.remove("tv-cursor-player-hover-zone-active");
       }
       scheduleCursorActionsHide();
+    }
+
+    function onCursorZoneMove(ev) {
+      var x = ev && typeof ev.clientX === "number" ? ev.clientX : null;
+      var y = ev && typeof ev.clientY === "number" ? ev.clientY : null;
+      var dt = Date.now() - cursorZoneActivatedAt;
+      // Ignore the single synthetic move event browsers can emit right as
+      // pointer-events switches from none to auto under a stationary cursor.
+      if (dt < 120 && cursorZoneLastX === null && x !== null && y !== null) {
+        cursorZoneLastX = x;
+        cursorZoneLastY = y;
+        return;
+      }
+      if (
+        cursorZoneLastX !== null &&
+        cursorZoneLastY !== null &&
+        x === cursorZoneLastX &&
+        y === cursorZoneLastY
+      ) {
+        return;
+      }
+      showCursorActions();
     }
 
     if (cursorOnly && cursorActions) {
@@ -6224,16 +6770,16 @@
         scheduleCursorActionsHide();
       });
       if (cursorHoverZone) {
-        cursorHoverZone.addEventListener("mouseenter", showCursorActions);
-        cursorHoverZone.addEventListener("mousemove", showCursorActions, { passive: true });
-        cursorHoverZone.addEventListener("pointermove", showCursorActions, { passive: true });
+        cursorHoverZone.addEventListener("mousemove", onCursorZoneMove, { passive: true });
+        cursorHoverZone.addEventListener("pointermove", onCursorZoneMove, { passive: true });
+        cursorHoverZone.addEventListener("pointerdown", showCursorActions, { passive: true });
         cursorHoverZone.addEventListener("touchstart", showCursorActions, { passive: true });
       }
       scheduleCursorActionsHide();
     }
 
     function hideHudNow() {
-      if (cursorOnly || menuMode || token !== renderToken) return;
+      if (cursorOnly || menuMode || serverGuideOpen || token !== renderToken) return;
       hudVisible = false;
       topbar.classList.add("tv-player-topbar-hidden");
       bottombar.classList.add("tv-player-bottombar-hidden");
@@ -6251,7 +6797,7 @@
 
     function scheduleHudHide() {
       if (hudTimer) clearTimeout(hudTimer);
-      if (cursorOnly || menuMode) return;
+      if (cursorOnly || menuMode || serverGuideOpen) return;
       hudTimer = setTimeout(hideHudNow, PLAYER_HUD_HIDE_MS);
     }
 
@@ -6331,6 +6877,15 @@
       },
     };
     topbarFocusRow.push(reloadFocusItem);
+    var guideFocusItem = {
+      el: btnGuide,
+      title: uiText("guideBtn"),
+      subtitle: uiText("guideBtnSub"),
+      onActivate: function () {
+        if (activeServerGuide) openServerGuide(activeServerGuide);
+      },
+    };
+    topbarFocusRow.push(guideFocusItem);
 
     var nextServerFocusItem = {
       el: btnNextServer,
@@ -6419,6 +6974,7 @@
       if (btnCursor) updateButtonText(btnCursor, uiText("playerSettings"));
       updateButtonText(btnLangPlayer, getTvUiLanguageToggleLabel());
       updateButtonText(btnReload, uiText("reload"));
+      updateButtonText(btnGuide, uiText("guideBtn"));
       updateButtonText(btnNextServer, uiText("nextServer"));
       if (btnSdFirst) {
         var sdLabel = sdFirstActive ? uiText("sdFirstOn") : uiText("sdFirstOff");
@@ -6446,6 +7002,12 @@
       langFocusItem.subtitle = uiText("languageSwitchSub");
       reloadFocusItem.title = uiText("reload");
       reloadFocusItem.subtitle = uiText("reloadSub");
+      guideFocusItem.title = uiText("guideBtn");
+      guideFocusItem.subtitle = uiText("guideBtnSub");
+      if (serverGuideOpen && activeServerGuide) {
+        var guideBtns = renderServerGuideModal(activeServerGuide);
+        registerServerGuideRows(activeServerGuide, guideBtns, 0);
+      }
       nextServerFocusItem.title = uiText("nextServer");
       nextServerFocusItem.subtitle = uiText("nextServerSub");
       if (nextEpisodeFocusItem) {
@@ -6457,8 +7019,19 @@
     }
     currentRoute._applyUiLanguage = applyPlayerLanguage;
 
+    function getCursorActionFocusRow() {
+      var row = [reloadFocusItem, serversFocusItem];
+      if (btnGuide && btnGuide.style.display !== "none") {
+        row.push(guideFocusItem);
+      }
+      return row;
+    }
+
     function registerPlayerRows(row, col) {
-      var rows = [topbarFocusRow];
+      var visibleTop = topbarFocusRow.filter(function (item) {
+        return !item.el.style || item.el.style.display !== "none";
+      });
+      var rows = [visibleTop];
       var visibleBottom = bottomFocusRow.filter(function (item) {
         return !item.el.style || item.el.style.display !== "none";
       });
@@ -6470,8 +7043,10 @@
       if (!menuMode) return false;
       menuMode = null;
       serverMenu.style.display = "none";
+      serverMenuBackdrop.style.display = "none";
       if (cursorOnly) {
-        registerRows([[reloadFocusItem, serversFocusItem]], 0, 1);
+        registerRows([getCursorActionFocusRow()], 0, 1);
+        syncApkContext(false);
         scheduleCursorActionsHide();
       } else {
         registerPlayerRows(0, typeof focusColIdx === "number" ? focusColIdx : 1);
@@ -6480,6 +7055,425 @@
       }
       return true;
     }
+
+    function onDismissMenuOutside(ev) {
+      if (!menuMode) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      closeMenu(menuMode === "subtitle" ? 2 : 1);
+    }
+    serverMenuBackdrop.addEventListener("pointerdown", onDismissMenuOutside);
+    serverMenuBackdrop.addEventListener("click", onDismissMenuOutside);
+
+    function sendEmbedPlaybackCommand(cmd) {
+      if (!activePlayerEl || activePlayerEl.tagName !== "IFRAME") return;
+      var win = activePlayerEl.contentWindow;
+      if (!win) return;
+      var payloads =
+        cmd === "pause"
+          ? [
+              { source: "bingeapi_player_command", command: "pause" },
+              { command: "pause" },
+              { type: "pause" },
+              { action: "pause" },
+              { event: "command", func: "pauseVideo", args: [] },
+            ]
+          : [
+              { source: "bingeapi_player_command", command: "play" },
+              { command: "play" },
+              { type: "play" },
+              { action: "play" },
+              { event: "command", func: "playVideo", args: [] },
+            ];
+      for (var pi = 0; pi < payloads.length; pi++) {
+        try {
+          win.postMessage(payloads[pi], "*");
+        } catch (e) {
+          // Ignore cross-origin postMessage errors
+        }
+      }
+    }
+
+    function pausePlaybackForGuide(isAutoShow) {
+      guidePausedVideo = false;
+      guideSuspendedEmbedUrl = "";
+      guideSuspendedEmbedFallback = null;
+      if (!activePlayerEl) return;
+      if (activePlayerEl.tagName === "VIDEO") {
+        try {
+          if (!activePlayerEl.paused) {
+            activePlayerEl.pause();
+            guidePausedVideo = true;
+          }
+        } catch (e) {
+          // Ignore
+        }
+        return;
+      }
+      if (activePlayerEl.tagName === "IFRAME") {
+        sendEmbedPlaybackCommand("pause");
+        // On initial auto-show (before the user has started watching), suspend
+        // cross-origin embeds so servers that ignore postMessage cannot keep
+        // playing audio/video behind the instructions popup.
+        if (isAutoShow && currentEmbedUrl && savedEmbedSeconds < 15) {
+          guideSuspendedEmbedUrl = currentEmbedUrl;
+          guideSuspendedEmbedFallback = function () {
+            fallbackFromServer(
+              currentServerIdx,
+              serversList[currentServerIdx] && serversList[currentServerIdx].label
+            );
+          };
+          clearEmbedLoadTimer();
+          mediaSlot.innerHTML = "";
+          activePlayerEl = null;
+        }
+      }
+    }
+
+    function resumePlaybackAfterGuide() {
+      if (guideSuspendedEmbedUrl) {
+        var resumeUrl = guideSuspendedEmbedUrl;
+        var resumeCb = guideSuspendedEmbedFallback;
+        guideSuspendedEmbedUrl = "";
+        guideSuspendedEmbedFallback = null;
+        if (savedEmbedSeconds >= 5) {
+          pendingResume = { seconds: Math.floor(savedEmbedSeconds), applied: false };
+        }
+        mountEmbed(resumeUrl, resumeCb);
+        return;
+      }
+      if (!activePlayerEl) return;
+      if (activePlayerEl.tagName === "VIDEO" && guidePausedVideo) {
+        guidePausedVideo = false;
+        try {
+          activePlayerEl.play();
+        } catch (e) {
+          // Ignore
+        }
+        return;
+      }
+      if (activePlayerEl.tagName === "IFRAME") {
+        sendEmbedPlaybackCommand("play");
+      }
+    }
+
+    function closeServerGuide() {
+      if (!serverGuideOpen) return false;
+      serverGuideOpen = false;
+      serverGuideBackdrop.style.display = "none";
+      resumePlaybackAfterGuide();
+      if (cursorOnly) {
+        var cRow = getCursorActionFocusRow();
+        registerRows([cRow], 0, cRow.length - 1);
+        syncApkContext(false);
+        showCursorActions();
+      } else {
+        registerPlayerRows(0, 0);
+        syncApkContext(true);
+        scheduleHudHide();
+      }
+      return true;
+    }
+
+    function renderServerGuideModal(guide) {
+      serverGuideModal.innerHTML = "";
+
+      var header = el("div", "tv-server-guide-header");
+      var headerLeft = el("div", "tv-server-guide-header-text");
+      var titleRow = el("div", "tv-server-guide-title-row");
+      titleRow.appendChild(el("span", "tv-server-guide-badge", guide.serverName));
+      titleRow.appendChild(el("h2", "tv-server-guide-title", uiText("guideTitleSuffix")));
+      headerLeft.appendChild(titleRow);
+      headerLeft.appendChild(el("p", "tv-server-guide-subtitle", uiText(guide.subtitleKey)));
+      header.appendChild(headerLeft);
+
+      var headerActions = el("div", "tv-server-guide-header-actions");
+      var btnGuideLang = makePillButton("dark", ICONS.language, getTvUiLanguageToggleLabel());
+      btnGuideLang.classList.add("tv-server-guide-lang");
+      btnGuideLang._tvBound = true;
+      btnGuideLang.addEventListener("click", function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        toggleTvUiLanguage();
+      });
+      headerActions.appendChild(btnGuideLang);
+
+      var btnCloseX = el("button", "tv-server-guide-x", "✕");
+      btnCloseX.type = "button";
+      btnCloseX.setAttribute("aria-label", uiText("close"));
+      btnCloseX._tvBound = true;
+      btnCloseX.addEventListener("click", function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        closeServerGuide();
+      });
+      headerActions.appendChild(btnCloseX);
+      header.appendChild(headerActions);
+      serverGuideModal.appendChild(header);
+
+      // Annotated screenshot stage with glowing rings/bracket + elbow connector arrows
+      var guideItems = guide.items || [];
+      var shotWrap = el("div", "tv-server-guide-shot-wrap");
+
+      var shotFrame = el("div", "tv-server-guide-shot-frame");
+      var shotStage = el("div", "tv-server-guide-shot-stage");
+      var shotImg = document.createElement("img");
+      shotImg.src = guide.image;
+      shotImg.alt = guide.serverName + " " + uiText("guideTitleSuffix");
+      shotImg.className = "tv-server-guide-shot-img";
+      shotStage.appendChild(shotImg);
+
+      guideItems.forEach(function (item) {
+        if (item.kind === "bracket") {
+          var bracket = el("div", "tv-server-guide-bracket");
+          bracket.style.left = item.startPct + "%";
+          bracket.style.width = (item.endPct - item.startPct) + "%";
+          bracket.appendChild(el("span", "tv-server-guide-spot-num tv-server-guide-bracket-num", String(item.num)));
+          shotStage.appendChild(bracket);
+        } else {
+          var ring = el("div", "tv-server-guide-ring");
+          ring.style.left = item.xPct + "%";
+          ring.style.top = (item.yPct || 76.4) + "%";
+          if (typeof guide.ringWidthPct === "number") {
+            ring.style.width = guide.ringWidthPct + "%";
+          }
+          ring.appendChild(el("span", "tv-server-guide-spot-num tv-server-guide-ring-num", String(item.num)));
+          shotStage.appendChild(ring);
+        }
+      });
+
+      shotFrame.appendChild(shotStage);
+
+      // Route top-row / center icon connectors cleanly down to the bottom edge
+      var topPathsHtml = "";
+      guideItems.forEach(function (item) {
+        if (!item.topIcon) return;
+        var sxTop = Math.round(item.xPct * 10 * 10) / 10;
+        var edgeX = Math.round(((typeof item.edgeXPct === "number" ? item.edgeXPct : 0.7) * 10) * 10) / 10;
+        var startYTop = Math.round(((item.yPct || 15) * 3) * 10) / 10 + 18;
+        if (Math.abs(edgeX - sxTop) < 1) {
+          topPathsHtml +=
+            '<line x1="' + sxTop + '" y1="' + startYTop + '" x2="' + sxTop + '" y2="300" stroke="#60a5fa" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linecap="round"/>';
+          return;
+        }
+        var turnY = Math.round(((typeof item.turnYPct === "number" ? item.turnYPct : 44) * 3) * 10) / 10;
+        var dirTop = edgeX < sxTop ? -1 : 1;
+        var rTop = Math.min(8, Math.abs(edgeX - sxTop) / 2);
+        var dTop =
+          "M " + sxTop + " " + startYTop + " " +
+          "L " + sxTop + " " + (turnY - rTop) + " " +
+          "Q " + sxTop + " " + turnY + " " + (sxTop + dirTop * rTop) + " " + turnY + " " +
+          "L " + (edgeX - dirTop * rTop) + " " + turnY + " " +
+          "Q " + edgeX + " " + turnY + " " + edgeX + " " + (turnY + rTop) + " " +
+          "L " + edgeX + " 300";
+        topPathsHtml +=
+          '<path d="' + dTop + '" fill="none" stroke="#60a5fa" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linecap="round"/>';
+      });
+      if (topPathsHtml) {
+        var topConnHost = el("div", "tv-server-guide-top-connectors");
+        topConnHost.setAttribute("aria-hidden", "true");
+        topConnHost.innerHTML =
+          '<svg class="tv-server-guide-top-connectors-svg" viewBox="0 0 1000 300" preserveAspectRatio="none">' +
+            topPathsHtml +
+          '</svg>';
+        shotFrame.appendChild(topConnHost);
+      }
+
+      shotWrap.appendChild(shotFrame);
+
+      // SVG elbow connector arrows from each numbered hotspot down to its matching card
+      var count = guideItems.length;
+      if (count > 0) {
+        var maxLane = 0;
+        for (var li = 0; li < count; li++) {
+          if (typeof guideItems[li].lane === "number" && guideItems[li].lane > maxLane) {
+            maxLane = guideItems[li].lane;
+          }
+        }
+        var svgW = 1000;
+        var svgH = Math.max(92, 18 + maxLane * 12 + 24);
+        var pathsHtml = "";
+        for (var gi = 0; gi < count; gi++) {
+          var gItem = guideItems[gi];
+          var startXPct = gItem.topIcon && typeof gItem.edgeXPct === "number" ? gItem.edgeXPct : gItem.xPct;
+          var sx = Math.round(startXPct * 10 * 10) / 10;
+          var tx = Math.round((((gi + 0.5) / count) * svgW) * 10) / 10;
+          var endY = svgH - 8;
+          if (typeof gItem.lane === "number") {
+            var laneY = 18 + gItem.lane * 12;
+            var dir = tx < sx ? -1 : 1;
+            var r = Math.min(8, Math.abs(tx - sx) / 2);
+            var d =
+              "M " + sx + " 0 " +
+              "L " + sx + " " + (laneY - r) + " " +
+              "Q " + sx + " " + laneY + " " + (sx + dir * r) + " " + laneY + " " +
+              "L " + (tx - dir * r) + " " + laneY + " " +
+              "Q " + tx + " " + laneY + " " + tx + " " + (laneY + r) + " " +
+              "L " + tx + " " + endY;
+            pathsHtml += '<path d="' + d + '" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round"/>';
+          } else {
+            pathsHtml +=
+              '<line x1="' + sx + '" y1="0" x2="' + tx + '" y2="' + endY + '" stroke="#60a5fa" stroke-width="2" stroke-linecap="round"/>';
+          }
+          pathsHtml +=
+            '<polygon points="' + (tx - 5.5) + ',' + (endY - 2) + ' ' + (tx + 5.5) + ',' + (endY - 2) + ' ' + tx + ',' + svgH + '" fill="#60a5fa"/>';
+        }
+        var connHost = el("div", "tv-server-guide-connectors");
+        connHost.setAttribute("aria-hidden", "true");
+        connHost.innerHTML =
+          '<svg class="tv-server-guide-connectors-svg" viewBox="0 0 ' + svgW + ' ' + svgH + '" preserveAspectRatio="xMidYMid meet">' +
+            pathsHtml +
+          '</svg>';
+        shotWrap.appendChild(connHost);
+      }
+
+      serverGuideModal.appendChild(shotWrap);
+
+      // Numbered legend cards in a single row matching the connector targets
+      var grid = el("div", "tv-server-guide-grid");
+      grid.style.gridTemplateColumns = "repeat(" + Math.max(1, count) + ", minmax(0, 1fr))";
+      guideItems.forEach(function (item) {
+        var card = el("div", "tv-server-guide-card");
+        card.appendChild(el("span", "tv-server-guide-card-num", String(item.num)));
+        card.appendChild(el("div", "tv-server-guide-card-title", uiText(item.titleKey)));
+        card.appendChild(el("div", "tv-server-guide-card-desc", uiText(item.descKey)));
+        if (item.tagKey) {
+          card.appendChild(el("span", "tv-server-guide-card-tag", uiText(item.tagKey)));
+        }
+        grid.appendChild(card);
+      });
+      serverGuideModal.appendChild(grid);
+
+      // Footer
+      var footer = el("div", "tv-server-guide-footer");
+      if (guide.stuckLeadKey && guide.stuckBodyKey) {
+        var stuckBox = el("div", "tv-server-guide-stuck");
+        stuckBox.appendChild(el("strong", "tv-server-guide-stuck-lead", uiText(guide.stuckLeadKey)));
+        stuckBox.appendChild(document.createTextNode(" " + uiText(guide.stuckBodyKey)));
+        footer.appendChild(stuckBox);
+      }
+      var footerRight = el("div", "tv-server-guide-footer-right");
+      footerRight.appendChild(el("span", "tv-server-guide-tip", uiText("guideReopenTip")));
+      var btnGotIt = makePillButton("primary", "", uiText("guideGotIt"));
+      btnGotIt.classList.add("tv-server-guide-gotit");
+      btnGotIt._tvBound = true;
+      btnGotIt.addEventListener("click", function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        closeServerGuide();
+      });
+      footerRight.appendChild(btnGotIt);
+      footer.appendChild(footerRight);
+      serverGuideModal.appendChild(footer);
+
+      return { btnGotIt: btnGotIt, btnLang: btnGuideLang };
+    }
+
+    function registerServerGuideRows(guide, guideBtns, focusRowIdx) {
+      registerRows(
+        [
+          [makeUiLanguageFocusItem(guideBtns.btnLang)],
+          [
+            {
+              el: guideBtns.btnGotIt,
+              title: uiText("guideGotIt"),
+              subtitle: guide.serverName,
+              onActivate: closeServerGuide,
+            },
+          ],
+        ],
+        typeof focusRowIdx === "number" ? focusRowIdx : 1,
+        0
+      );
+    }
+
+    function clearServerGuideAutoTimer() {
+      if (serverGuideAutoTimer) {
+        clearTimeout(serverGuideAutoTimer);
+        serverGuideAutoTimer = null;
+      }
+    }
+
+    function openServerGuide(guide, isAutoShow) {
+      if (!guide || token !== renderToken) return;
+      clearServerGuideAutoTimer();
+      if (menuMode) closeMenu();
+      activeServerGuide = guide;
+      serverGuideOpen = true;
+      pausePlaybackForGuide(Boolean(isAutoShow));
+      if (cursorOnly) {
+        if (cursorActionsTimer) {
+          clearTimeout(cursorActionsTimer);
+          cursorActionsTimer = null;
+        }
+        if (cursorHoverZone) {
+          cursorHoverZone.classList.remove("tv-cursor-player-hover-zone-active");
+        }
+        syncApkContext(true);
+        if (!apkBridge) ensurePlayerGuard();
+      } else {
+        if (hudTimer) clearTimeout(hudTimer);
+        syncApkContext(true);
+      }
+
+      var guideBtns = renderServerGuideModal(guide);
+      serverGuideBackdrop.style.display = "flex";
+      registerServerGuideRows(guide, guideBtns, 1);
+    }
+
+    function syncServerGuideForActiveServer(serverLabel, autoShow) {
+      clearServerGuideAutoTimer();
+      var guide = getServerGuideConfig(serverLabel);
+      activeServerGuide = guide;
+      if (guide) {
+        btnGuide.style.display = "";
+        if (cursorOnly && !menuMode && !serverGuideOpen) {
+          registerRows([getCursorActionFocusRow()], 0, 1);
+        }
+        if (autoShow && !shownServerGuides[guide.key]) {
+          var targetKey = guide.key;
+          serverGuideAutoTimer = setTimeout(function () {
+            serverGuideAutoTimer = null;
+            if (
+              token !== renderToken ||
+              menuMode ||
+              serverGuideOpen ||
+              shownServerGuides[targetKey] ||
+              !activeServerGuide ||
+              activeServerGuide.key !== targetKey
+            ) {
+              return;
+            }
+            shownServerGuides[targetKey] = true;
+            openServerGuide(activeServerGuide, true);
+          }, SERVER_GUIDE_AUTO_SHOW_DELAY_MS);
+        }
+      } else {
+        btnGuide.style.display = "none";
+        if (serverGuideOpen) closeServerGuide();
+      }
+    }
+
+    serverGuideModal.addEventListener("pointerdown", function (ev) {
+      ev.stopPropagation();
+    });
+    serverGuideModal.addEventListener("click", function (ev) {
+      ev.stopPropagation();
+    });
+    serverGuideBackdrop.addEventListener("pointerdown", function (ev) {
+      if (ev.target === serverGuideBackdrop) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        closeServerGuide();
+      }
+    });
+    serverGuideBackdrop.addEventListener("click", function (ev) {
+      if (ev.target === serverGuideBackdrop) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        closeServerGuide();
+      }
+    });
 
     var currentAudioPref = kind === "anime" ? getAnimeAudioPref() : "sub";
     var triedServers = {};
@@ -6694,6 +7688,8 @@
         if (cursorHoverZone) {
           cursorHoverZone.classList.remove("tv-cursor-player-hover-zone-active");
         }
+        syncApkContext(true);
+        if (!apkBridge) ensurePlayerGuard();
       } else {
         if (hudTimer) clearTimeout(hudTimer);
         topbar.classList.remove("tv-player-topbar-hidden");
@@ -6796,6 +7792,7 @@
         ]);
       });
 
+      serverMenuBackdrop.style.display = "block";
       serverMenu.style.display = "flex";
       registerRows(
         menuRows,
@@ -6861,6 +7858,7 @@
         ]);
       });
 
+      serverMenuBackdrop.style.display = "block";
       serverMenu.style.display = "flex";
       registerRows(menuRows, clamp(activeLangIdx, 0, menuRows.length - 1), 0);
       setTimeout(scrollArea.updateArrowStates, 0);
@@ -6889,9 +7887,12 @@
       if (currentRoute && currentRoute._onMediaKey) currentRoute._onMediaKey(mediaAction);
     };
 
-    // Two-stage Back: close menu → close HUD (refocus player) → exit player.
+    // Two-stage Back: close guide / menu → close HUD (refocus player) → exit player.
     // Before playback starts, Back simply leaves (instructions are showing).
     currentRoute._onBack = function () {
+      if (serverGuideOpen) {
+        return closeServerGuide();
+      }
       if (menuMode) {
         var colToRestore = menuMode === "subtitle" ? 2 : 1;
         return closeMenu(colToRestore);
@@ -6981,6 +7982,7 @@
     activeCleanup = function () {
       if (hudTimer) clearTimeout(hudTimer);
       if (cursorActionsTimer) clearTimeout(cursorActionsTimer);
+      clearServerGuideAutoTimer();
       clearEmbedLoadTimer();
       if (activeHlsInstance) {
         try {
@@ -7229,6 +8231,10 @@
                 serversList[currentServerIdx] && serversList[currentServerIdx].label
               );
             });
+            syncServerGuideForActiveServer(
+              serversList[currentServerIdx] && serversList[currentServerIdx].label,
+              !preserveResume
+            );
             return;
           }
           var failedIdx = typeof data.serverIndex === "number" ? data.serverIndex : idx;
