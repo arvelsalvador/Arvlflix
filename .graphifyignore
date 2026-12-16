@@ -1,4 +1,5 @@
 # Generated / build artifacts — keep them out of the knowledge graph
+.agents/
 node_modules/
 .next/
 .open-next/
