@@ -34,6 +34,7 @@ import java.io.ByteArrayInputStream
 class MainActivity : AppCompatActivity() {
 
     private lateinit var rootContainer: FrameLayout
+    private lateinit var webViewContainer: FrameLayout
     private lateinit var webView: WebView
     private lateinit var fullscreenContainer: FrameLayout
     private lateinit var errorContainer: LinearLayout
@@ -76,6 +77,14 @@ class MainActivity : AppCompatActivity() {
         applyNormalSystemBars()
 
         try {
+            webViewContainer = FrameLayout(this).apply {
+                setBackgroundColor(Color.parseColor("#050B1F"))
+                layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            }
+
             webView = WebView(this).apply {
                 setBackgroundColor(Color.parseColor("#050B1F"))
                 layoutParams = FrameLayout.LayoutParams(
@@ -83,16 +92,21 @@ class MainActivity : AppCompatActivity() {
                     FrameLayout.LayoutParams.MATCH_PARENT
                 )
             }
-            rootContainer.addView(webView, 0)
+            webViewContainer.addView(webView)
+            rootContainer.addView(webViewContainer, 0)
 
-            // Pad the browsing WebView for status/nav/cutout insets on Android 15+ edge-to-edge
-            ViewCompat.setOnApplyWindowInsetsListener(webView) { v, insets ->
+            // Apply system bar, display cutout, and IME insets to the WebView's parent container
+            // (WebView itself ignores View.setPadding when sizing its rendered viewport).
+            ViewCompat.setOnApplyWindowInsetsListener(webViewContainer) { v, insets ->
                 val bars = insets.getInsets(
                     WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
                 )
-                v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-                insets
+                val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+                val bottomInset = maxOf(bars.bottom, ime.bottom)
+                v.setPadding(bars.left, bars.top, bars.right, bottomInset)
+                WindowInsetsCompat.CONSUMED
             }
+            ViewCompat.requestApplyInsets(webViewContainer)
 
             configureWebView()
             setupBackNavigation()
@@ -229,7 +243,7 @@ class MainActivity : AppCompatActivity() {
                     )
                 )
                 fullscreenContainer.visibility = View.VISIBLE
-                webView.visibility = View.GONE
+                webViewContainer.visibility = View.GONE
                 window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 applyImmersiveFullscreen()
             }
@@ -238,12 +252,13 @@ class MainActivity : AppCompatActivity() {
                 val view = customView ?: return
                 fullscreenContainer.removeView(view)
                 fullscreenContainer.visibility = View.GONE
-                webView.visibility = View.VISIBLE
+                webViewContainer.visibility = View.VISIBLE
                 customView = null
                 customViewCallback?.onCustomViewHidden()
                 customViewCallback = null
                 window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 applyNormalSystemBars()
+                ViewCompat.requestApplyInsets(webViewContainer)
             }
         }
     }
@@ -326,19 +341,22 @@ class MainActivity : AppCompatActivity() {
 
     private fun applyNormalSystemBars() {
         runCatching {
-            val decorView = window.peekDecorView() ?: return
+            val decorView = window.decorView
             WindowCompat.setDecorFitsSystemWindows(window, false)
             WindowCompat.getInsetsController(window, decorView).apply {
                 show(WindowInsetsCompat.Type.systemBars())
                 isAppearanceLightStatusBars = false
                 isAppearanceLightNavigationBars = false
             }
+            if (::webViewContainer.isInitialized) {
+                ViewCompat.requestApplyInsets(webViewContainer)
+            }
         }
     }
 
     private fun applyImmersiveFullscreen() {
         runCatching {
-            val decorView = window.peekDecorView() ?: return
+            val decorView = window.decorView
             WindowCompat.setDecorFitsSystemWindows(window, false)
             WindowCompat.getInsetsController(window, decorView).apply {
                 hide(WindowInsetsCompat.Type.systemBars())
