@@ -73,7 +73,7 @@ export default function TvDownloadPage() {
               <span>Download ArvlFlix-TV.apk (3.4 MB)</span>
             </a>
             <span className="text-xs text-slate-400">
-              v1.1 · Android 6.0+ · Also works on Android phones
+              v1.1 · Android 6.0+ · Android TV &amp; Google TV
             </span>
           </div>
 

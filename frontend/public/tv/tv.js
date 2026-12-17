@@ -1858,6 +1858,21 @@
     return ev.status !== "in" && ev.status !== "post";
   }
 
+  function countLiveSportsByLeague(events) {
+    var counts = { All: 0 };
+    var list = Array.isArray(events) ? events : [];
+    for (var i = 0; i < list.length; i++) {
+      var ev = list[i];
+      if (!ev || ev.status !== "in") continue;
+      counts.All += 1;
+      var league = String(ev.league || "").trim().toUpperCase();
+      if (league) {
+        counts[league] = (counts[league] || 0) + 1;
+      }
+    }
+    return counts;
+  }
+
   function isFixtureUpcoming(fixture) {
     if (!fixture) return true;
     if (fixture.is_live) return false;
@@ -1980,6 +1995,7 @@
       LOW_END_MODE_STORAGE_KEY: LOW_END_MODE_STORAGE_KEY,
       parseLowEndModeValue: parseLowEndModeValue,
       isSportsEventUpcoming: isSportsEventUpcoming,
+      countLiveSportsByLeague: countLiveSportsByLeague,
       isFixtureUpcoming: isFixtureUpcoming,
       ANIME_SERVERS: ANIME_SERVERS,
       ANIME_AUDIO_PREF_KEY: ANIME_AUDIO_PREF_KEY,
@@ -4468,14 +4484,14 @@
     ];
     appEl.appendChild(heading);
 
-    var filterBar = el("div", "tv-filter-row tv-filter-row-nav");
+    var filterBar = el("div", "tv-filter-row tv-filter-row-nav" + (isSports ? " tv-fixtures-filter-row" : ""));
     appEl.appendChild(filterBar);
 
     var gridHost = el("div", "");
     gridHost.appendChild(makeGridSkeleton(isSports, pageSize));
     appEl.appendChild(gridHost);
 
-    function buildFilterRow(filterLabels) {
+    function buildFilterRow(filterLabels, liveCounts) {
       filterBar.innerHTML = "";
       var row = [];
 
@@ -4498,6 +4514,10 @@
           getTvGenreDisplayLabel(fLabel)
         );
         pill.type = "button";
+        var liveCount = isSports && liveCounts ? liveCounts[fLabel] || 0 : 0;
+        if (liveCount > 0) {
+          pill.appendChild(el("span", "tv-filter-count", String(liveCount)));
+        }
         filterBar.appendChild(pill);
         row.push({
           el: pill,
@@ -4559,6 +4579,7 @@
           totalPages: totalPages,
           totalCount: filtered.length,
           leagues: leagues,
+          liveCounts: countLiveSportsByLeague(all),
         };
       });
     }
@@ -4576,7 +4597,8 @@
           pagePillEl.style.display = "none";
         }
 
-        var filterRow = isSports && result.leagues ? buildFilterRow(result.leagues) : initialFilterRow;
+        var filterRow =
+          isSports && result.leagues ? buildFilterRow(result.leagues, result.liveCounts) : initialFilterRow;
         var allRows = [topRow, titleSearchRow, filterRow];
 
         if (items.length === 0) {

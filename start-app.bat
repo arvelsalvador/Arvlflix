@@ -1,6 +1,7 @@
 @echo off
 title ArvlFlix Launcher
 set "APP_DIR=%~dp0"
+where npm >nul 2>&1 || if exist "%ProgramFiles%\nodejs\npm.cmd" set "PATH=%ProgramFiles%\nodejs;%PATH%"
 
 echo Stopping any old server on port 3000...
 powershell -NoProfile -Command "Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }"

@@ -644,3 +644,16 @@ test("getServerGuideConfig resolves BingeAPI and VidPro guides and returns null 
   assert.equal(tv.getServerGuideConfig("UnknownServer"), null);
   assert.equal(tv.getServerGuideConfig(""), null);
 });
+
+test("countLiveSportsByLeague tallies only live ('in') sports events for All and each league", () => {
+  const counts = tv.countLiveSportsByLeague([
+    { league: "nhl", status: "in" },
+    { league: "NHL", status: "in" },
+    { league: "NBA", status: "pre" },
+    { league: "nba", status: "post" },
+    { league: "ufc", status: "in" },
+    null,
+  ]);
+  assert.deepEqual(counts, { All: 3, NHL: 2, UFC: 1 });
+  assert.deepEqual(tv.countLiveSportsByLeague([]), { All: 0 });
+});

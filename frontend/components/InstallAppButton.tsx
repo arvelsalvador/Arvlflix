@@ -6,9 +6,9 @@ import qrcode from "qrcode-generator";
 import { useDeviceType } from "@/lib/deviceDetection";
 import { getUiVisibility, useAppContext } from "@/lib/appContext";
 
-const APK_DOWNLOAD_PATH = "/downloads/ArvlFlix-TV.apk?v=1.1";
-const APK_PUBLIC_PATH = "/downloads/ArvlFlix-TV.apk";
-const APK_FILENAME = "ArvlFlix.apk";
+const PHONE_APK_DOWNLOAD_PATH = "/downloads/ArvlFlix-Phone.apk?v=1.0";
+const PHONE_APK_PUBLIC_PATH = "/downloads/ArvlFlix-Phone.apk";
+const PHONE_APK_FILENAME = "ArvlFlix-Phone.apk";
 const TV_APP_PATH = "/tv-app";
 const DEFAULT_SITE_ORIGIN = "https://arvlflix.vercel.app";
 
@@ -152,8 +152,8 @@ export default function InstallAppButton() {
   if (deviceType === "android") {
     return (
       <a
-        href={APK_DOWNLOAD_PATH}
-        download={APK_FILENAME}
+        href={PHONE_APK_DOWNLOAD_PATH}
+        download={PHONE_APK_FILENAME}
         aria-label="Download ArvlFlix Android App (.APK)"
         title="Download ArvlFlix Android App (.APK)"
         className={BUTTON_CLASS}
@@ -290,7 +290,7 @@ export default function InstallAppButton() {
   // Desktop / laptop / unknown: popup with "Get the TV app" & "Get the phone app" (short links + QR codes)
   const origin = getShareOrigin();
   const tvAppUrl = `${origin}${TV_APP_PATH}`;
-  const phoneApkUrl = `${origin}${APK_PUBLIC_PATH}`;
+  const phoneApkUrl = `${origin}${PHONE_APK_PUBLIC_PATH}`;
 
   return (
     <>
@@ -403,8 +403,8 @@ export default function InstallAppButton() {
                   {formatShortLink(phoneApkUrl)}
                 </p>
                 <a
-                  href={APK_DOWNLOAD_PATH}
-                  download={APK_FILENAME}
+                  href={PHONE_APK_DOWNLOAD_PATH}
+                  download={PHONE_APK_FILENAME}
                   className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#2F6BFF] py-2 text-xs font-semibold text-white transition hover:bg-[#3B76FF]"
                 >
                   <span>Download APK</span>
