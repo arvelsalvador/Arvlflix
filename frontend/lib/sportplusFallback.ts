@@ -1,78 +1,73 @@
 import type {
   SportplusEmbedStream,
   SportplusFixture,
+  SportplusHighlightItem,
   SportplusMatchDetail,
   SportplusMatchesResponse,
   SportplusSidebarSport,
   SportplusTeam,
   SportplusTournament,
 } from "./sportplus";
+import {
+  extractDamiTvEmbeds,
+  fetchDamiTvCategories,
+  fetchIptvSportsChannels,
+  validHttpUrl,
+  type DamiTvCategory,
+  type IptvSportsChannel,
+} from "./sportsProviders";
 import { normalizeTeamName, resolveTeam, type StoredTeam } from "./teams";
 
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
-const DEFAULT_PPV_DOMAINS = [
-  "ppv.st",
-  "ppv.tj",
-  "ppvs.pk",
-  "ppv.rw",
-  "ppv.ms",
-  "ppv.bi",
-  "ppv.ug",
-] as const;
-
 // Server cache TTL: 30s while any stream is live, 300s otherwise.
 const TTL_LIVE_MS = 30_000;
 const TTL_OTHER_MS = 300_000;
-const FETCH_TIMEOUT_MS = 5000;
+const HIGHLIGHTS_TTL_MS = 5 * 60_000;
 
-interface PpvSubstream {
-  id?: string | number;
-  name?: string;
-  source_tag?: string;
-  locale?: string;
-  iframe?: string;
-  embed?: string;
-}
-
-interface PpvStreamItem {
-  id?: string | number;
-  title?: string;
-  name?: string;
-  tag?: string;
-  source_tag?: string;
-  locale?: string;
-  iframe?: string;
-  embed?: string;
-  url?: string;
-  starts_at?: number | string;
-  ends_at?: number | string;
-  always_live?: number | boolean;
-  substreams?: PpvSubstream[];
-  /** [homeHex, awayHex] from the PPV payload, e.g. ["#01326a", "#01326a"]. */
-  colors?: string[];
-  poster?: string;
-  blurhash?: string;
-}
-
-interface EmbedSeResponse {
-  matches?: Array<{
-    id?: string;
-    home?: string | null;
-    away?: string | null;
-    start?: number | string;
-    embed_url?: string | null;
-  }>;
-}
+const ESPN_HIGHLIGHT_LEAGUES: Array<{
+  espnPath: string;
+  sportName: string;
+  tournamentName: string;
+}> = [
+  { espnPath: "basketball/nba", sportName: "Basketball", tournamentName: "NBA" },
+  { espnPath: "football/nfl", sportName: "American Football", tournamentName: "NFL" },
+  { espnPath: "hockey/nhl", sportName: "Hockey", tournamentName: "NHL" },
+  { espnPath: "mma/ufc", sportName: "Fight", tournamentName: "UFC" },
+  { espnPath: "soccer/eng.1", sportName: "Football", tournamentName: "Premier League" },
+  { espnPath: "soccer/uefa.champions", sportName: "Football", tournamentName: "Champions League" },
+  { espnPath: "soccer/esp.1", sportName: "Football", tournamentName: "LaLiga" },
+];
 
 interface TheSportsDbResponse {
   teams?: Array<{ strTeamBadge?: string | null }>;
 }
 
-interface PpvCategoryBlock {
-  category?: string;
-  streams?: PpvStreamItem[];
+interface EspnCompetitor {
+  homeAway?: string;
+  score?: string;
+  winner?: boolean;
+  team?: { abbreviation?: string; displayName?: string; logo?: string };
+  athlete?: {
+    shortName?: string;
+    displayName?: string;
+    flag?: { href?: string };
+  };
+}
+
+interface EspnCompetition {
+  date?: string;
+  competitors?: EspnCompetitor[];
+  status?: {
+    type?: { state?: string; shortDetail?: string; detail?: string };
+  };
+}
+
+interface EspnEvent {
+  id?: string;
+  date?: string;
+  competitions?: EspnCompetition[];
 }
 
 interface GlobalSportsSnapshot {
@@ -80,11 +75,13 @@ interface GlobalSportsSnapshot {
   ttlMs: number;
   sidebar: SportplusSidebarSport[];
   allFixtures: SportplusFixture[];
+  highlights: SportplusHighlightItem[];
   detailsById: Map<number, SportplusMatchDetail>;
 }
 
 let snapshotCache: GlobalSportsSnapshot | null = null;
 let snapshotInFlight: Promise<GlobalSportsSnapshot> | null = null;
+let highlightsCache: { expiresAt: number; items: SportplusHighlightItem[] } | null = null;
 /** True when the served snapshot is the last-good payload after a failed refresh. */
 let snapshotStale = false;
 
@@ -104,21 +101,7 @@ function hashPositiveInt(input: string): number {
     h ^= input.charCodeAt(i);
     h = Math.imul(h, 16777619);
   }
-  return (h >>> 0) % 900_000 + 100_000;
-}
-
-function validHttpUrl(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-  try {
-    const url = new URL(trimmed);
-    return url.protocol === "http:" || url.protocol === "https:"
-      ? trimmed
-      : null;
-  } catch {
-    return null;
-  }
+  return ((h >>> 0) % 900_000) + 100_000;
 }
 
 function parseTimestampMs(raw?: number | string): number | null {
@@ -136,19 +119,14 @@ function parseTimestampMs(raw?: number | string): number | null {
   return null;
 }
 
-function tryParseJson(text: string): Record<string, unknown> | null {
-  const trimmed = text.trim();
-  if (!trimmed) return null;
-  const start = trimmed.startsWith("{") ? 0 : trimmed.indexOf("{");
-  if (start < 0) return null;
-  try {
-    const parsed = JSON.parse(trimmed.slice(start));
-    return parsed && typeof parsed === "object"
-      ? (parsed as Record<string, unknown>)
-      : null;
-  } catch {
-    return null;
-  }
+function formatCategoryName(raw: string): string {
+  const cleaned = raw.trim();
+  if (!cleaned) return "Sports";
+  return cleaned
+    .split(/[-_]+/)
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
 }
 
 function splitTeams(title: string): { home: string; away: string } {
@@ -172,59 +150,6 @@ function splitTeams(title: string): { home: string; away: string } {
   return { home: trimmed, away: "Live Feed" };
 }
 
-function detectQuality(tag?: string | null, url?: string): "HD" | "SD" {
-  const combined = `${tag || ""} ${url || ""}`;
-  if (/\bSD\b|540p|480p|360p/i.test(combined)) return "SD";
-  return "HD";
-}
-
-function formatEmbedLabel(sourceTag?: string | null, quality?: "HD" | "SD"): string {
-  const cleaned = (sourceTag || "").replace(/^(HD|SD)\s*\|\s*/i, "").trim();
-  if (cleaned) return `${cleaned} (${quality || "HD"})`;
-  return quality === "SD" ? "SD Backup Server" : "HD Server";
-}
-
-async function fetchPpvRawDetailed(): Promise<{ blocks: PpvCategoryBlock[]; ok: boolean }> {
-  const attempts: Array<Promise<PpvCategoryBlock[]>> = [
-    ...DEFAULT_PPV_DOMAINS.slice(0, 3).map(async (domain) => {
-      const res = await fetch(`https://api.${domain}/api/streams`, {
-        headers: {
-          "User-Agent": UA,
-          Referer: `https://${domain}/`,
-          Accept: "application/json",
-        },
-        cache: "no-store",
-        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const parsed = tryParseJson(await res.text());
-      if (!parsed || !Array.isArray(parsed.streams)) {
-        throw new Error("Invalid PPV payload");
-      }
-      return parsed.streams as PpvCategoryBlock[];
-    }),
-    (async () => {
-      const res = await fetch("https://r.jina.ai/https://api.ppv.st/api/streams", {
-        headers: { "X-Return-Format": "text", "X-No-Cache": "true" },
-        cache: "no-store",
-        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-      });
-      if (!res.ok) throw new Error(`Relay HTTP ${res.status}`);
-      const parsed = tryParseJson(await res.text());
-      if (!parsed || !Array.isArray(parsed.streams)) {
-        throw new Error("Invalid relay PPV payload");
-      }
-      return parsed.streams as PpvCategoryBlock[];
-    })(),
-  ];
-
-  try {
-    return { blocks: await Promise.any(attempts), ok: true };
-  } catch {
-    return { blocks: [], ok: false };
-  }
-}
-
 /** TheSportsDB badge cache (positive and negative), keyed by normalised name. */
 const externalBadgeCache = new Map<string, string | null>();
 
@@ -237,7 +162,10 @@ async function fetchTheSportsDbBadge(name: string): Promise<string | null> {
     const slug = name.trim().replace(/\s+/g, "_");
     const res = await fetch(
       `https://www.thesportsdb.com/api/v1/json/123/searchteams.php?t=${encodeURIComponent(slug)}`,
-      { headers: { "User-Agent": UA, Accept: "application/json" }, signal: AbortSignal.timeout(2500) }
+      {
+        headers: { "User-Agent": UA, Accept: "application/json" },
+        signal: AbortSignal.timeout(2500),
+      }
     );
     if (res.ok) {
       const data = (await res.json()) as TheSportsDbResponse;
@@ -257,27 +185,36 @@ interface ResolvedTeamInfo {
   altColor: string | null;
 }
 
-/** Ingest-time resolution: local teams snapshot, then cached TheSportsDB badge. */
-function resolveTeamInfo(name: string, streamColor: string | null): ResolvedTeamInfo {
+/** Ingest-time resolution: local teams snapshot, stream badge, then cached TheSportsDB badge. */
+function resolveTeamInfo(
+  name: string,
+  streamColor: string | null,
+  streamBadge: string | null
+): ResolvedTeamInfo {
   const local: StoredTeam | null = resolveTeam(name);
   if (local) {
     return {
       espnId: local.espnId,
-      logoUrl: local.logoUrl ? `/api/img/${local.espnId}` : null,
+      logoUrl: local.logoUrl ? `/api/img/${local.espnId}` : streamBadge,
       color: local.color ?? streamColor,
       altColor: local.altColor,
     };
   }
-  const badge = externalBadgeCache.get(normalizeTeamName(name)) ?? null;
+  const badge = streamBadge ?? externalBadgeCache.get(normalizeTeamName(name)) ?? null;
   return { espnId: null, logoUrl: badge, color: streamColor, altColor: null };
 }
 
-function toSportplusTeam(name: string, streamColor: string | null): SportplusTeam {
-  const info = resolveTeamInfo(name, streamColor);
+function toSportplusTeam(
+  name: string,
+  streamColor: string | null,
+  streamBadge: string | null,
+  code?: string | null
+): SportplusTeam {
+  const info = resolveTeamInfo(name, streamColor, streamBadge);
   return {
     pk_id: hashPositiveInt(`team:${name.toLowerCase()}`),
     name,
-    code: null,
+    code: code ?? null,
     espnId: info.espnId,
     logoUrl: info.logoUrl,
     color: info.color,
@@ -287,94 +224,228 @@ function toSportplusTeam(name: string, streamColor: string | null): SportplusTea
 
 function isSoccerCategory(category: string): boolean {
   const c = category.toLowerCase();
-  return c.includes("soccer") || c.includes("football");
+  return c.includes("soccer") || c === "football";
 }
 
-/**
- * Pre-resolve TheSportsDB badges (parallel, cached) for soccer names the
- * local snapshot cannot resolve, so the fixture loop stays synchronous.
- */
-async function preResolveExternalBadges(blocks: PpvCategoryBlock[]): Promise<void> {
+async function preResolveExternalBadges(categories: DamiTvCategory[]): Promise<void> {
   const missing = new Map<string, string>();
-  for (const block of blocks) {
-    if (!isSoccerCategory(block.category || "")) continue;
-    for (const item of block.streams ?? []) {
-      const title = (item.title || item.name || "").trim();
+  for (const cat of categories) {
+    if (!isSoccerCategory(cat.category || "")) continue;
+    for (const item of cat.streams ?? []) {
+      const title = (item.name || "").trim();
       if (!title) continue;
-      const { home, away } = splitTeams(title);
-      for (const name of [home, away]) {
+      const fallbackSplit = splitTeams(title);
+      const home = item.teams?.home?.name?.trim() || fallbackSplit.home;
+      const away = item.teams?.away?.name?.trim() || fallbackSplit.away;
+      const homeBadge = validHttpUrl(item.teams?.home?.badge);
+      const awayBadge = validHttpUrl(item.teams?.away?.badge);
+      for (const [name, badge] of [
+        [home, homeBadge],
+        [away, awayBadge],
+      ] as const) {
+        if (badge) continue;
         const key = normalizeTeamName(name);
         if (!key || externalBadgeCache.has(key) || resolveTeam(name)) continue;
         missing.set(key, name);
       }
     }
   }
-  await Promise.allSettled([...missing.values()].map((name) => fetchTheSportsDbBadge(name)));
-}
-
-/** Provider 2: EmbedSE keyless catalogue, matched server-side as failover only. */
-async function fetchEmbedSeMatches(): Promise<NonNullable<EmbedSeResponse["matches"]>> {
-  try {
-    const res = await fetch("https://api.embedse.com/v1/matches", {
-      headers: { "User-Agent": UA, Accept: "application/json" },
-      cache: "no-store",
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    });
-    if (!res.ok) return [];
-    const data = (await res.json()) as EmbedSeResponse;
-    return data.matches ?? [];
-  } catch {
-    return [];
-  }
-}
-
-function teamPairKey(a: string, b: string): string {
-  return [normalizeTeamName(a), normalizeTeamName(b)].sort().join("|");
-}
-
-function attachEmbedSeFailovers(
-  fixtures: SportplusFixture[],
-  detailsById: Map<number, SportplusMatchDetail>,
-  embedSeMatches: NonNullable<EmbedSeResponse["matches"]>
-): void {
-  const usable = embedSeMatches.filter(
-    (m) => m.home && m.away && validHttpUrl(m.embed_url) && m.start !== undefined
+  await Promise.allSettled(
+    [...missing.values()].slice(0, 20).map((name) => fetchTheSportsDbBadge(name))
   );
-  if (usable.length === 0) return;
-  for (const fixture of fixtures) {
-    const startMs = Date.parse(fixture.start);
-    if (Number.isNaN(startMs)) continue;
-    const pair = teamPairKey(fixture.home.name, fixture.away.name);
-    const match = usable.find((m) => {
-      if (!m.home || !m.away) return false;
-      const mStart = Number(m.start);
-      if (!Number.isFinite(mStart)) return false;
-      const mStartMs = mStart < 1e12 ? mStart * 1000 : mStart;
-      return (
-        teamPairKey(m.home, m.away) === pair &&
-        Math.abs(mStartMs - startMs) <= 3 * 60 * 60 * 1000
-      );
-    });
-    const url = match ? validHttpUrl(match.embed_url) : null;
-    if (!match?.id || !url) continue;
-    const stream: SportplusEmbedStream = {
-      label: "EmbedSE backup",
-      url,
-      provider: "embedse",
-      kind: "failover",
-      groupId: `embedse:${match.id}`,
-    };
-    fixture.embed_streams = [...(fixture.embed_streams ?? []), stream];
-    const detail = detailsById.get(fixture.id);
-    if (detail) detail.embed_streams = [...(detail.embed_streams ?? []), stream];
+}
+
+async function fetchFinishedHighlights(): Promise<SportplusHighlightItem[]> {
+  const now = Date.now();
+  if (highlightsCache && now < highlightsCache.expiresAt) {
+    return highlightsCache.items;
   }
+
+  const dates = [-1, 0].map((offset) =>
+    new Date(now + offset * 864e5).toISOString().slice(0, 10).replace(/-/g, "")
+  );
+
+  const tasks: Array<{
+    date: string;
+    espnPath: string;
+    sportName: string;
+    tournamentName: string;
+  }> = [];
+
+  for (const date of dates) {
+    for (const league of ESPN_HIGHLIGHT_LEAGUES) {
+      tasks.push({ date, ...league });
+    }
+  }
+
+  const batches = await Promise.all(
+    tasks.map(async ({ date, espnPath, sportName, tournamentName }) => {
+      const url = `https://site.api.espn.com/apis/site/v2/sports/${espnPath}/scoreboard?dates=${date}`;
+      const res = await fetch(url, {
+        cache: "no-store",
+        signal: AbortSignal.timeout(5_000),
+      }).catch(() => null);
+      if (!res?.ok) return [];
+      try {
+        const json = (await res.json()) as { events?: EspnEvent[] };
+        const results: SportplusHighlightItem[] = [];
+        for (const ev of json.events ?? []) {
+          const comps = ev.competitions ?? [];
+          const compsToProcess =
+            tournamentName === "UFC" ? comps.slice(0, 4) : comps.slice(0, 1);
+
+          for (const comp of compsToProcess) {
+            if (comp.status?.type?.state !== "post") continue;
+            const competitors = comp.competitors ?? [];
+            const home =
+              competitors.find((c) => c.homeAway === "home") ?? competitors[0];
+            const away =
+              competitors.find((c) => c.homeAway === "away") ?? competitors[1];
+            const homeName =
+              home?.team?.displayName || home?.athlete?.displayName;
+            const awayName =
+              away?.team?.displayName || away?.athlete?.displayName;
+            if (!homeName || !awayName) continue;
+
+            const homeScore = home?.score ?? null;
+            const awayScore = away?.score ?? null;
+            let homeWinner: boolean | null =
+              typeof home?.winner === "boolean" ? home.winner : null;
+            let awayWinner: boolean | null =
+              typeof away?.winner === "boolean" ? away.winner : null;
+
+            if (
+              homeWinner === null &&
+              awayWinner === null &&
+              homeScore !== null &&
+              awayScore !== null
+            ) {
+              const h = Number(homeScore);
+              const a = Number(awayScore);
+              if (!Number.isNaN(h) && !Number.isNaN(a) && h !== a) {
+                homeWinner = h > a;
+                awayWinner = a > h;
+              }
+            }
+
+            const title = `${homeName} vs ${awayName}`;
+            const start = comp.date || ev.date || new Date(now).toISOString();
+            const id = `hl-${tournamentName.toLowerCase().replace(/\s+/g, "-")}-${ev.id ?? hashPositiveInt(`${title}:${start}`)}-${homeName.slice(0, 4).toLowerCase()}`;
+            const highlightsQuery = `${title} ${tournamentName} full game highlights`;
+            const replayQuery = `${title} ${tournamentName} full game replay`;
+
+            results.push({
+              id,
+              title,
+              sport_name: sportName,
+              tournament_name: tournamentName,
+              home: toSportplusTeam(
+                homeName,
+                null,
+                home?.team?.logo || home?.athlete?.flag?.href || null,
+                home?.team?.abbreviation || home?.athlete?.shortName || null
+              ),
+              away: toSportplusTeam(
+                awayName,
+                null,
+                away?.team?.logo || away?.athlete?.flag?.href || null,
+                away?.team?.abbreviation || away?.athlete?.shortName || null
+              ),
+              home_score: homeScore,
+              away_score: awayScore,
+              home_winner: homeWinner,
+              away_winner: awayWinner,
+              status_detail:
+                comp.status?.type?.shortDetail || comp.status?.type?.detail || "Final",
+              start,
+              highlights_url: `https://www.youtube.com/results?search_query=${encodeURIComponent(highlightsQuery)}`,
+              replay_url: `https://www.youtube.com/results?search_query=${encodeURIComponent(replayQuery)}`,
+            });
+          }
+        }
+        return results;
+      } catch {
+        return [];
+      }
+    })
+  );
+
+  const deduped = new Map<string, SportplusHighlightItem>();
+  for (const item of batches.flat()) {
+    deduped.set(item.id, item);
+  }
+  const sorted = [...deduped.values()].sort(
+    (a, b) => Date.parse(b.start) - Date.parse(a.start)
+  );
+  highlightsCache = {
+    expiresAt: Date.now() + HIGHLIGHTS_TTL_MS,
+    items: sorted,
+  };
+  return sorted;
+}
+
+function normalizeChannelKey(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/\b(hd|sd|usa|uk|us|en|tv|channel|network|live)\b/g, " ")
+    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function findMatchingIptvBackups(
+  damiStreams: SportplusEmbedStream[],
+  iptvChannels: IptvSportsChannel[],
+  fixtureId: number
+): SportplusEmbedStream[] {
+  if (iptvChannels.length === 0 || damiStreams.length === 0) return [];
+  const sourceKeys = new Set<string>();
+  for (const s of damiStreams) {
+    const raw = s.label.replace(/^DamiTV\s*[—-]\s*/i, "");
+    const key = normalizeChannelKey(raw);
+    if (key.length >= 5) sourceKeys.add(key);
+  }
+  if (sourceKeys.size === 0) return [];
+
+  const matched: SportplusEmbedStream[] = [];
+  const seenUrls = new Set<string>();
+  for (const ch of iptvChannels) {
+    const chKey = normalizeChannelKey(ch.name);
+    if (chKey.length < 5) continue;
+    let hit = false;
+    for (const sk of sourceKeys) {
+      if (sk === chKey || (sk.length >= 7 && (chKey.includes(sk) || sk.includes(chKey)))) {
+        hit = true;
+        break;
+      }
+    }
+    if (!hit || seenUrls.has(ch.url)) continue;
+    seenUrls.add(ch.url);
+    matched.push({
+      label: `IPTV (Ad-Free) — ${ch.name}`,
+      url: ch.url,
+      quality: ch.quality,
+      language: "EN",
+      is_hls: true,
+      provider: "iptv",
+      kind: "failover",
+      groupId: `iptv:${fixtureId}`,
+    });
+    if (matched.length >= 2) break;
+  }
+  return matched;
 }
 
 async function buildGlobalSnapshot(): Promise<GlobalSportsSnapshot | null> {
-  const { blocks, ok } = await fetchPpvRawDetailed();
-  if (!ok) return null;
+  const [damiRes, highlights, iptvChannels] = await Promise.all([
+    fetchDamiTvCategories(),
+    fetchFinishedHighlights(),
+    fetchIptvSportsChannels(60),
+  ]);
+
+  if (!damiRes.ok && iptvChannels.length === 0) return null;
   const now = Date.now();
-  await preResolveExternalBadges(blocks);
+  await preResolveExternalBadges(damiRes.categories);
 
   const sportsMap = new Map<
     number,
@@ -393,60 +464,42 @@ async function buildGlobalSnapshot(): Promise<GlobalSportsSnapshot | null> {
   const allFixtures: SportplusFixture[] = [];
   const detailsById = new Map<number, SportplusMatchDetail>();
 
-  for (const block of blocks) {
-    const sportName = (block.category || "Sports").trim();
+  for (const cat of damiRes.categories) {
+    const sportName = formatCategoryName(cat.category || "Sports");
     const sportId = hashPositiveInt(`sport:${sportName.toLowerCase()}`);
 
-    for (const item of block.streams ?? []) {
-      const title = (item.title || item.name || "").trim();
+    for (const item of cat.streams ?? []) {
+      const title = (item.name || "").trim();
       if (!title) continue;
 
-      const rawId = Number(item.id);
-      const fixtureId =
-        Number.isFinite(rawId) && rawId > 0
-          ? rawId
-          : hashPositiveInt(`match:${sportId}:${title}`);
-      const streamGroupId = `ppv:${fixtureId}`;
+      const fixtureId = hashPositiveInt(`damitv:${item.id ?? `${sportId}:${title}`}`);
+      const streamGroupId = `damitv:${fixtureId}`;
 
-      const embedStreams: SportplusEmbedStream[] = [];
-      const seenUrls = new Set<string>();
+      const damiEmbeds = extractDamiTvEmbeds(item);
+      if (damiEmbeds.length === 0) continue;
 
-      const mainUrl = validHttpUrl(item.iframe ?? item.embed ?? item.url);
-      if (mainUrl && !seenUrls.has(mainUrl)) {
-        seenUrls.add(mainUrl);
-        const quality = detectQuality(item.source_tag, mainUrl);
-        embedStreams.push({
-          label: formatEmbedLabel(item.source_tag, quality),
-          url: mainUrl,
-          quality,
-          language: (item.locale || "EN").toUpperCase(),
-          provider: "ppv",
-          kind: "parent",
-          groupId: streamGroupId,
-        });
-      }
+      const damiEmbedStreams: SportplusEmbedStream[] = damiEmbeds.map((e, idx) => ({
+        label: e.label,
+        url: e.url,
+        quality: e.quality,
+        language: e.language,
+        is_hls: false,
+        provider: "damitv",
+        kind: idx === 0 ? "parent" : "variant",
+        groupId: streamGroupId,
+      }));
 
-      if (Array.isArray(item.substreams)) {
-        for (const sub of item.substreams) {
-          const subUrl = validHttpUrl(sub.iframe ?? sub.embed);
-          if (!subUrl || seenUrls.has(subUrl)) continue;
-          seenUrls.add(subUrl);
-          const quality = detectQuality(sub.source_tag, subUrl);
-          embedStreams.push({
-            label: formatEmbedLabel(sub.source_tag, quality),
-            url: subUrl,
-            quality,
-            language: (sub.locale || item.locale || "EN").toUpperCase(),
-            provider: "ppv",
-            kind: "variant",
-            groupId: streamGroupId,
-          });
-        }
-      }
+      const iptvBackups = findMatchingIptvBackups(
+        damiEmbedStreams,
+        iptvChannels,
+        fixtureId
+      );
+      const embedStreams: SportplusEmbedStream[] = [
+        ...damiEmbedStreams,
+        ...iptvBackups,
+      ];
 
-      if (embedStreams.length === 0) continue;
-
-      const tournamentName = (item.tag || sportName).trim();
+      const tournamentName = (item.league || sportName).trim();
       const tournamentId = hashPositiveInt(
         `tourney:${sportId}:${tournamentName.toLowerCase()}`
       );
@@ -456,19 +509,24 @@ async function buildGlobalSnapshot(): Promise<GlobalSportsSnapshot | null> {
       const isAlwaysLive = Boolean(item.always_live);
       const isLive =
         isAlwaysLive ||
+        item.status === "live" ||
         (now >= startMs - 15 * 60_000 && (!endMs || now <= endMs + 20 * 60_000));
 
-      const { home, away } = splitTeams(title);
-      const homeColor = sanitizeHexColor(item.colors?.[0]);
-      const awayColor = sanitizeHexColor(item.colors?.[1]);
+      const fallbackSplit = splitTeams(title);
+      const homeName = item.teams?.home?.name?.trim() || fallbackSplit.home;
+      const awayName = item.teams?.away?.name?.trim() || fallbackSplit.away;
+      const homeColor = sanitizeHexColor(item.teams?.home?.color);
+      const awayColor = sanitizeHexColor(item.teams?.away?.color);
+      const homeBadge = validHttpUrl(item.teams?.home?.badge);
+      const awayBadge = validHttpUrl(item.teams?.away?.badge);
 
       const fixture: SportplusFixture = {
         id: fixtureId,
         name: title,
         sport_id: sportId,
         tournament_id: tournamentId,
-        home: toSportplusTeam(home, homeColor),
-        away: toSportplusTeam(away, awayColor),
+        home: toSportplusTeam(homeName, homeColor, homeBadge),
+        away: toSportplusTeam(awayName, awayColor, awayBadge),
         start: new Date(startMs).toISOString(),
         status: isLive ? "live" : "not_started",
         is_live: isLive,
@@ -484,7 +542,7 @@ async function buildGlobalSnapshot(): Promise<GlobalSportsSnapshot | null> {
         home_color: homeColor,
         away_color: awayColor,
         poster: validHttpUrl(item.poster),
-        blurhash: item.blurhash?.trim() ? item.blurhash.trim() : null,
+        blurhash: null,
       };
 
       allFixtures.push(fixture);
@@ -504,7 +562,7 @@ async function buildGlobalSnapshot(): Promise<GlobalSportsSnapshot | null> {
         viewer_cc: null,
         in_region: true,
         player_available: true,
-        shard: "ppv-embed",
+        shard: "damitv-embed",
       });
 
       let sportEntry = sportsMap.get(sportId);
@@ -536,7 +594,101 @@ async function buildGlobalSnapshot(): Promise<GlobalSportsSnapshot | null> {
     }
   }
 
-  attachEmbedSeFailovers(allFixtures, detailsById, await fetchEmbedSeMatches());
+  // Add Public IPTV (iptv-org) Ad-Free HLS Sports Channels as secondary live section
+  if (iptvChannels.length > 0) {
+    const iptvSportName = "IPTV Live";
+    const iptvSportId = hashPositiveInt(`sport:${iptvSportName.toLowerCase()}`);
+
+    for (const ch of iptvChannels) {
+      const fixtureId = hashPositiveInt(`iptv:${ch.id}:${ch.url}`);
+      const tournamentName = ch.group;
+      const tournamentId = hashPositiveInt(
+        `tourney:${iptvSportId}:${tournamentName.toLowerCase()}`
+      );
+      const embedStreams: SportplusEmbedStream[] = [
+        {
+          label: `IPTV (Ad-Free) — ${ch.name}`,
+          url: ch.url,
+          quality: ch.quality,
+          language: "EN",
+          is_hls: true,
+          provider: "iptv",
+          kind: "parent",
+          groupId: `iptv:${fixtureId}`,
+        },
+      ];
+
+      const fixture: SportplusFixture = {
+        id: fixtureId,
+        name: ch.name,
+        sport_id: iptvSportId,
+        tournament_id: tournamentId,
+        home: toSportplusTeam(ch.name, null, ch.logo),
+        away: toSportplusTeam("Live Feed", null, null),
+        start: new Date(now).toISOString(),
+        status: "live",
+        is_live: true,
+        time_sec: null,
+        score: [],
+        home_score: null,
+        away_score: null,
+        odds: null,
+        has_chan: true,
+        sport_name: iptvSportName,
+        tournament_name: tournamentName,
+        embed_streams: embedStreams,
+        home_color: null,
+        away_color: null,
+        poster: ch.logo,
+        blurhash: null,
+      };
+
+      allFixtures.push(fixture);
+
+      detailsById.set(fixtureId, {
+        ...fixture,
+        end: null,
+        uri: null,
+        sport_name: iptvSportName,
+        tournament_name: tournamentName,
+        main_odds: [],
+        bookmaker_links: [],
+        hls_streams: [],
+        embed_streams: embedStreams,
+        regions: [],
+        detected_cc: null,
+        viewer_cc: null,
+        in_region: true,
+        player_available: true,
+        shard: "iptv-hls",
+      });
+
+      let sportEntry = sportsMap.get(iptvSportId);
+      if (!sportEntry) {
+        sportEntry = {
+          id: iptvSportId,
+          name: iptvSportName,
+          liveCount: 0,
+          upcomingCount: 0,
+          tournaments: new Map(),
+        };
+        sportsMap.set(iptvSportId, sportEntry);
+      }
+      sportEntry.liveCount += 1;
+
+      let tourneyEntry = sportEntry.tournaments.get(tournamentId);
+      if (!tourneyEntry) {
+        tourneyEntry = {
+          id: tournamentId,
+          name: tournamentName,
+          liveCount: 0,
+          upcomingCount: 0,
+        };
+        sportEntry.tournaments.set(tournamentId, tourneyEntry);
+      }
+      tourneyEntry.liveCount += 1;
+    }
+  }
 
   allFixtures.sort((a, b) => {
     if (a.is_live !== b.is_live) return a.is_live ? -1 : 1;
@@ -550,7 +702,10 @@ async function buildGlobalSnapshot(): Promise<GlobalSportsSnapshot | null> {
     })
     .map((s) => {
       const tournaments: SportplusTournament[] = [...s.tournaments.values()]
-        .sort((a, b) => b.liveCount - a.liveCount || b.upcomingCount - a.upcomingCount)
+        .sort(
+          (a, b) =>
+            b.liveCount - a.liveCount || b.upcomingCount - a.upcomingCount
+        )
         .map((t) => ({
           id: t.id,
           name: t.name,
@@ -572,6 +727,7 @@ async function buildGlobalSnapshot(): Promise<GlobalSportsSnapshot | null> {
     ttlMs,
     sidebar,
     allFixtures,
+    highlights,
     detailsById,
   };
 }
@@ -582,6 +738,7 @@ function emptySnapshot(): GlobalSportsSnapshot {
     ttlMs: 10_000,
     sidebar: [],
     allFixtures: [],
+    highlights: [],
     detailsById: new Map<number, SportplusMatchDetail>(),
   };
 }
@@ -626,7 +783,9 @@ export function getSportplusSnapshotStale(): boolean {
   return snapshotStale;
 }
 
-export async function getFallbackSportplusSidebar(): Promise<SportplusSidebarSport[]> {
+export async function getFallbackSportplusSidebar(): Promise<
+  SportplusSidebarSport[]
+> {
   const snap = await getGlobalSnapshot();
   return snap.sidebar;
 }
@@ -637,17 +796,24 @@ export async function getFallbackSportplusMatches(opts?: {
 }): Promise<SportplusMatchesResponse> {
   const snap = await getGlobalSnapshot();
   let items = snap.allFixtures;
+  let highlights = snap.highlights;
   if (opts?.sportId && opts?.tournamentId) {
     items = items.filter(
       (f) => f.sport_id === opts.sportId && f.tournament_id === opts.tournamentId
     );
   } else if (opts?.sportId) {
     items = items.filter((f) => f.sport_id === opts.sportId);
+    const sport = snap.sidebar.find((s) => Number(s.id) === opts.sportId);
+    if (sport) {
+      const target = sport.name.toLowerCase();
+      highlights = highlights.filter((h) => h.sport_name.toLowerCase() === target);
+    }
   }
   return {
     items,
-    shard: "ppv-embed",
-    source: "embed-fallback",
+    highlights,
+    shard: "damitv-embed",
+    source: "damitv",
   };
 }
 

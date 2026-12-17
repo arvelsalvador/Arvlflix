@@ -12,7 +12,7 @@
   var SPORTS_QUALITY_PREF_KEY = "arvlflix_sports_quality_pref";
   var ANIME_AUDIO_PREF_KEY = "arvlflix_anime_audio_pref";
   var EMBED_LOAD_TIMEOUT_MS = 5500;
-  var GLOBAL_FIXTURES_URL = "/sports/sportplus";
+  var GLOBAL_FIXTURES_URL = "/sports";
 
   var HOME_ROW_LIMIT = 10;
   var LOW_END_HOME_ROW_LIMIT = 6;
@@ -94,6 +94,7 @@
       tabSeries: "Series",
       tabAnime: "Anime",
       tabSports: "Sports",
+      sportsEntertainmentTitle: "Sports Entertainment",
       tabSaved: "Saved",
       navHomeSub: "Featured and trending rows",
       navMoviesSub: "Browse movies by genre",
@@ -423,6 +424,7 @@
       tabSeries: "Mga Serye",
       tabAnime: "Anime",
       tabSports: "Sports",
+      sportsEntertainmentTitle: "Sports Entertainment",
       tabSaved: "Na-save",
       navHomeSub: "Mga tampok at trending na hilera",
       navMoviesSub: "Mag-browse ng mga pelikula ayon sa genre",
@@ -2625,7 +2627,7 @@
 
   function openFixturesHub() {
     navigate({
-      path: "/tv/fixtures",
+      path: "/tv/sports",
       page: 1,
       sport: "",
       tournament: "",
@@ -3860,6 +3862,43 @@
     return box;
   }
 
+  var TV_SPORT_IMAGES = {
+    basketball: "https://images.unsplash.com/photo-1546519638-68e109498ffc?auto=format&fit=crop&w=640&q=75",
+    football: "https://images.unsplash.com/photo-1574629810360-7efbbe195018?auto=format&fit=crop&w=640&q=75",
+    nfl: "https://images.unsplash.com/photo-1566577739112-5180d4bf9390?auto=format&fit=crop&w=640&q=75",
+    hockey: "https://images.unsplash.com/photo-1580748141549-71748dbe0bdc?auto=format&fit=crop&w=640&q=75",
+    fight: "https://images.unsplash.com/photo-1549719386-74dfcbf7dbed?auto=format&fit=crop&w=640&q=75",
+    cricket: "https://images.unsplash.com/photo-1531415074968-036ba1b575da?auto=format&fit=crop&w=640&q=75",
+    motorsport: "https://images.unsplash.com/photo-1568605117036-5fe5e7bab0b7?auto=format&fit=crop&w=640&q=75",
+    rugby: "https://images.unsplash.com/photo-1517466787929-bc90951d0974?auto=format&fit=crop&w=640&q=75",
+    tennis: "https://images.unsplash.com/photo-1554068865-24cecd4e34b8?auto=format&fit=crop&w=640&q=75",
+    golf: "https://images.unsplash.com/photo-1535131749006-b7f58c99034b?auto=format&fit=crop&w=640&q=75",
+    baseball: "https://images.unsplash.com/photo-1508344928928-7165b67de128?auto=format&fit=crop&w=640&q=75",
+    darts: "https://images.unsplash.com/photo-1545041552-becc2efcccc4?auto=format&fit=crop&w=640&q=75",
+    snooker: "https://images.unsplash.com/photo-1599474924187-334a4ae5bd3c?auto=format&fit=crop&w=640&q=75",
+    stadium: "https://images.unsplash.com/photo-1461896836934-ffe607ba8211?auto=format&fit=crop&w=640&q=75",
+  };
+
+  function getFixtureSportImage(sportLabel, tourneyLabel, title) {
+    var combined = (
+      String(tourneyLabel || "") + " " + String(sportLabel || "") + " " + String(title || "")
+    ).toLowerCase();
+    if (/nfl|american football|gridiron|redzone|super bowl/.test(combined)) return TV_SPORT_IMAGES.nfl;
+    if (/nba|basketball|ncaab|euroleague|wnba|hoops|nbl/.test(combined)) return TV_SPORT_IMAGES.basketball;
+    if (/nhl|hockey|ice hockey/.test(combined)) return TV_SPORT_IMAGES.hockey;
+    if (/ufc|mma|boxing|fight|wwe|aew|wrestling|combat|kickboxing|bkfc/.test(combined)) return TV_SPORT_IMAGES.fight;
+    if (/cricket|ipl|ashes|willow/.test(combined)) return TV_SPORT_IMAGES.cricket;
+    if (/darts|pdc/.test(combined)) return TV_SPORT_IMAGES.darts;
+    if (/snooker|billiard|pool/.test(combined)) return TV_SPORT_IMAGES.snooker;
+    if (/formula|f1|motor|racing|nascar|rally|motogp|indy/.test(combined)) return TV_SPORT_IMAGES.motorsport;
+    if (/rugby|afl|footy|australian football/.test(combined)) return TV_SPORT_IMAGES.rugby;
+    if (/tennis|atp|wta|wimbledon/.test(combined)) return TV_SPORT_IMAGES.tennis;
+    if (/golf|pga|masters/.test(combined)) return TV_SPORT_IMAGES.golf;
+    if (/mlb|baseball/.test(combined)) return TV_SPORT_IMAGES.baseball;
+    if (/football|soccer|premier|epl|laliga|champions|serie a|bundesliga|fifa|golazo|uefa|liga|cup/.test(combined)) return TV_SPORT_IMAGES.football;
+    return TV_SPORT_IMAGES.stadium;
+  }
+
   function makeFixtureCard(fixture) {
     var isUpcoming = isFixtureUpcoming(fixture);
     var btn = el("button", "tv-fixture-card" + (isUpcoming ? " tv-card-disabled tv-fixture-card-upcoming" : ""));
@@ -3881,81 +3920,66 @@
       fixture.away_score !== null &&
       fixture.away_score !== undefined;
 
-    // Top row: sport icon + uppercase sport name on left, LIVE status / kickoff time on right
-    var topRow = el("div", "tv-fixture-card-top");
-    var sportEl = el("div", "tv-fixture-sport-label");
-    sportEl.appendChild(el("span", "tv-fixture-sport-icon", getFixtureSportIcon(sportLabel)));
-    sportEl.appendChild(el("span", "", sportLabel));
-    topRow.appendChild(sportEl);
-
     var formattedStart = formatFixtureStart(fixture.start);
+    var fallbackSportImg = getFixtureSportImage(sportLabel, tourneyLabel, displayTitle);
+    var primaryBannerImg =
+      fixture.poster && /^https?:\/\//i.test(fixture.poster) ? fixture.poster : fallbackSportImg;
+
+    // Top Visual Banner with real sport photo + LIVE/Upcoming badge + sport pill
+    var banner = el("div", "tv-fixture-card-banner");
+    var bannerImg = document.createElement("img");
+    bannerImg.className = "tv-fixture-card-banner-img";
+    bannerImg.alt = "";
+    bannerImg.loading = "lazy";
+    bannerImg.decoding = "async";
+    bannerImg.src = primaryBannerImg;
+    bannerImg.onerror = function () {
+      if (bannerImg.src !== fallbackSportImg) {
+        bannerImg.src = fallbackSportImg;
+      } else {
+        bannerImg.style.display = "none";
+      }
+    };
+    banner.appendChild(bannerImg);
+    banner.appendChild(el("div", "tv-fixture-card-banner-scrim"));
+
+    var bannerTop = el("div", "tv-fixture-banner-top");
     if (isLive) {
-      var liveStatus = el("span", "tv-sports-status tv-sports-status-live");
+      var liveStatus = el("span", "tv-fixture-banner-live");
       liveStatus.appendChild(el("span", "tv-sports-live-dot"));
       liveStatus.appendChild(el("span", "", uiText("liveBadge")));
-      topRow.appendChild(liveStatus);
+      bannerTop.appendChild(liveStatus);
     } else if (isUpcoming) {
-      var fxUpcomingMeta = el("span", "tv-sports-upcoming-meta");
-      fxUpcomingMeta.appendChild(el("span", "tv-sports-status-upcoming", uiText("upcomingBadge")));
-      if (formattedStart && formattedStart !== uiText("upcomingBadge")) {
-        fxUpcomingMeta.appendChild(el("span", "tv-sports-time", formattedStart));
-      }
-      topRow.appendChild(fxUpcomingMeta);
+      var upBadge = el("span", "tv-fixture-banner-upcoming", formattedStart || uiText("upcomingBadge"));
+      bannerTop.appendChild(upBadge);
     } else {
-      topRow.appendChild(el("span", "tv-sports-time", formattedStart));
+      bannerTop.appendChild(el("span", "tv-fixture-banner-upcoming", formattedStart));
     }
-    btn.appendChild(topRow);
+    banner.appendChild(bannerTop);
 
-    // Middle: bold title (+ inline score if present)
+    var bannerBottom = el("div", "tv-fixture-banner-bottom");
+    bannerBottom.appendChild(el("span", "tv-fixture-banner-tag", sportLabel));
+    banner.appendChild(bannerBottom);
+
+    btn.appendChild(banner);
+
+    // Bottom Info Body: bold title + league/tournament subtitle
+    var body = el("div", "tv-fixture-card-body");
     var titleEl = el("div", "tv-fixture-card-title", displayTitle);
     if (hasScores) {
       titleEl.appendChild(
         el("span", "tv-fixture-inline-score", fixture.home_score + " - " + fixture.away_score)
       );
     }
-    btn.appendChild(titleEl);
-
-    // Bottom row: tournament/channel tag on left, play hint on right (only shown when live)
-    var bottomRow = el("div", "tv-fixture-card-bottom");
+    body.appendChild(titleEl);
 
     var channelText = tourneyLabel || (hasStream ? uiText("liveStreamTag") : uiText("matchCenterTag"));
-    bottomRow.appendChild(el("div", "tv-fixture-channel-tag", channelText));
-
-    if (isUpcoming) {
-      bottomRow.appendChild(el("span", "tv-fixture-upcoming-tag", uiText("upcomingBadge")));
-    } else {
-      var watchHint = el("span", "tv-fixture-watch-hint");
-      watchHint.innerHTML =
-        '<svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg>';
-      watchHint.appendChild(el("span", "", uiText("watchTag")));
-      bottomRow.appendChild(watchHint);
-    }
-    btn.appendChild(bottomRow);
-
-    var odds = extractFixtureOdds(fixture);
-    if (odds.length > 0) {
-      var oddsRow = el("div", "tv-fixture-odds-row");
-      odds.forEach(function (o) {
-        var pill = el("div", "tv-fixture-odd-pill");
-        pill.appendChild(el("span", "tv-fixture-odd-label", o.label));
-        pill.appendChild(el("span", "tv-fixture-odd-val", o.value));
-        oddsRow.appendChild(pill);
-      });
-      btn.appendChild(oddsRow);
-    }
+    body.appendChild(el("div", "tv-fixture-channel-tag", channelText));
+    btn.appendChild(body);
 
     var leagueText = tourneyLabel ? sportLabel + " · " + tourneyLabel : sportLabel;
     var statusText = isLive ? uiText("liveBadge") : formattedStart;
     var subParts = [leagueText, statusText];
-    if (odds.length > 0) {
-      subParts.push(
-        odds
-          .map(function (o) {
-            return o.label + ": " + o.value;
-          })
-          .join("  ")
-      );
-    }
 
     return {
       el: btn,
@@ -4121,7 +4145,7 @@
       fetchHomeMovies().then(function (list) { return { items: list }; }).catch(function () { return { items: [] }; }),
       fetchSeriesPage(1, HOME_ROW_LIMIT).catch(function () { return { items: [] }; }),
       fetchAnimePage(1, HOME_ROW_LIMIT).catch(function () { return { items: [] }; }),
-      fetchAllSports().catch(function () { return []; }),
+      fetchFixturesMatches("", "").catch(function () { return []; }),
     ]).then(function (results) {
       if (token !== renderToken) return;
 
@@ -4400,16 +4424,17 @@
       animeRow._resetColOnEnter = true;
       allRows.push(animeRow);
 
-      // Sports row (Global Fixtures & Odds first, events, See more > at the end)
+      // Sports row (Global Fixtures live & upcoming matches, See more > at the end)
       var sportsTrack = sectionTracks.sports;
       sportsTrack.innerHTML = "";
       var sportsRow = [];
-      var fixturesCard = makeFixturesCard();
-      sportsTrack.appendChild(fixturesCard.el);
-      sportsRow.push(fixturesCard);
-
-      results[3].slice(0, homeRowLimit).forEach(function (ev) {
-        var card = makeSportsCard(normalizeItem("sports", ev));
+      var homeFixtures = (results[3] || []).filter(function (f) {
+        if (!f) return false;
+        var sp = String(f.sport_name || "").toLowerCase();
+        return sp !== "iptv live" && sp !== "24/7 streams";
+      });
+      homeFixtures.slice(0, homeRowLimit).forEach(function (ev) {
+        var card = makeFixtureCard(ev);
         sportsTrack.appendChild(card.el);
         sportsRow.push(card);
       });
@@ -4706,7 +4731,25 @@
       });
   }
 
-  // ---------- Global Fixtures Page (/tv/fixtures) ----------
+  // ---------- Unified Sports Page (/tv/sports & /tv/fixtures) ----------
+
+  var TV_SPORT_PRIORITY = {
+    basketball: 1,
+    football: 2,
+    "american football": 3,
+    hockey: 4,
+    fight: 5,
+    baseball: 6,
+    tennis: 7,
+    "motor sports": 8,
+    cricket: 9,
+    rugby: 10,
+    golf: 11,
+    darts: 12,
+    snooker: 13,
+    "iptv live": 98,
+    "24/7 streams": 99,
+  };
 
   function renderFixtures(sportId, tournamentId, liveOnly, page, token, restoreRow, restoreCol, keepPagerId) {
     appEl.innerHTML = "";
@@ -4721,24 +4764,26 @@
     var navFocus = getDefaultNavFocus("sports", restoreRow, restoreCol);
 
     var heading = el("div", "tv-cat-heading");
-    var titleEl = el("h1", "tv-page-title", uiText("globalFixturesTitle"));
-    var countEl = el("span", "tv-page-count", "");
-    titleEl.appendChild(countEl);
+    var titleEl = el("h1", "tv-page-title", uiText("sportsEntertainmentTitle"));
     heading.appendChild(titleEl);
-    heading.appendChild(el("span", "tv-page-subtitle", uiText("fixturesPageSub")));
-    var pagePillEl = el(
-      "span",
-      "tv-page-pill",
-      uiText("pageOf", { page: page, total: "…" })
-    );
-    heading.appendChild(pagePillEl);
     var liveSummaryEl = el("span", "tv-fixtures-live-badge");
     liveSummaryEl.style.display = "none";
     heading.appendChild(liveSummaryEl);
-    appEl.appendChild(heading);
 
-    var sportsBackBar = el("div", "tv-fixtures-back-row");
-    appEl.appendChild(sportsBackBar);
+    var btnFxSearch = makePillButton("dark", ICONS.search, uiText("search"));
+    btnFxSearch.classList.add("tv-btn-page-search");
+    heading.appendChild(btnFxSearch);
+    var searchRow = [
+      {
+        el: btnFxSearch,
+        title: uiText("searchTitleScope", { scope: uiText("sportsEntertainmentTitle") }),
+        subtitle: uiText("searchWithinSub", { scope: uiText("sportsEntertainmentTitle") }),
+        onActivate: function () {
+          navigate({ path: "/tv/search", page: 1, scope: "fixtures", query: "" });
+        },
+      },
+    ];
+    appEl.appendChild(heading);
 
     var sportFilterBar = el("div", "tv-filter-row tv-filter-row-nav tv-fixtures-filter-row");
     appEl.appendChild(sportFilterBar);
@@ -4751,37 +4796,38 @@
     gridHost.appendChild(makeFixtureGridSkeleton(pageSize));
     appEl.appendChild(gridHost);
 
-    function buildSportsBackRow() {
-      sportsBackBar.innerHTML = "";
-      var btnSportsBack = makePillButton("dark", ICONS.back, uiText("liveSports"));
-      var fxSearchLabel = uiText("search");
-      var btnFxSearch = makePillButton("dark", ICONS.search, fxSearchLabel);
-      btnFxSearch.classList.add("tv-btn-page-search");
-      sportsBackBar.appendChild(btnSportsBack);
-      sportsBackBar.appendChild(btnFxSearch);
-      return [
-        {
-          el: btnSportsBack,
-          title: uiText("liveSports"),
-          subtitle: uiText("liveSportsSub"),
-          onActivate: function () {
-            navigate({ path: "/tv/sports", page: 1, scope: "", query: "", genre: "All" });
-          },
-        },
-        {
-          el: btnFxSearch,
-          title: uiText("searchTitleScope", { scope: uiText("globalFixturesTitle") }),
-          subtitle: uiText("searchWithinSub", { scope: uiText("globalFixturesTitle") }),
-          onActivate: function () {
-            navigate({ path: "/tv/search", page: 1, scope: "fixtures", query: "" });
-          },
-        },
-      ];
-    }
-
     function buildSportFilterRow(sportsList, liveCount) {
       sportFilterBar.innerHTML = "";
       var row = [];
+
+      var allBtn = el(
+        "button",
+        "tv-filter-pill" + (!activeSportId && !isLiveOnly ? " tv-filter-pill-active" : ""),
+        uiText("all")
+      );
+      allBtn.type = "button";
+      sportFilterBar.appendChild(allBtn);
+      row.push({
+        el: allBtn,
+        title: uiText("tabSports") + " — " + uiText("all"),
+        subtitle: uiText("showAllFixturesSub"),
+        onActivate: function () {
+          if (!activeSportId && !activeTournamentId && !isLiveOnly) return;
+          navigate(
+            {
+              path: "/tv/sports",
+              page: 1,
+              sport: "",
+              tournament: "",
+              live: false,
+              scope: "",
+              query: "",
+              genre: "All",
+            },
+            { replace: true, focusRow: 2, focusCol: 0 }
+          );
+        },
+      });
 
       var liveBtn = el(
         "button",
@@ -4803,7 +4849,7 @@
         onActivate: function () {
           navigate(
             {
-              path: "/tv/fixtures",
+              path: "/tv/sports",
               page: 1,
               sport: activeSportId,
               tournament: activeTournamentId,
@@ -4812,7 +4858,7 @@
               query: "",
               genre: "All",
             },
-            { replace: true, focusRow: 2, focusCol: 0 }
+            { replace: true, focusRow: 2, focusCol: 1 }
           );
         },
       });
@@ -4841,7 +4887,7 @@
             if (activeSportId === spIdStr && !activeTournamentId) return;
             navigate(
               {
-                path: "/tv/fixtures",
+                path: "/tv/sports",
                 page: 1,
                 sport: spIdStr,
                 tournament: "",
@@ -4850,7 +4896,7 @@
                 query: "",
                 genre: "All",
               },
-              { replace: true, focusRow: 2, focusCol: idx + 1 }
+              { replace: true, focusRow: 2, focusCol: idx + 2 }
             );
           },
         });
@@ -4893,7 +4939,7 @@
           if (!activeTournamentId) return;
           navigate(
             {
-              path: "/tv/fixtures",
+              path: "/tv/sports",
               page: 1,
               sport: activeSportId,
               tournament: "",
@@ -4931,7 +4977,7 @@
             if (activeTournamentId === tIdStr) return;
             navigate(
               {
-                path: "/tv/fixtures",
+                path: "/tv/sports",
                 page: 1,
                 sport: activeSportId,
                 tournament: tIdStr,
@@ -4951,9 +4997,8 @@
       return row;
     }
 
-    var sportsBackRow = buildSportsBackRow();
     var initialSportRow = buildSportFilterRow([], 0);
-    registerRows([topRow, sportsBackRow, initialSportRow], navFocus.row, navFocus.col);
+    registerRows([topRow, searchRow, initialSportRow], navFocus.row, navFocus.col);
 
     function buildDerivedSportsList(allMatches) {
       var bySport = {};
@@ -4995,6 +5040,9 @@
       });
 
       list.sort(function (a, b) {
+        var pa = TV_SPORT_PRIORITY[String(a.name || "").trim().toLowerCase()] || 50;
+        var pb = TV_SPORT_PRIORITY[String(b.name || "").trim().toLowerCase()] || 50;
+        if (pa !== pb) return pa - pb;
         if (b.cs.live !== a.cs.live) return b.cs.live - a.cs.live;
         return b.cs.not_started - a.cs.not_started;
       });
@@ -5016,6 +5064,9 @@
 
         var scopedMatches = matchesPool.filter(function (m) {
           if (!m) return false;
+          if (!activeSportId && String(m.sport_name || "").toLowerCase() === "iptv live") {
+            return false;
+          }
           if (activeSportId && String(m.sport_id) !== activeSportId) return false;
           if (activeTournamentId && String(m.tournament_id) !== activeTournamentId) return false;
           return true;
@@ -5041,8 +5092,6 @@
             })
           : scopedMatches;
 
-        countEl.textContent = filtered.length ? "(" + filtered.length + ")" : "(0)";
-
         var sportRow = buildSportFilterRow(sportsList, liveCount);
         var activeSportObj = null;
         for (var si = 0; si < sportsList.length; si++) {
@@ -5053,18 +5102,13 @@
         }
         var tourneyRow = buildTournamentFilterRow(activeSportObj);
 
-        var allRows = [topRow, sportsBackRow, sportRow];
+        var allRows = [topRow, searchRow, sportRow];
         if (tourneyRow.length > 0) {
           allRows.push(tourneyRow);
         }
 
         var totalPages = computeTotalPages(filtered.length, pageSize);
         var safePage = clamp(page, 1, totalPages);
-        if (totalPages > 1) {
-          pagePillEl.textContent = uiText("pageOf", { page: safePage, total: totalPages });
-        } else {
-          pagePillEl.style.display = "none";
-        }
         var start = (safePage - 1) * pageSize;
         var pageItems = filtered.slice(start, start + pageSize);
 
@@ -5081,9 +5125,9 @@
           var firstGridRow = allRows.filter(function (r) {
             return r && r.length > 0;
           }).length;
-          for (var i = 0; i < pageItems.length; i += 3) {
+          for (var i = 0; i < pageItems.length; i += 4) {
             var line = [];
-            for (var j = i; j < Math.min(i + 3, pageItems.length); j++) {
+            for (var j = i; j < Math.min(i + 4, pageItems.length); j++) {
               var card = makeFixtureCard(pageItems[j]);
               grid.appendChild(card.el);
               if (animateFxPager && card.el && card.el.classList) {
@@ -5110,7 +5154,7 @@
             onActivate: function () {
               navigate(
                 {
-                  path: "/tv/fixtures",
+                  path: "/tv/sports",
                   page: safePage - 1,
                   sport: activeSportId,
                   tournament: activeTournamentId,
@@ -5139,7 +5183,7 @@
             onActivate: function () {
               navigate(
                 {
-                  path: "/tv/fixtures",
+                  path: "/tv/sports",
                   page: safePage + 1,
                   sport: activeSportId,
                   tournament: activeTournamentId,
@@ -8705,9 +8749,7 @@
       renderCategory("series", r.page, r.genre, token, restoreRow, restoreCol, keepPagerId);
     } else if (r.path === "/tv/anime") {
       renderCategory("anime", r.page, r.genre, token, restoreRow, restoreCol, keepPagerId);
-    } else if (r.path === "/tv/sports") {
-      renderCategory("sports", r.page, r.genre, token, restoreRow, restoreCol, keepPagerId);
-    } else if (r.path === "/tv/fixtures") {
+    } else if (r.path === "/tv/sports" || r.path === "/tv/fixtures") {
       renderFixtures(r.sport, r.tournament, r.live, r.page, token, restoreRow, restoreCol, keepPagerId);
     } else if (r.path === "/tv/search") {
       renderSearch(r.scope, r.query, token, restoreRow, restoreCol);

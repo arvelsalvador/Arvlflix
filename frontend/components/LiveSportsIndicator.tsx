@@ -2,26 +2,29 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import type { SportsEvent } from "@/lib/sports";
+import type { SportplusFixture, SportplusMatchesResponse } from "@/lib/sportplus";
 
 const POLL_INTERVAL_MS = 60_000;
 
 export default function LiveSportsIndicator() {
-  const [liveEvents, setLiveEvents] = useState<SportsEvent[]>([]);
+  const [liveEvents, setLiveEvents] = useState<SportplusFixture[]>([]);
 
   useEffect(() => {
     let cancelled = false;
 
     const fetchLive = async () => {
       try {
-        const res = await fetch("/api/sports/events", { cache: "no-store" });
+        const res = await fetch("/api/sports/sportplus/matches", {
+          cache: "no-store",
+        });
         if (!res.ok) return;
-        const data = await res.json();
-        if (cancelled || !Array.isArray(data)) return;
-        const allowed = new Set(["nba", "nfl", "nhl"]);
-        const live = (data as SportsEvent[]).filter(
-          (e) => e.status === "in" && allowed.has(e.league.trim().toLowerCase())
-        );
+        const data = (await res.json()) as SportplusMatchesResponse;
+        if (cancelled || !Array.isArray(data?.items)) return;
+        const live = data.items.filter((e) => {
+          if (!e.is_live) return false;
+          const sp = (e.sport_name || "").toLowerCase();
+          return sp !== "iptv live" && sp !== "24/7 streams";
+        });
         setLiveEvents(live);
       } catch {
         // Ignore transient network errors
@@ -45,7 +48,13 @@ export default function LiveSportsIndicator() {
 
   if (liveEvents.length === 0) return null;
 
-  const leagues = [...new Set(liveEvents.map((e) => e.league.toUpperCase()))];
+  const sports = [
+    ...new Set(
+      liveEvents
+        .map((e) => (e.sport_name || "Sports").trim())
+        .filter((s) => s.toLowerCase() !== "24/7 streams")
+    ),
+  ].slice(0, 4);
   const count = liveEvents.length;
 
   return (
@@ -65,12 +74,12 @@ export default function LiveSportsIndicator() {
           </span>
 
           <div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
-            {leagues.map((lg) => (
+            {sports.map((sp) => (
               <span
-                key={lg}
+                key={sp}
                 className="rounded-md border border-[#4F8BFF]/30 bg-[#13254d]/85 px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-bold tracking-wider text-[#8AB4FF] uppercase"
               >
-                {lg}
+                {sp}
               </span>
             ))}
           </div>

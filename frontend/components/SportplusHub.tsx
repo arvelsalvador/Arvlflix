@@ -1,26 +1,241 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import Link from "next/link";
+import Hls from "hls.js";
+import TvRemoteNavigation from "@/components/TvRemoteNavigation";
+import ScrollableFilterRow from "@/components/ScrollableFilterRow";
 import WatchHelpButton from "@/components/WatchHelpButton";
 import EmbedServerHint from "@/components/EmbedServerHint";
 import { useLowEndMode } from "@/lib/lowEndMode";
 import {
-  fetchSportplusMatchDetailClient,
   fetchSportplusMatchesClient,
   fetchSportplusSidebarClient,
   type SportplusEmbedStream,
   type SportplusFixture,
-  type SportplusMatchDetail,
-  type SportplusOddEntry,
-  type SportplusTeam,
+  type SportplusHighlightItem,
   type SportplusSidebarSport,
+  type SportplusTeam,
 } from "@/lib/sportplus";
 
 const SPORTS_QUALITY_PREF_KEY = "arvlflix_sports_quality_pref";
+const POLL_INTERVAL_MS = 60_000;
 
-function isSdEmbedStream(stream: SportplusEmbedStream): boolean {
+const SPORT_PRIORITY: Record<string, number> = {
+  basketball: 1,
+  football: 2,
+  "american football": 3,
+  hockey: 4,
+  fight: 5,
+  baseball: 6,
+  tennis: 7,
+  "motor sports": 8,
+  cricket: 9,
+  rugby: 10,
+  golf: 11,
+  darts: 12,
+  snooker: 13,
+  "iptv live": 98,
+  "24/7 streams": 99,
+};
+
+const LEAGUE_PRIORITY: Record<string, number> = {
+  nba: 1,
+  nfl: 2,
+  nhl: 3,
+  ufc: 4,
+  boxing: 5,
+  epl: 6,
+  "premier league": 6,
+  "champions league": 7,
+  ucl: 7,
+  laliga: 8,
+  "serie a": 9,
+  bundesliga: 10,
+  "ligue 1": 11,
+  mls: 12,
+  ncaab: 13,
+  ncaaf: 14,
+};
+
+function sortSportsList(list: SportplusSidebarSport[]): SportplusSidebarSport[] {
+  return [...list].sort((a, b) => {
+    const ka = a.name.trim().toLowerCase();
+    const kb = b.name.trim().toLowerCase();
+    const pa = SPORT_PRIORITY[ka] ?? 50;
+    const pb = SPORT_PRIORITY[kb] ?? 50;
+    if (pa !== pb) return pa - pb;
+    const totalA = (a.cs?.live ?? 0) + (a.cs?.not_started ?? 0);
+    const totalB = (b.cs?.live ?? 0) + (b.cs?.not_started ?? 0);
+    if (totalB !== totalA) return totalB - totalA;
+    return a.name.localeCompare(b.name);
+  });
+}
+
+function sortTournamentsList(
+  tournaments: SportplusSidebarSport["tournaments"]
+): SportplusSidebarSport["tournaments"] {
+  return [...tournaments].sort((a, b) => {
+    const pa = LEAGUE_PRIORITY[a.name.trim().toLowerCase()] ?? 50;
+    const pb = LEAGUE_PRIORITY[b.name.trim().toLowerCase()] ?? 50;
+    if (pa !== pb) return pa - pb;
+    const liveDiff = (b.cs?.live ?? 0) - (a.cs?.live ?? 0);
+    if (liveDiff !== 0) return liveDiff;
+    const upDiff = (b.cs?.not_started ?? 0) - (a.cs?.not_started ?? 0);
+    if (upDiff !== 0) return upDiff;
+    return a.name.localeCompare(b.name);
+  });
+}
+
+const TEAM_GRADIENTS = [
+  "from-[#2563EB]/45 via-[#1E3A8A]/65 to-[#0F172A]/90",
+  "from-[#7C3AED]/45 via-[#4C1D95]/65 to-[#0F172A]/90",
+  "from-[#059669]/45 via-[#065F46]/65 to-[#0F172A]/90",
+  "from-[#DC2626]/45 via-[#7F1D1D]/65 to-[#0F172A]/90",
+  "from-[#D97706]/45 via-[#78350F]/65 to-[#0F172A]/90",
+  "from-[#0891B2]/45 via-[#155E75]/65 to-[#0F172A]/90",
+  "from-[#4F46E5]/45 via-[#312E81]/65 to-[#0F172A]/90",
+  "from-[#DB2777]/45 via-[#831843]/65 to-[#0F172A]/90",
+];
+
+function hashString(input: string): number {
+  let h = 0;
+  for (let i = 0; i < input.length; i++) {
+    h = (h * 31 + input.charCodeAt(i)) | 0;
+  }
+  return Math.abs(h);
+}
+
+function getTeamGradient(name: string): string {
+  return TEAM_GRADIENTS[hashString(name) % TEAM_GRADIENTS.length];
+}
+
+function getTeamInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) return parts[0].slice(0, 3).toUpperCase();
+  return parts
+    .map((p) => p[0])
+    .join("")
+    .slice(0, 3)
+    .toUpperCase();
+}
+
+function textColorForHex(hex: string | null | undefined): string {
+  if (!hex) return "#ffffff";
+  const clean = hex.replace(/^#/, "");
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return "#ffffff";
+  const r = parseInt(clean.slice(0, 2), 16) / 255;
+  const g = parseInt(clean.slice(2, 4), 16) / 255;
+  const b = parseInt(clean.slice(4, 6), 16) / 255;
+  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return luminance > 0.55 ? "#111827" : "#ffffff";
+}
+
+function isHlsStream(stream?: SportplusEmbedStream | null): boolean {
+  if (!stream) return false;
+  return (
+    Boolean(stream.is_hls) ||
+    stream.provider === "iptv" ||
+    /\.m3u8(\?|$)/i.test(stream.url)
+  );
+}
+
+function HlsVideoPlayer({
+  src,
+  title,
+  reloadNonce,
+}: {
+  src: string;
+  title: string;
+  reloadNonce: number;
+}) {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    let hls: Hls | null = null;
+    let cancelled = false;
+    setErrorMsg(null);
+    setLoading(true);
+
+    const onCanPlay = () => {
+      if (!cancelled) setLoading(false);
+    };
+
+    video.addEventListener("canplay", onCanPlay);
+
+    if (video.canPlayType("application/vnd.apple.mpegurl")) {
+      video.src = src;
+      video.play().catch(() => {});
+    } else if (Hls.isSupported()) {
+      hls = new Hls({
+        enableWorker: true,
+        lowLatencyMode: true,
+        backBufferLength: 30,
+      });
+      hls.loadSource(src);
+      hls.attachMedia(video);
+      hls.on(Hls.Events.MANIFEST_PARSED, () => {
+        if (!cancelled) {
+          setLoading(false);
+          video.play().catch(() => {});
+        }
+      });
+      hls.on(Hls.Events.ERROR, (_evt, data) => {
+        if (data.fatal && !cancelled) {
+          setLoading(false);
+          setErrorMsg(
+            "This public IPTV stream is currently offline or geo-restricted. Try another mirror or channel."
+          );
+          hls?.destroy();
+        }
+      });
+    } else {
+      setLoading(false);
+      setErrorMsg("Your browser does not support HLS (.m3u8) playback.");
+    }
+
+    return () => {
+      cancelled = true;
+      video.removeEventListener("canplay", onCanPlay);
+      if (hls) hls.destroy();
+      video.removeAttribute("src");
+      video.load();
+    };
+  }, [src, reloadNonce]);
+
+  return (
+    <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-white/10 bg-black">
+      <video
+        ref={videoRef}
+        controls
+        playsInline
+        autoPlay
+        aria-label={title}
+        className="h-full w-full bg-black object-contain"
+      />
+      {loading && !errorMsg && (
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/50">
+          <span className="rounded-full border border-emerald-400/40 bg-emerald-500/15 px-3.5 py-1.5 text-xs font-semibold text-emerald-200 backdrop-blur-sm">
+            Loading Ad-Free HLS stream...
+          </span>
+        </div>
+      )}
+      {errorMsg && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/85 p-6 text-center">
+          <p className="text-sm font-semibold text-white">Stream Unavailable</p>
+          <p className="mt-1.5 max-w-md text-xs text-slate-400">{errorMsg}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function isSdStream(stream: SportplusEmbedStream): boolean {
   if (stream.quality?.toUpperCase() === "SD") return true;
   const combined = `${stream.label ?? ""} ${stream.url ?? ""}`;
   return /\bSD\b|540p|480p|360p|low[-_\s]?res/i.test(combined);
@@ -42,951 +257,347 @@ function isSlowConnection(): boolean {
   return false;
 }
 
-interface SportplusHubProps {
-  initialSidebar: SportplusSidebarSport[];
-  initialMatches: SportplusFixture[];
+function formatTimeParts(iso: string): { time: string; period: string } {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return { time: "TBD", period: "" };
+  const formatted = d.toLocaleTimeString([], {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  const parts = formatted.split(/\s+/);
+  return { time: parts[0] || formatted, period: (parts[1] || "").toUpperCase() };
 }
 
-const AVATAR_GRADIENTS = [
-  "from-blue-500/80 to-indigo-700/80",
-  "from-emerald-500/80 to-teal-700/80",
-  "from-violet-500/80 to-purple-700/80",
-  "from-amber-500/80 to-orange-700/80",
-  "from-rose-500/80 to-red-700/80",
-  "from-cyan-500/80 to-sky-700/80",
-];
-
-function teamAvatarGradient(name: string): string {
-  let h = 0;
-  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) | 0;
-  return AVATAR_GRADIENTS[Math.abs(h) % AVATAR_GRADIENTS.length];
+function getLocalDateKey(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "tbd";
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
 }
 
-function textColorForHex(hex: string | null | undefined): string {
-  if (!hex) return "#ffffff";
-  const clean = hex.replace(/^#/, "");
-  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return "#ffffff";
-  const r = parseInt(clean.slice(0, 2), 16) / 255;
-  const g = parseInt(clean.slice(2, 4), 16) / 255;
-  const b = parseInt(clean.slice(4, 6), 16) / 255;
-  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  return luminance > 0.55 ? "#111827" : "#ffffff";
+function formatDateGroupLabel(dateKey: string): string {
+  if (dateKey === "tbd") return "Date TBD";
+  const [y, m, d] = dateKey.split("-").map(Number);
+  const date = new Date(y, (m || 1) - 1, d || 1);
+  const now = new Date();
+  const todayKey = getLocalDateKey(now.toISOString());
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const tomorrowKey = getLocalDateKey(tomorrow.toISOString());
+
+  const formatted = date.toLocaleDateString([], {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
+
+  if (dateKey === todayKey) return `Today · ${formatted}`;
+  if (dateKey === tomorrowKey) return `Tomorrow · ${formatted}`;
+  return formatted;
 }
 
-function TeamCrest({
+function formatCountdown(msRemaining: number): string {
+  if (msRemaining <= 0) return "Starting any moment";
+  const totalMinutes = Math.floor(msRemaining / 60_000);
+  const days = Math.floor(totalMinutes / (60 * 24));
+  const hours = Math.floor((totalMinutes % (60 * 24)) / 60);
+  const minutes = totalMinutes % 60;
+  if (days > 0) return `Starts in ${days}d ${hours}h`;
+  if (hours > 0) return `Starts in ${hours}h ${minutes}m`;
+  return `Starts in ${Math.max(1, minutes)}m`;
+}
+
+function splitTeamDisplay(fullName: string): { city: string; nickname: string } {
+  const trimmed = fullName.trim();
+  const parts = trimmed.split(/\s+/);
+  if (parts.length <= 1) return { city: "", nickname: trimmed };
+  if (parts.length === 2) return { city: parts[0], nickname: parts[1] };
+  return {
+    city: parts.slice(0, -1).join(" "),
+    nickname: parts[parts.length - 1],
+  };
+}
+
+function TeamEmblem({
   team,
   streamColor,
-  className,
 }: {
   team: SportplusTeam;
   streamColor?: string | null;
-  className: string;
 }) {
   const crestUrl = team.espnId ? `/api/img/${team.espnId}` : team.logoUrl ?? null;
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const imgFailed = failedUrl !== null && failedUrl === crestUrl;
-
-  if (crestUrl && !imgFailed) {
-    return (
-      <span className={`inline-flex shrink-0 items-center justify-center overflow-hidden bg-white/[0.06] ${className}`}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={crestUrl}
-          alt=""
-          width={48}
-          height={48}
-          loading="lazy"
-          onError={() => setFailedUrl(crestUrl)}
-          className="size-full object-contain p-0.5"
-        />
-      </span>
-    );
-  }
-
+  const { city, nickname } = splitTeamDisplay(team.name);
   const tileColor = team.color ?? streamColor ?? null;
+  const gradient = getTeamGradient(team.name);
+
   return (
-    <span
-      className={
-        tileColor
-          ? `flex shrink-0 items-center justify-center font-extrabold shadow-sm ${className}`
-          : `flex shrink-0 items-center justify-center bg-gradient-to-br text-white shadow-sm ${teamAvatarGradient(team.name)} ${className}`
-      }
-      style={
-        tileColor
-          ? { backgroundColor: `#${tileColor}`, color: textColorForHex(tileColor) }
-          : undefined
-      }
-    >
-      {teamInitials(team.name)}
-    </span>
+    <div className="flex min-w-0 flex-col items-center text-center">
+      {crestUrl && !imgFailed ? (
+        <div className="relative flex size-12 sm:size-16 items-center justify-center rounded-full border border-white/10 bg-[#071127]/70 p-2 shadow-[0_6px_18px_rgba(0,0,0,0.4)]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={crestUrl}
+            alt=""
+            width={48}
+            height={48}
+            loading="lazy"
+            onError={() => setFailedUrl(crestUrl)}
+            className="size-full object-contain"
+          />
+        </div>
+      ) : (
+        <div
+          className={
+            tileColor
+              ? "relative flex size-12 sm:size-16 items-center justify-center rounded-full border border-white/15 shadow-[inset_0_1px_1px_rgba(255,255,255,0.22),0_8px_20px_rgba(0,0,0,0.45)]"
+              : `relative flex size-12 sm:size-16 items-center justify-center rounded-full border border-white/15 bg-gradient-to-br ${gradient} shadow-[inset_0_1px_1px_rgba(255,255,255,0.22),0_8px_20px_rgba(0,0,0,0.45)]`
+          }
+          style={
+            tileColor
+              ? { backgroundColor: `#${tileColor}`, color: textColorForHex(tileColor) }
+              : undefined
+          }
+        >
+          <span className="text-xs sm:text-sm font-extrabold tracking-wide">
+            {team.code ? team.code.slice(0, 4).toUpperCase() : getTeamInitials(team.name)}
+          </span>
+        </div>
+      )}
+      <div className="mt-2 sm:mt-2.5 min-h-[30px] sm:min-h-[34px] max-w-full px-0.5">
+        {city && (
+          <p className="truncate text-[10px] sm:text-[11px] leading-tight text-slate-400">
+            {city}
+          </p>
+        )}
+        <p className="truncate text-xs sm:text-[13px] font-bold leading-snug text-white transition-colors group-hover:text-[#7AA4FF]">
+          {nickname}
+        </p>
+      </div>
+    </div>
   );
 }
 
-function teamInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "?";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+function FixtureCard({
+  fixture,
+  onSelect,
+}: {
+  fixture: SportplusFixture;
+  onSelect: (fixture: SportplusFixture) => void;
+}) {
+  const isLive = fixture.is_live;
+  const mirrorCount = fixture.embed_streams?.length ?? 0;
+  const isSingleFeed =
+    !fixture.away?.name || fixture.away.name.toLowerCase() === "live feed";
+  const { time, period } = formatTimeParts(fixture.start);
+
+  const upcomingDateLabel = (() => {
+    const d = new Date(fixture.start);
+    if (Number.isNaN(d.getTime())) return "TBD";
+    const datePart = d.toLocaleDateString([], {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+    });
+    return `${datePart} · ${time}${period ? ` ${period}` : ""}`;
+  })();
+
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect(fixture)}
+      className="group relative flex w-full cursor-pointer flex-col justify-between rounded-2xl border border-white/[0.08] bg-gradient-to-b from-[#0d1c3d]/75 via-[#09152e]/80 to-[#071024]/90 p-3.5 sm:p-4 text-left backdrop-blur-md transition duration-200 hover:-translate-y-0.5 hover:border-[#4F8BFF]/55 hover:shadow-[0_12px_32px_rgba(47,107,255,0.18)]"
+    >
+      {/* Top Row: Tournament pill + LIVE / Upcoming */}
+      <div className="flex items-center justify-between gap-2">
+        <span className="truncate rounded-md border border-[#4F8BFF]/25 bg-[#13254d]/80 px-2 py-0.5 text-[11px] font-bold tracking-wider text-[#7BA8FF] uppercase">
+          {fixture.tournament_name || fixture.sport_name || "Sports"}
+        </span>
+
+        {isLive ? (
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-red-600/90 px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-white uppercase shadow-[0_0_12px_rgba(239,68,68,0.5)]">
+            <span className="size-1.5 animate-pulse rounded-full bg-white" />
+            LIVE
+          </span>
+        ) : (
+          <div className="flex shrink-0 items-center gap-2">
+            <span className="rounded-full border border-white/15 bg-white/[0.07] px-2 py-0.5 text-[10px] font-bold tracking-wider text-slate-300 uppercase">
+              Upcoming
+            </span>
+            <div className="flex items-baseline gap-1">
+              <span className="text-sm font-bold tracking-tight text-white">
+                {time}
+              </span>
+              {period && (
+                <span className="text-[10px] font-semibold tracking-wider text-slate-400">
+                  {period}
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Center Matchup Emblems */}
+      {isSingleFeed ? (
+        <div className="flex flex-col items-center justify-center py-4 sm:py-5">
+          <TeamEmblem team={fixture.home} streamColor={fixture.home_color} />
+        </div>
+      ) : (
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 py-3 sm:py-5">
+          <TeamEmblem team={fixture.home} streamColor={fixture.home_color} />
+          <span className="pb-6 sm:pb-7 text-[10px] sm:text-[11px] font-bold tracking-widest text-slate-500 uppercase">
+            VS
+          </span>
+          <TeamEmblem team={fixture.away} streamColor={fixture.away_color} />
+        </div>
+      )}
+
+      {/* Bottom Footer Row */}
+      <div className="flex items-center justify-between gap-2 border-t border-white/[0.07] pt-3">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <span
+            className={`size-1.5 shrink-0 rounded-full ${
+              isLive ? "bg-emerald-400" : "bg-slate-500"
+            }`}
+          />
+          <span
+            className={`truncate text-xs font-medium ${
+              isLive ? "text-emerald-400" : "text-slate-400"
+            }`}
+          >
+            {isLive
+              ? mirrorCount > 0
+                ? `${mirrorCount} ${mirrorCount === 1 ? "mirror" : "mirrors"}`
+                : "Finding streams"
+              : upcomingDateLabel}
+          </span>
+        </div>
+
+        {isLive ? (
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#2F6BFF]/20 px-2.5 py-1 text-[11px] font-semibold text-[#7BA8FF] transition group-hover:bg-[#2F6BFF] group-hover:text-white">
+            Watch &rarr;
+          </span>
+        ) : (
+          <span className="shrink-0 text-[11px] font-medium text-slate-500">
+            Scheduled
+          </span>
+        )}
+      </div>
+    </button>
+  );
 }
 
-function periodPrefix(sportName?: string | null): string {
-  const s = (sportName || "").toLowerCase();
-  if (s.includes("volleyball") || s.includes("tennis") || s.includes("table tennis")) return "S";
-  if (s.includes("basketball") || s.includes("american football")) return "Q";
-  if (s.includes("football") || s.includes("soccer")) return "H";
-  return "P";
+function HighlightCard({
+  item,
+  onSelect,
+}: {
+  item: SportplusHighlightItem;
+  onSelect: (item: SportplusHighlightItem) => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect(item)}
+      className="group relative flex w-full cursor-pointer flex-col justify-between rounded-2xl border border-white/[0.08] bg-gradient-to-b from-[#0d1c3d]/75 via-[#09152e]/80 to-[#071024]/90 p-3.5 sm:p-4 text-left backdrop-blur-md transition duration-200 hover:-translate-y-0.5 hover:border-emerald-400/50 hover:shadow-[0_12px_32px_rgba(16,185,129,0.14)]"
+    >
+      {/* Top Row: League pill + Score + FINAL */}
+      <div className="flex items-center justify-between gap-2">
+        <span className="truncate rounded-md border border-[#4F8BFF]/25 bg-[#13254d]/80 px-2 py-0.5 text-[11px] font-bold tracking-wider text-[#7BA8FF] uppercase">
+          {item.tournament_name}
+        </span>
+
+        <div className="flex shrink-0 items-center gap-1.5">
+          {item.home_score !== null && item.away_score !== null && (
+            <span className="text-xs font-bold text-white tabular-nums">
+              <span
+                className={
+                  item.home_winner === true
+                    ? "text-emerald-400"
+                    : item.away_winner === true
+                      ? "text-slate-400"
+                      : "text-white"
+                }
+              >
+                {item.home_score}
+              </span>
+              <span className="mx-1 text-slate-500">–</span>
+              <span
+                className={
+                  item.away_winner === true
+                    ? "text-emerald-400"
+                    : item.home_winner === true
+                      ? "text-slate-400"
+                      : "text-white"
+                }
+              >
+                {item.away_score}
+              </span>
+            </span>
+          )}
+          <span className="rounded-md border border-white/10 bg-white/[0.06] px-2 py-0.5 text-[10px] font-semibold tracking-wider text-slate-300 uppercase">
+            FINAL
+          </span>
+        </div>
+      </div>
+
+      {/* Center Matchup Emblems */}
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 py-3 sm:py-5">
+        <TeamEmblem team={item.home} />
+        <span className="pb-6 sm:pb-7 text-[10px] sm:text-[11px] font-bold tracking-widest text-slate-500 uppercase">
+          VS
+        </span>
+        <TeamEmblem team={item.away} />
+      </div>
+
+      {/* Bottom Footer Row */}
+      <div className="flex items-center justify-between gap-2 border-t border-white/[0.07] pt-3">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <span className="size-1.5 shrink-0 rounded-full bg-[#4F8BFF]" />
+          <span className="truncate text-xs font-medium text-slate-300">
+            Game highlights
+          </span>
+        </div>
+
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 transition group-hover:bg-emerald-500 group-hover:text-white">
+          Highlights &#8599;
+        </span>
+      </div>
+    </button>
+  );
 }
 
-function formatTeamLines(name: string): string[] {
-  if (name.includes("/")) {
-    return name
-      .split("/")
-      .map((part) => part.trim())
-      .filter(Boolean);
-  }
-  return [name];
-}
-
-function formatStart(iso: string): string {
-  const ts = Date.parse(iso);
-  if (Number.isNaN(ts)) return iso || "TBD";
-  const d = new Date(ts);
-  const now = new Date();
-  const isToday = d.toDateString() === now.toDateString();
-  const time = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  if (isToday) return `Today · ${time}`;
-  return d.toLocaleString([], {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
-}
-
-function formatOddLabel(entry: SportplusOddEntry, idx: number): string {
-  if (entry.type === 1) return "1";
-  if (entry.type === 2) return "X";
-  if (entry.type === 3) return "2";
-  const raw = (entry.display || "").trim();
-  if (/^П1\b/i.test(raw)) return "1";
-  if (/^(Х|X|Ничья)\b/i.test(raw)) return "X";
-  if (/^П2\b/i.test(raw)) return "2";
-  return raw || `#${idx + 1}`;
-}
-
-function formatOddValue(entry: SportplusOddEntry): string {
-  if (entry.oddsMarketView?.["3"]) return entry.oddsMarketView["3"];
-  if (typeof entry.oddsMarket === "number") return entry.oddsMarket.toFixed(2);
-  return "—";
+interface SportplusHubProps {
+  initialSidebar: SportplusSidebarSport[];
+  initialMatches: SportplusFixture[];
+  initialHighlights?: SportplusHighlightItem[];
 }
 
 export default function SportplusHub({
   initialSidebar,
   initialMatches,
+  initialHighlights = [],
 }: SportplusHubProps) {
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const { lowEndMode } = useLowEndMode();
+
   const [sidebar, setSidebar] = useState<SportplusSidebarSport[]>(initialSidebar);
-
-  const sportsList = useMemo(
-    () =>
-      sidebar.filter(
-        (s) =>
-          typeof s.id === "number" &&
-          Array.isArray(s.tournaments) &&
-          s.tournaments.length > 0
-      ),
-    [sidebar]
-  );
-
-  const { sportNameById, tournamentNameById } = useMemo(() => {
-    const sports = new Map<number, string>();
-    const tourneys = new Map<number, string>();
-    for (const s of sidebar) {
-      if (typeof s.id === "number" && s.name) {
-        sports.set(s.id, s.name);
-      }
-      for (const t of s.tournaments ?? []) {
-        if (typeof t.id === "number" && t.name && !tourneys.has(t.id)) {
-          tourneys.set(t.id, t.name);
-        }
-      }
-    }
-    return { sportNameById: sports, tournamentNameById: tourneys };
-  }, [sidebar]);
-
-  const [selectedSportId, setSelectedSportId] = useState<number | null>(null);
-  const [selectedTournamentId, setSelectedTournamentId] = useState<number | null>(null);
   const [matches, setMatches] = useState<SportplusFixture[]>(initialMatches);
-  const [loadingList, setLoadingList] = useState(false);
-  const [liveOnly, setLiveOnly] = useState(false);
+  const [highlights, setHighlights] = useState<SportplusHighlightItem[]>(initialHighlights);
+
+  const [activeSport, setActiveSport] = useState<string>("all");
+  const [activeTournament, setActiveTournament] = useState<string>("all");
+  const [activeSection, setActiveSection] = useState<"all" | "live" | "upcoming" | "finished">("all");
   const [searchQuery, setSearchQuery] = useState("");
 
-  // Client-side fallback if SSR returned empty (e.g. cold backend or transient error)
-  useEffect(() => {
-    const needSidebar = initialSidebar.length === 0;
-    const needMatches = initialMatches.length === 0;
-    if (!needSidebar && !needMatches) return;
-
-    let cancelled = false;
-    const timer = window.setTimeout(() => {
-      if (!cancelled && needMatches) setLoadingList(true);
-      Promise.all([
-        needSidebar ? fetchSportplusSidebarClient("en") : Promise.resolve(null),
-        needMatches ? fetchSportplusMatchesClient({ lang: "en" }) : Promise.resolve(null),
-      ])
-        .then(([nextSidebar, nextMatches]) => {
-          if (cancelled) return;
-          if (nextSidebar && nextSidebar.length > 0) setSidebar(nextSidebar);
-          if (nextMatches && nextMatches.items.length > 0) setMatches(nextMatches.items);
-        })
-        .catch(() => {
-          // Ignore transient network errors
-        })
-        .finally(() => {
-          if (!cancelled && needMatches) setLoadingList(false);
-        });
-    }, 0);
-
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-  }, [initialSidebar, initialMatches]);
-
+  // Active modal state
   const [selectedFixture, setSelectedFixture] = useState<SportplusFixture | null>(null);
-  const [detail, setDetail] = useState<SportplusMatchDetail | null>(null);
-  const [loadingDetail, setLoadingDetail] = useState(false);
-
-  const activeSport = useMemo(
-    () => sportsList.find((s) => Number(s.id) === selectedSportId) ?? null,
-    [sportsList, selectedSportId]
-  );
-
-  // Put tournaments with live games first so mobile/desktop users find live matches immediately
-  const sortedTournaments = useMemo(() => {
-    if (!activeSport) return [];
-    return [...activeSport.tournaments].sort((a, b) => {
-      const aLive = a.cs?.live ?? 0;
-      const bLive = b.cs?.live ?? 0;
-      if (aLive !== bLive) return bLive - aLive;
-      return (b.priority ?? 0) - (a.priority ?? 0);
-    });
-  }, [activeSport]);
-
-  const loadMatches = useCallback(
-    async (sportId: number | null, tournamentId: number | null, silent = false) => {
-      if (!silent) setLoadingList(true);
-      try {
-        const res = await fetchSportplusMatchesClient(
-          sportId && tournamentId ? { sportId, tournamentId } : undefined
-        );
-        setMatches(res.items);
-      } finally {
-        if (!silent) setLoadingList(false);
-      }
-    },
-    []
-  );
-
-  const handleSelectTop = () => {
-    setSelectedSportId(null);
-    setSelectedTournamentId(null);
-    void loadMatches(null, null);
-  };
-
-  const handleSelectSport = (sport: SportplusSidebarSport) => {
-    const numId = Number(sport.id);
-    setSelectedSportId(numId);
-    const ordered = [...sport.tournaments].sort(
-      (a, b) => (b.cs?.live ?? 0) - (a.cs?.live ?? 0)
-    );
-    const firstTourney = ordered[0];
-    if (firstTourney) {
-      setSelectedTournamentId(firstTourney.id);
-      void loadMatches(numId, firstTourney.id);
-    } else {
-      setSelectedTournamentId(null);
-    }
-  };
-
-  const handleSelectTournament = (sportId: number, tournamentId: number) => {
-    setSelectedSportId(sportId);
-    setSelectedTournamentId(tournamentId);
-    void loadMatches(sportId, tournamentId);
-  };
-
-  const buildEmbedDetailFromFixture = useCallback(
-    (fixture: SportplusFixture): SportplusMatchDetail | null => {
-      if (!fixture.embed_streams || fixture.embed_streams.length === 0) {
-        return null;
-      }
-      return {
-        ...fixture,
-        end: null,
-        uri: null,
-        sport_name:
-          fixture.sport_name ?? sportNameById.get(fixture.sport_id) ?? null,
-        tournament_name:
-          fixture.tournament_name ??
-          tournamentNameById.get(fixture.tournament_id) ??
-          null,
-        main_odds: [],
-        bookmaker_links: [],
-        hls_streams: [],
-        embed_streams: fixture.embed_streams,
-        regions: [],
-        detected_cc: null,
-        viewer_cc: null,
-        in_region: true,
-        player_available: true,
-        shard: "ppv-embed",
-      };
-    },
-    [sportNameById, tournamentNameById]
-  );
-
-  const loadDetail = useCallback(
-    async (fixture: SportplusFixture, silent = false) => {
-      const instant = buildEmbedDetailFromFixture(fixture);
-      if (instant) {
-        setDetail(instant);
-        return;
-      }
-      if (!silent) setLoadingDetail(true);
-      try {
-        const pbp =
-          typeof window !== "undefined"
-            ? new URLSearchParams(window.location.search).get("pbp")
-            : null;
-        const d = await fetchSportplusMatchDetailClient({
-          id: fixture.id,
-          sportId: fixture.sport_id,
-          tournamentId: fixture.tournament_id,
-          pbp,
-        });
-        if (d) setDetail(d);
-      } finally {
-        if (!silent) setLoadingDetail(false);
-      }
-    },
-    [buildEmbedDetailFromFixture]
-  );
-
-  const handleOpenFixture = (fixture: SportplusFixture) => {
-    if (!fixture.is_live) return;
-    const wasAlreadyOpen = Boolean(selectedFixture);
-    setSelectedFixture(fixture);
-    if (!wasAlreadyOpen) {
-      try {
-        window.history.pushState(
-          { ...(window.history.state ?? {}), sportplusModal: fixture.id },
-          ""
-        );
-      } catch {
-        // Ignore history errors
-      }
-    }
-    const instant = buildEmbedDetailFromFixture(fixture);
-    if (instant) {
-      setDetail(instant);
-      setLoadingDetail(false);
-      return;
-    }
-    setDetail(null);
-    void loadDetail(fixture);
-  };
-
-  const handleCloseFixture = useCallback(() => {
-    if (
-      typeof window !== "undefined" &&
-      window.history.state?.sportplusModal !== undefined
-    ) {
-      window.history.back();
-      return;
-    }
-    setSelectedFixture(null);
-  }, []);
-
-  const hasLiveInList = useMemo(() => matches.some((m) => m.is_live), [matches]);
-  const liveCountInList = useMemo(
-    () => matches.filter((m) => m.is_live).length,
-    [matches]
-  );
-
-  const visibleMatches = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return matches.filter((m) => {
-      if (liveOnly && !m.is_live) return false;
-      if (!q) return true;
-      return `${m.home.name} ${m.away.name} ${m.name}`.toLowerCase().includes(q);
-    });
-  }, [matches, liveOnly, searchQuery]);
-
-  // Pause background polling while a live stream is playing so 100% of CPU & Wi-Fi goes to the video
-  const isWatchingStream = Boolean(
-    selectedFixture && (detail?.embed_streams?.length ?? 0) > 0
-  );
-
-  // Auto-refresh live lists every 30s (paused while tab is hidden or watching a stream)
-  useEffect(() => {
-    if (!hasLiveInList || isWatchingStream) return;
-    const timer = window.setInterval(() => {
-      if (!document.hidden) {
-        void loadMatches(selectedSportId, selectedTournamentId, true);
-      }
-    }, 30_000);
-    return () => window.clearInterval(timer);
-  }, [hasLiveInList, isWatchingStream, loadMatches, selectedSportId, selectedTournamentId]);
-
-  // Auto-refresh live detail every 20s (paused while tab is hidden or watching a stream)
-  useEffect(() => {
-    if (!selectedFixture || !detail?.is_live || isWatchingStream) return;
-    const timer = window.setInterval(() => {
-      if (!document.hidden) {
-        void loadDetail(selectedFixture, true);
-      }
-    }, 20_000);
-    return () => window.clearInterval(timer);
-  }, [selectedFixture, detail?.is_live, isWatchingStream, loadDetail]);
-
-  // Close fullscreen preview on phone Back button (popstate), Escape key, and lock background scroll while open
-  useEffect(() => {
-    if (!selectedFixture) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") handleCloseFixture();
-    };
-    const onPopState = () => {
-      if (!window.history.state?.sportplusModal) {
-        setSelectedFixture(null);
-      }
-    };
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    window.addEventListener("keydown", onKeyDown);
-    window.addEventListener("popstate", onPopState);
-    return () => {
-      document.body.style.overflow = prevOverflow;
-      window.removeEventListener("keydown", onKeyDown);
-      window.removeEventListener("popstate", onPopState);
-    };
-  }, [selectedFixture, handleCloseFixture]);
-
-  return (
-    <div className="mx-auto max-w-[1440px] px-3.5 sm:px-6 pt-2 pb-16">
-      {/* Header matching target design */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between gap-2">
-          <Link
-            href="/sports"
-            className="group inline-flex items-center gap-1.5 text-sm font-medium text-slate-300 transition hover:text-white"
-          >
-            <span className="transition-transform group-hover:-translate-x-0.5">←</span>
-            <span>Live Sports</span>
-          </Link>
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-3 py-1 text-[10px] font-bold tracking-wider text-emerald-300 uppercase">
-              <span className="size-1.5 rounded-full bg-emerald-400" />
-              Live Odds
-            </span>
-            <WatchHelpButton
-              variant="global-fixtures"
-              className="rounded-full border-white/15 bg-[#0b1630]/60 px-3 py-1 text-xs font-semibold backdrop-blur-md"
-            />
-          </div>
-        </div>
-
-        <div>
-          <h1 className="font-[family-name:var(--font-poppins)] text-3xl font-black tracking-tight text-white sm:text-4xl">
-            Global <span className="text-[#4F8BFF]">Sports</span>
-          </h1>
-          <p className="mt-1.5 text-sm leading-relaxed text-slate-400">
-            Live streams, real-time scores and odds across global leagues.
-          </p>
-        </div>
-
-        {/* Unified search + live count pill bar */}
-        <div className="flex items-center gap-2 rounded-2xl border border-white/10 bg-[#0b1428]/90 px-3.5 py-2 focus-within:border-[#4F8BFF]/60">
-          <svg
-            className="size-4 shrink-0 text-slate-500"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <circle cx="11" cy="11" r="8" />
-            <path d="m21 21-4.3-4.3" />
-          </svg>
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Filter teams"
-            aria-label="Filter fixtures by team"
-            className="h-7 w-full min-w-0 bg-transparent text-sm text-white placeholder:text-slate-500 focus:outline-none"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => setSearchQuery("")}
-              aria-label="Clear search"
-              className="cursor-pointer px-1 text-xs text-slate-400 hover:text-white"
-            >
-              ✕
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setLiveOnly((v) => !v)}
-            className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition ${
-              liveOnly
-                ? "bg-red-600 text-white shadow-[0_0_16px_rgba(239,68,68,0.4)]"
-                : "bg-red-500/15 text-red-300 hover:bg-red-500/25"
-            }`}
-          >
-            <span
-              className={`size-1.5 rounded-full ${
-                liveOnly ? "animate-pulse bg-white" : "bg-red-400"
-              }`}
-            />
-            <span>{liveCountInList} live</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Sport pills */}
-      <div className="no-scrollbar mt-4 flex gap-2 overflow-x-auto pb-1.5">
-        <button
-          type="button"
-          onClick={handleSelectTop}
-          className={`shrink-0 cursor-pointer rounded-full px-4 py-1.5 text-xs font-semibold transition ${
-            selectedSportId === null
-              ? "bg-[#4F8BFF] text-white shadow-[0_0_20px_rgba(79,139,255,0.45)]"
-              : "border border-white/12 bg-[#0b1630]/65 text-slate-300 hover:border-white/25 hover:text-white"
-          }`}
-        >
-          Top Live
-        </button>
-        {sportsList.slice(0, 14).map((sport) => {
-          const isActive = selectedSportId === Number(sport.id);
-          const liveCount = sport.cs?.live ?? 0;
-          return (
-            <button
-              key={sport.id}
-              type="button"
-              onClick={() => handleSelectSport(sport)}
-              className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                isActive
-                  ? "bg-[#4F8BFF] text-white shadow-[0_0_20px_rgba(79,139,255,0.45)]"
-                  : "border border-white/12 bg-[#0b1630]/65 text-slate-300 hover:border-white/25 hover:text-white"
-              }`}
-            >
-              <span>{sport.name}</span>
-              {liveCount > 0 && (
-                <span
-                  className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
-                    isActive ? "bg-white/25 text-white" : "bg-[#2F6BFF] text-white"
-                  }`}
-                >
-                  {liveCount}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Compact mobile tournament pills (replaces tall vertical list on < lg screens) */}
-      {activeSport && sortedTournaments.length > 0 && (
-        <div className="no-scrollbar mt-2 flex gap-1.5 overflow-x-auto pb-1 lg:hidden">
-          {sortedTournaments.slice(0, 24).map((t) => {
-            const isActive = selectedTournamentId === t.id;
-            const live = t.cs?.live ?? 0;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => handleSelectTournament(Number(activeSport.id), t.id)}
-                className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
-                  isActive
-                    ? "border-[#4F8BFF]/70 bg-[#4F8BFF]/20 text-white"
-                    : "border-white/10 bg-[#0b1630]/55 text-slate-300 hover:border-white/25"
-                }`}
-              >
-                <span className="max-w-[160px] truncate">{t.name}</span>
-                {live > 0 && (
-                  <span className="rounded-full bg-[#2F6BFF] px-1.5 py-0.2 text-[9px] font-bold text-white">
-                    {live}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Main content grid */}
-      <div className="mt-4 grid grid-cols-1 gap-5 lg:grid-cols-12">
-        {/* Desktop tournament sidebar */}
-        {activeSport && (
-          <aside className="hidden lg:block lg:col-span-3">
-            <div className="sticky top-20 rounded-2xl border border-white/10 bg-[#081229]/75 p-3 backdrop-blur-md">
-              <div className="mb-2.5 flex items-center justify-between px-1">
-                <p className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">
-                  {activeSport.name}
-                </p>
-                <span className="text-[10px] text-slate-500">
-                  {sortedTournaments.length} leagues
-                </span>
-              </div>
-              <div className="max-h-[calc(100vh-14rem)] space-y-1 overflow-y-auto pr-1">
-                {sortedTournaments.slice(0, 50).map((t) => {
-                  const isActive = selectedTournamentId === t.id;
-                  const live = t.cs?.live ?? 0;
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => handleSelectTournament(Number(activeSport.id), t.id)}
-                      className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs transition ${
-                        isActive
-                          ? "bg-[#4F8BFF]/20 font-semibold text-white ring-1 ring-[#4F8BFF]/50"
-                          : "text-slate-300 hover:bg-white/[0.05] hover:text-white"
-                      }`}
-                    >
-                      <span className="truncate">{t.name}</span>
-                      {live > 0 && (
-                        <span className="shrink-0 rounded-full bg-[#2F6BFF] px-2 py-0.5 text-[10px] font-bold text-white">
-                          {live} LIVE
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </aside>
-        )}
-
-        {/* Fixtures list */}
-        <section className={activeSport ? "lg:col-span-9" : "lg:col-span-12"}>
-          {loadingList ? (
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              {Array.from({ length: 6 }).map((_, idx) => (
-                <div
-                  key={idx}
-                  className="h-28 rounded-2xl border border-white/10 bg-[#081229]/60 arvl-shimmer"
-                />
-              ))}
-            </div>
-          ) : visibleMatches.length === 0 ? (
-            <div className="rounded-2xl border border-white/10 bg-[#081229]/60 p-8 text-center">
-              <p className="text-sm font-semibold text-white">No fixtures match</p>
-              <p className="mt-1 text-xs text-slate-400">
-                {liveOnly
-                  ? "No live games in this league right now. Turn off the Live filter to see upcoming matches."
-                  : "Try selecting another sport or league above."}
-              </p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              {visibleMatches.map((fixture) => {
-                const isSelected = selectedFixture?.id === fixture.id;
-                const oddsEntries = fixture.odds?.e?.slice(0, 3) ?? [];
-                const sportLabel = sportNameById.get(fixture.sport_id) ?? null;
-                const tournamentLabel = tournamentNameById.get(fixture.tournament_id) ?? null;
-                const pPrefix = periodPrefix(sportLabel);
-                const homeLines = formatTeamLines(fixture.home.name);
-                const awayLines = formatTeamLines(fixture.away.name);
-                const hasScores =
-                  fixture.home_score !== null && fixture.away_score !== null;
-                const homeLeading =
-                  hasScores && (fixture.home_score ?? 0) > (fixture.away_score ?? 0);
-                const awayLeading =
-                  hasScores && (fixture.away_score ?? 0) > (fixture.home_score ?? 0);
-
-                const isPlayable = Boolean(fixture.is_live);
-                return (
-                  <div
-                    key={fixture.id}
-                    role={isPlayable ? "button" : undefined}
-                    tabIndex={isPlayable ? 0 : undefined}
-                    aria-disabled={isPlayable ? undefined : "true"}
-                    onClick={isPlayable ? () => handleOpenFixture(fixture) : undefined}
-                    onKeyDown={
-                      isPlayable
-                        ? (e) => {
-                            if (e.key === "Enter" || e.key === " ") {
-                              e.preventDefault();
-                              handleOpenFixture(fixture);
-                            }
-                          }
-                        : undefined
-                    }
-                    className={`group w-full rounded-2xl border p-4 text-left transition duration-150 ${
-                      !isPlayable
-                        ? "cursor-not-allowed border-white/[0.06] bg-[#0b1428]/70 opacity-75 select-none"
-                        : isSelected
-                          ? "cursor-pointer border-[#4F8BFF] bg-[#0e1b36] shadow-[0_0_24px_rgba(79,139,255,0.2)]"
-                          : "cursor-pointer border-white/[0.08] bg-[#0b1428]/90 hover:border-white/20 hover:bg-[#0e1a33]"
-                    }`}
-                  >
-                    {/* Card Header: LIVE + Sport / Tournament on left, Blue Watch button on right */}
-                    <div className="flex items-start justify-between gap-3 border-b border-white/[0.07] pb-3.5">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          {fixture.is_live ? (
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#DC0000] px-2.5 py-0.5 text-[10px] font-extrabold tracking-wider text-white uppercase shadow-[0_0_12px_rgba(220,0,0,0.55)]">
-                              <span className="size-1.5 animate-pulse rounded-full bg-white" />
-                              Live
-                            </span>
-                          ) : (
-                            <>
-                              <span className="rounded-full border border-white/15 bg-white/[0.08] px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-slate-300 uppercase">
-                                Upcoming
-                              </span>
-                              <span className="rounded-full bg-white/[0.06] px-2.5 py-0.5 text-[10px] font-semibold text-slate-400">
-                                {formatStart(fixture.start)}
-                              </span>
-                            </>
-                          )}
-                          {sportLabel && (
-                            <span className="text-[11px] font-bold tracking-wider text-slate-300 uppercase">
-                              {sportLabel}
-                            </span>
-                          )}
-                        </div>
-                        {tournamentLabel && (
-                          <p className="mt-1.5 truncate text-xs text-slate-400">
-                            {tournamentLabel}
-                          </p>
-                        )}
-                      </div>
-
-                      {isPlayable ? (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleOpenFixture(fixture);
-                          }}
-                          className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-[#2F6BFF] px-4 py-2.5 text-xs font-bold text-white shadow-[0_4px_18px_rgba(47,107,255,0.35)] transition hover:bg-[#3f79ff] active:scale-[0.98]"
-                        >
-                          <span className="text-[10px]">▶</span>
-                          <span>Watch</span>
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled
-                          className="inline-flex shrink-0 cursor-not-allowed items-center rounded-xl border border-white/10 bg-white/[0.05] px-3.5 py-2 text-xs font-semibold text-slate-400"
-                        >
-                          Upcoming
-                        </button>
-                      )}
-                    </div>
-
-                    {/* Scoreboard Table inside card */}
-                    <div className="mt-3">
-                      {hasScores && (
-                        <div className="mb-2 flex items-center justify-end gap-3 text-[10px] font-bold tracking-wider text-slate-500 uppercase">
-                          {fixture.score.map((p) => (
-                            <span
-                              key={p.period}
-                              className="w-6 text-center font-mono"
-                            >
-                              {pPrefix}
-                              {p.period}
-                            </span>
-                          ))}
-                          <span className="w-9 text-right font-mono">TOT</span>
-                        </div>
-                      )}
-
-                      <div className="space-y-3">
-                        {/* Home Row */}
-                        <div className="flex items-center justify-between gap-3">
-                          <div className="flex min-w-0 items-center gap-3">
-                            <TeamCrest
-                              team={fixture.home}
-                              streamColor={fixture.home_color}
-                              className="size-9 rounded-xl text-xs"
-                            />
-                            <div className="min-w-0 leading-snug">
-                              {homeLines.map((line, idx) => (
-                                <p
-                                  key={idx}
-                                  className="truncate text-[14px] font-bold text-white"
-                                >
-                                  {line}
-                                </p>
-                              ))}
-                            </div>
-                          </div>
-
-                          {hasScores && (
-                            <div className="flex shrink-0 items-center gap-3">
-                              {fixture.score.map((p) => (
-                                <span
-                                  key={p.period}
-                                  className="w-6 text-center font-mono text-xs font-medium text-slate-400 tabular-nums"
-                                >
-                                  {p.home ?? "–"}
-                                </span>
-                              ))}
-                              <span
-                                className={`w-9 text-right font-mono text-xl font-extrabold tabular-nums ${
-                                  homeLeading ? "text-[#4F8BFF]" : "text-white"
-                                }`}
-                              >
-                                {fixture.home_score}
-                              </span>
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Away Row */}
-                        <div className="flex items-center justify-between gap-3">
-                          <div className="flex min-w-0 items-center gap-3">
-                            <TeamCrest
-                              team={fixture.away}
-                              streamColor={fixture.away_color}
-                              className="size-9 rounded-xl text-xs"
-                            />
-                            <div className="min-w-0 leading-snug">
-                              {awayLines.map((line, idx) => (
-                                <p
-                                  key={idx}
-                                  className="truncate text-[14px] font-medium text-slate-200"
-                                >
-                                  {line}
-                                </p>
-                              ))}
-                            </div>
-                          </div>
-
-                          {hasScores && (
-                            <div className="flex shrink-0 items-center gap-3">
-                              {fixture.score.map((p) => (
-                                <span
-                                  key={p.period}
-                                  className="w-6 text-center font-mono text-xs font-medium text-slate-400 tabular-nums"
-                                >
-                                  {p.away ?? "–"}
-                                </span>
-                              ))}
-                              <span
-                                className={`w-9 text-right font-mono text-xl font-extrabold tabular-nums ${
-                                  awayLeading ? "text-[#4F8BFF]" : "text-white"
-                                }`}
-                              >
-                                {fixture.away_score}
-                              </span>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Odds pills */}
-                    {oddsEntries.length > 0 && (
-                      <div className="mt-3.5 grid grid-cols-3 gap-1.5 border-t border-white/[0.06] pt-3">
-                        {oddsEntries.map((odd, idx) => (
-                          <div
-                            key={idx}
-                            className="flex items-center justify-between rounded-lg bg-black/30 px-2.5 py-1 text-[11px]"
-                          >
-                            <span className="font-medium text-slate-400">
-                              {formatOddLabel(odd, idx)}
-                            </span>
-                            <span className="font-mono font-bold text-emerald-300">
-                              {formatOddValue(odd)}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
-      </div>
-
-      {/* Fullscreen Match Center overlay portaled to document.body to escape <main z-20> stacking context */}
-      {selectedFixture &&
-        typeof document !== "undefined" &&
-        createPortal(
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={`${selectedFixture.home.name} vs ${selectedFixture.away.name}`}
-            className="animate-arvl-page-in fixed inset-0 z-[100] flex flex-col overflow-y-auto bg-[#050b1f] text-white"
-          >
-            <div className="sticky top-0 z-20 border-b border-white/[0.08] bg-[#050b1f]/95 backdrop-blur-md">
-              <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-                <button
-                  type="button"
-                  onClick={handleCloseFixture}
-                  className="group inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/15 bg-[#0b1630]/90 px-4 py-2 text-xs font-semibold text-white transition hover:border-[#4F8BFF]/60 hover:bg-[#13254d]"
-                >
-                  <span className="transition-transform group-hover:-translate-x-0.5">←</span>
-                  <span>Fixtures</span>
-                </button>
-                <span className="truncate text-[11px] font-bold tracking-[0.2em] text-slate-400 uppercase">
-                  Match Center
-                </span>
-                <div className="flex items-center gap-2">
-                  <WatchHelpButton
-                    variant="global-fixtures"
-                    className="rounded-full border-white/15 bg-[#0b1630]/90 px-3 py-1.5 text-xs font-semibold"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleCloseFixture}
-                    aria-label="Close fullscreen preview"
-                    className="flex size-9 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-[#0b1630]/90 text-sm font-semibold text-slate-200 transition hover:border-white/30 hover:bg-white/10 hover:text-white"
-                  >
-                    ✕
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-4 pb-12 sm:px-6 sm:py-6">
-              {loadingDetail && !detail ? (
-                <DetailSkeleton />
-              ) : !detail ? (
-                <p className="py-16 text-center text-sm text-slate-400">
-                  Could not load fixture details right now.
-                </p>
-              ) : (
-                <MatchDetailCard detail={detail} />
-              )}
-            </div>
-          </div>,
-          document.body
-        )}
-    </div>
-  );
-}
-
-function DetailSkeleton() {
-  return (
-    <div className="space-y-3 py-2">
-      <div className="h-5 w-2/3 rounded bg-white/10" />
-      <div className="aspect-video w-full rounded-xl bg-white/5 arvl-shimmer" />
-      <div className="h-16 rounded-xl bg-white/5 arvl-shimmer" />
-    </div>
-  );
-}
-
-function MatchDetailCard({ detail }: { detail: SportplusMatchDetail }) {
-  const { lowEndMode } = useLowEndMode();
-  const [activeStreamIdx, setActiveStreamIdx] = useState(0);
+  const [selectedHighlight, setSelectedHighlight] = useState<SportplusHighlightItem | null>(null);
+  const [activeMirrorIndex, setActiveMirrorIndex] = useState(0);
   const [reloadNonce, setReloadNonce] = useState(0);
+  const [playerEngine, setPlayerEngine] = useState<"jw" | "clappr">("jw");
   const [sdPref, setSdPref] = useState<"auto" | "sd" | "hd">(() => {
     if (typeof window === "undefined") return "auto";
     try {
@@ -996,73 +607,178 @@ function MatchDetailCard({ detail }: { detail: SportplusMatchDetail }) {
       return "auto";
     }
   });
-  const rawEmbedStreams = detail.embed_streams ?? [];
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
   const preferSd =
     sdPref === "sd" || (sdPref === "auto" && (lowEndMode || isSlowConnection()));
-  const hasSdStream = useMemo(
-    () => rawEmbedStreams.some(isSdEmbedStream),
-    [rawEmbedStreams]
-  );
-  const embedStreams = useMemo(() => {
-    if (!preferSd) return rawEmbedStreams;
-    const sd: SportplusEmbedStream[] = [];
-    const hd: SportplusEmbedStream[] = [];
-    for (const s of rawEmbedStreams) {
-      if (isSdEmbedStream(s)) sd.push(s);
-      else hd.push(s);
+
+  // Poll live fixtures periodically
+  const refreshData = useCallback(async () => {
+    try {
+      const [nextSidebar, nextMatches] = await Promise.all([
+        fetchSportplusSidebarClient("en"),
+        fetchSportplusMatchesClient({ lang: "en" }),
+      ]);
+      if (nextSidebar.length > 0) setSidebar(nextSidebar);
+      if (nextMatches.items.length > 0) {
+        setMatches(nextMatches.items);
+        if (nextMatches.highlights) setHighlights(nextMatches.highlights);
+      }
+    } catch {
+      // Ignore transient poll errors
     }
-    return [...sd, ...hd];
-  }, [rawEmbedStreams, preferSd]);
-  const canPlayEmbed = embedStreams.length > 0;
-  const canPlayLive = canPlayEmbed;
-  const currentEmbed = embedStreams[activeStreamIdx] ?? embedStreams[0] ?? null;
-  const hasScores = detail.home_score !== null && detail.away_score !== null;
-
-  // Play-on-click: no iframe exists until the user presses play. Failover
-  // candidates are parents/failovers only; substreams are variants that are
-  // selectable only after a parent is already playing.
-  const [started, setStarted] = useState(false);
-  const [iframeLoaded, setIframeLoaded] = useState(false);
-  const [failoverNotice, setFailoverNotice] = useState<string | null>(null);
-  const candidateIndices = useMemo(
-    () =>
-      embedStreams
-        .map((s, i) => ({ kind: s.kind, i }))
-        .filter((x) => x.kind !== "variant")
-        .map((x) => x.i),
-    [embedStreams]
-  );
-
-  const advanceToNextCandidate = useCallback(() => {
-    const pos = candidateIndices.indexOf(activeStreamIdx);
-    const next = pos >= 0 && pos + 1 < candidateIndices.length ? candidateIndices[pos + 1] : undefined;
-    if (next === undefined) {
-      setFailoverNotice("No other source available");
-      return;
-    }
-    setActiveStreamIdx(next);
-    setIframeLoaded(false);
-    setFailoverNotice("Trying another source…");
-  }, [candidateIndices, activeStreamIdx]);
-
-  const handleSelectStream = useCallback((idx: number) => {
-    setActiveStreamIdx(idx);
-    setStarted(true);
-    setIframeLoaded(false);
-    setFailoverNotice(null);
   }, []);
 
   useEffect(() => {
-    if (!started || iframeLoaded || !currentEmbed) return;
-    const timer = window.setTimeout(advanceToNextCandidate, 15_000);
-    return () => window.clearTimeout(timer);
-  }, [started, iframeLoaded, currentEmbed, activeStreamIdx, advanceToNextCandidate]);
+    const timer = window.setInterval(() => {
+      if (!document.hidden) {
+        setNowMs(Date.now());
+        void refreshData();
+      }
+    }, POLL_INTERVAL_MS);
+    return () => window.clearInterval(timer);
+  }, [refreshData]);
+
+  // Close modal on Escape
+  useEffect(() => {
+    if (!selectedFixture && !selectedHighlight) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setSelectedFixture(null);
+        setSelectedHighlight(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectedFixture, selectedHighlight]);
+
+  const trimmedSearch = searchQuery.trim().toLowerCase();
+
+  const sortedSidebar = useMemo(() => sortSportsList(sidebar), [sidebar]);
+
+  // Available tournaments for the selected sport (major leagues first)
+  const activeSportEntry = useMemo(
+    () =>
+      activeSport === "all"
+        ? null
+        : sortedSidebar.find((s) => s.name.toLowerCase() === activeSport) ?? null,
+    [sortedSidebar, activeSport]
+  );
+
+  const sortedActiveTournaments = useMemo(
+    () =>
+      activeSportEntry ? sortTournamentsList(activeSportEntry.tournaments) : [],
+    [activeSportEntry]
+  );
+
+  const filteredFixtures = useMemo(() => {
+    return matches.filter((f) => {
+      const sportKey = (f.sport_name || "").toLowerCase();
+      if (activeSport === "all") {
+        // Keep the All feed focused on live/upcoming matches unless user searches or selects IPTV Live
+        if (!trimmedSearch && sportKey === "iptv live") return false;
+      } else if (sportKey !== activeSport) {
+        return false;
+      }
+      if (activeTournament !== "all") {
+        if ((f.tournament_name || "").toLowerCase() !== activeTournament) return false;
+      }
+      if (trimmedSearch) {
+        const hay = `${f.name} ${f.home.name} ${f.away.name} ${f.sport_name || ""} ${f.tournament_name || ""}`.toLowerCase();
+        if (!hay.includes(trimmedSearch)) return false;
+      }
+      return true;
+    });
+  }, [matches, activeSport, activeTournament, trimmedSearch]);
+
+  const filteredHighlights = useMemo(() => {
+    return highlights.filter((h) => {
+      if (activeSport !== "all") {
+        if (h.sport_name.toLowerCase() !== activeSport) return false;
+      }
+      if (activeTournament !== "all") {
+        if (h.tournament_name.toLowerCase() !== activeTournament) return false;
+      }
+      if (trimmedSearch) {
+        const hay = `${h.title} ${h.home.name} ${h.away.name} ${h.sport_name} ${h.tournament_name}`.toLowerCase();
+        if (!hay.includes(trimmedSearch)) return false;
+      }
+      return true;
+    });
+  }, [highlights, activeSport, activeTournament, trimmedSearch]);
+
+  const liveFixtures = useMemo(
+    () => filteredFixtures.filter((f) => f.is_live),
+    [filteredFixtures]
+  );
+
+  const upcomingFixtures = useMemo(
+    () =>
+      filteredFixtures
+        .filter((f) => !f.is_live)
+        .sort((a, b) => Date.parse(a.start) - Date.parse(b.start)),
+    [filteredFixtures]
+  );
+
+  // Group upcoming fixtures by local date
+  const upcomingByDate = useMemo(() => {
+    const groups = new Map<string, SportplusFixture[]>();
+    for (const f of upcomingFixtures) {
+      const key = getLocalDateKey(f.start);
+      const list = groups.get(key) ?? [];
+      list.push(f);
+      groups.set(key, list);
+    }
+    return [...groups.entries()].map(([dateKey, items]) => ({
+      dateKey,
+      label: formatDateGroupLabel(dateKey),
+      items,
+    }));
+  }, [upcomingFixtures]);
+
+  const liveCount = liveFixtures.length;
+  const upcomingCount = upcomingFixtures.length;
+  const endedCount = filteredHighlights.length;
+  const totalMatched = liveCount + upcomingCount + endedCount;
+
+  const handleSelectSport = (sportKey: string) => {
+    setActiveSport(sportKey);
+    setActiveTournament("all");
+  };
+
+  const handleOpenFixture = (fixture: SportplusFixture) => {
+    setSelectedHighlight(null);
+    setSelectedFixture(fixture);
+    setActiveMirrorIndex(0);
+    setReloadNonce(0);
+  };
+
+  const handleOpenHighlight = (item: SportplusHighlightItem) => {
+    setSelectedFixture(null);
+    setSelectedHighlight(item);
+  };
+
+  const sortedSelectedMirrors = useMemo(() => {
+    const raw = selectedFixture?.embed_streams ?? [];
+    if (!preferSd) return raw;
+    const sd: SportplusEmbedStream[] = [];
+    const hd: SportplusEmbedStream[] = [];
+    for (const m of raw) {
+      if (isSdStream(m)) sd.push(m);
+      else hd.push(m);
+    }
+    return [...sd, ...hd];
+  }, [selectedFixture, preferSd]);
+
+  const hasSdMirror = useMemo(
+    () => (selectedFixture?.embed_streams ?? []).some(isSdStream),
+    [selectedFixture]
+  );
 
   const toggleSdFirst = () => {
     const next = preferSd ? "hd" : "sd";
     setSdPref(next);
-    setActiveStreamIdx(0);
-    setIframeLoaded(false);
+    setActiveMirrorIndex(0);
     try {
       window.localStorage.setItem(SPORTS_QUALITY_PREF_KEY, next);
     } catch {
@@ -1070,372 +786,637 @@ function MatchDetailCard({ detail }: { detail: SportplusMatchDetail }) {
     }
   };
 
-  const [prevDetailId, setPrevDetailId] = useState(detail.id);
-  if (prevDetailId !== detail.id) {
-    setPrevDetailId(detail.id);
-    setActiveStreamIdx(0);
-    setStarted(false);
-    setIframeLoaded(false);
-    setFailoverNotice(null);
-  }
+  const currentMirror = sortedSelectedMirrors[activeMirrorIndex];
+  const currentIsHls = isHlsStream(currentMirror);
+  const iframeSrc = currentMirror
+    ? currentIsHls
+      ? currentMirror.url
+      : playerEngine === "clappr"
+        ? `${currentMirror.url.split("#")[0]}#player=clappr`
+        : currentMirror.url
+    : null;
+
+  const showLive = activeSection === "all" || activeSection === "live";
+  const showUpcoming = activeSection === "all" || activeSection === "upcoming";
+  const showHighlights = activeSection === "all" || activeSection === "finished";
 
   return (
-    <div className="space-y-4">
-      {/* Hero Scoreboard Card */}
-      <div className="rounded-2xl border border-white/[0.08] bg-[#0b1428]/90 p-4">
-        <div className="flex items-center justify-between gap-2 text-[11px]">
-          <div className="flex min-w-0 items-center gap-2">
-            {detail.sport_name && (
-              <span className="shrink-0 rounded-md bg-white/10 px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-slate-200 uppercase">
-                {detail.sport_name}
-              </span>
-            )}
-            {detail.tournament_name && (
-              <span className="truncate text-xs text-slate-400">
-                {detail.tournament_name}
-              </span>
-            )}
+    <div
+      ref={rootRef}
+      className="mx-auto max-w-[1440px] px-3.5 sm:px-6 pt-2 pb-10 sm:pb-14"
+    >
+      <TvRemoteNavigation rootRef={rootRef} />
+
+      {/* Page Header + Search bar (matching Movies / Series / Anime) */}
+      <div className="mb-4 sm:mb-6 flex flex-col justify-between gap-3 sm:gap-4 md:flex-row md:items-center">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h1 className="font-[family-name:var(--font-poppins)] text-[28px] font-black leading-none tracking-tight text-white sm:text-5xl md:text-6xl">
+              Live <span className="text-[#4F8BFF]">Sports</span>
+            </h1>
+            <p className="mt-1.5 sm:mt-3 text-xs sm:text-sm text-slate-400">
+              {trimmedSearch
+                ? `Results matching "${searchQuery.trim()}"`
+                : "Global live sports, upcoming schedules & highlights. Free DamiTV mirrors, no sign-up."}
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2 pt-0.5 md:hidden">
+            <WatchHelpButton
+              variant="sports-hub"
+              className="rounded-full border-white/15 bg-[#0b1630]/60 px-3 py-1.5 text-xs font-semibold backdrop-blur-md"
+            />
           </div>
         </div>
 
-        <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
-          {/* Home Team */}
-          <div className="flex flex-col items-center text-center">
-            <TeamCrest
-              team={detail.home}
-              streamColor={detail.home_color}
-              className="size-12 rounded-2xl text-sm shadow-md"
+        <div className="flex items-center gap-3">
+          <form
+            onSubmit={(e) => e.preventDefault()}
+            className="flex flex-1 items-center gap-2 md:w-[420px]"
+          >
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search teams, leagues, or sports..."
+              aria-label="Search live sports"
+              className="h-10 sm:h-[46px] w-full min-w-0 rounded-[10px] border border-white/[0.08] bg-white/[0.06] px-3 sm:px-4 text-sm sm:text-base text-white placeholder:text-slate-500 focus:border-[#2F6BFF]/70 focus:outline-none"
             />
-            <p className="mt-2 line-clamp-2 text-xs sm:text-sm font-bold text-white">
-              {detail.home.name}
-            </p>
-          </div>
-
-          {/* Center Score & Status */}
-          <div className="flex flex-col items-center">
-            {hasScores ? (
-              <div className="flex items-center gap-2 font-mono text-3xl sm:text-4xl font-black tracking-tight text-white tabular-nums">
-                <span>{detail.home_score}</span>
-                <span className="text-slate-500">:</span>
-                <span>{detail.away_score}</span>
-              </div>
-            ) : (
-              <span className="text-lg font-extrabold tracking-widest text-slate-400 uppercase">
-                VS
-              </span>
+            <button
+              type="submit"
+              className="h-10 sm:h-[46px] shrink-0 cursor-pointer rounded-[10px] bg-[#2F6BFF] px-3.5 sm:px-5 text-sm sm:text-base font-semibold text-white transition hover:bg-[#2558DB]"
+            >
+              Search
+            </button>
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                className="h-10 sm:h-[46px] shrink-0 cursor-pointer rounded-[10px] border border-white/10 bg-white/[0.06] px-2.5 sm:px-3 text-xs sm:text-sm text-slate-300 transition hover:bg-white/[0.12]"
+              >
+                Clear
+              </button>
             )}
-            {detail.is_live ? (
-              <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-red-500/15 px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-red-400 uppercase">
-                <span className="size-1.5 animate-pulse rounded-full bg-red-400" />
-                In Progress
-              </span>
-            ) : (
-              <span className="mt-2 rounded-full bg-white/[0.07] px-2.5 py-0.5 text-[10px] font-semibold text-slate-300">
-                {formatStart(detail.start)}
-              </span>
-            )}
-          </div>
-
-          {/* Away Team */}
-          <div className="flex flex-col items-center text-center">
-            <TeamCrest
-              team={detail.away}
-              streamColor={detail.away_color}
-              className="size-12 rounded-2xl text-sm shadow-md"
+          </form>
+          <div className="hidden shrink-0 items-center gap-2.5 md:flex">
+            <WatchHelpButton
+              variant="sports-hub"
+              className="h-[46px] rounded-[10px] border-white/12 bg-[#0b1630]/65 px-3.5 text-xs font-semibold backdrop-blur-md"
             />
-            <p className="mt-2 line-clamp-2 text-xs sm:text-sm font-bold text-white">
-              {detail.away.name}
-            </p>
           </div>
         </div>
       </div>
 
-      {/* Third-party embed player: poster + play button first, iframe only after click */}
-      {canPlayEmbed && currentEmbed && (
-        <div className="space-y-3">
-          {failoverNotice && (
-            <p role="status" className="text-xs font-semibold text-amber-300">
-              {failoverNotice}
-            </p>
-          )}
-          <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-white/[0.08] bg-black shadow-2xl">
-            {!started ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setStarted(true);
-                  setIframeLoaded(false);
-                }}
-                aria-label={`Play ${detail.name}`}
-                className="group absolute inset-0 h-full w-full cursor-pointer"
-              >
-                {detail.poster ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={detail.poster} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
-                ) : (
-                  <span className="absolute inset-0 bg-gradient-to-br from-[#0b2a5b] via-[#081a3a] to-black" />
-                )}
-                <span className="absolute inset-0 bg-black/45 transition group-hover:bg-black/35" />
-                <span className="absolute inset-0 flex flex-col items-center justify-center gap-2">
-                  <span className="flex size-16 items-center justify-center rounded-full bg-[#2F6BFF] text-xl text-white shadow-[0_8px_30px_rgba(47,107,255,0.5)] transition group-hover:scale-105">
-                    ▶
-                  </span>
-                  <span className="text-xs font-bold tracking-wide text-white">Play</span>
+      {/* Single-line Organized Sport Filter Pills (major sports first, 24/7 last) */}
+      <ScrollableFilterRow
+        ariaLabel="Filter by sport"
+        innerClassName="flex flex-nowrap items-center gap-2 py-2 px-1"
+      >
+        <button
+          type="button"
+          onClick={() => handleSelectSport("all")}
+          className={`shrink-0 cursor-pointer rounded-full border px-4 py-1.5 text-xs sm:text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F8BFF]/70 ${
+            activeSport === "all"
+              ? "border-[#6BA0FF]/70 bg-[#2F6BFF] text-white shadow-[0_2px_10px_rgba(47,107,255,0.35)]"
+              : "border-white/10 bg-[#0b1630]/65 text-slate-300 backdrop-blur-sm hover:border-white/25 hover:bg-[#112246]/75 hover:text-white"
+          }`}
+        >
+          All
+        </button>
+        {sortedSidebar.map((sport) => {
+          const key = sport.name.toLowerCase();
+          const isSelected = activeSport === key;
+          const liveBadge = sport.cs?.live ?? 0;
+          return (
+            <button
+              key={sport.id}
+              type="button"
+              onClick={() => handleSelectSport(key)}
+              className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-4 py-1.5 text-xs sm:text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F8BFF]/70 ${
+                isSelected
+                  ? "border-[#6BA0FF]/70 bg-[#2F6BFF] text-white shadow-[0_2px_10px_rgba(47,107,255,0.35)]"
+                  : "border-white/10 bg-[#0b1630]/65 text-slate-300 backdrop-blur-sm hover:border-white/25 hover:bg-[#112246]/75 hover:text-white"
+              }`}
+            >
+              <span>{sport.name}</span>
+              {liveBadge > 0 && (
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none tabular-nums ${
+                    isSelected
+                      ? "bg-white/20 text-white"
+                      : "bg-red-500/20 text-red-300"
+                  }`}
+                >
+                  {liveBadge}
                 </span>
-              </button>
-            ) : (
-              <>
-                <iframe
-                  key={`${currentEmbed.url}::${reloadNonce}`}
-                  src={currentEmbed.url}
-                  title={`${detail.name} — ${currentEmbed.label}`}
-                  className="h-full w-full border-0"
-                  allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
-                  allowFullScreen
-                  referrerPolicy="origin"
-                  onLoad={() => {
-                    setIframeLoaded(true);
-                    setFailoverNotice(null);
-                  }}
-                  onError={() => advanceToNextCandidate()}
-                />
-                {!iframeLoaded && (
-                  <div aria-hidden="true" className="arvl-shimmer absolute inset-0 bg-[#0b1428]" />
-                )}
-                <EmbedServerHint
-                  servers={embedStreams.map((stream) => stream.label)}
-                  selectedServer={activeStreamIdx}
-                  onSelectServer={handleSelectStream}
-                  onReload={() => {
-                    setIframeLoaded(false);
-                    setReloadNonce((n) => n + 1);
-                  }}
-                />
-              </>
+              )}
+            </button>
+          );
+        })}
+      </ScrollableFilterRow>
+
+      {/* Sticky Unified Control Bar: Status Tabs (left) + League Dropdown (right) */}
+      {(totalMatched > 0 || sortedActiveTournaments.length > 1) && (
+        <div className="sticky top-[62px] sm:top-[70px] z-20 mt-2 rounded-2xl border border-white/[0.08] bg-[#071128]/80 px-2.5 py-2 sm:px-3.5 backdrop-blur-md shadow-[0_8px_28px_rgba(0,0,0,0.35)]">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <ScrollableFilterRow
+              role="tablist"
+              ariaLabel="Filter sports by game status"
+              className="min-w-0 flex-1"
+              innerClassName="flex flex-nowrap items-center gap-1.5 py-1 px-0.5"
+            >
+              {(
+                [
+                  {
+                    id: "all",
+                    label: "All",
+                    count: totalMatched,
+                    dotClass: "bg-white/70",
+                    pulse: false,
+                  },
+                  {
+                    id: "live",
+                    label: "Live Now",
+                    count: liveCount,
+                    dotClass: "bg-red-500",
+                    pulse: liveCount > 0,
+                  },
+                  {
+                    id: "upcoming",
+                    label: "Next Live",
+                    count: upcomingCount,
+                    dotClass: "bg-[#4F8BFF]",
+                    pulse: false,
+                  },
+                  {
+                    id: "finished",
+                    label: "Highlights",
+                    count: endedCount,
+                    dotClass: "bg-emerald-400",
+                    pulse: false,
+                  },
+                ] as const
+              ).map((tab) => {
+                const isSelected = activeSection === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isSelected}
+                    onClick={() => setActiveSection(tab.id)}
+                    className={`shrink-0 inline-flex items-center gap-2 rounded-xl border px-3.5 py-1.5 text-xs sm:text-sm font-semibold transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F8BFF]/70 ${
+                      isSelected
+                        ? "border-[#6BA0FF]/60 bg-[#2F6BFF] text-white shadow-[0_2px_10px_rgba(47,107,255,0.3)]"
+                        : "border-transparent bg-white/[0.04] text-slate-300 hover:border-white/15 hover:bg-white/[0.08] hover:text-white"
+                    }`}
+                  >
+                    <span
+                      className={`size-2 rounded-full ${tab.dotClass} ${
+                        tab.pulse ? "animate-pulse" : ""
+                      }`}
+                    />
+                    <span>{tab.label}</span>
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+                        isSelected
+                          ? "bg-white/20 text-white"
+                          : "bg-white/[0.07] text-slate-400"
+                      }`}
+                    >
+                      {tab.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </ScrollableFilterRow>
+
+            {activeSportEntry && sortedActiveTournaments.length > 1 && (
+              <div className="flex shrink-0 items-center gap-2">
+                <label
+                  htmlFor="sports-league-select"
+                  className="hidden sm:inline text-xs font-medium text-slate-400"
+                >
+                  League:
+                </label>
+                <select
+                  id="sports-league-select"
+                  value={activeTournament}
+                  onChange={(e) => setActiveTournament(e.target.value)}
+                  className="h-9 max-w-[210px] cursor-pointer rounded-xl border border-white/12 bg-[#0c1a38]/95 px-3 text-xs sm:text-sm font-medium text-white outline-none transition hover:border-white/25 focus:border-[#4F8BFF]"
+                >
+                  <option value="all">All {activeSportEntry.name}</option>
+                  {sortedActiveTournaments.map((t) => (
+                    <option key={t.id} value={t.name.toLowerCase()}>
+                      {t.name} ({(t.cs?.live ?? 0) + (t.cs?.not_started ?? 0)})
+                    </option>
+                  ))}
+                </select>
+              </div>
             )}
           </div>
-          {started && (
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5">
-              {embedStreams.map((stream, idx) => (
-                <button
-                  key={stream.url}
-                  type="button"
-                  onClick={() => handleSelectStream(idx)}
-                  className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold transition ${
-                    idx === activeStreamIdx
-                      ? "bg-[#4F8BFF] text-white shadow-[0_0_18px_rgba(79,139,255,0.45)]"
-                      : "border border-white/10 bg-[#0b1428]/90 text-slate-300 hover:border-white/25 hover:text-white"
-                  }`}
-                >
-                  <span>{stream.label}</span>
-                </button>
-              ))}
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {candidateIndices.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => advanceToNextCandidate()}
-                  className="cursor-pointer rounded-full border border-white/15 bg-white/[0.05] px-3 py-1 text-[11px] font-medium text-zinc-200 transition hover:border-white/30 hover:text-white"
-                >
-                  Next Stream
-                </button>
-              )}
-              {hasSdStream && (
-                <button
-                  type="button"
-                  onClick={toggleSdFirst}
-                  title="Prefer lower-resolution SD streams for smoother playback on slower internet"
-                  className={`cursor-pointer rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
-                    preferSd
-                      ? "border-emerald-500/70 bg-emerald-600/20 text-emerald-300"
-                      : "border-white/15 text-zinc-400 hover:border-white/30 hover:text-white"
-                  }`}
-                >
-                  {preferSd ? "SD First: ON" : "SD First: OFF"}
-                </button>
-              )}
-              <a
-                href={currentEmbed.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="rounded-full border border-white/15 px-3 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-white/30 hover:text-white"
-              >
-                Open in new tab ↗
-              </a>
-            </div>
-          </div>
+        </div>
+      )}
+
+      {/* Empty State */}
+      {totalMatched === 0 && (
+        <div className="mt-10 rounded-2xl border border-white/10 bg-[#0b1630]/50 p-10 text-center">
+          <p className="text-base font-semibold text-white">No matches found</p>
+          <p className="mt-1 text-sm text-slate-400">
+            Try clearing your search or selecting another sport.
+          </p>
+          {(trimmedSearch || activeSport !== "all") && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery("");
+                setActiveSport("all");
+                setActiveTournament("all");
+              }}
+              className="mt-4 cursor-pointer rounded-full bg-[#2F6BFF] px-4 py-2 text-xs font-semibold text-white hover:bg-[#3B7BFF]"
+            >
+              Reset filters
+            </button>
           )}
         </div>
       )}
 
-      {/* Ended match replay & highlights fallback when live stream is no longer active */}
-      {!canPlayEmbed && !detail.is_live && hasScores && (
-        <div className="rounded-2xl border border-white/[0.08] bg-[#0b1428]/90 p-5 text-center space-y-3">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-red-600/20 px-3 py-0.5 text-[11px] font-semibold text-red-300 uppercase">
-            Match Ended · Highlights &amp; Replay
-          </span>
-          <p className="text-sm font-semibold text-white">
-            Live stream has ended for {detail.home.name} vs {detail.away.name}
-          </p>
-          <p className="text-xs text-slate-400">
-            Watch the game highlights or search for a full replay on YouTube.
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
-            <a
-              href={`https://www.youtube.com/results?search_query=${encodeURIComponent(`${detail.home.name} vs ${detail.away.name} highlights`)}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#2F6BFF] hover:bg-[#3B7BFF] px-4 py-2 text-xs font-semibold text-white transition"
-            >
-              <span>Watch Highlights ↗</span>
-            </a>
-            <a
-              href={`https://www.youtube.com/results?search_query=${encodeURIComponent(`${detail.home.name} vs ${detail.away.name} full game replay`)}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] hover:bg-white/[0.12] px-4 py-2 text-xs font-semibold text-slate-200 transition"
-            >
-              <span>Full Game Replay ↗</span>
-            </a>
-          </div>
-        </div>
-      )}
+      {/* Sections */}
+      <div className="mt-6 space-y-10">
+        {/* 1. LIVE NOW */}
+        {showLive && liveFixtures.length > 0 && (
+          <section className="space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <span className="size-2.5 animate-pulse rounded-full bg-red-500 shadow-[0_0_10px_rgba(239,68,68,0.85)]" />
+                <h2 className="text-lg font-bold tracking-tight text-white sm:text-xl">
+                  Live Now
+                </h2>
+                <span className="rounded-full border border-red-500/30 bg-red-500/15 px-2.5 py-0.5 text-xs font-bold text-red-300 tabular-nums">
+                  {liveFixtures.length}
+                </span>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {liveFixtures.map((fixture) => (
+                <FixtureCard
+                  key={fixture.id}
+                  fixture={fixture}
+                  onSelect={handleOpenFixture}
+                />
+              ))}
+            </div>
+          </section>
+        )}
 
-      {/* Tabular period scoreboard */}
-      {detail.score.length > 0 && (
-        <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0b1428]/90">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-white/[0.08] text-[10px] font-bold tracking-wider text-slate-400 uppercase">
-                  <th className="px-4 py-2.5">Team</th>
-                  {detail.score.map((p) => (
-                    <th key={p.period} className="px-2.5 py-2.5 text-center font-mono">
-                      P{p.period}
-                    </th>
-                  ))}
-                  {hasScores && (
-                    <th className="px-4 py-2.5 text-right font-mono text-[#4F8BFF]">T</th>
-                  )}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/[0.06]">
-                <tr>
-                  <td className="max-w-[160px] truncate px-4 py-3 font-bold text-white">
-                    {detail.home.name}
-                  </td>
-                  {detail.score.map((p) => (
-                    <td
-                      key={p.period}
-                      className="px-2.5 py-3 text-center font-mono text-slate-300"
-                    >
-                      {p.home ?? "–"}
-                    </td>
-                  ))}
-                  {hasScores && (
-                    <td className="px-4 py-3 text-right font-mono text-sm font-extrabold text-[#4F8BFF]">
-                      {detail.home_score}
-                    </td>
-                  )}
-                </tr>
-                <tr>
-                  <td className="max-w-[160px] truncate px-4 py-3 font-bold text-slate-100">
-                    {detail.away.name}
-                  </td>
-                  {detail.score.map((p) => (
-                    <td
-                      key={p.period}
-                      className="px-2.5 py-3 text-center font-mono text-slate-300"
-                    >
-                      {p.away ?? "–"}
-                    </td>
-                  ))}
-                  {hasScores && (
-                    <td className="px-4 py-3 text-right font-mono text-sm font-extrabold text-[#4F8BFF]">
-                      {detail.away_score}
-                    </td>
-                  )}
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+        {/* 2. NEXT LIVE (Date-grouped Upcoming Schedule) */}
+        {showUpcoming && upcomingByDate.length > 0 && (
+          <section className="space-y-6">
+            <div className="flex items-center gap-2.5">
+              <span className="size-2.5 rounded-full bg-[#4F8BFF]" />
+              <h2 className="text-lg font-bold tracking-tight text-white sm:text-xl">
+                Upcoming Schedule
+              </h2>
+              <span className="rounded-full border border-[#4F8BFF]/30 bg-[#4F8BFF]/15 px-2.5 py-0.5 text-xs font-bold text-[#8AB4FF] tabular-nums">
+                {upcomingFixtures.length}
+              </span>
+            </div>
 
-      {/* Match odds */}
-      {detail.main_odds.length > 0 && (
-        <div>
-          <p className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">
-            Match Odds
-          </p>
-          <div className="mt-2 grid grid-cols-3 gap-2">
-            {detail.main_odds.slice(0, 3).map((odd, idx) => (
-              <div
-                key={idx}
-                className="rounded-xl border border-white/[0.08] bg-[#0b1428]/90 p-2.5 text-center"
-              >
-                <div className="text-[11px] font-medium text-slate-400">
-                  {formatOddLabel(odd, idx)}
+            {upcomingByDate.map((group) => (
+              <div key={group.dateKey} className="space-y-3">
+                <div className="flex items-center gap-2">
+                  <h3 className="text-xs font-bold tracking-wider text-slate-300 uppercase sm:text-sm">
+                    {group.label}
+                  </h3>
+                  <span className="text-xs text-slate-500 tabular-nums">
+                    ({group.items.length})
+                  </span>
+                  <div className="h-px flex-1 bg-white/[0.07]" />
                 </div>
-                <div className="mt-0.5 font-mono text-sm font-bold text-emerald-300">
-                  {formatOddValue(odd)}
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                  {group.items.map((fixture) => (
+                    <FixtureCard
+                      key={fixture.id}
+                      fixture={fixture}
+                      onSelect={handleOpenFixture}
+                    />
+                  ))}
                 </div>
               </div>
             ))}
-          </div>
-        </div>
-      )}
+          </section>
+        )}
 
-      {/* Region-aware external bookmaker links — NEVER render an empty video frame */}
-      <div className="pt-1">
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-[11px] font-bold tracking-wider text-slate-300 uppercase">
-            {canPlayLive ? "More Ways to Watch" : "Bookmaker Links"}
-          </p>
-          {!detail.in_region && (
-            <span className="rounded-md bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
-              Links only{detail.viewer_cc ? ` (${detail.viewer_cc.toUpperCase()})` : ""}
-            </span>
-          )}
-        </div>
-        <p className="mt-1 text-xs text-slate-400">
-          {canPlayLive
-            ? "Alternative bookmaker pages open in a new tab."
-            : detail.in_region
-              ? "No live video feed is active yet. External bookmaker links open in a new tab."
-              : "Streaming player is unavailable in your region. External bookmaker links open in a new tab."}
-        </p>
-
-        {detail.bookmaker_links.length === 0 ? (
-          <p className="mt-2 text-xs text-slate-500">
-            No external links listed for this fixture.
-          </p>
-        ) : (
-          <div className="mt-3 grid grid-cols-2 gap-2.5">
-            {detail.bookmaker_links.map((link, idx) => {
-              const isOddLast =
-                detail.bookmaker_links.length % 2 === 1 &&
-                idx === detail.bookmaker_links.length - 1;
-              return (
-                <a
-                  key={`${link.id}-${link.url}`}
-                  href={link.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={`flex items-center justify-between gap-2 rounded-2xl border border-white/[0.08] bg-[#0b1428]/90 px-4 py-3 text-xs font-bold text-white transition hover:border-[#4F8BFF]/55 hover:bg-[#102042] ${
-                    isOddLast ? "col-span-2" : ""
-                  }`}
-                >
-                  <span className="truncate">{link.name}</span>
-                  <span className="shrink-0 text-xs text-[#4F8BFF]">↗</span>
-                </a>
-              );
-            })}
-          </div>
+        {/* 3. HIGHLIGHTS (Finished Matches) */}
+        {showHighlights && filteredHighlights.length > 0 && (
+          <section className="space-y-4">
+            <div className="flex items-center gap-2.5">
+              <span className="size-2.5 rounded-full bg-emerald-400" />
+              <h2 className="text-lg font-bold tracking-tight text-white sm:text-xl">
+                Recent Highlights
+              </h2>
+              <span className="rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-xs font-bold text-emerald-300 tabular-nums">
+                {filteredHighlights.length}
+              </span>
+            </div>
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {filteredHighlights.map((item) => (
+                <HighlightCard
+                  key={item.id}
+                  item={item}
+                  onSelect={handleOpenHighlight}
+                />
+              ))}
+            </div>
+          </section>
         )}
       </div>
+
+      {/* Inline Player Modal (Live / Upcoming Fixture) */}
+      {selectedFixture &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-6 backdrop-blur-md"
+            onClick={() => setSelectedFixture(null)}
+          >
+            <div
+              className="relative max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-2xl border border-white/15 bg-[#071024] p-4 sm:p-6 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Modal Header */}
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded bg-white/10 px-2 py-0.5 text-[10px] font-bold tracking-wider text-zinc-300 uppercase">
+                      {selectedFixture.tournament_name || selectedFixture.sport_name}
+                    </span>
+                    {selectedFixture.is_live ? (
+                      <span className="inline-flex items-center gap-1 rounded bg-red-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                        <span className="size-1.5 animate-pulse rounded-full bg-white" />
+                        LIVE NOW
+                      </span>
+                    ) : (
+                      <span className="rounded bg-[#2F6BFF]/25 px-2 py-0.5 text-[10px] font-semibold text-blue-300 uppercase">
+                        Upcoming
+                      </span>
+                    )}
+                  </div>
+                  <h2 className="mt-1.5 text-lg font-bold text-white sm:text-2xl">
+                    {selectedFixture.name}
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedFixture(null)}
+                  aria-label="Close player"
+                  className="shrink-0 cursor-pointer rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-slate-300 hover:bg-white/15 hover:text-white"
+                >
+                  ✕ Close
+                </button>
+              </div>
+
+              {/* Player Body */}
+              <div className="mt-4 space-y-4">
+                {!selectedFixture.is_live ? (
+                  <div className="flex aspect-video w-full flex-col items-center justify-center rounded-xl border border-white/10 bg-gradient-to-br from-[#0b1630] via-[#070f23] to-[#0b1630] p-6 text-center">
+                    <span className="inline-flex items-center gap-2 rounded-full border border-[#4F8BFF]/40 bg-[#4F8BFF]/15 px-3 py-1 text-[11px] font-semibold tracking-wider text-blue-300 uppercase">
+                      <span className="size-1.5 rounded-full bg-[#4F8BFF]" />
+                      Upcoming
+                    </span>
+                    <h3 className="mt-4 text-xl font-bold text-white sm:text-2xl">
+                      {formatCountdown(Date.parse(selectedFixture.start) - nowMs)}
+                    </h3>
+                    <p className="mt-1.5 max-w-md text-sm text-zinc-400">
+                      Scheduled for{" "}
+                      {new Date(selectedFixture.start).toLocaleString([], {
+                        weekday: "short",
+                        month: "short",
+                        day: "numeric",
+                        hour: "numeric",
+                        minute: "2-digit",
+                      })}
+                      . Streams become playable once the match goes live.
+                    </p>
+                  </div>
+                ) : iframeSrc ? (
+                  <>
+                    {currentIsHls ? (
+                      <HlsVideoPlayer
+                        src={iframeSrc}
+                        title={`${selectedFixture.name} — ${currentMirror?.label || "IPTV HLS"}`}
+                        reloadNonce={reloadNonce}
+                      />
+                    ) : (
+                      <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-white/10 bg-black">
+                        <iframe
+                          key={`${iframeSrc}::${reloadNonce}`}
+                          src={iframeSrc}
+                          title={`${selectedFixture.name} — ${currentMirror?.label || "DamiTV"}`}
+                          className="h-full w-full border-0"
+                          allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+                          allowFullScreen
+                          referrerPolicy="origin"
+                        />
+                        <EmbedServerHint
+                          servers={sortedSelectedMirrors.map(
+                            (m, idx) => m.label || `DamiTV — Server ${idx + 1}`
+                          )}
+                          selectedServer={activeMirrorIndex}
+                          onSelectServer={setActiveMirrorIndex}
+                          onReload={() => setReloadNonce((n) => n + 1)}
+                        />
+                      </div>
+                    )}
+
+                    {/* Mirror Switcher + Controls */}
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-medium text-zinc-400">
+                          Mirrors:
+                        </span>
+                        {sortedSelectedMirrors.map((mirror, idx) => {
+                          const isActive = idx === activeMirrorIndex;
+                          const isSd = isSdStream(mirror);
+                          const isHls = isHlsStream(mirror);
+                          const lang = mirror.language?.toUpperCase() || "EN";
+                          return (
+                            <button
+                              key={`${mirror.url}-${idx}`}
+                              type="button"
+                              onClick={() => setActiveMirrorIndex(idx)}
+                              className={`inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-medium transition ${
+                                isActive
+                                  ? "border-orange-500 bg-zinc-900 text-white shadow-[0_0_0_1px_rgba(249,115,22,0.35)]"
+                                  : "border-white/10 bg-zinc-900/70 text-zinc-200 hover:border-white/25 hover:bg-zinc-900"
+                              }`}
+                            >
+                              <span>{mirror.label}</span>
+                              {isHls && (
+                                <span className="rounded bg-emerald-600 px-1.5 py-0.5 text-[10px] font-bold text-white uppercase">
+                                  HLS
+                                </span>
+                              )}
+                              {isSd && (
+                                <span className="rounded bg-emerald-600/90 px-1.5 py-0.5 text-[10px] font-bold text-white uppercase">
+                                  SD
+                                </span>
+                              )}
+                              <span className="rounded bg-orange-600 px-1.5 py-0.5 text-[10px] font-bold text-white uppercase">
+                                {lang}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        {hasSdMirror && (
+                          <button
+                            type="button"
+                            onClick={toggleSdFirst}
+                            className={`cursor-pointer rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+                              preferSd
+                                ? "border-emerald-500/70 bg-emerald-600/20 text-emerald-300"
+                                : "border-white/15 text-zinc-400 hover:border-white/30 hover:text-white"
+                            }`}
+                          >
+                            {preferSd ? "SD First: ON" : "SD First: OFF"}
+                          </button>
+                        )}
+                        {!currentIsHls && (
+                          <>
+                            <span className="text-xs text-zinc-500">Player:</span>
+                            {(["jw", "clappr"] as const).map((engine) => (
+                              <button
+                                key={engine}
+                                type="button"
+                                onClick={() => setPlayerEngine(engine)}
+                                className={`cursor-pointer rounded-full border px-2.5 py-1 text-[11px] font-medium uppercase transition ${
+                                  playerEngine === engine
+                                    ? "border-[#4F8BFF] bg-[#4F8BFF]/20 text-blue-300"
+                                    : "border-white/15 text-zinc-400 hover:border-white/30 hover:text-white"
+                                }`}
+                              >
+                                {engine}
+                              </button>
+                            ))}
+                          </>
+                        )}
+                        {currentIsHls && (
+                          <button
+                            type="button"
+                            onClick={() => setReloadNonce((n) => n + 1)}
+                            className="cursor-pointer rounded-full border border-white/15 px-3 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-white/30 hover:text-white"
+                          >
+                            Reload stream
+                          </button>
+                        )}
+                        <a
+                          href={iframeSrc}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="rounded-full border border-white/15 px-3 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-white/30 hover:text-white"
+                        >
+                          Open in new tab &#8599;
+                        </a>
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex aspect-video w-full flex-col items-center justify-center rounded-xl border border-white/10 bg-[#0b1630]/60 p-6 text-center">
+                    <p className="text-base font-semibold text-white">
+                      Waiting for streams
+                    </p>
+                    <p className="mt-1 text-sm text-zinc-400">
+                      DamiTV mirrors are being checked right now. Try again in a moment.
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* Highlights Modal (Finished Matches) */}
+      {selectedHighlight &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-6 backdrop-blur-md"
+            onClick={() => setSelectedHighlight(null)}
+          >
+            <div
+              className="relative w-full max-w-2xl rounded-2xl border border-white/15 bg-[#071024] p-5 sm:p-7 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-[11px] font-semibold text-emerald-300 uppercase">
+                    {selectedHighlight.tournament_name} · Final
+                  </span>
+                  <h2 className="mt-2 text-lg font-bold text-white sm:text-2xl">
+                    {selectedHighlight.title}
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedHighlight(null)}
+                  aria-label="Close highlights"
+                  className="shrink-0 cursor-pointer rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-slate-300 hover:bg-white/15 hover:text-white"
+                >
+                  ✕ Close
+                </button>
+              </div>
+
+              <div className="mt-6 flex flex-col items-center rounded-xl border border-white/10 bg-gradient-to-br from-[#0b1428] via-[#070d1d] to-[#0b1428] p-6 text-center">
+                <div className="grid w-full max-w-md grid-cols-[1fr_auto_1fr] items-center gap-4">
+                  <TeamEmblem team={selectedHighlight.home} />
+                  <div className="text-center">
+                    {selectedHighlight.home_score !== null &&
+                    selectedHighlight.away_score !== null ? (
+                      <p className="text-2xl font-black text-white tabular-nums sm:text-3xl">
+                        {selectedHighlight.home_score} – {selectedHighlight.away_score}
+                      </p>
+                    ) : (
+                      <p className="text-sm font-bold text-slate-400">FINAL</p>
+                    )}
+                    {selectedHighlight.status_detail && (
+                      <p className="mt-1 text-xs text-slate-400">
+                        {selectedHighlight.status_detail}
+                      </p>
+                    )}
+                  </div>
+                  <TeamEmblem team={selectedHighlight.away} />
+                </div>
+
+                <p className="mt-4 max-w-md text-xs sm:text-sm text-zinc-400">
+                  The live broadcast has ended. Catch the full highlights or game replay on YouTube.
+                </p>
+
+                <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                  <a
+                    href={selectedHighlight.highlights_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#2F6BFF] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#3B7BFF]"
+                  >
+                    <span>Watch Highlights &#8599;</span>
+                  </a>
+                  <a
+                    href={selectedHighlight.replay_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-5 py-2.5 text-xs font-semibold text-zinc-200 transition hover:bg-white/[0.12]"
+                  >
+                    <span>Full Game Replay &#8599;</span>
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

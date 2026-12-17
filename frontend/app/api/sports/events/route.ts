@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSportsEvents } from "@/lib/sports";
-import { getSportsSnapshotTtlSeconds } from "@/lib/sportsFallback";
+import { getSportplusSnapshotTtlSeconds } from "@/lib/sportplusFallback";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +22,7 @@ export async function GET(request: NextRequest) {
   const events = await getSportsEvents(league);
   const body = JSON.stringify(events);
   const etag = computeWeakEtag(body);
-  const ttlSec = getSportsSnapshotTtlSeconds();
+  const ttlSec = getSportplusSnapshotTtlSeconds();
   const sMaxAge = Math.min(ttlSec, 60);
   const swr = Math.max(60, ttlSec * 2);
 

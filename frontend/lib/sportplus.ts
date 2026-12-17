@@ -75,7 +75,7 @@ export interface SportplusFixture {
   sport_name?: string | null;
   tournament_name?: string | null;
   embed_streams?: SportplusEmbedStream[];
-  /** Per-team tile colours from the PPV stream (fallback when no crest/colour). */
+  /** Per-team tile colours from the stream payload (fallback when no crest/colour). */
   home_color?: string | null;
   away_color?: string | null;
   poster?: string | null;
@@ -104,8 +104,9 @@ export interface SportplusEmbedStream {
   url: string;
   quality?: "HD" | "SD";
   language?: string;
+  is_hls?: boolean;
   /** Server provider chain order is preserved in array order. */
-  provider?: "ppv" | "embedse";
+  provider?: "damitv" | "iptv";
   /** "parent"/"failover" are playable candidates; "variant" = substream of a parent. */
   kind?: "parent" | "variant" | "failover";
   groupId?: string;
@@ -128,8 +129,26 @@ export interface SportplusMatchDetail extends SportplusFixture {
   shard: string;
 }
 
+export interface SportplusHighlightItem {
+  id: string;
+  title: string;
+  sport_name: string;
+  tournament_name: string;
+  home: SportplusTeam;
+  away: SportplusTeam;
+  home_score: string | null;
+  away_score: string | null;
+  home_winner: boolean | null;
+  away_winner: boolean | null;
+  status_detail: string | null;
+  start: string;
+  highlights_url: string;
+  replay_url: string;
+}
+
 export interface SportplusMatchesResponse {
   items: SportplusFixture[];
+  highlights?: SportplusHighlightItem[];
   shard: string;
   source: string;
 }
