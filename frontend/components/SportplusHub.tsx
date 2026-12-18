@@ -257,15 +257,93 @@ function isSlowConnection(): boolean {
   return false;
 }
 
-function formatTimeParts(iso: string): { time: string; period: string } {
+const SPORT_BANNER_IMAGES: Record<string, string> = {
+  basketball:
+    "https://images.unsplash.com/photo-1546519638-68e109498ffc?auto=format&fit=crop&w=640&q=75",
+  football:
+    "https://images.unsplash.com/photo-1574629810360-7efbbe195018?auto=format&fit=crop&w=640&q=75",
+  nfl:
+    "https://images.unsplash.com/photo-1566577739112-5180d4bf9390?auto=format&fit=crop&w=640&q=75",
+  hockey:
+    "https://images.unsplash.com/photo-1580748141549-71748dbe0bdc?auto=format&fit=crop&w=640&q=75",
+  fight:
+    "https://images.unsplash.com/photo-1549719386-74dfcbf7dbed?auto=format&fit=crop&w=640&q=75",
+  cricket:
+    "https://images.unsplash.com/photo-1531415074968-036ba1b575da?auto=format&fit=crop&w=640&q=75",
+  motorsport:
+    "https://images.unsplash.com/photo-1568605117036-5fe5e7bab0b7?auto=format&fit=crop&w=640&q=75",
+  rugby:
+    "https://images.unsplash.com/photo-1517466787929-bc90951d0974?auto=format&fit=crop&w=640&q=75",
+  tennis:
+    "https://images.unsplash.com/photo-1554068865-24cecd4e34b8?auto=format&fit=crop&w=640&q=75",
+  golf:
+    "https://images.unsplash.com/photo-1535131749006-b7f58c99034b?auto=format&fit=crop&w=640&q=75",
+  baseball:
+    "https://images.unsplash.com/photo-1508344928928-7165b67de128?auto=format&fit=crop&w=640&q=75",
+  darts:
+    "https://images.unsplash.com/photo-1545041552-becc2efcccc4?auto=format&fit=crop&w=640&q=75",
+  snooker:
+    "https://images.unsplash.com/photo-1599474924187-334a4ae5bd3c?auto=format&fit=crop&w=640&q=75",
+  stadium:
+    "https://images.unsplash.com/photo-1461896836934-ffe607ba8211?auto=format&fit=crop&w=640&q=75",
+};
+
+function getSportBannerImage(
+  sportLabel?: string | null,
+  tourneyLabel?: string | null,
+  title?: string | null
+): string {
+  const combined = `${tourneyLabel ?? ""} ${sportLabel ?? ""} ${title ?? ""}`.toLowerCase();
+  if (/nfl|american football|gridiron|redzone|super bowl/.test(combined)) {
+    return SPORT_BANNER_IMAGES.nfl;
+  }
+  if (/nba|basketball|ncaab|euroleague|wnba|hoops|nbl/.test(combined)) {
+    return SPORT_BANNER_IMAGES.basketball;
+  }
+  if (/nhl|hockey|ice hockey/.test(combined)) return SPORT_BANNER_IMAGES.hockey;
+  if (/ufc|mma|boxing|fight|wwe|aew|wrestling|combat|kickboxing|bkfc/.test(combined)) {
+    return SPORT_BANNER_IMAGES.fight;
+  }
+  if (/cricket|ipl|ashes|willow/.test(combined)) return SPORT_BANNER_IMAGES.cricket;
+  if (/darts|pdc/.test(combined)) return SPORT_BANNER_IMAGES.darts;
+  if (/snooker|billiard|pool/.test(combined)) return SPORT_BANNER_IMAGES.snooker;
+  if (/formula|f1|motor|racing|nascar|rally|motogp|indy/.test(combined)) {
+    return SPORT_BANNER_IMAGES.motorsport;
+  }
+  if (/rugby|afl|footy|australian football/.test(combined)) return SPORT_BANNER_IMAGES.rugby;
+  if (/tennis|atp|wta|wimbledon/.test(combined)) return SPORT_BANNER_IMAGES.tennis;
+  if (/golf|pga|masters/.test(combined)) return SPORT_BANNER_IMAGES.golf;
+  if (/mlb|baseball/.test(combined)) return SPORT_BANNER_IMAGES.baseball;
+  if (/football|soccer|premier|epl|laliga|champions|serie a|bundesliga|fifa|golazo|uefa|liga|cup/.test(combined)) {
+    return SPORT_BANNER_IMAGES.football;
+  }
+  return SPORT_BANNER_IMAGES.stadium;
+}
+
+function formatBannerStart(iso: string): string {
   const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return { time: "TBD", period: "" };
-  const formatted = d.toLocaleTimeString([], {
-    hour: "numeric",
-    minute: "2-digit",
-  });
-  const parts = formatted.split(/\s+/);
-  return { time: parts[0] || formatted, period: (parts[1] || "").toUpperCase() };
+  if (Number.isNaN(d.getTime())) return "UPCOMING";
+  const now = new Date();
+  const timePart = d
+    .toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })
+    .toUpperCase();
+  if (d.toDateString() === now.toDateString()) {
+    return `TODAY · ${timePart}`;
+  }
+  const datePart = d
+    .toLocaleDateString("en-US", { month: "short", day: "numeric" })
+    .toUpperCase();
+  return `${datePart} · ${timePart}`;
+}
+
+function getFixtureDisplayTitle(fixture: SportplusFixture): string {
+  const home = fixture.home?.name?.trim() ?? "";
+  const away = fixture.away?.name?.trim() ?? "";
+  if (!away || away.toLowerCase() === "live feed") {
+    return fixture.name?.trim() || home || "Live Match";
+  }
+  if (home && away) return `${home} vs ${away}`;
+  return fixture.name?.trim() || home || away || "Live Match";
 }
 
 function getLocalDateKey(iso: string): string {
@@ -388,103 +466,92 @@ function FixtureCard({
   onSelect: (fixture: SportplusFixture) => void;
 }) {
   const isLive = fixture.is_live;
-  const mirrorCount = fixture.embed_streams?.length ?? 0;
-  const isSingleFeed =
-    !fixture.away?.name || fixture.away.name.toLowerCase() === "live feed";
-  const { time, period } = formatTimeParts(fixture.start);
+  const sportLabel = fixture.sport_name || "Sports";
+  const tourneyLabel = fixture.tournament_name || "";
+  const displayTitle = getFixtureDisplayTitle(fixture);
+  const formattedStart = formatBannerStart(fixture.start);
+  const hasScores =
+    fixture.home_score !== null &&
+    fixture.home_score !== undefined &&
+    fixture.away_score !== null &&
+    fixture.away_score !== undefined;
 
-  const upcomingDateLabel = (() => {
-    const d = new Date(fixture.start);
-    if (Number.isNaN(d.getTime())) return "TBD";
-    const datePart = d.toLocaleDateString([], {
-      weekday: "short",
-      month: "short",
-      day: "numeric",
-    });
-    return `${datePart} · ${time}${period ? ` ${period}` : ""}`;
-  })();
+  const fallbackImg = getSportBannerImage(sportLabel, tourneyLabel, displayTitle);
+  const primaryImg =
+    fixture.poster && /^https?:\/\//i.test(fixture.poster)
+      ? fixture.poster
+      : fallbackImg;
+
+  const [imgSrc, setImgSrc] = useState<string>(primaryImg);
+  const [imgHidden, setImgHidden] = useState(false);
+
+  useEffect(() => {
+    setImgSrc(primaryImg);
+    setImgHidden(false);
+  }, [primaryImg]);
 
   return (
     <button
       type="button"
       onClick={() => onSelect(fixture)}
-      className="group relative flex w-full cursor-pointer flex-col justify-between rounded-2xl border border-white/[0.08] bg-gradient-to-b from-[#0d1c3d]/75 via-[#09152e]/80 to-[#071024]/90 p-3.5 sm:p-4 text-left backdrop-blur-md transition duration-200 hover:-translate-y-0.5 hover:border-[#4F8BFF]/55 hover:shadow-[0_12px_32px_rgba(47,107,255,0.18)]"
+      className="group relative flex w-full cursor-pointer flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#0b1633] text-left transition duration-200 hover:-translate-y-0.5 hover:border-white/40 hover:bg-[#101f44] hover:shadow-[0_12px_30px_rgba(0,0,0,0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
     >
-      {/* Top Row: Tournament pill + LIVE / Upcoming */}
-      <div className="flex items-center justify-between gap-2">
-        <span className="truncate rounded-md border border-[#4F8BFF]/25 bg-[#13254d]/80 px-2 py-0.5 text-[11px] font-bold tracking-wider text-[#7BA8FF] uppercase">
-          {fixture.tournament_name || fixture.sport_name || "Sports"}
-        </span>
-
-        {isLive ? (
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-red-600/90 px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-white uppercase shadow-[0_0_12px_rgba(239,68,68,0.5)]">
-            <span className="size-1.5 animate-pulse rounded-full bg-white" />
-            LIVE
-          </span>
-        ) : (
-          <div className="flex shrink-0 items-center gap-2">
-            <span className="rounded-full border border-white/15 bg-white/[0.07] px-2 py-0.5 text-[10px] font-bold tracking-wider text-slate-300 uppercase">
-              Upcoming
-            </span>
-            <div className="flex items-baseline gap-1">
-              <span className="text-sm font-bold tracking-tight text-white">
-                {time}
-              </span>
-              {period && (
-                <span className="text-[10px] font-semibold tracking-wider text-slate-400">
-                  {period}
-                </span>
-              )}
-            </div>
-          </div>
+      {/* Top Visual Banner */}
+      <div className="relative flex h-[126px] sm:h-[132px] w-full shrink-0 flex-col justify-between overflow-hidden bg-gradient-to-br from-[#102046] to-[#09132b] p-2.5 sm:p-3">
+        {!imgHidden && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={imgSrc}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            onError={() => {
+              if (imgSrc !== fallbackImg) {
+                setImgSrc(fallbackImg);
+              } else {
+                setImgHidden(true);
+              }
+            }}
+            className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-105"
+          />
         )}
+        <div className="absolute inset-0 bg-gradient-to-b from-[#060c1c]/45 via-[#060c1c]/25 to-[#070e22]/90" />
+
+        {/* Top-left LIVE / Time badge */}
+        <div className="relative z-10 flex items-center justify-between gap-2">
+          {isLive ? (
+            <span className="inline-flex items-center gap-1.5 rounded-md bg-[#e11d48] px-2 py-0.5 text-[11px] font-bold tracking-wider text-white uppercase shadow-[0_2px_10px_rgba(225,29,72,0.45)]">
+              <span className="size-1.5 animate-pulse rounded-full bg-white" />
+              LIVE
+            </span>
+          ) : (
+            <span className="inline-flex items-center rounded-md border border-white/15 bg-[#0b1630]/85 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-slate-200 uppercase">
+              {formattedStart}
+            </span>
+          )}
+        </div>
+
+        {/* Bottom-left Sport tag */}
+        <div className="relative z-10 flex items-center justify-between">
+          <span className="inline-flex items-center rounded-md border border-white/15 bg-[#070e20]/80 px-2 py-0.5 text-[10px] font-bold tracking-wider text-slate-100 uppercase">
+            {sportLabel}
+          </span>
+        </div>
       </div>
 
-      {/* Center Matchup Emblems */}
-      {isSingleFeed ? (
-        <div className="flex flex-col items-center justify-center py-4 sm:py-5">
-          <TeamEmblem team={fixture.home} streamColor={fixture.home_color} />
+      {/* Bottom Info Body */}
+      <div className="flex flex-1 flex-col justify-start gap-1 px-3.5 py-3">
+        <div className="line-clamp-2 text-[15px] font-semibold leading-snug tracking-[-0.005em] text-slate-50 transition-colors group-hover:text-white">
+          {displayTitle}
+          {hasScores && (
+            <span className="ml-1.5 inline-block rounded-md border border-white/15 bg-white/[0.08] px-1.5 py-0.5 align-middle text-[12px] font-bold text-slate-200 tabular-nums">
+              {fixture.home_score} - {fixture.away_score}
+            </span>
+          )}
         </div>
-      ) : (
-        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 py-3 sm:py-5">
-          <TeamEmblem team={fixture.home} streamColor={fixture.home_color} />
-          <span className="pb-6 sm:pb-7 text-[10px] sm:text-[11px] font-bold tracking-widest text-slate-500 uppercase">
-            VS
-          </span>
-          <TeamEmblem team={fixture.away} streamColor={fixture.away_color} />
+        <div className="truncate text-[13px] font-normal text-[#8ba3cf]">
+          {tourneyLabel || sportLabel}
         </div>
-      )}
-
-      {/* Bottom Footer Row */}
-      <div className="flex items-center justify-between gap-2 border-t border-white/[0.07] pt-3">
-        <div className="flex min-w-0 items-center gap-1.5">
-          <span
-            className={`size-1.5 shrink-0 rounded-full ${
-              isLive ? "bg-emerald-400" : "bg-slate-500"
-            }`}
-          />
-          <span
-            className={`truncate text-xs font-medium ${
-              isLive ? "text-emerald-400" : "text-slate-400"
-            }`}
-          >
-            {isLive
-              ? mirrorCount > 0
-                ? `${mirrorCount} ${mirrorCount === 1 ? "mirror" : "mirrors"}`
-                : "Finding streams"
-              : upcomingDateLabel}
-          </span>
-        </div>
-
-        {isLive ? (
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#2F6BFF]/20 px-2.5 py-1 text-[11px] font-semibold text-[#7BA8FF] transition group-hover:bg-[#2F6BFF] group-hover:text-white">
-            Watch &rarr;
-          </span>
-        ) : (
-          <span className="shrink-0 text-[11px] font-medium text-slate-500">
-            Scheduled
-          </span>
-        )}
       </div>
     </button>
   );
@@ -497,21 +564,42 @@ function HighlightCard({
   item: SportplusHighlightItem;
   onSelect: (item: SportplusHighlightItem) => void;
 }) {
+  const sportLabel = item.sport_name || "Sports";
+  const bannerImg = getSportBannerImage(
+    sportLabel,
+    item.tournament_name,
+    item.title
+  );
+  const [imgHidden, setImgHidden] = useState(false);
+
   return (
     <button
       type="button"
       onClick={() => onSelect(item)}
-      className="group relative flex w-full cursor-pointer flex-col justify-between rounded-2xl border border-white/[0.08] bg-gradient-to-b from-[#0d1c3d]/75 via-[#09152e]/80 to-[#071024]/90 p-3.5 sm:p-4 text-left backdrop-blur-md transition duration-200 hover:-translate-y-0.5 hover:border-emerald-400/50 hover:shadow-[0_12px_32px_rgba(16,185,129,0.14)]"
+      className="group relative flex w-full cursor-pointer flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#0b1633] text-left transition duration-200 hover:-translate-y-0.5 hover:border-emerald-400/50 hover:bg-[#101f44] hover:shadow-[0_12px_30px_rgba(0,0,0,0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70"
     >
-      {/* Top Row: League pill + Score + FINAL */}
-      <div className="flex items-center justify-between gap-2">
-        <span className="truncate rounded-md border border-[#4F8BFF]/25 bg-[#13254d]/80 px-2 py-0.5 text-[11px] font-bold tracking-wider text-[#7BA8FF] uppercase">
-          {item.tournament_name}
-        </span>
+      {/* Top Visual Banner */}
+      <div className="relative flex h-[126px] sm:h-[132px] w-full shrink-0 flex-col justify-between overflow-hidden bg-gradient-to-br from-[#102046] to-[#09132b] p-2.5 sm:p-3">
+        {!imgHidden && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={bannerImg}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            onError={() => setImgHidden(true)}
+            className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-105"
+          />
+        )}
+        <div className="absolute inset-0 bg-gradient-to-b from-[#060c1c]/45 via-[#060c1c]/25 to-[#070e22]/90" />
 
-        <div className="flex shrink-0 items-center gap-1.5">
+        {/* Top row: FINAL + score */}
+        <div className="relative z-10 flex items-center justify-between gap-2">
+          <span className="inline-flex items-center rounded-md border border-white/15 bg-[#0b1630]/85 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-slate-200 uppercase">
+            FINAL · HIGHLIGHTS
+          </span>
           {item.home_score !== null && item.away_score !== null && (
-            <span className="text-xs font-bold text-white tabular-nums">
+            <span className="rounded-md border border-white/15 bg-[#070e20]/85 px-2 py-0.5 text-[11px] font-bold text-white tabular-nums">
               <span
                 className={
                   item.home_winner === true
@@ -537,33 +625,24 @@ function HighlightCard({
               </span>
             </span>
           )}
-          <span className="rounded-md border border-white/10 bg-white/[0.06] px-2 py-0.5 text-[10px] font-semibold tracking-wider text-slate-300 uppercase">
-            FINAL
+        </div>
+
+        {/* Bottom-left Sport tag */}
+        <div className="relative z-10 flex items-center justify-between">
+          <span className="inline-flex items-center rounded-md border border-white/15 bg-[#070e20]/80 px-2 py-0.5 text-[10px] font-bold tracking-wider text-slate-100 uppercase">
+            {sportLabel}
           </span>
         </div>
       </div>
 
-      {/* Center Matchup Emblems */}
-      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 py-3 sm:py-5">
-        <TeamEmblem team={item.home} />
-        <span className="pb-6 sm:pb-7 text-[10px] sm:text-[11px] font-bold tracking-widest text-slate-500 uppercase">
-          VS
-        </span>
-        <TeamEmblem team={item.away} />
-      </div>
-
-      {/* Bottom Footer Row */}
-      <div className="flex items-center justify-between gap-2 border-t border-white/[0.07] pt-3">
-        <div className="flex min-w-0 items-center gap-1.5">
-          <span className="size-1.5 shrink-0 rounded-full bg-[#4F8BFF]" />
-          <span className="truncate text-xs font-medium text-slate-300">
-            Game highlights
-          </span>
+      {/* Bottom Info Body */}
+      <div className="flex flex-1 flex-col justify-start gap-1 px-3.5 py-3">
+        <div className="line-clamp-2 text-[15px] font-semibold leading-snug tracking-[-0.005em] text-slate-50 transition-colors group-hover:text-white">
+          {item.home.name} vs {item.away.name}
         </div>
-
-        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 transition group-hover:bg-emerald-500 group-hover:text-white">
-          Highlights &#8599;
-        </span>
+        <div className="truncate text-[13px] font-normal text-[#8ba3cf]">
+          {item.tournament_name || sportLabel}
+        </div>
       </div>
     </button>
   );

@@ -18,8 +18,8 @@ android {
         applicationId = "com.arvlflix.mobile"
         minSdk = 23
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.0.2"
         buildConfigField("String", "APP_URL", quoted(appUrl.get().trim()))
     }
 

@@ -194,6 +194,7 @@ const COPY: Record<
 };
 
 const TAB_IDS = ["controls", "switch", "types", "download"] as const;
+export const OPEN_DOWNLOAD_TUTORIAL_EVENT = "arvlflix:open-download-tutorial";
 
 export default function WatchTutorialButton({
   variant = "movie",
@@ -231,22 +232,40 @@ export default function WatchTutorialButton({
     }
   };
 
-  const handleOpen = () => {
-    setStep(0);
+  const openTutorial = useCallback((initialStep = 0) => {
+    setStep(initialStep);
     setDownloadSubStep(-1);
     setSlideDir(null);
     setDragOffsetX(0);
     setIsDragging(false);
-    setOpen(true);
-    try {
-      window.history.pushState(
-        { ...(window.history.state ?? {}), watchTutorialModal: true },
-        ""
+    setOpen((wasOpen) => {
+      if (!wasOpen) {
+        try {
+          window.history.pushState(
+            { ...(window.history.state ?? {}), watchTutorialModal: true },
+            ""
+          );
+        } catch {
+          // ignore history errors
+        }
+      }
+      return true;
+    });
+  }, []);
+
+  const handleOpen = () => openTutorial(0);
+
+  useEffect(() => {
+    const onOpenDownloadTutorial = () => {
+      openTutorial(TAB_IDS.indexOf("download"));
+    };
+    window.addEventListener(OPEN_DOWNLOAD_TUTORIAL_EVENT, onOpenDownloadTutorial);
+    return () =>
+      window.removeEventListener(
+        OPEN_DOWNLOAD_TUTORIAL_EVENT,
+        onOpenDownloadTutorial
       );
-    } catch {
-      // ignore history errors
-    }
-  };
+  }, [openTutorial]);
 
   const handleClose = useCallback(() => {
     if (

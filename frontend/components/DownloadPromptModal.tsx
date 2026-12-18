@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { OPEN_DOWNLOAD_TUTORIAL_EVENT } from "@/components/WatchTutorialButton";
 
 export interface DownloadableOption {
   key: string;
@@ -428,6 +429,20 @@ export default function DownloadPromptModal({
                   </div>
                 );
               })}
+            </div>
+
+            <div className="mt-4 pt-3 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+              <span>First time downloading? Needs Flud (Phone) or qBittorrent (PC).</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setModalOpen(false);
+                  window.dispatchEvent(new Event(OPEN_DOWNLOAD_TUTORIAL_EVENT));
+                }}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#2F6BFF]/15 hover:bg-[#2F6BFF]/25 border border-[#2F6BFF]/35 text-[#9AB5FF] hover:text-white font-semibold transition cursor-pointer shrink-0"
+              >
+                <span>How to download?</span>
+              </button>
             </div>
           </div>
         </div>

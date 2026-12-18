@@ -65,7 +65,8 @@ const DOWNLOAD_COPY: Record<
       },
       {
         title: "Choose your resolution",
-        body: "Go back to ArvlFlix and scroll down to Download Torrent. Pick the resolution you want. A small .torrent file is saved to your PC.",
+        body: "Go back to ArvlFlix and scroll down to Download Torrent (or open the Download modal). Pick .torrent to save the file to your PC, or click Magnet to open directly in qBittorrent.",
+        tip: "Using Magnet? It skips the .torrent file and opens straight in qBittorrent (jump to Step 5).",
       },
       {
         title: "Open it with qBittorrent",
@@ -90,7 +91,8 @@ const DOWNLOAD_COPY: Record<
       },
       {
         title: "Choose your resolution",
-        body: "Go back to ArvlFlix and scroll down to Download Torrent. Pick the resolution you want, then tap Download when asked.",
+        body: "Go back to ArvlFlix and scroll down to Download Torrent (or open the Download modal). Tap .torrent to save the file, or tap Magnet to open Flud directly.",
+        tip: "Using Magnet? Flud opens automatically—you can skip straight to Step 4.",
       },
       {
         title: "Open the file with Flud",
@@ -132,7 +134,8 @@ const DOWNLOAD_COPY: Record<
       },
       {
         title: "Piliin ang resolution",
-        body: "Bumalik sa ArvlFlix at mag-scroll pababa sa Download Torrent. Piliin ang linaw na gusto mo. Isang maliit na .torrent file ang mase-save sa PC mo.",
+        body: "Bumalik sa ArvlFlix at mag-scroll pababa sa Download Torrent (o buksan ang Download modal). Piliin ang .torrent para i-save ang file, o i-click ang Magnet para direktang magbukas sa qBittorrent.",
+        tip: "Kung Magnet ang pinili mo, diretso na itong magbubukas sa qBittorrent (tumuloy na sa Hakbang 5).",
       },
       {
         title: "Buksan gamit ang qBittorrent",
@@ -157,7 +160,8 @@ const DOWNLOAD_COPY: Record<
       },
       {
         title: "Piliin ang resolution",
-        body: "Bumalik sa ArvlFlix at mag-scroll pababa sa Download Torrent. Piliin ang linaw na gusto mo, tapos pindutin ang Download kapag tinanong.",
+        body: "Bumalik sa ArvlFlix at mag-scroll pababa sa Download Torrent (o buksan ang Download modal). Pindutin ang .torrent para i-save ang file, o Magnet para direktang magbukas sa Flud.",
+        tip: "Kung Magnet ang pinili mo, kusang magbubukas ang Flud—pwede ka nang dumiretso sa Hakbang 4.",
       },
       {
         title: "Buksan gamit ang Flud",

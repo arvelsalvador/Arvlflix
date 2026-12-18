@@ -1,9 +1,14 @@
 package com.arvlflix.mobile
 
 import android.annotation.SuppressLint
+import android.app.DownloadManager
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.os.Environment
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -11,6 +16,7 @@ import android.view.WindowManager
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.URLUtil
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -165,6 +171,20 @@ class MainActivity : AppCompatActivity() {
 
         webView.addJavascriptInterface(MobileAppBridge(), "ArvlFlixMobileApp")
 
+        webView.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
+            if (url.isNullOrBlank()) return@setDownloadListener
+            val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return@setDownloadListener
+            val scheme = uri.scheme?.lowercase()
+            if (scheme == "magnet") {
+                openMagnetUri(uri)
+                return@setDownloadListener
+            }
+            if (scheme != "http" && scheme != "https") return@setDownloadListener
+            val host = uri.host?.lowercase().orEmpty()
+            if (isBlockedAdHost(host)) return@setDownloadListener
+            enqueueDownload(url, userAgent, contentDisposition, mimeType)
+        }
+
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(
                 view: WebView?,
@@ -172,12 +192,27 @@ class MainActivity : AppCompatActivity() {
             ): Boolean {
                 val uri = request?.url ?: return false
                 val scheme = uri.scheme?.lowercase() ?: return true
+                if (scheme == "magnet") {
+                    if (request.isForMainFrame) {
+                        openMagnetUri(uri)
+                    }
+                    return true
+                }
                 if (scheme != "http" && scheme != "https") {
                     // Block intent://, market://, and external app redirect hijacks from embed ads
                     return true
                 }
                 val host = uri.host?.lowercase().orEmpty()
                 if (isBlockedAdHost(host)) {
+                    return true
+                }
+                if (request.isForMainFrame && isTorrentDownloadUrl(uri)) {
+                    enqueueDownload(
+                        url = uri.toString(),
+                        userAgent = view?.settings?.userAgentString,
+                        contentDisposition = null,
+                        mimeType = "application/x-bittorrent"
+                    )
                     return true
                 }
                 // Keep top-level navigation inside ArvlFlix (block ad redirects away from the site)
@@ -373,6 +408,67 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun openMagnetUri(uri: Uri) {
+        val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        try {
+            startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(
+                this,
+                "No torrent app found. Install Flud or another torrent app to open magnet links.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    private fun enqueueDownload(
+        url: String,
+        userAgent: String?,
+        contentDisposition: String?,
+        mimeType: String?
+    ) {
+        val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return
+        val isTorrent = mimeType.equals("application/x-bittorrent", ignoreCase = true) ||
+            isTorrentDownloadUrl(uri)
+        var fileName = URLUtil.guessFileName(url, contentDisposition, mimeType)
+        if (isTorrent && !fileName.endsWith(".torrent", ignoreCase = true)) {
+            fileName = fileName.removeSuffix(".bin") + ".torrent"
+        }
+
+        try {
+            val request = DownloadManager.Request(uri).apply {
+                val resolvedMime = if (isTorrent) "application/x-bittorrent" else mimeType
+                if (!resolvedMime.isNullOrBlank()) {
+                    setMimeType(resolvedMime)
+                }
+                CookieManager.getInstance().getCookie(url)?.takeIf { it.isNotBlank() }?.let {
+                    addRequestHeader("Cookie", it)
+                }
+                userAgent?.takeIf { it.isNotBlank() }?.let {
+                    addRequestHeader("User-Agent", it)
+                }
+                setTitle(fileName)
+                setDescription("Downloading from ArvlFlix")
+                setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
+            }
+            val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+            dm.enqueue(request)
+            Toast.makeText(this, "Downloading $fileName", Toast.LENGTH_SHORT).show()
+        } catch (_: Exception) {
+            // Fallback to external browser (e.g. Android <= 9 without storage permission)
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, uri).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                })
+            } catch (_: ActivityNotFoundException) {
+                Toast.makeText(this, "Could not start download.", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     private inner class MobileAppBridge {
         @JavascriptInterface
         fun isMobileApk(): Boolean = true
@@ -429,6 +525,11 @@ class MainActivity : AppCompatActivity() {
             return BLOCKED_AD_DOMAINS.any { blocked ->
                 host == blocked || host.endsWith(".$blocked")
             }
+        }
+
+        private fun isTorrentDownloadUrl(uri: Uri): Boolean {
+            val path = uri.path?.lowercase().orEmpty()
+            return path.endsWith(".torrent") || path.contains("/torrent/download/")
         }
     }
 }
