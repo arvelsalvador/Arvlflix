@@ -3,9 +3,11 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useLowEndMode } from "@/lib/lowEndMode";
 import { useMobileLang } from "../model/mobileI18n";
 import { useMobileSaved } from "../model/mobileSaved";
 import {
+  BoltIcon,
   BookmarkIcon,
   GlobeIcon,
   HomeIcon,
@@ -14,8 +16,8 @@ import {
   TrophyIcon,
 } from "./MobileIcons";
 
-export type MobileTopTab = "home" | "movies" | "series" | "anime";
-export type MobileBottomTab = "home" | "search" | "sports" | "saved" | "more";
+export type MobileTopTab = "home" | "series" | "anime" | "sports" | "none";
+export type MobileBottomTab = "home" | "sports" | "saved" | "more" | "none";
 
 interface MobileShellProps {
   children: ReactNode;
@@ -37,55 +39,67 @@ export default function MobileShell({
   const pathname = usePathname() || "/mobile";
   const { lang, toggleLang, t } = useMobileLang();
   const { savedItems } = useMobileSaved();
-  const [langToast, setLangToast] = useState<string | null>(null);
+  const { lowEndMode, toggleLowEndMode } = useLowEndMode();
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!langToast) return;
-    const timer = window.setTimeout(() => setLangToast(null), 1800);
+    if (!toastMsg) return;
+    const timer = window.setTimeout(() => setToastMsg(null), 1800);
     return () => window.clearTimeout(timer);
-  }, [langToast]);
+  }, [toastMsg]);
 
   const resolvedTopTab: MobileTopTab =
     activeTopTab ??
-    (pathname.startsWith("/mobile/movies")
-      ? "movies"
-      : pathname.startsWith("/mobile/series")
-        ? "series"
-        : pathname.startsWith("/mobile/anime")
-          ? "anime"
-          : "home");
+    (pathname.startsWith("/mobile/series")
+      ? "series"
+      : pathname.startsWith("/mobile/anime")
+        ? "anime"
+        : pathname.startsWith("/mobile/sports")
+          ? "sports"
+          : pathname.startsWith("/mobile/movies")
+            ? "none"
+            : "home");
 
   const resolvedBottomTab: MobileBottomTab =
     activeBottomTab ??
-    (pathname.startsWith("/mobile/search")
-      ? "search"
-      : pathname.startsWith("/mobile/sports")
-        ? "sports"
-        : pathname.startsWith("/mobile/saved")
-          ? "saved"
-          : pathname.startsWith("/mobile/more")
-            ? "more"
+    (pathname.startsWith("/mobile/sports")
+      ? "sports"
+      : pathname.startsWith("/mobile/saved")
+        ? "saved"
+        : pathname.startsWith("/mobile/more")
+          ? "more"
+          : pathname.startsWith("/mobile/search")
+            ? "none"
             : "home");
 
-  const topTabs: { id: MobileTopTab; label: string; href: string }[] = [
+  const topTabs: { id: Exclude<MobileTopTab, "none">; label: string; href: string }[] = [
     { id: "home", label: t("home"), href: "/mobile" },
-    { id: "movies", label: t("movies"), href: "/mobile/movies" },
     { id: "series", label: t("series"), href: "/mobile/series" },
     { id: "anime", label: t("anime"), href: "/mobile/anime" },
+    { id: "sports", label: t("sports"), href: "/mobile/sports" },
   ];
 
-  const bottomTabs: { id: MobileBottomTab; label: string; href: string }[] = [
+  const bottomTabs: { id: Exclude<MobileBottomTab, "none">; label: string; href: string }[] = [
     { id: "home", label: t("home"), href: "/mobile" },
-    { id: "search", label: t("search"), href: "/mobile/search" },
     { id: "sports", label: t("sports"), href: "/mobile/sports" },
     { id: "saved", label: t("saved"), href: "/mobile/saved" },
     { id: "more", label: t("more"), href: "/mobile/more" },
   ];
 
+  const handleToggleLowEnd = () => {
+    const nextState = !lowEndMode;
+    toggleLowEndMode();
+    setToastMsg(
+      nextState
+        ? `${t("lowEndMode")}: ON`
+        : `${t("lowEndMode")}: OFF`
+    );
+  };
+
   const handleToggleLanguage = () => {
     const nextLang = lang === "en" ? "tl" : "en";
     toggleLang();
-    setLangToast(
+    setToastMsg(
       nextLang === "tl"
         ? "Naka-set ang wika sa Tagalog"
         : "Language set to English"
@@ -97,7 +111,7 @@ export default function MobileShell({
       <div className="mx-auto flex w-full max-w-[540px] flex-1 flex-col">
         {!hideHeader && (
           <header className="sticky top-0 z-30 bg-[#070E2E]/95 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2.5 px-4 border-b border-white/[0.04]">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center justify-between gap-2.5">
               {/* Brand Wordmark */}
               <Link
                 href="/mobile"
@@ -110,8 +124,26 @@ export default function MobileShell({
                 </span>
               </Link>
 
-              {/* Top-right Action Icon Buttons */}
+              {/* Top-right Action Icon Buttons: Low-End, Search, Globe */}
               <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleToggleLowEnd}
+                  aria-pressed={lowEndMode}
+                  aria-label={t("lowEndMode")}
+                  title={t("lowEndModeDesc")}
+                  className={`relative flex h-11 w-11 items-center justify-center rounded-[13px] border transition-colors cursor-pointer ${
+                    lowEndMode
+                      ? "border-[#F5B724] bg-[#2D2510] text-[#F5B724] shadow-[0_0_14px_rgba(245,183,36,0.28)]"
+                      : "apk-icon-btn"
+                  }`}
+                >
+                  <BoltIcon className="h-[19px] w-[19px]" />
+                  {lowEndMode && (
+                    <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-[#F5B724] ring-2 ring-[#070E2E]" />
+                  )}
+                </button>
+
                 <Link
                   href="/mobile/search"
                   aria-label={t("search")}
@@ -137,11 +169,11 @@ export default function MobileShell({
               </div>
             </div>
 
-            {/* Category Tab Strip (Home / Movies / Series / Anime) */}
+            {/* Category Tab Strip (Home / Series / Anime / Sports) */}
             {showCategoryTabs && (
               <nav
                 aria-label="Browse categories"
-                className="apk-no-scrollbar -mx-4 mt-3 flex items-center gap-2 overflow-x-auto px-4 pb-0.5"
+                className="mt-3 grid grid-cols-4 items-center gap-1.5 pb-0.5"
               >
                 {topTabs.map((tab) => {
                   const isActive = resolvedTopTab === tab.id;
@@ -150,13 +182,13 @@ export default function MobileShell({
                       key={tab.id}
                       href={tab.href}
                       aria-current={isActive ? "page" : undefined}
-                      className={`inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-[14px] px-5 text-[15px] transition-colors ${
+                      className={`inline-flex min-h-[44px] items-center justify-center rounded-[14px] px-2 text-[14.5px] transition-colors ${
                         isActive
                           ? "border-2 border-white bg-[#2E6BFF] font-bold text-white shadow-[0_6px_18px_rgba(46,107,255,0.38)]"
                           : "border-2 border-transparent font-semibold text-[#9EADD4] active:text-white"
                       }`}
                     >
-                      {tab.label}
+                      <span className="truncate">{tab.label}</span>
                     </Link>
                   );
                 })}
@@ -165,14 +197,14 @@ export default function MobileShell({
           </header>
         )}
 
-        {/* Language toast notification */}
-        {langToast && (
+        {/* Toast notification */}
+        {toastMsg && (
           <div
             role="status"
             aria-live="polite"
-            className="fixed top-[72px] left-1/2 z-50 -translate-x-1/2 rounded-full border border-[#4B82FF]/50 bg-[#0D1A4A] px-4 py-2 text-xs font-bold text-white shadow-xl"
+            className="fixed top-[72px] left-1/2 z-50 -translate-x-1/2 rounded-full border border-[#4B82FF]/50 bg-[#0D1A4A] px-4 py-2 text-xs font-bold text-white shadow-xl whitespace-nowrap"
           >
-            {langToast}
+            {toastMsg}
           </div>
         )}
 
@@ -188,13 +220,13 @@ export default function MobileShell({
         </main>
       </div>
 
-      {/* Fixed Bottom Navigation Bar */}
+      {/* Fixed Bottom Navigation Bar (4 tabs: Home, Sports, Saved, More) */}
       {!hideBottomNav && (
         <nav
           aria-label="Main app navigation"
           className="apk-bottom-nav fixed bottom-0 inset-x-0 z-40 pb-[max(0.45rem,env(safe-area-inset-bottom))] pt-2"
         >
-          <div className="mx-auto grid max-w-[540px] grid-cols-5 items-center px-2">
+          <div className="mx-auto grid max-w-[540px] grid-cols-4 items-center px-2">
             {bottomTabs.map((tab) => {
               const isActive = resolvedBottomTab === tab.id;
               return (
@@ -212,7 +244,6 @@ export default function MobileShell({
                     }`}
                   >
                     {tab.id === "home" && <HomeIcon className="h-[20px] w-[20px]" />}
-                    {tab.id === "search" && <SearchIcon className="h-[20px] w-[20px]" />}
                     {tab.id === "sports" && <TrophyIcon className="h-[20px] w-[20px]" />}
                     {tab.id === "saved" && (
                       <>

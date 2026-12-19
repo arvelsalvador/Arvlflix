@@ -183,7 +183,7 @@ export default function MobileSearchView() {
   ];
 
   return (
-    <MobileShell activeBottomTab="search">
+    <MobileShell activeBottomTab="none">
       {/* Search Input */}
       <form
         onSubmit={(e) => {

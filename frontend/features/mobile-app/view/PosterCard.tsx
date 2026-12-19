@@ -61,7 +61,7 @@ export default function PosterCard({
         className="block focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4B82FF] rounded-[14px] active:opacity-85 transition-opacity"
       >
         <div
-          className="relative aspect-[2/3] w-full overflow-hidden rounded-[14px] border border-white/[0.08] shadow-[0_6px_18px_rgba(0,0,0,0.4)]"
+          className="relative aspect-[2/3] w-full overflow-hidden rounded-[14px] shadow-[0_6px_18px_rgba(0,0,0,0.45)]"
           style={{ background: fallbackBg }}
         >
           {hasPoster ? (

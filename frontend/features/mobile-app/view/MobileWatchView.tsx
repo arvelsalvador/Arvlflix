@@ -20,6 +20,7 @@ import {
   type MobileCatalogItem,
   type MobileMediaKind,
 } from "../model/mobileTypes";
+import HorizontalCarousel from "./HorizontalCarousel";
 import {
   BackIcon,
   BookmarkIcon,
@@ -775,8 +776,28 @@ export default function MobileWatchView({ kind, mediaId }: MobileWatchViewProps)
 
           {/* Hero Detail Card (matches Featured Hero Card design) */}
           {catalogItem && (
-            <section className="apk-hero-card rounded-[22px] p-4">
-              <div className="flex items-start gap-3.5">
+            <section className="apk-hero-card relative overflow-hidden rounded-[22px] p-4">
+              {catalogItem.backdrop && catalogItem.backdrop !== catalogItem.poster && (
+                <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={catalogItem.backdrop}
+                    alt=""
+                    aria-hidden="true"
+                    className="h-full w-full object-cover object-center opacity-45"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-0"
+                    style={{
+                      background:
+                        "linear-gradient(180deg, rgba(7,13,38,0.5) 0%, rgba(7,12,35,0.82) 55%, rgba(6,10,28,0.97) 100%)",
+                    }}
+                  />
+                </div>
+              )}
+
+              <div className="relative z-10 flex items-start gap-3.5">
                 <div
                   className="apk-hero-poster relative w-[96px] aspect-[2/3] shrink-0 overflow-hidden rounded-[13px]"
                   style={{
@@ -840,7 +861,7 @@ export default function MobileWatchView({ kind, mediaId }: MobileWatchViewProps)
                 </div>
               </div>
 
-              <h1 className="mt-3.5 font-[family-name:var(--font-poppins)] text-[24px] font-extrabold leading-[1.15] tracking-[-0.02em] text-white">
+              <h1 className="relative z-10 mt-3.5 font-[family-name:var(--font-poppins)] text-[24px] font-extrabold leading-[1.15] tracking-[-0.02em] text-white">
                 <span>{heroTitleParts.lead}</span>
                 {heroTitleParts.accent && (
                   <>
@@ -853,7 +874,7 @@ export default function MobileWatchView({ kind, mediaId }: MobileWatchViewProps)
               </h1>
 
               {/* Primary CTA Row */}
-              <div className="mt-4 flex items-center gap-2.5">
+              <div className="relative z-10 mt-4 flex items-center gap-2.5">
                 {!isWatching && (
                   <button
                     type="button"
@@ -896,7 +917,7 @@ export default function MobileWatchView({ kind, mediaId }: MobileWatchViewProps)
 
               {/* Movie Torrent Download Drawer */}
               {showDownloads && downloadableTorrents.length > 0 && movieDetail && (
-                <div className="mt-3 space-y-2 border-t border-[#1D2B5B] pt-3">
+                <div className="relative z-10 mt-3 space-y-2 border-t border-[#1D2B5B] pt-3">
                   {downloadableTorrents.slice(0, 5).map((tor) => {
                     const torrentFileUrl = getTorrentDownloadUrl(tor);
                     const magnet = getMagnetLink(movieDetail, tor);
@@ -1130,7 +1151,7 @@ export default function MobileWatchView({ kind, mediaId }: MobileWatchViewProps)
               <h2 className="mb-3 font-[family-name:var(--font-poppins)] text-[19px] font-extrabold tracking-[-0.02em] text-white">
                 {t("relatedTitles")}
               </h2>
-              <div className="apk-no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
+              <HorizontalCarousel ariaLabel={t("relatedTitles")}>
                 {suggestions.map((item) => (
                   <PosterCard
                     key={`${item.kind}-${item.id}`}
@@ -1139,7 +1160,7 @@ export default function MobileWatchView({ kind, mediaId }: MobileWatchViewProps)
                     showRating
                   />
                 ))}
-              </div>
+              </HorizontalCarousel>
             </section>
           )}
         </div>

@@ -215,10 +215,17 @@ export default function MobileCatalogView({ kind }: MobileCatalogViewProps) {
     }
   };
 
-  const topTab = kind === "movie" ? "movies" : kind;
+  const topTab = kind === "movie" ? "none" : kind;
 
   return (
     <MobileShell showCategoryTabs activeTopTab={topTab} activeBottomTab="home">
+      {kind === "movie" && (
+        <div className="mb-3 flex items-center justify-between">
+          <h1 className="font-[family-name:var(--font-poppins)] text-[22px] font-extrabold tracking-[-0.02em] text-white">
+            {t("movies")}
+          </h1>
+        </div>
+      )}
       {/* Sort Pills */}
       <div className="apk-no-scrollbar -mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1">
         {sortOptions.map((opt) => {

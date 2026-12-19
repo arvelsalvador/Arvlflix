@@ -11,11 +11,11 @@ import {
   type SportplusEmbedStream,
   type SportplusFixture,
   type SportplusSidebarSport,
-  type SportplusTeam,
 } from "@/lib/sportplus";
 import { useMobileLang } from "../model/mobileI18n";
 import { BackIcon, PlayIcon, RefreshIcon, TrophyIcon } from "./MobileIcons";
 import MobileShell from "./MobileShell";
+import { SportsCardBackdrop, TeamCircleLogo } from "./SportsMatchCardVisuals";
 
 const SPORT_PRIORITY: Record<string, number> = {
   basketball: 1,
@@ -50,49 +50,6 @@ function formatStartTime(iso: string): string {
     hour: "numeric",
     minute: "2-digit",
   });
-}
-
-function getTeamInitials(name: string): string {
-  const parts = (name || "?").trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 1) return parts[0].slice(0, 3).toUpperCase();
-  return parts
-    .map((p) => p[0])
-    .join("")
-    .slice(0, 3)
-    .toUpperCase();
-}
-
-function TeamBadge({ team }: { team?: SportplusTeam }) {
-  const [failed, setFailed] = useState(false);
-  const name = team?.name || "Team";
-  const src =
-    team?.logoUrl || (team?.espnId ? `/api/img/${team.espnId}` : null);
-  const bgColor = team?.color ? `#${team.color.replace(/^#/, "")}` : "#1B2E6E";
-
-  if (src && !failed) {
-    return (
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#0E183D] border border-[#283972] p-1">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={src}
-          alt=""
-          loading="lazy"
-          onError={() => setFailed(true)}
-          className="h-full w-full object-contain"
-        />
-      </span>
-    );
-  }
-
-  return (
-    <span
-      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/15 text-[10px] font-extrabold text-white"
-      style={{ backgroundColor: bgColor }}
-      aria-hidden="true"
-    >
-      {getTeamInitials(name)}
-    </span>
-  );
 }
 
 function SportsStreamModal({
@@ -348,7 +305,7 @@ export default function MobileSportsView() {
   );
 
   return (
-    <MobileShell activeBottomTab="sports">
+    <MobileShell showCategoryTabs activeTopTab="sports" activeBottomTab="sports">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <h1 className="font-[family-name:var(--font-poppins)] text-[22px] font-extrabold tracking-[-0.02em] text-white">
@@ -432,29 +389,35 @@ export default function MobileSportsView() {
           {filteredMatches.map((match) => (
             <article
               key={match.id}
-              className="apk-card rounded-[18px] p-4"
+              className="relative overflow-hidden rounded-[18px] p-4 shadow-[0_8px_24px_rgba(0,0,0,0.45)]"
             >
-              <div className="flex items-center justify-between gap-2">
-                <span className="truncate text-[11.5px] font-bold text-[#93A4CE]">
+              <SportsCardBackdrop match={match} />
+
+              <div className="relative z-10 flex items-center justify-between gap-2">
+                <span className="truncate text-[11.5px] font-bold text-[#C7D7FF] drop-shadow-sm">
                   {match.tournament_name || match.sport_name || "Match"}
                 </span>
                 {match.is_live ? (
-                  <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-red-500/20 border border-red-400/40 px-2 py-0.5 text-[10px] font-extrabold uppercase text-red-300">
-                    <span className="h-1.5 w-1.5 rounded-full bg-red-400" />
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-red-600/85 px-2 py-0.5 text-[10px] font-extrabold uppercase text-white shadow-sm">
+                    <span className="h-1.5 w-1.5 rounded-full bg-white" />
                     {t("live")}
                   </span>
                 ) : (
-                  <span className="shrink-0 text-[11px] font-semibold text-[#8C9DC8]">
+                  <span className="shrink-0 rounded-md bg-[#0E183E]/85 px-2 py-0.5 text-[11px] font-semibold text-[#C8D8FF]">
                     {formatStartTime(match.start)}
                   </span>
                 )}
               </div>
 
-              <div className="mt-3 space-y-2.5">
+              <div className="relative z-10 mt-3 space-y-2.5">
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <TeamBadge team={match.home} />
-                    <span className="truncate text-[14.5px] font-bold text-white">
+                    <TeamCircleLogo
+                      team={match.home}
+                      fallbackColor={match.home_color}
+                      size="md"
+                    />
+                    <span className="truncate text-[14.5px] font-bold text-white drop-shadow-sm">
                       {match.home?.name || "Home"}
                     </span>
                   </div>
@@ -467,8 +430,12 @@ export default function MobileSportsView() {
 
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <TeamBadge team={match.away} />
-                    <span className="truncate text-[14.5px] font-bold text-white">
+                    <TeamCircleLogo
+                      team={match.away}
+                      fallbackColor={match.away_color}
+                      size="md"
+                    />
+                    <span className="truncate text-[14.5px] font-bold text-white drop-shadow-sm">
                       {match.away?.name || "Away"}
                     </span>
                   </div>
@@ -484,7 +451,7 @@ export default function MobileSportsView() {
                 <button
                   type="button"
                   onClick={() => setActiveMatch(match)}
-                  className="mt-3.5 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[12px] bg-[#14B87A] text-[14px] font-extrabold text-[#041810] active:bg-[#10A16A] transition-colors cursor-pointer"
+                  className="relative z-10 mt-3.5 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[12px] bg-[#14B87A] text-[14px] font-extrabold text-[#041810] shadow-[0_6px_16px_rgba(20,184,122,0.3)] active:bg-[#10A16A] transition-colors cursor-pointer"
                 >
                   <PlayIcon className="h-3.5 w-3.5" />
                   <span>{t("watchLive")}</span>

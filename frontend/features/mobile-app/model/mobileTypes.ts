@@ -21,14 +21,27 @@ export interface MobileCatalogItem {
 }
 
 export function movieToMobileItem(movie: Movie): MobileCatalogItem {
+  const poster = movie.medium_cover_image || movie.large_cover_image || "";
+  const backdropCandidates = [
+    movie.background_image_original,
+    movie.background_image,
+    movie.large_screenshot_image1,
+    movie.large_screenshot_image2,
+    movie.large_screenshot_image3,
+  ].filter((url): url is string => Boolean(url && url.trim()));
+  const distinctBackdrop =
+    backdropCandidates.find(
+      (url) => url !== poster && url !== movie.large_cover_image && url !== movie.medium_cover_image
+    ) || "";
+
   return {
     id: movie.id,
     kind: "movie",
     title: movie.title_english || movie.title || "Untitled",
     year: movie.year || 0,
     rating: Number(movie.rating) || 0,
-    poster: movie.medium_cover_image || movie.large_cover_image || "",
-    backdrop: movie.background_image_original || movie.background_image || "",
+    poster,
+    backdrop: distinctBackdrop,
     genres: Array.isArray(movie.genres) ? movie.genres : [],
     summary: movie.description_full || movie.summary || movie.description_intro || "",
     quality: movie.torrents?.some((t) => /2160|4k/i.test(t.quality || ""))

@@ -17,9 +17,11 @@ import {
   type MobileCatalogItem,
 } from "../model/mobileTypes";
 import FeaturedHeroCard from "./FeaturedHeroCard";
+import HorizontalCarousel from "./HorizontalCarousel";
 import { CloseIcon, PlayIcon } from "./MobileIcons";
 import MobileShell from "./MobileShell";
 import PosterCard from "./PosterCard";
+import { SportsCardBackdrop, TeamCircleLogo } from "./SportsMatchCardVisuals";
 
 function CarouselSkeleton() {
   return (
@@ -64,7 +66,7 @@ function SectionRow({
       {loading ? (
         <CarouselSkeleton />
       ) : items.length === 0 ? null : (
-        <div className="apk-no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
+        <HorizontalCarousel ariaLabel={title}>
           {items.map((item) => (
             <PosterCard
               key={`${item.kind}-${item.id}`}
@@ -72,7 +74,7 @@ function SectionRow({
               variant="carousel"
             />
           ))}
-        </div>
+        </HorizontalCarousel>
       )}
     </section>
   );
@@ -215,7 +217,7 @@ export default function MobileHomeView() {
             </h2>
           </div>
 
-          <div className="apk-no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
+          <HorizontalCarousel ariaLabel={t("continueWatching")}>
             {continueItems.map((entry) => {
               const href = getMobileWatchHref(entry.kind, entry.id, {
                 autoplay: true,
@@ -278,7 +280,7 @@ export default function MobileHomeView() {
                 </div>
               );
             })}
-          </div>
+          </HorizontalCarousel>
         </section>
       )}
 
@@ -332,45 +334,63 @@ export default function MobileHomeView() {
             </Link>
           </div>
 
-          <div className="apk-no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
+          <HorizontalCarousel ariaLabel={t("liveSports")}>
             {sportsMatches.map((match) => (
               <Link
                 key={match.id}
                 href={`/mobile/sports?match=${match.id}`}
-                className="apk-card flex w-[224px] shrink-0 flex-col justify-between rounded-[16px] p-3.5 active:opacity-85"
+                className="relative flex w-[246px] shrink-0 flex-col justify-between overflow-hidden rounded-[18px] p-3.5 shadow-[0_8px_22px_rgba(0,0,0,0.45)] active:opacity-85"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="truncate text-[11px] font-semibold text-[#93A4CE]">
+                <SportsCardBackdrop match={match} />
+
+                <div className="relative z-10 flex items-center justify-between gap-2">
+                  <span className="truncate text-[11px] font-bold text-[#C7D7FF] drop-shadow-sm">
                     {match.tournament_name || match.sport_name || "Sports"}
                   </span>
                   {match.is_live ? (
-                    <span className="shrink-0 rounded-md bg-red-500/20 border border-red-400/40 px-1.5 py-0.5 text-[10px] font-extrabold uppercase text-red-300">
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-red-600/85 px-1.5 py-0.5 text-[10px] font-extrabold uppercase text-white shadow-sm">
+                      <span className="h-1.5 w-1.5 rounded-full bg-white" />
                       {t("live")}
                     </span>
                   ) : (
-                    <span className="shrink-0 rounded-md bg-[#121D46] border border-[#2C3E78] px-1.5 py-0.5 text-[10px] font-semibold text-[#B6C7F0]">
+                    <span className="shrink-0 rounded-md bg-[#0E183E]/90 px-1.5 py-0.5 text-[10px] font-semibold text-[#C8D8FF]">
                       {t("upcoming")}
                     </span>
                   )}
                 </div>
 
-                <div className="mt-2.5 space-y-1.5">
+                <div className="relative z-10 mt-3 space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="truncate text-[13px] font-bold text-white">
-                      {match.home?.name || "Home"}
-                    </span>
+                    <div className="flex min-w-0 items-center gap-2">
+                      <TeamCircleLogo
+                        team={match.home}
+                        fallbackColor={match.home_color}
+                        size="sm"
+                      />
+                      <span className="truncate text-[13px] font-bold text-white drop-shadow-sm">
+                        {match.home?.name || "Home"}
+                      </span>
+                    </div>
                     {match.is_live && match.home_score !== null && (
-                      <span className="text-[13px] font-extrabold text-[#19CC88]">
+                      <span className="shrink-0 text-[13.5px] font-extrabold text-[#19CC88]">
                         {match.home_score}
                       </span>
                     )}
                   </div>
+
                   <div className="flex items-center justify-between gap-2">
-                    <span className="truncate text-[13px] font-bold text-white">
-                      {match.away?.name || "Away"}
-                    </span>
+                    <div className="flex min-w-0 items-center gap-2">
+                      <TeamCircleLogo
+                        team={match.away}
+                        fallbackColor={match.away_color}
+                        size="sm"
+                      />
+                      <span className="truncate text-[13px] font-bold text-white drop-shadow-sm">
+                        {match.away?.name || "Away"}
+                      </span>
+                    </div>
                     {match.is_live && match.away_score !== null && (
-                      <span className="text-[13px] font-extrabold text-[#19CC88]">
+                      <span className="shrink-0 text-[13.5px] font-extrabold text-[#19CC88]">
                         {match.away_score}
                       </span>
                     )}
@@ -378,7 +398,7 @@ export default function MobileHomeView() {
                 </div>
               </Link>
             ))}
-          </div>
+          </HorizontalCarousel>
         </section>
       )}
     </MobileShell>
