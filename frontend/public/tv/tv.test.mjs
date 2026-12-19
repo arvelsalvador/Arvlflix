@@ -657,3 +657,52 @@ test("countLiveSportsByLeague tallies only live ('in') sports events for All and
   assert.deepEqual(counts, { All: 3, NHL: 2, UFC: 1 });
   assert.deepEqual(tv.countLiveSportsByLeague([]), { All: 0 });
 });
+
+test("shouldEnableApkPlayerCursor stays off while loading or showing the server guide", () => {
+  assert.equal(tv.shouldEnableApkPlayerCursor(null), false);
+  assert.equal(
+    tv.shouldEnableApkPlayerCursor({
+      hasActivePlayer: false,
+      serverGuideOpen: false,
+      hasSuspendedEmbed: false,
+      hasGuideAutoTimer: false,
+    }),
+    false
+  );
+  assert.equal(
+    tv.shouldEnableApkPlayerCursor({
+      hasActivePlayer: true,
+      serverGuideOpen: true,
+      hasSuspendedEmbed: false,
+      hasGuideAutoTimer: false,
+    }),
+    false
+  );
+  assert.equal(
+    tv.shouldEnableApkPlayerCursor({
+      hasActivePlayer: true,
+      serverGuideOpen: false,
+      hasSuspendedEmbed: true,
+      hasGuideAutoTimer: false,
+    }),
+    false
+  );
+  assert.equal(
+    tv.shouldEnableApkPlayerCursor({
+      hasActivePlayer: true,
+      serverGuideOpen: false,
+      hasSuspendedEmbed: false,
+      hasGuideAutoTimer: true,
+    }),
+    false
+  );
+  assert.equal(
+    tv.shouldEnableApkPlayerCursor({
+      hasActivePlayer: true,
+      serverGuideOpen: false,
+      hasSuspendedEmbed: false,
+      hasGuideAutoTimer: false,
+    }),
+    true
+  );
+});

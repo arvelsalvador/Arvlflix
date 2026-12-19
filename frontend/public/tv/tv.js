@@ -1629,6 +1629,16 @@
     return TV_SERVER_GUIDES[norm] || null;
   }
 
+  function shouldEnableApkPlayerCursor(state) {
+    if (!state) return false;
+    return Boolean(
+      state.hasActivePlayer &&
+      !state.serverGuideOpen &&
+      !state.hasSuspendedEmbed &&
+      !state.hasGuideAutoTimer
+    );
+  }
+
   function buildUniversalPlayerQuery(kind, universalId, season, episode, serverIdx, manual, subLang) {
     var params = new URLSearchParams({
       id: String(universalId || ""),
@@ -1984,6 +1994,7 @@
       setPreferredTvServer: setPreferredTvServer,
       tvServerSupportsSubtitles: tvServerSupportsSubtitles,
       getServerGuideConfig: getServerGuideConfig,
+      shouldEnableApkPlayerCursor: shouldEnableApkPlayerCursor,
       TIZEN_BACK: TIZEN_BACK,
       WEBOS_BACK: WEBOS_BACK,
       TV_UI_STRINGS: TV_UI_STRINGS,
@@ -6814,7 +6825,8 @@
     var hudVisible = !cursorOnly;
     var cursorActionsTimer = null;
     var cursorActionsDelayTimer = null;
-    var deferCursorActionsUntil = apkBridge ? Date.now() + APK_CURSOR_BANNER_MS : 0;
+    var deferCursorActionsUntil = 0;
+    var apkCursorActive = false;
     var cursorActionsHovered = false;
     var menuMode = null; // "server" | "subtitle" | null
     var activeServerGuide = null;
@@ -6898,12 +6910,66 @@
       }
     }
 
+    function scheduleCursorActionsAfterApkBanner() {
+      if (!cursorOnly || !cursorActions || !apkBridge) return;
+      if (cursorActionsTimer) {
+        clearTimeout(cursorActionsTimer);
+        cursorActionsTimer = null;
+      }
+      if (cursorActionsDelayTimer) {
+        clearTimeout(cursorActionsDelayTimer);
+        cursorActionsDelayTimer = null;
+      }
+      deferCursorActionsUntil = Date.now() + APK_CURSOR_BANNER_MS;
+      cursorActions.classList.add("tv-cursor-player-actions-hidden");
+      if (cursorHoverZone) {
+        cursorHoverZone.classList.remove("tv-cursor-player-hover-zone-active");
+      }
+      cursorActionsDelayTimer = setTimeout(function () {
+        cursorActionsDelayTimer = null;
+        deferCursorActionsUntil = 0;
+        if (token === renderToken && apkCursorActive && !serverGuideOpen) {
+          showCursorActions(true);
+        }
+      }, APK_CURSOR_BANNER_MS);
+    }
+
     function syncApkContext(hudOpen) {
       if (!apkBridge || typeof apkBridge.setPlayerContext !== "function") return;
+      // Keep the native cursor off until playback mounts without a guide so OK dismisses "Got it".
+      var wantCursor = shouldEnableApkPlayerCursor({
+        hasActivePlayer: Boolean(activePlayerEl),
+        serverGuideOpen: serverGuideOpen,
+        hasSuspendedEmbed: Boolean(guideSuspendedEmbedUrl),
+        hasGuideAutoTimer: Boolean(serverGuideAutoTimer),
+      });
+      if (wantCursor === apkCursorActive) {
+        if (!wantCursor && typeof apkBridge.setCursorMode === "function") {
+          try {
+            apkBridge.setCursorMode(false);
+          } catch (e) {
+            // Ignore bridge errors
+          }
+        }
+        return;
+      }
+      apkCursorActive = wantCursor;
       try {
-        apkBridge.setPlayerContext(true, Boolean(hudOpen));
+        apkBridge.setPlayerContext(wantCursor, Boolean(hudOpen));
       } catch (e) {
         // Ignore bridge errors
+      }
+      if (wantCursor) {
+        scheduleCursorActionsAfterApkBanner();
+      } else {
+        if (cursorActionsDelayTimer) {
+          clearTimeout(cursorActionsDelayTimer);
+          cursorActionsDelayTimer = null;
+        }
+        deferCursorActionsUntil = 0;
+        if (cursorActions) {
+          cursorActions.classList.add("tv-cursor-player-actions-hidden");
+        }
       }
     }
 
@@ -6999,13 +7065,7 @@
         cursorHoverZone.addEventListener("pointerdown", showCursorActions, { passive: true });
         cursorHoverZone.addEventListener("touchstart", showCursorActions, { passive: true });
       }
-      if (apkBridge) {
-        cursorActionsDelayTimer = setTimeout(function () {
-          cursorActionsDelayTimer = null;
-          deferCursorActionsUntil = 0;
-          showCursorActions(true);
-        }, APK_CURSOR_BANNER_MS);
-      } else {
+      if (!apkBridge) {
         scheduleCursorActionsHide();
       }
     }
@@ -8215,7 +8275,12 @@
     // was consumed for direct-video play/pause) so it does not also
     // navigate focus or activate a HUD button.
     currentRoute._onAnyKey = function (event) {
-      if (cursorOnly) return false; // native cursor owns the remote
+      if (cursorOnly) {
+        if (apkBridge && !apkCursorActive && !serverGuideOpen && !menuMode) {
+          return classifyRemoteKey(event) !== "back";
+        }
+        return false; // native cursor owns the remote
+      }
       var act = classifyRemoteKey(event);
       if (act === "back") return false; // handled by _onBack / goBack
       if (instructionsOpen) return false; // keys belong to the Watch button
@@ -8279,6 +8344,7 @@
         window.__arvlTvExitPlayer = undefined;
         window.__arvlTvMediaKey = undefined;
       }
+      apkCursorActive = false;
       if (apkBridge && typeof apkBridge.setPlayerContext === "function") {
         try {
           apkBridge.setPlayerContext(false, false);
@@ -8300,8 +8366,6 @@
       }
       mediaSlot.innerHTML = "";
       statusBox.style.display = "none";
-
-      syncApkContext(hudVisible);
 
       var isDirectVideo = /\.(mp4|m3u8)(\?|$)/i.test(url);
       if (isDirectVideo) {
@@ -8358,6 +8422,7 @@
         }
         mediaSlot.appendChild(video);
         activePlayerEl = video;
+        syncApkContext(hudVisible);
         try {
           video.focus();
         } catch (e) {
@@ -8417,6 +8482,7 @@
       embedLoadTimer = setTimeout(failOnce, EMBED_LOAD_TIMEOUT_MS);
       mediaSlot.appendChild(iframe);
       activePlayerEl = iframe;
+      syncApkContext(hudVisible);
       scheduleHudHide();
     }
 
@@ -8540,6 +8606,7 @@
               mediaSlot.innerHTML = "";
               activePlayerEl = null;
               syncServerGuideForActiveServer(activeLabel, true);
+              syncApkContext(false);
             } else {
               guideSuspendedEmbedUrl = "";
               guideSuspendedEmbedFallback = null;
