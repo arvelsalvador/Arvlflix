@@ -10,6 +10,73 @@ export const LOW_END_TIME_UPDATE_THROTTLE_MS = 1000;
 const listeners = new Set<() => void>();
 let cachedRaw: string | null = null;
 let cachedValue = DEFAULT_LOW_END_MODE;
+let autoDetectChecked = false;
+
+export interface AutoLowEndEnv {
+  storedValue: string | null;
+  deviceMemory?: number;
+  hardwareConcurrency?: number;
+  isMobile?: boolean;
+  isPhoneApp?: boolean;
+  saveData?: boolean;
+  effectiveType?: string;
+}
+
+export function shouldAutoEnableLowEndMode(env: AutoLowEndEnv): boolean {
+  if (env.storedValue === "true" || env.storedValue === "false") return false;
+  const mem = typeof env.deviceMemory === "number" ? env.deviceMemory : 0;
+  const cores = typeof env.hardwareConcurrency === "number" ? env.hardwareConcurrency : 0;
+  const mobile = Boolean(env.isMobile || env.isPhoneApp);
+  if (mem > 0 && mem <= 2) return true;
+  if (mobile && mem > 0 && mem <= 4) return true;
+  if (mobile && cores > 0 && cores <= 4) return true;
+  if (env.saveData === true) return true;
+  const eff = String(env.effectiveType || "").toLowerCase();
+  if (mobile && (eff === "slow-2g" || eff === "2g" || eff === "3g")) return true;
+  return false;
+}
+
+function detectLowEndDeviceOnce(storedValue: string | null): boolean {
+  if (autoDetectChecked || typeof window === "undefined") return false;
+  autoDetectChecked = true;
+  if (storedValue === "true" || storedValue === "false") return false;
+  try {
+    const nav = window.navigator as Navigator & {
+      deviceMemory?: number;
+      connection?: { saveData?: boolean; effectiveType?: string };
+      mozConnection?: { saveData?: boolean; effectiveType?: string };
+      webkitConnection?: { saveData?: boolean; effectiveType?: string };
+    };
+    const conn = nav.connection || nav.mozConnection || nav.webkitConnection;
+    const ua = nav.userAgent || "";
+    const isPhoneApp =
+      Boolean((window as Window & { ArvlFlixMobileApp?: unknown }).ArvlFlixMobileApp) ||
+      /\bArvlFlixMobile\b/i.test(ua);
+    const isMobile =
+      isPhoneApp ||
+      /android|iphone|ipod|mobile/i.test(ua) ||
+      (typeof window.matchMedia === "function" && window.matchMedia("(max-width: 767px)").matches);
+
+    if (
+      shouldAutoEnableLowEndMode({
+        storedValue,
+        deviceMemory: nav.deviceMemory,
+        hardwareConcurrency: nav.hardwareConcurrency,
+        isMobile,
+        isPhoneApp,
+        saveData: Boolean(conn?.saveData),
+        effectiveType: conn?.effectiveType,
+      })
+    ) {
+      window.localStorage.setItem(LOW_END_MODE_STORAGE_KEY, "true");
+      applyLowEndDocumentAttr(true);
+      return true;
+    }
+  } catch {
+    // Ignore storage/navigator errors
+  }
+  return false;
+}
 
 function applyLowEndDocumentAttr(enabled: boolean): void {
   if (typeof document === "undefined") return;
@@ -37,7 +104,10 @@ function subscribeLowEndMode(callback: () => void) {
 
 export function getLowEndModeSnapshot(): boolean {
   try {
-    const raw = window.localStorage.getItem(LOW_END_MODE_STORAGE_KEY);
+    let raw = window.localStorage.getItem(LOW_END_MODE_STORAGE_KEY);
+    if (raw === null && detectLowEndDeviceOnce(raw)) {
+      raw = "true";
+    }
     if (raw === cachedRaw) return cachedValue;
     cachedRaw = raw;
     cachedValue = raw === "true" ? true : raw === "false" ? false : DEFAULT_LOW_END_MODE;

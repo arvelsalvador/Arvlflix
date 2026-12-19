@@ -10,7 +10,9 @@ function isWatchPagePath(pathname: string | null): boolean {
     pathname.startsWith("/movie/") ||
     pathname.startsWith("/series/") ||
     pathname.startsWith("/anime/") ||
-    pathname.startsWith("/sports/")
+    pathname.startsWith("/sports/") ||
+    pathname === "/mobile" ||
+    pathname.startsWith("/mobile/")
   );
 }
 

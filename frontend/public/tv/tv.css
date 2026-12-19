@@ -48,6 +48,10 @@ body::before {
   background: #02040a url("/tv/tv-bg.jpg") center / cover no-repeat;
 }
 
+body.tv-player-mode::before {
+  display: none;
+}
+
 /* Generous side margins on both sides of the screen + bottom clearance for fixed info bar */
 .tv-root {
   position: relative;
@@ -2774,10 +2778,9 @@ body.tv-player-mode .tv-root {
   gap: 0.55rem;
   padding: 0.35rem 0.5rem 0.35rem 0.8rem;
   border-radius: 999px;
-  background-color: rgba(7, 16, 41, 0.84);
+  background-color: rgba(7, 16, 41, 0.94);
   border: 1.5px solid rgba(59, 130, 246, 0.42);
-  backdrop-filter: blur(10px);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
   opacity: 1;
   transition: opacity 0.25s ease, transform 0.25s ease;
 }
@@ -2992,9 +2995,7 @@ body.tv-player-mode .tv-root {
   right: 0;
   bottom: 0;
   z-index: 145;
-  background: rgba(3, 8, 22, 0.84);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: rgba(3, 8, 22, 0.92);
   display: flex;
   align-items: center;
   justify-content: center;

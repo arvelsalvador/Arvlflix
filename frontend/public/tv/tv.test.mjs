@@ -700,9 +700,199 @@ test("shouldEnableApkPlayerCursor stays off while loading or showing the server 
     tv.shouldEnableApkPlayerCursor({
       hasActivePlayer: true,
       serverGuideOpen: false,
+      menuOpen: true,
+      hasSuspendedEmbed: false,
+      hasGuideAutoTimer: false,
+    }),
+    false
+  );
+  assert.equal(
+    tv.shouldEnableApkPlayerCursor({
+      hasActivePlayer: true,
+      serverGuideOpen: false,
+      menuOpen: false,
       hasSuspendedEmbed: false,
       hasGuideAutoTimer: false,
     }),
     true
+  );
+});
+
+test("fetchDedupedCatalogPage prevents Page 1 movies from reappearing on Page 2", async () => {
+  const store = {};
+  const apiCalls = [];
+  const homeSeed = [
+    { id: 1, title: "Dune", year: 2021, imdb_code: "tt1160419" },
+    { id: 2, title: "After the Silence", year: 2026 },
+    { id: 3, title: "Crypto", year: 2019 },
+    { id: 4, title: "My Face", year: 2025 },
+  ];
+  const apiPages = {
+    1: {
+      data: [
+        { id: 1, title: "Dune", year: 2021 }, // same id
+        { id: 99, title: "After the Silence", year: 2026 }, // different provider id, same title+year
+        { id: 5, title: "New Movie 5", year: 2026 },
+        { id: 6, title: "New Movie 6", year: 2026 },
+      ],
+      totalPages: 5,
+      hasMore: true,
+    },
+    2: {
+      data: [
+        { id: 100, title: "Dune Alternate", year: 2021, imdb_code: "tt1160419" }, // same imdb_code
+        { id: 4, title: "My Face", year: 2025 }, // already on page 1
+        { id: 7, title: "New Movie 7", year: 2026 },
+        { id: 8, title: "New Movie 8", year: 2026 },
+      ],
+      totalPages: 5,
+      hasMore: true,
+    },
+  };
+
+  const fetchApi = async (apiPage) => {
+    apiCalls.push(apiPage);
+    return apiPages[apiPage] || { data: [], totalPages: 5, hasMore: false };
+  };
+
+  const page1 = await tv.fetchDedupedCatalogPage(
+    store,
+    "movies:4:",
+    1,
+    4,
+    "movies",
+    fetchApi,
+    async () => homeSeed
+  );
+  assert.deepEqual(
+    page1.items.map((m) => m.id),
+    [1, 2, 3, 4]
+  );
+
+  const page2 = await tv.fetchDedupedCatalogPage(
+    store,
+    "movies:4:",
+    2,
+    4,
+    "movies",
+    fetchApi,
+    async () => homeSeed
+  );
+  assert.deepEqual(
+    page2.items.map((m) => m.id),
+    [5, 6, 7, 8]
+  );
+
+  // Going back to page 1 serves the cached slice without extra API calls
+  const callsBeforeBack = apiCalls.length;
+  const page1Again = await tv.fetchDedupedCatalogPage(
+    store,
+    "movies:4:",
+    1,
+    4,
+    "movies",
+    fetchApi,
+    async () => homeSeed
+  );
+  assert.deepEqual(
+    page1Again.items.map((m) => m.id),
+    [1, 2, 3, 4]
+  );
+  assert.equal(apiCalls.length, callsBeforeBack);
+});
+
+test("fetchDedupedCatalogPage deduplicates overlapping backend pages and tops up for series/anime/genres", async () => {
+  const store = {};
+  const apiPages = {
+    1: { data: [{ id: 10 }, { id: 11 }, { id: 12 }, { id: 13 }], totalPages: 4, hasMore: true },
+    // Simulate TMDB filtered slice overlap where ids 12 & 13 repeat on backend page 2
+    2: { data: [{ id: 12 }, { id: 13 }, { id: 14 }, { id: 15 }], totalPages: 4, hasMore: true },
+    3: { data: [{ id: 15 }, { id: 16 }, { id: 17 }, { id: 18 }], totalPages: 4, hasMore: true },
+  };
+  const fetchApi = async (apiPage) => apiPages[apiPage] || { data: [], totalPages: 4, hasMore: false };
+
+  const p1 = await tv.fetchDedupedCatalogPage(store, "series:4:Drama", 1, 4, "series", fetchApi, null);
+  const p2 = await tv.fetchDedupedCatalogPage(store, "series:4:Drama", 2, 4, "series", fetchApi, null);
+
+  assert.deepEqual(
+    p1.items.map((x) => x.id),
+    [10, 11, 12, 13]
+  );
+  assert.deepEqual(
+    p2.items.map((x) => x.id),
+    [14, 15, 16, 17]
+  );
+});
+
+test("dedupeCatalogItems removes duplicate sports and fixtures before page slicing", () => {
+  const sports = tv.dedupeCatalogItems(
+    [
+      { slug: "nba-lal-bos", title: "LAL vs BOS" },
+      { slug: "NBA-LAL-BOS", title: "LAL vs BOS" },
+      { slug: "nfl-kc-buf", title: "KC vs BUF" },
+    ],
+    "sports"
+  );
+  assert.deepEqual(
+    sports.map((s) => s.slug),
+    ["nba-lal-bos", "nfl-kc-buf"]
+  );
+
+  const fixtures = tv.dedupeCatalogItems(
+    [
+      { id: 501, home: "A", away: "B" },
+      { id: 501, home: "A", away: "B" },
+      { id: 502, home: "C", away: "D" },
+    ],
+    "fixture"
+  );
+  assert.deepEqual(
+    fixtures.map((f) => f.id),
+    [501, 502]
+  );
+});
+
+test("shouldAutoEnableLowEndMode enables on low-spec TVs on first open and respects manual preference", () => {
+  assert.equal(
+    tv.shouldAutoEnableLowEndMode({
+      storedValue: null,
+      deviceMemory: 2,
+      hardwareConcurrency: 4,
+      isTvDevice: true,
+      saveData: false,
+    }),
+    true
+  );
+  assert.equal(
+    tv.shouldAutoEnableLowEndMode({
+      storedValue: null,
+      deviceMemory: 0,
+      hardwareConcurrency: 4,
+      isTvDevice: true,
+      saveData: false,
+    }),
+    true
+  );
+  // Desktop with 8 GB RAM / 8 cores stays normal mode
+  assert.equal(
+    tv.shouldAutoEnableLowEndMode({
+      storedValue: null,
+      deviceMemory: 8,
+      hardwareConcurrency: 8,
+      isTvDevice: false,
+      saveData: false,
+    }),
+    false
+  );
+  // Respects user explicitly turning Low-End Mode off
+  assert.equal(
+    tv.shouldAutoEnableLowEndMode({
+      storedValue: "false",
+      deviceMemory: 1,
+      hardwareConcurrency: 4,
+      isTvDevice: true,
+      saveData: true,
+    }),
+    false
   );
 });

@@ -1,0 +1,77 @@
+/* ArvlFlix Mobile APK Mode — Dedicated App Theme & Tokens */
+
+.apk-root {
+  --apk-bg: #05091e;
+  --apk-bg-top: #0d1d59;
+  --apk-surface: #0b1333;
+  --apk-surface-elevated: #10193c;
+  --apk-surface-deep: #070d25;
+  --apk-border: #1e2c5e;
+  --apk-border-strong: #2c3e78;
+  --apk-blue: #2e6bff;
+  --apk-blue-light: #4b82ff;
+  --apk-emerald: #14b87a;
+  --apk-emerald-bright: #19cc88;
+  --apk-gold: #f5b724;
+  --apk-text: #ffffff;
+  --apk-text-secondary: #a6b4d8;
+  --apk-text-muted: #7f8fb8;
+  --apk-nav-bg: #060a1e;
+
+  min-height: 100dvh;
+  background-color: var(--apk-bg);
+  background-image: radial-gradient(
+    ellipse 95% 36% at 22% 0%,
+    rgba(24, 58, 168, 0.52) 0%,
+    rgba(10, 22, 68, 0.34) 44%,
+    rgba(5, 9, 30, 0) 78%
+  );
+  background-attachment: fixed;
+  color: var(--apk-text);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.apk-hero-card {
+  background: linear-gradient(180deg, #0d1742 0%, #080e27 100%);
+  border: 1px solid var(--apk-border);
+  box-shadow: 0 14px 36px rgba(2, 6, 22, 0.55);
+}
+
+.apk-hero-poster {
+  border: 2px solid var(--apk-emerald);
+  box-shadow:
+    0 0 0 1px rgba(20, 184, 122, 0.25),
+    0 0 22px rgba(20, 184, 122, 0.32);
+}
+
+.apk-card {
+  background: linear-gradient(180deg, #0c153a 0%, #080e26 100%);
+  border: 1px solid var(--apk-border);
+}
+
+.apk-icon-btn {
+  background-color: var(--apk-surface-elevated);
+  border: 1px solid var(--apk-border-strong);
+  color: #e6eeff;
+  transition: background-color 120ms ease, border-color 120ms ease, opacity 120ms ease;
+}
+
+.apk-icon-btn:active {
+  background-color: #192759;
+  opacity: 0.9;
+}
+
+.apk-no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.apk-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.apk-bottom-nav {
+  background-color: var(--apk-nav-bg);
+  border-top: 1px solid #16224b;
+  box-shadow: 0 -8px 28px rgba(2, 5, 18, 0.72);
+}

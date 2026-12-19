@@ -1,0 +1,120 @@
+import type { AnimeShow } from "@/types/anime";
+import type { Movie } from "@/types/movie";
+import type { SeriesShow } from "@/types/series";
+
+export type MobileMediaKind = "movie" | "series" | "anime";
+
+export interface MobileCatalogItem {
+  id: number;
+  kind: MobileMediaKind;
+  title: string;
+  year: number;
+  rating: number;
+  poster: string;
+  backdrop?: string;
+  genres: string[];
+  summary?: string;
+  quality?: string;
+  episodesCount?: number | null;
+  imdbCode?: string;
+  raw?: Movie | SeriesShow | AnimeShow;
+}
+
+export function movieToMobileItem(movie: Movie): MobileCatalogItem {
+  return {
+    id: movie.id,
+    kind: "movie",
+    title: movie.title_english || movie.title || "Untitled",
+    year: movie.year || 0,
+    rating: Number(movie.rating) || 0,
+    poster: movie.medium_cover_image || movie.large_cover_image || "",
+    backdrop: movie.background_image_original || movie.background_image || "",
+    genres: Array.isArray(movie.genres) ? movie.genres : [],
+    summary: movie.description_full || movie.summary || movie.description_intro || "",
+    quality: movie.torrents?.some((t) => /2160|4k/i.test(t.quality || ""))
+      ? "4K"
+      : "HD",
+    imdbCode: movie.imdb_code,
+    raw: movie,
+  };
+}
+
+export function seriesToMobileItem(show: SeriesShow): MobileCatalogItem {
+  return {
+    id: show.id,
+    kind: "series",
+    title: show.name || "Untitled Series",
+    year: show.year || 0,
+    rating: Number(show.rating) || 0,
+    poster: show.poster || "",
+    backdrop: show.backdrop || "",
+    genres: Array.isArray(show.genres) ? show.genres : [],
+    summary: show.summary || "",
+    quality: "HD",
+    imdbCode: show.imdb_id ?? undefined,
+    raw: show,
+  };
+}
+
+export function animeToMobileItem(show: AnimeShow): MobileCatalogItem {
+  return {
+    id: show.id,
+    kind: "anime",
+    title: show.title_english || show.title || "Untitled Anime",
+    year: show.year || 0,
+    rating: Number(show.rating) || 0,
+    poster: show.poster || "",
+    backdrop: show.backdrop || "",
+    genres: Array.isArray(show.genres) ? show.genres : [],
+    summary: show.synopsis || "",
+    quality: "HD",
+    episodesCount: show.episodes_count,
+    raw: show,
+  };
+}
+
+const POSTER_FALLBACK_GRADIENTS = [
+  "linear-gradient(180deg, #3c8aa8 0%, #102a46 65%, #071326 100%)",
+  "linear-gradient(180deg, #c62828 0%, #5c1015 65%, #23060a 100%)",
+  "linear-gradient(180deg, #b86a19 0%, #592f09 65%, #221004 100%)",
+  "linear-gradient(180deg, #b89814 0%, #574408 65%, #1e1704 100%)",
+  "linear-gradient(180deg, #526a36 0%, #253418 65%, #0f160a 100%)",
+  "linear-gradient(180deg, #2e59b8 0%, #142862 65%, #08112d 100%)",
+  "linear-gradient(180deg, #6c3fa8 0%, #2f1857 65%, #130826 100%)",
+];
+
+export function getPosterFallbackGradient(title: string, id = 0): string {
+  let hash = id;
+  for (let i = 0; i < title.length; i++) {
+    hash = (hash * 31 + title.charCodeAt(i)) | 0;
+  }
+  return POSTER_FALLBACK_GRADIENTS[Math.abs(hash) % POSTER_FALLBACK_GRADIENTS.length];
+}
+
+export function splitHeroTitle(title: string): { lead: string; accent: string } {
+  const words = title.trim().split(/\s+/).filter(Boolean);
+  if (words.length <= 1) {
+    return { lead: title.trim(), accent: "" };
+  }
+  if (words.length === 2) {
+    return { lead: words[0], accent: words[1] };
+  }
+  const splitIdx = words.length > 4 ? words.length - 2 : words.length - 1;
+  return {
+    lead: words.slice(0, splitIdx).join(" "),
+    accent: words.slice(splitIdx).join(" "),
+  };
+}
+
+export function getMobileWatchHref(
+  kind: MobileMediaKind,
+  id: number | string,
+  opts?: { autoplay?: boolean; season?: number; episode?: number }
+): string {
+  const params = new URLSearchParams();
+  if (opts?.autoplay) params.set("autoplay", "1");
+  if (opts?.season) params.set("season", String(opts.season));
+  if (opts?.episode) params.set("episode", String(opts.episode));
+  const qs = params.toString();
+  return `/mobile/watch/${kind}/${encodeURIComponent(String(id))}${qs ? `?${qs}` : ""}`;
+}

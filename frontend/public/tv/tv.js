@@ -972,6 +972,221 @@
     return Math.max(1, Math.ceil(totalItems / pageSize));
   }
 
+  function normalizeDedupTitle(raw) {
+    return String(raw || "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim();
+  }
+
+  function getCatalogItemKeys(item, kind) {
+    var keys = [];
+    if (!item || typeof item !== "object") return keys;
+    if (item.id !== undefined && item.id !== null && item.id !== "") {
+      keys.push("id:" + String(item.id));
+    }
+    if (item.slug !== undefined && item.slug !== null && item.slug !== "") {
+      keys.push("slug:" + String(item.slug).trim().toLowerCase());
+    }
+    var imdb = String(item.imdb_code || item.imdbId || "").trim().toLowerCase();
+    if (imdb) {
+      keys.push("imdb:" + imdb);
+    }
+    if (kind === "movies" || kind === "movie") {
+      var title = normalizeDedupTitle(item.title_english || item.title || item.name);
+      var year = parseInt(item.year, 10);
+      if (title && !isNaN(year) && year > 0) {
+        keys.push("ty:" + title + ":" + year);
+      }
+    }
+    return keys;
+  }
+
+  function appendUniqueCatalogItems(target, items, kind, seenMap) {
+    if (!Array.isArray(items) || items.length === 0) return 0;
+    var added = 0;
+    for (var i = 0; i < items.length; i++) {
+      var item = items[i];
+      if (!item) continue;
+      var keys = getCatalogItemKeys(item, kind);
+      var duplicate = false;
+      for (var k = 0; k < keys.length; k++) {
+        if (seenMap[keys[k]]) {
+          duplicate = true;
+          break;
+        }
+      }
+      if (duplicate) continue;
+      for (var m = 0; m < keys.length; m++) {
+        seenMap[keys[m]] = true;
+      }
+      target.push(item);
+      added += 1;
+    }
+    return added;
+  }
+
+  function dedupeCatalogItems(items, kind) {
+    var out = [];
+    appendUniqueCatalogItems(out, items, kind, {});
+    return out;
+  }
+
+  function fetchDedupedCatalogPage(streamStore, streamKey, page, pageSize, kind, fetchApiPage, seedLoader) {
+    var safePage = Math.max(1, parseInt(page, 10) || 1);
+    var safeSize = Math.max(1, parseInt(pageSize, 10) || POSTER_PAGE_SIZE);
+    var start = (safePage - 1) * safeSize;
+    var end = start + safeSize;
+
+    var stream = streamStore[streamKey];
+    if (!stream) {
+      if (safePage > 3 && typeof seedLoader !== "function") {
+        return fetchApiPage(safePage).then(function (res) {
+          var list = dedupeCatalogItems(Array.isArray(res && res.data) ? res.data : [], kind);
+          var totalPages =
+            res && res.totalPages > 0
+              ? res.totalPages
+              : res && res.hasMore
+                ? safePage + 1
+                : safePage;
+          return {
+            items: list.slice(0, safeSize),
+            totalPages: totalPages,
+            totalCount: totalPages * safeSize,
+          };
+        });
+      }
+      stream = {
+        items: [],
+        seen: {},
+        seeded: false,
+        nextApiPage: 1,
+        apiTotalPages: 0,
+        hasMore: true,
+        exhausted: false,
+        inFlight: null,
+      };
+      streamStore[streamKey] = stream;
+    }
+
+    function buildEntry() {
+      var pageItems = stream.items.slice(start, end);
+      var loadedPages = computeTotalPages(stream.items.length, safeSize);
+      var totalPages;
+      if (stream.exhausted) {
+        totalPages = Math.max(1, loadedPages);
+      } else if (stream.apiTotalPages > 0) {
+        totalPages = Math.max(loadedPages, stream.apiTotalPages);
+      } else if (stream.hasMore || stream.items.length > end) {
+        totalPages = Math.max(safePage + 1, loadedPages);
+      } else {
+        totalPages = Math.max(1, safePage, loadedPages);
+      }
+      return {
+        items: pageItems,
+        totalPages: totalPages,
+        totalCount: totalPages * safeSize,
+      };
+    }
+
+    function applyApiResponse(res) {
+      var list = Array.isArray(res && res.data) ? res.data : [];
+      var added = appendUniqueCatalogItems(stream.items, list, kind, stream.seen);
+      if (res && res.totalPages > 0) {
+        stream.apiTotalPages = Math.max(stream.apiTotalPages, res.totalPages);
+      }
+      stream.hasMore = Boolean(res && res.hasMore);
+      if (list.length === 0 || !stream.hasMore) {
+        stream.exhausted = true;
+      }
+      return added;
+    }
+
+    function runStep() {
+      if (stream.items.length >= end || stream.exhausted) {
+        return Promise.resolve(buildEntry());
+      }
+
+      var maxFetches = 5;
+      var fetches = 0;
+      var zeroAddStreak = 0;
+
+      function fillMore() {
+        if (stream.items.length >= end || stream.exhausted || fetches >= maxFetches) {
+          return Promise.resolve(buildEntry());
+        }
+        var apiPage = stream.nextApiPage;
+        fetches += 1;
+        return fetchApiPage(apiPage).then(function (res) {
+          stream.nextApiPage = apiPage + 1;
+          var added = applyApiResponse(res);
+          if (added === 0) {
+            zeroAddStreak += 1;
+            if (zeroAddStreak >= 2) {
+              stream.exhausted = true;
+            }
+          } else {
+            zeroAddStreak = 0;
+          }
+          return fillMore();
+        });
+      }
+
+      if (!stream.seeded && typeof seedLoader === "function") {
+        var seedPromise = Promise.resolve()
+          .then(function () {
+            return seedLoader();
+          })
+          .catch(function () {
+            return [];
+          });
+        var firstApiPromise = fetchApiPage(1).catch(function (err) {
+          return { _error: err };
+        });
+        return Promise.all([seedPromise, firstApiPromise]).then(function (pair) {
+          var seedItems = Array.isArray(pair[0]) ? pair[0] : [];
+          var apiRes = pair[1];
+          if (seedItems.length === 0 && apiRes && apiRes._error) {
+            throw apiRes._error;
+          }
+          stream.seeded = true;
+          appendUniqueCatalogItems(stream.items, seedItems, kind, stream.seen);
+          if (apiRes && !apiRes._error) {
+            stream.nextApiPage = 2;
+            applyApiResponse(apiRes);
+          }
+          return fillMore();
+        });
+      }
+
+      return fillMore();
+    }
+
+    var base = stream.inFlight
+      ? stream.inFlight.then(
+          function () {
+            return runStep();
+          },
+          function () {
+            return runStep();
+          }
+        )
+      : runStep();
+
+    var tracked = base.then(
+      function (entry) {
+        if (stream.inFlight === tracked) stream.inFlight = null;
+        return entry;
+      },
+      function (err) {
+        if (stream.inFlight === tracked) stream.inFlight = null;
+        throw err;
+      }
+    );
+    stream.inFlight = tracked;
+    return tracked;
+  }
+
   function parseTvPath(pathname, search) {
     var path = (pathname || "/tv").replace(/\/+$/, "") || "/tv";
     if (path === "/tv/index.html") path = "/tv";
@@ -1634,6 +1849,7 @@
     return Boolean(
       state.hasActivePlayer &&
       !state.serverGuideOpen &&
+      !state.menuOpen &&
       !state.hasSuspendedEmbed &&
       !state.hasGuideAutoTimer
     );
@@ -1865,6 +2081,23 @@
     return raw === "true";
   }
 
+  function isTvHardwareUserAgent(ua) {
+    return /(android tv|googletv|aft[a-z0-9]|tizen|web0s|webos|smart-tv|smarttv|bravia|mitv|crkey|\btv\b)/i.test(
+      String(ua || "")
+    );
+  }
+
+  function shouldAutoEnableLowEndMode(env) {
+    if (!env || typeof env !== "object") return false;
+    if (env.storedValue === "true" || env.storedValue === "false") return false;
+    var mem = typeof env.deviceMemory === "number" ? env.deviceMemory : 0;
+    var cores = typeof env.hardwareConcurrency === "number" ? env.hardwareConcurrency : 0;
+    if (mem > 0 && mem <= 2) return true;
+    if (cores > 0 && cores <= 4 && env.isTvDevice) return true;
+    if (env.saveData === true) return true;
+    return false;
+  }
+
   function isSportsEventUpcoming(ev) {
     if (!ev) return true;
     return ev.status !== "in" && ev.status !== "post";
@@ -1978,6 +2211,8 @@
       formatSavedNavLabel: formatSavedNavLabel,
       shouldScrollToTopOnRender: shouldScrollToTopOnRender,
       computeTotalPages: computeTotalPages,
+      dedupeCatalogItems: dedupeCatalogItems,
+      fetchDedupedCatalogPage: fetchDedupedCatalogPage,
       parseTvPath: parseTvPath,
       splitHeroTitle: splitHeroTitle,
       computeHeroFocalPoint: computeHeroFocalPoint,
@@ -2007,6 +2242,7 @@
       shouldShowFullDesignButton: shouldShowFullDesignButton,
       LOW_END_MODE_STORAGE_KEY: LOW_END_MODE_STORAGE_KEY,
       parseLowEndModeValue: parseLowEndModeValue,
+      shouldAutoEnableLowEndMode: shouldAutoEnableLowEndMode,
       isSportsEventUpcoming: isSportsEventUpcoming,
       countLiveSportsByLeague: countLiveSportsByLeague,
       isFixtureUpcoming: isFixtureUpcoming,
@@ -2087,6 +2323,7 @@
 
   var cache = {
     homeMovies: null,
+    catalogStreams: {},
     moviesPages: {},
     seriesPages: {},
     animePages: {},
@@ -2827,71 +3064,61 @@
   function fetchMoviesPage(tvPage, size, genre) {
     var pageSize = size || POSTER_PAGE_SIZE;
     var activeGenre = genre && genre !== "All" ? genre : "";
-    var key = tvPage + ":" + pageSize + ":" + activeGenre;
-    if (cache.moviesPages[key]) return Promise.resolve(cache.moviesPages[key]);
+    var streamKey = "movies:" + pageSize + ":" + activeGenre;
 
-    var url = "/api/movies?category=all&limit=" + pageSize + "&page=" + tvPage;
-    if (activeGenre) url += "&genre=" + encodeURIComponent(activeGenre);
-
-    return fetchJsonWithMeta(url).then(function (res) {
-      var list = Array.isArray(res.data) ? res.data : [];
-      var totalPages = res.totalPages > 0 ? res.totalPages : res.hasMore ? tvPage + 1 : tvPage;
-
-      if (tvPage === 1 && !activeGenre) {
-        return fetchHomeMovies()
-          .then(function (homeList) {
-            var items = homeList.length > 0 ? homeList.slice(0, pageSize) : list;
-            var entry = { items: items, totalPages: totalPages, totalCount: totalPages * pageSize };
-            cache.moviesPages[key] = entry;
-            return entry;
-          })
-          .catch(function () {
-            var entry = { items: list, totalPages: totalPages, totalCount: totalPages * pageSize };
-            cache.moviesPages[key] = entry;
-            return entry;
-          });
-      }
-
-      var entry = { items: list, totalPages: totalPages, totalCount: totalPages * pageSize };
-      cache.moviesPages[key] = entry;
-      return entry;
-    });
+    return fetchDedupedCatalogPage(
+      cache.catalogStreams,
+      streamKey,
+      tvPage,
+      pageSize,
+      "movies",
+      function (apiPage) {
+        var url = "/api/movies?category=all&limit=" + pageSize + "&page=" + apiPage;
+        if (activeGenre) url += "&genre=" + encodeURIComponent(activeGenre);
+        return fetchJsonWithMeta(url);
+      },
+      !activeGenre ? fetchHomeMovies : null
+    );
   }
 
   function fetchSeriesPage(page, limit, genre) {
     var size = limit || POSTER_PAGE_SIZE;
     var activeGenre = genre && genre !== "All" ? genre : "";
-    var key = page + ":" + size + ":" + activeGenre;
-    if (cache.seriesPages[key]) return Promise.resolve(cache.seriesPages[key]);
+    var streamKey = "series:" + size + ":" + activeGenre;
 
-    var url = "/api/series?limit=" + size + "&page=" + page;
-    if (activeGenre) url += "&genre=" + encodeURIComponent(activeGenre);
-
-    return fetchJsonWithMeta(url).then(function (res) {
-      var list = Array.isArray(res.data) ? res.data : [];
-      var totalPages = res.totalPages > 0 ? res.totalPages : res.hasMore ? page + 1 : page;
-      var entry = { items: list, totalPages: totalPages, totalCount: totalPages * size };
-      cache.seriesPages[key] = entry;
-      return entry;
-    });
+    return fetchDedupedCatalogPage(
+      cache.catalogStreams,
+      streamKey,
+      page,
+      size,
+      "series",
+      function (apiPage) {
+        var url = "/api/series?limit=" + size + "&page=" + apiPage;
+        if (activeGenre) url += "&genre=" + encodeURIComponent(activeGenre);
+        return fetchJsonWithMeta(url);
+      },
+      null
+    );
   }
 
   function fetchAnimePage(page, limit, genre) {
     var size = limit || POSTER_PAGE_SIZE;
     var activeGenre = genre && genre !== "All" ? genre : "";
-    var key = page + ":" + size + ":" + activeGenre;
-    if (cache.animePages[key]) return Promise.resolve(cache.animePages[key]);
+    var streamKey = "anime:" + size + ":" + activeGenre;
 
-    var url = "/api/anime?limit=" + size + "&page=" + page;
-    if (activeGenre) url += "&genre=" + encodeURIComponent(activeGenre);
-
-    return fetchJsonWithMeta(url).then(function (res) {
-      var list = Array.isArray(res.data) ? res.data : [];
-      var totalPages = res.totalPages > 0 ? res.totalPages : res.hasMore ? page + 1 : page;
-      var entry = { items: list, totalPages: totalPages, totalCount: totalPages * size };
-      cache.animePages[key] = entry;
-      return entry;
-    });
+    return fetchDedupedCatalogPage(
+      cache.catalogStreams,
+      streamKey,
+      page,
+      size,
+      "anime",
+      function (apiPage) {
+        var url = "/api/anime?limit=" + size + "&page=" + apiPage;
+        if (activeGenre) url += "&genre=" + encodeURIComponent(activeGenre);
+        return fetchJsonWithMeta(url);
+      },
+      null
+    );
   }
 
   function fetchAllSports() {
@@ -4601,12 +4828,14 @@
             leagues.push(l);
           }
         });
-        var filtered =
+        var filtered = dedupeCatalogItems(
           activeGenre === "All"
             ? all
             : all.filter(function (ev) {
                 return (ev.league || "").toUpperCase() === activeGenre.toUpperCase();
-              });
+              }),
+          "sports"
+        );
         var totalPages = computeTotalPages(filtered.length, pageSize);
         var safePage = clamp(page, 1, totalPages);
         var start = (safePage - 1) * pageSize;
@@ -5097,11 +5326,14 @@
           liveSummaryEl.style.display = "none";
         }
 
-        var filtered = isLiveOnly
-          ? scopedMatches.filter(function (m) {
-              return Boolean(m && m.is_live);
-            })
-          : scopedMatches;
+        var filtered = dedupeCatalogItems(
+          isLiveOnly
+            ? scopedMatches.filter(function (m) {
+                return Boolean(m && m.is_live);
+              })
+            : scopedMatches,
+          "fixture"
+        );
 
         var sportRow = buildSportFilterRow(sportsList, liveCount);
         var activeSportObj = null;
@@ -6478,12 +6710,7 @@
     var cursorHoverZone = null;
     if (cursorOnly) {
       cursorHoverZone = el("div", "tv-cursor-player-hover-zone");
-      cursorActions = el(
-        "div",
-        apkBridge
-          ? "tv-cursor-player-actions tv-cursor-player-actions-hidden"
-          : "tv-cursor-player-actions"
-      );
+      cursorActions = el("div", "tv-cursor-player-actions");
 
       var cursorBrand = el("div", "tv-cursor-player-brand");
       var cursorLogoImg = document.createElement("img");
@@ -6920,18 +7147,11 @@
         clearTimeout(cursorActionsDelayTimer);
         cursorActionsDelayTimer = null;
       }
-      deferCursorActionsUntil = Date.now() + APK_CURSOR_BANNER_MS;
-      cursorActions.classList.add("tv-cursor-player-actions-hidden");
+      deferCursorActionsUntil = 0;
+      cursorActions.classList.remove("tv-cursor-player-actions-hidden");
       if (cursorHoverZone) {
         cursorHoverZone.classList.remove("tv-cursor-player-hover-zone-active");
       }
-      cursorActionsDelayTimer = setTimeout(function () {
-        cursorActionsDelayTimer = null;
-        deferCursorActionsUntil = 0;
-        if (token === renderToken && apkCursorActive && !serverGuideOpen) {
-          showCursorActions(true);
-        }
-      }, APK_CURSOR_BANNER_MS);
     }
 
     function syncApkContext(hudOpen) {
@@ -6940,6 +7160,7 @@
       var wantCursor = shouldEnableApkPlayerCursor({
         hasActivePlayer: Boolean(activePlayerEl),
         serverGuideOpen: serverGuideOpen,
+        menuOpen: Boolean(menuMode),
         hasSuspendedEmbed: Boolean(guideSuspendedEmbedUrl),
         hasGuideAutoTimer: Boolean(serverGuideAutoTimer),
       });
@@ -6968,7 +7189,7 @@
         }
         deferCursorActionsUntil = 0;
         if (cursorActions) {
-          cursorActions.classList.add("tv-cursor-player-actions-hidden");
+          cursorActions.classList.remove("tv-cursor-player-actions-hidden");
         }
       }
     }
@@ -6988,16 +7209,7 @@
     var cursorZoneLastY = null;
 
     function hideCursorActionsNow() {
-      if (!cursorOnly || !cursorActions || menuMode || serverGuideOpen || cursorActionsHovered || token !== renderToken) {
-        return;
-      }
-      cursorActions.classList.add("tv-cursor-player-actions-hidden");
-      if (cursorHoverZone) {
-        cursorZoneActivatedAt = Date.now();
-        cursorZoneLastX = null;
-        cursorZoneLastY = null;
-        cursorHoverZone.classList.add("tv-cursor-player-hover-zone-active");
-      }
+      // Keep the top player header bar permanently visible even when the cursor is idle/hidden.
     }
 
     function scheduleCursorActionsHide() {
@@ -7005,20 +7217,14 @@
         clearTimeout(cursorActionsTimer);
         cursorActionsTimer = null;
       }
-      if (!cursorOnly || !cursorActions || menuMode || serverGuideOpen || cursorActionsHovered) return;
-      cursorActionsTimer = setTimeout(hideCursorActionsNow, PLAYER_HUD_HIDE_MS);
     }
 
-    function showCursorActions(force) {
+    function showCursorActions() {
       if (!cursorOnly || !cursorActions || token !== renderToken) return;
-      if (force !== true && deferCursorActionsUntil && Date.now() < deferCursorActionsUntil) {
-        return;
-      }
       cursorActions.classList.remove("tv-cursor-player-actions-hidden");
       if (cursorHoverZone) {
         cursorHoverZone.classList.remove("tv-cursor-player-hover-zone-active");
       }
-      scheduleCursorActionsHide();
     }
 
     function onCursorZoneMove(ev) {
@@ -7721,6 +7927,18 @@
         }
         syncApkContext(true);
         if (!apkBridge) ensurePlayerGuard();
+        if (activePlayerEl && typeof activePlayerEl.blur === "function") {
+          try {
+            activePlayerEl.blur();
+          } catch (e) {
+            // Ignore blur errors
+          }
+        }
+        try {
+          window.focus();
+        } catch (e) {
+          // Ignore focus errors
+        }
       } else {
         if (hudTimer) clearTimeout(hudTimer);
         syncApkContext(true);
@@ -8016,6 +8234,18 @@
         }
         syncApkContext(true);
         if (!apkBridge) ensurePlayerGuard();
+        if (activePlayerEl && typeof activePlayerEl.blur === "function") {
+          try {
+            activePlayerEl.blur();
+          } catch (e) {
+            // Ignore blur errors
+          }
+        }
+        try {
+          window.focus();
+        } catch (e) {
+          // Ignore focus errors
+        }
       } else {
         if (hudTimer) clearTimeout(hudTimer);
         topbar.classList.remove("tv-player-topbar-hidden");
@@ -8931,6 +9161,30 @@
   });
 
   // ---------- Boot ----------
+
+  (function autoDetectLowEndOnFirstOpen() {
+    try {
+      var stored = window.localStorage.getItem(LOW_END_MODE_STORAGE_KEY);
+      var conn =
+        typeof navigator !== "undefined" &&
+        (navigator.connection || navigator.mozConnection || navigator.webkitConnection);
+      var hasApk = Boolean(window.ArvlFlixTV && typeof window.ArvlFlixTV.isTvApk === "function");
+      var isTvDev = hasApk || isTvHardwareUserAgent(typeof navigator !== "undefined" ? navigator.userAgent : "");
+      if (
+        shouldAutoEnableLowEndMode({
+          storedValue: stored,
+          deviceMemory: typeof navigator !== "undefined" ? navigator.deviceMemory : 0,
+          hardwareConcurrency: typeof navigator !== "undefined" ? navigator.hardwareConcurrency : 0,
+          isTvDevice: isTvDev,
+          saveData: Boolean(conn && conn.saveData === true),
+        })
+      ) {
+        window.localStorage.setItem(LOW_END_MODE_STORAGE_KEY, "true");
+      }
+    } catch (e) {
+      // Ignore storage/navigator errors
+    }
+  })();
 
   applyLowEndModeAttr(getLowEndMode());
 

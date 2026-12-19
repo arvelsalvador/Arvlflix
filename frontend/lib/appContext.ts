@@ -172,6 +172,11 @@ export function isTvAppDownloadPath(pathname: string): boolean {
   return path === "/tv-app" || path.startsWith("/tv-app/");
 }
 
+export function isMobileAppPath(pathname: string): boolean {
+  const path = pathname || "/";
+  return path === "/mobile" || path.startsWith("/mobile/");
+}
+
 function isSportplusPath(pathname: string): boolean {
   const path = pathname || "/";
   return path === "/sports/sportplus" || path.startsWith("/sports/sportplus/");
@@ -195,7 +200,7 @@ export function getAppRouteRedirect({
   search = "",
   storedMode,
   deviceType,
-}: AppRouteDecisionInput): "/tv" | "/" | null {
+}: AppRouteDecisionInput): "/tv" | "/mobile" | "/" | null {
   const path = pathname || "/";
 
   if (appContext === "tv-app") {
@@ -205,14 +210,20 @@ export function getAppRouteRedirect({
   }
 
   if (appContext === "phone-app") {
-    if (isTvModePath(path) || isTvAppDownloadPath(path)) {
-      return "/";
+    if (isMobileAppPath(path) || isSportplusPath(path)) {
+      return null;
     }
-    return null;
+    // Always lock Phone APK users into the dedicated Mobile App UI
+    return "/mobile";
   }
 
   // Normal browser behavior
-  if (isTvModePath(path) || isTvAppDownloadPath(path) || isSportplusPath(path)) {
+  if (
+    isTvModePath(path) ||
+    isTvAppDownloadPath(path) ||
+    isMobileAppPath(path) ||
+    isSportplusPath(path)
+  ) {
     return null;
   }
   if (hasTvQueryParam(search)) return "/tv";
@@ -230,7 +241,12 @@ export function shouldShowBrowserDeviceFallback({
 }: AppRouteDecisionInput): boolean {
   if (appContext !== "browser") return false;
   const path = pathname || "/";
-  if (isTvModePath(path) || isTvAppDownloadPath(path) || isSportplusPath(path)) {
+  if (
+    isTvModePath(path) ||
+    isTvAppDownloadPath(path) ||
+    isMobileAppPath(path) ||
+    isSportplusPath(path)
+  ) {
     return false;
   }
   if (hasTvQueryParam(search)) return false;

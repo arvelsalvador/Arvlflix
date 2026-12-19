@@ -186,7 +186,7 @@ test("getAppRouteRedirect enforces route locking per app context", () => {
     null
   );
 
-  // phone-app redirects /tv, /tv/*, and /tv-app to home, never redirects main site to /tv
+  // phone-app locks users into /mobile and redirects /, /tv, /tv/*, and /tv-app to /mobile
   assert.equal(
     getAppRouteRedirect({
       appContext: "phone-app",
@@ -194,7 +194,7 @@ test("getAppRouteRedirect enforces route locking per app context", () => {
       storedMode: "tv",
       deviceType: "tv",
     }),
-    "/"
+    "/mobile"
   );
   assert.equal(
     getAppRouteRedirect({
@@ -203,7 +203,7 @@ test("getAppRouteRedirect enforces route locking per app context", () => {
       storedMode: "tv",
       deviceType: "android",
     }),
-    "/"
+    "/mobile"
   );
   assert.equal(
     getAppRouteRedirect({
@@ -212,7 +212,7 @@ test("getAppRouteRedirect enforces route locking per app context", () => {
       storedMode: null,
       deviceType: "android",
     }),
-    "/"
+    "/mobile"
   );
   assert.equal(
     getAppRouteRedirect({
@@ -222,10 +222,28 @@ test("getAppRouteRedirect enforces route locking per app context", () => {
       storedMode: "tv",
       deviceType: "tv",
     }),
+    "/mobile"
+  );
+  assert.equal(
+    getAppRouteRedirect({
+      appContext: "phone-app",
+      pathname: "/mobile",
+      storedMode: null,
+      deviceType: "android",
+    }),
+    null
+  );
+  assert.equal(
+    getAppRouteRedirect({
+      appContext: "phone-app",
+      pathname: "/mobile/watch/movie/123",
+      storedMode: null,
+      deviceType: "android",
+    }),
     null
   );
 
-  // browser keeps auto-detect and leaves /tv-app accessible
+  // browser keeps auto-detect and leaves /tv-app and /mobile accessible
   assert.equal(
     getAppRouteRedirect({
       appContext: "browser",
@@ -239,6 +257,15 @@ test("getAppRouteRedirect enforces route locking per app context", () => {
     getAppRouteRedirect({
       appContext: "browser",
       pathname: "/tv-app",
+      storedMode: null,
+      deviceType: "tv",
+    }),
+    null
+  );
+  assert.equal(
+    getAppRouteRedirect({
+      appContext: "browser",
+      pathname: "/mobile",
       storedMode: null,
       deviceType: "tv",
     }),

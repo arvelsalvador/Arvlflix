@@ -787,6 +787,23 @@ html[data-arvl-player-fullscreen="true"] nav {
 }
 
 /* Low End Devices mode: only active when user toggles it ON */
+/* Disable GPU-heavy backdrop-filter blur on Phone APK and mobile viewports for smooth scrolling */
+html[data-app-context="phone-app"] *,
+html[data-app-context="phone-app"] *::before,
+html[data-app-context="phone-app"] *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+@media (max-width: 767px) {
+  *,
+  *::before,
+  *::after {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}
+
 html[data-low-end-mode="true"] {
   scroll-behavior: auto !important;
 }
