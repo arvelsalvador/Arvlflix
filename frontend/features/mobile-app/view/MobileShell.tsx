@@ -9,15 +9,17 @@ import { useMobileSaved } from "../model/mobileSaved";
 import {
   BoltIcon,
   BookmarkIcon,
+  BookOpenIcon,
+  ClapperPlayIcon,
   GlobeIcon,
   HomeIcon,
   MenuIcon,
+  PlayIcon,
   SearchIcon,
-  TrophyIcon,
 } from "./MobileIcons";
 
-export type MobileTopTab = "home" | "series" | "anime" | "sports" | "none";
-export type MobileBottomTab = "home" | "sports" | "saved" | "more" | "none";
+export type MobileTopTab = "home" | "movies" | "series" | "anime" | "sports" | "none";
+export type MobileBottomTab = "home" | "instructions" | "saved" | "more" | "none";
 
 interface MobileShellProps {
   children: ReactNode;
@@ -50,20 +52,20 @@ export default function MobileShell({
 
   const resolvedTopTab: MobileTopTab =
     activeTopTab ??
-    (pathname.startsWith("/mobile/series")
-      ? "series"
-      : pathname.startsWith("/mobile/anime")
-        ? "anime"
-        : pathname.startsWith("/mobile/sports")
-          ? "sports"
-          : pathname.startsWith("/mobile/movies")
-            ? "none"
+    (pathname.startsWith("/mobile/movies")
+      ? "movies"
+      : pathname.startsWith("/mobile/series")
+        ? "series"
+        : pathname.startsWith("/mobile/anime")
+          ? "anime"
+          : pathname.startsWith("/mobile/sports")
+            ? "sports"
             : "home");
 
   const resolvedBottomTab: MobileBottomTab =
     activeBottomTab ??
-    (pathname.startsWith("/mobile/sports")
-      ? "sports"
+    (pathname.startsWith("/mobile/instructions")
+      ? "instructions"
       : pathname.startsWith("/mobile/saved")
         ? "saved"
         : pathname.startsWith("/mobile/more")
@@ -74,25 +76,17 @@ export default function MobileShell({
 
   const topTabs: { id: Exclude<MobileTopTab, "none">; label: string; href: string }[] = [
     { id: "home", label: t("home"), href: "/mobile" },
+    { id: "movies", label: t("movies"), href: "/mobile/movies" },
     { id: "series", label: t("series"), href: "/mobile/series" },
     { id: "anime", label: t("anime"), href: "/mobile/anime" },
     { id: "sports", label: t("sports"), href: "/mobile/sports" },
-  ];
-
-  const bottomTabs: { id: Exclude<MobileBottomTab, "none">; label: string; href: string }[] = [
-    { id: "home", label: t("home"), href: "/mobile" },
-    { id: "sports", label: t("sports"), href: "/mobile/sports" },
-    { id: "saved", label: t("saved"), href: "/mobile/saved" },
-    { id: "more", label: t("more"), href: "/mobile/more" },
   ];
 
   const handleToggleLowEnd = () => {
     const nextState = !lowEndMode;
     toggleLowEndMode();
     setToastMsg(
-      nextState
-        ? `${t("lowEndMode")}: ON`
-        : `${t("lowEndMode")}: OFF`
+      nextState ? `${t("lowEndMode")}: ON` : `${t("lowEndMode")}: OFF`
     );
   };
 
@@ -110,21 +104,24 @@ export default function MobileShell({
     <div className="apk-root flex min-h-dvh flex-col">
       <div className="mx-auto flex w-full max-w-[540px] flex-1 flex-col">
         {!hideHeader && (
-          <header className="sticky top-0 z-30 bg-[#070E2E]/95 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2.5 px-4 border-b border-white/[0.04]">
+          <header className="sticky top-0 z-30 bg-[#070D28]/95 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 px-4">
             <div className="flex items-center justify-between gap-2.5">
-              {/* Brand Wordmark */}
+              {/* Brand Emblem + Wordmark */}
               <Link
                 href="/mobile"
-                className="inline-flex items-center py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4B82FF] rounded-lg"
+                className="inline-flex items-center gap-2.5 py-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4B82FF] rounded-xl"
                 aria-label="ArvlFlix Home"
               >
+                <span className="apk-play-badge flex h-10 w-10 shrink-0 items-center justify-center text-white">
+                  <PlayIcon className="h-4 w-4 translate-x-[0.5px]" />
+                </span>
                 <span className="font-[family-name:var(--font-poppins)] text-[26px] font-extrabold tracking-[-0.03em] leading-none select-none">
                   <span className="text-white">Arvl</span>
-                  <span className="text-[#4B7BFF]">Flix</span>
+                  <span className="apk-wordmark-flix">Flix</span>
                 </span>
               </Link>
 
-              {/* Top-right Action Icon Buttons: Low-End, Search, Globe */}
+              {/* Top-right Action Icon Buttons: Low-End (Green when ON), Search, Globe */}
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -132,22 +129,22 @@ export default function MobileShell({
                   aria-pressed={lowEndMode}
                   aria-label={t("lowEndMode")}
                   title={t("lowEndModeDesc")}
-                  className={`relative flex h-11 w-11 items-center justify-center rounded-[13px] border transition-colors cursor-pointer ${
+                  className={`relative flex h-11 w-11 items-center justify-center rounded-[15px] border transition-colors cursor-pointer ${
                     lowEndMode
-                      ? "border-[#F5B724] bg-[#2D2510] text-[#F5B724] shadow-[0_0_14px_rgba(245,183,36,0.28)]"
-                      : "apk-icon-btn"
+                      ? "border-[#14B87A] bg-[#0A2D22] text-[#19CC88] shadow-[0_0_14px_rgba(20,184,122,0.34)]"
+                      : "border-white/[0.14] bg-[#141C34]/90 text-[#E6EEFF] active:bg-[#1E294A]"
                   }`}
                 >
                   <BoltIcon className="h-[19px] w-[19px]" />
                   {lowEndMode && (
-                    <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-[#F5B724] ring-2 ring-[#070E2E]" />
+                    <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-[#19CC88] ring-2 ring-[#070D28]" />
                   )}
                 </button>
 
                 <Link
                   href="/mobile/search"
                   aria-label={t("search")}
-                  className="apk-icon-btn flex h-11 w-11 items-center justify-center rounded-[13px]"
+                  className="flex h-11 w-11 items-center justify-center rounded-[15px] border border-white/[0.14] bg-[#141C34]/90 text-[#E6EEFF] active:bg-[#1E294A] transition-colors"
                 >
                   <SearchIcon className="h-[19px] w-[19px]" />
                 </Link>
@@ -157,11 +154,11 @@ export default function MobileShell({
                   onClick={handleToggleLanguage}
                   aria-label={`${t("language")} (${lang.toUpperCase()})`}
                   title={t("languageDesc")}
-                  className="apk-icon-btn relative flex h-11 w-11 items-center justify-center rounded-[13px] cursor-pointer"
+                  className="relative flex h-11 w-11 items-center justify-center rounded-[15px] border border-white/[0.14] bg-[#141C34]/90 text-[#E6EEFF] active:bg-[#1E294A] transition-colors cursor-pointer"
                 >
                   <GlobeIcon className="h-[19px] w-[19px]" />
                   {lang === "tl" && (
-                    <span className="absolute -top-1 -right-1 rounded-full bg-[#2E6BFF] px-1.5 py-0.5 text-[9px] font-extrabold leading-none text-white">
+                    <span className="absolute -top-1 -right-1 rounded-full bg-[#3568FF] px-1.5 py-0.5 text-[9px] font-extrabold leading-none text-white">
                       TL
                     </span>
                   )}
@@ -169,11 +166,11 @@ export default function MobileShell({
               </div>
             </div>
 
-            {/* Category Tab Strip (Home / Series / Anime / Sports) */}
+            {/* Compact Pill 5-Tab Bar (Home / Movies / Series / Anime / Sports) */}
             {showCategoryTabs && (
               <nav
                 aria-label="Browse categories"
-                className="mt-3 grid grid-cols-4 items-center gap-1.5 pb-0.5"
+                className="apk-cat-dock mt-3 grid grid-cols-5 items-center gap-1 p-1.5"
               >
                 {topTabs.map((tab) => {
                   const isActive = resolvedTopTab === tab.id;
@@ -182,13 +179,13 @@ export default function MobileShell({
                       key={tab.id}
                       href={tab.href}
                       aria-current={isActive ? "page" : undefined}
-                      className={`inline-flex min-h-[44px] items-center justify-center rounded-[14px] px-2 text-[14.5px] transition-colors ${
+                      className={`flex min-h-[38px] items-center justify-center px-1.5 text-[12.5px] leading-none tracking-tight whitespace-nowrap transition-all ${
                         isActive
-                          ? "border-2 border-white bg-[#2E6BFF] font-bold text-white shadow-[0_6px_18px_rgba(46,107,255,0.38)]"
-                          : "border-2 border-transparent font-semibold text-[#9EADD4] active:text-white"
+                          ? "apk-cat-tab-active font-bold text-white"
+                          : "apk-cat-tab font-semibold active:text-white"
                       }`}
                     >
-                      <span className="truncate">{tab.label}</span>
+                      {tab.label}
                     </Link>
                   );
                 })}
@@ -213,65 +210,179 @@ export default function MobileShell({
           className={`flex-1 px-4 pt-3 ${
             hideBottomNav
               ? "pb-[max(1.5rem,env(safe-area-inset-bottom))]"
-              : "pb-[calc(5.5rem+env(safe-area-inset-bottom))]"
+              : "pb-[calc(5.8rem+env(safe-area-inset-bottom))]"
           }`}
         >
           {children}
         </main>
       </div>
 
-      {/* Fixed Bottom Navigation Bar (4 tabs: Home, Sports, Saved, More) */}
+      {/* Fixed Bottom Navigation Bar: Home | Guide | [Floating Center Logo -> Home] | Saved | More */}
       {!hideBottomNav && (
         <nav
           aria-label="Main app navigation"
-          className="apk-bottom-nav fixed bottom-0 inset-x-0 z-40 pb-[max(0.45rem,env(safe-area-inset-bottom))] pt-2"
+          className="fixed bottom-0 inset-x-0 z-40"
         >
-          <div className="mx-auto grid max-w-[540px] grid-cols-4 items-center px-2">
-            {bottomTabs.map((tab) => {
-              const isActive = resolvedBottomTab === tab.id;
-              return (
-                <Link
-                  key={tab.id}
-                  href={tab.href}
-                  aria-current={isActive ? "page" : undefined}
-                  className="flex min-h-[52px] flex-col items-center justify-center gap-1 active:opacity-80 transition-opacity"
+          <div className="apk-bottom-nav mx-auto max-w-[540px] pb-[max(0.6rem,env(safe-area-inset-bottom))] pt-1">
+            <div className="grid grid-cols-5 items-end px-2">
+              {/* 1. Home */}
+              <Link
+                href="/mobile"
+                aria-current={resolvedBottomTab === "home" ? "page" : undefined}
+                className="relative flex min-h-[58px] flex-col items-center justify-center gap-1 pt-2 active:opacity-80 transition-opacity"
+              >
+                {resolvedBottomTab === "home" && (
+                  <>
+                    <span
+                      aria-hidden="true"
+                      className="apk-bottom-active-bar absolute -top-1 left-1/2 h-[3.5px] w-9 -translate-x-1/2"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="apk-bottom-active-glow pointer-events-none absolute inset-0"
+                    />
+                  </>
+                )}
+                <HomeIcon
+                  className={`relative z-10 h-[22px] w-[22px] transition-colors ${
+                    resolvedBottomTab === "home" ? "text-[#75A4FF]" : "text-[#8E9EC9]"
+                  }`}
+                />
+                <span
+                  className={`relative z-10 text-[11px] leading-none tracking-tight ${
+                    resolvedBottomTab === "home"
+                      ? "font-bold text-white"
+                      : "font-semibold text-[#8E9EC9]"
+                  }`}
                 >
-                  <span
-                    className={`relative flex h-8 w-14 items-center justify-center rounded-full transition-colors ${
-                      isActive
-                        ? "bg-[#2E6BFF] text-white shadow-[0_4px_14px_rgba(46,107,255,0.45)]"
-                        : "bg-transparent text-[#8F9FC9]"
-                    }`}
-                  >
-                    {tab.id === "home" && <HomeIcon className="h-[20px] w-[20px]" />}
-                    {tab.id === "sports" && <TrophyIcon className="h-[20px] w-[20px]" />}
-                    {tab.id === "saved" && (
-                      <>
-                        <BookmarkIcon
-                          filled={isActive}
-                          className="h-[19px] w-[19px]"
-                        />
-                        {savedItems.length > 0 && !isActive && (
-                          <span className="absolute top-0.5 right-2.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#2E6BFF] px-1 text-[9px] font-extrabold text-white">
-                            {savedItems.length > 99 ? "99+" : savedItems.length}
-                          </span>
-                        )}
-                      </>
-                    )}
-                    {tab.id === "more" && <MenuIcon className="h-[20px] w-[20px]" />}
-                  </span>
-                  <span
-                    className={`text-[11px] leading-none tracking-tight ${
-                      isActive
-                        ? "font-bold text-white"
-                        : "font-medium text-[#8F9FC9]"
-                    }`}
-                  >
-                    {tab.label}
+                  {t("home")}
+                </span>
+              </Link>
+
+              {/* 2. Guide */}
+              <Link
+                href="/mobile/instructions"
+                aria-current={resolvedBottomTab === "instructions" ? "page" : undefined}
+                className="relative flex min-h-[58px] flex-col items-center justify-center gap-1 pt-2 active:opacity-80 transition-opacity"
+              >
+                {resolvedBottomTab === "instructions" && (
+                  <>
+                    <span
+                      aria-hidden="true"
+                      className="apk-bottom-active-bar absolute -top-1 left-1/2 h-[3.5px] w-9 -translate-x-1/2"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="apk-bottom-active-glow pointer-events-none absolute inset-0"
+                    />
+                  </>
+                )}
+                <BookOpenIcon
+                  className={`relative z-10 h-[22px] w-[22px] transition-colors ${
+                    resolvedBottomTab === "instructions"
+                      ? "text-[#75A4FF]"
+                      : "text-[#8E9EC9]"
+                  }`}
+                />
+                <span
+                  className={`relative z-10 text-[11px] leading-none tracking-tight ${
+                    resolvedBottomTab === "instructions"
+                      ? "font-bold text-white"
+                      : "font-semibold text-[#8E9EC9]"
+                  }`}
+                >
+                  {t("instructions")}
+                </span>
+              </Link>
+
+              {/* 3. Center Floating Circular ArvlFlix Logo Button -> Home */}
+              <div className="flex items-center justify-center">
+                <Link
+                  href="/mobile"
+                  aria-label="ArvlFlix Home"
+                  className="apk-bottom-fab-ring -mt-7 mb-1 inline-flex items-center justify-center active:scale-95 transition-transform"
+                >
+                  <span className="apk-bottom-fab-core flex h-[54px] w-[54px] items-center justify-center text-white">
+                    <ClapperPlayIcon className="h-[26px] w-[26px]" />
                   </span>
                 </Link>
-              );
-            })}
+              </div>
+
+              {/* 4. Saved */}
+              <Link
+                href="/mobile/saved"
+                aria-current={resolvedBottomTab === "saved" ? "page" : undefined}
+                className="relative flex min-h-[58px] flex-col items-center justify-center gap-1 pt-2 active:opacity-80 transition-opacity"
+              >
+                {resolvedBottomTab === "saved" && (
+                  <>
+                    <span
+                      aria-hidden="true"
+                      className="apk-bottom-active-bar absolute -top-1 left-1/2 h-[3.5px] w-9 -translate-x-1/2"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="apk-bottom-active-glow pointer-events-none absolute inset-0"
+                    />
+                  </>
+                )}
+                <span className="relative z-10 inline-flex items-center justify-center">
+                  <BookmarkIcon
+                    className={`h-[22px] w-[22px] transition-colors ${
+                      resolvedBottomTab === "saved" ? "text-[#75A4FF]" : "text-[#8E9EC9]"
+                    }`}
+                  />
+                  {savedItems.length > 0 && resolvedBottomTab !== "saved" && (
+                    <span className="absolute -top-1.5 -right-2.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#3568FF] px-1 text-[9px] font-extrabold text-white">
+                      {savedItems.length > 99 ? "99+" : savedItems.length}
+                    </span>
+                  )}
+                </span>
+                <span
+                  className={`relative z-10 text-[11px] leading-none tracking-tight ${
+                    resolvedBottomTab === "saved"
+                      ? "font-bold text-white"
+                      : "font-semibold text-[#8E9EC9]"
+                  }`}
+                >
+                  {t("saved")}
+                </span>
+              </Link>
+
+              {/* 5. More */}
+              <Link
+                href="/mobile/more"
+                aria-current={resolvedBottomTab === "more" ? "page" : undefined}
+                className="relative flex min-h-[58px] flex-col items-center justify-center gap-1 pt-2 active:opacity-80 transition-opacity"
+              >
+                {resolvedBottomTab === "more" && (
+                  <>
+                    <span
+                      aria-hidden="true"
+                      className="apk-bottom-active-bar absolute -top-1 left-1/2 h-[3.5px] w-9 -translate-x-1/2"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="apk-bottom-active-glow pointer-events-none absolute inset-0"
+                    />
+                  </>
+                )}
+                <MenuIcon
+                  className={`relative z-10 h-[22px] w-[22px] transition-colors ${
+                    resolvedBottomTab === "more" ? "text-[#75A4FF]" : "text-[#8E9EC9]"
+                  }`}
+                />
+                <span
+                  className={`relative z-10 text-[11px] leading-none tracking-tight ${
+                    resolvedBottomTab === "more"
+                      ? "font-bold text-white"
+                      : "font-semibold text-[#8E9EC9]"
+                  }`}
+                >
+                  {t("more")}
+                </span>
+              </Link>
+            </div>
           </div>
         </nav>
       )}

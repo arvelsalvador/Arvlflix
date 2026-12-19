@@ -1,18 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronRightIcon } from "./MobileIcons";
 
 interface HorizontalCarouselProps {
   children: ReactNode;
   ariaLabel?: string;
-  scrollStepPx?: number;
 }
 
 export default function HorizontalCarousel({
   children,
   ariaLabel,
-  scrollStepPx = 260,
 }: HorizontalCarouselProps) {
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const [canScrollRight, setCanScrollRight] = useState(false);
@@ -34,12 +31,6 @@ export default function HorizontalCarousel({
     };
   }, [syncScrollHint, children]);
 
-  const handleNudgeRight = () => {
-    const el = scrollerRef.current;
-    if (!el) return;
-    el.scrollBy({ left: scrollStepPx, behavior: "smooth" });
-  };
-
   return (
     <div className="relative -mx-4">
       <div
@@ -51,24 +42,16 @@ export default function HorizontalCarousel({
         {children}
       </div>
 
-      {/* Right-edge swipe-more gradient + floating chevron indicator */}
+      {/* Right-edge soft fade indicator only (no arrow button) */}
       {canScrollRight && (
         <div
-          className="pointer-events-none absolute inset-y-0 right-0 z-10 flex w-12 items-center justify-end pr-1.5"
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-0 z-10 w-12"
           style={{
             background:
-              "linear-gradient(90deg, rgba(5,9,30,0) 0%, rgba(5,9,30,0.72) 55%, rgba(5,9,30,0.96) 100%)",
+              "linear-gradient(90deg, rgba(5,9,30,0) 0%, rgba(5,9,30,0.68) 58%, rgba(5,9,30,0.96) 100%)",
           }}
-        >
-          <button
-            type="button"
-            onClick={handleNudgeRight}
-            aria-label={ariaLabel ? `Scroll more ${ariaLabel}` : "Scroll right for more"}
-            className="pointer-events-auto flex h-8 w-8 items-center justify-center rounded-full border border-[#4B82FF]/50 bg-[#0D1A4A]/90 text-[#B8D0FF] shadow-[0_4px_14px_rgba(0,0,0,0.55)] active:scale-95 transition-transform cursor-pointer"
-          >
-            <ChevronRightIcon className="h-4 w-4" />
-          </button>
-        </div>
+        />
       )}
     </div>
   );

@@ -1,19 +1,33 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import type { AnimeShow } from "@/types/anime";
 import type { Movie } from "@/types/movie";
 import type { SeriesShow } from "@/types/series";
 import { useMobileLang } from "../model/mobileI18n";
+import { useMobileSaved } from "../model/mobileSaved";
 import {
   animeToMobileItem,
+  getMobileWatchHref,
+  getPosterFallbackGradient,
   movieToMobileItem,
   seriesToMobileItem,
   type MobileCatalogItem,
   type MobileMediaKind,
 } from "../model/mobileTypes";
+import {
+  BookmarkIcon,
+  ChevronDownIcon,
+  GridIcon,
+  MenuIcon,
+  SlidersIcon,
+} from "./MobileIcons";
+import MobilePagination from "./MobilePagination";
 import MobileShell from "./MobileShell";
 import PosterCard from "./PosterCard";
+
+const CATALOG_PAGE_SIZE = 15; // 5 rows x 3 columns
 
 const MOVIE_SERIES_GENRES = [
   "All",
@@ -44,9 +58,82 @@ const ANIME_GENRES = [
 ] as const;
 
 type SortKey = "popular" | "latest" | "top_rated" | "decent_rated" | "airing";
+type ViewMode = "grid" | "list";
+type YearFilter = "all" | "2026" | "2025" | "2024" | "2020s";
+type RatingFilter = "any" | "7" | "8";
 
 interface MobileCatalogViewProps {
   kind: MobileMediaKind;
+}
+
+function CatalogListRow({ item }: { item: MobileCatalogItem }) {
+  const { isSaved, toggleSaved } = useMobileSaved();
+  const [imgFailed, setImgFailed] = useState(false);
+  const saved = isSaved(item.id, item.kind);
+  const href = getMobileWatchHref(item.kind, item.id);
+
+  return (
+    <div className="apk-card flex items-center gap-3 rounded-[16px] p-2.5">
+      <Link
+        href={href}
+        className="flex min-w-0 flex-1 items-center gap-3 active:opacity-85"
+      >
+        <div
+          className="relative h-[86px] w-[58px] shrink-0 overflow-hidden rounded-[12px]"
+          style={{ background: getPosterFallbackGradient(item.title, item.id) }}
+        >
+          {item.poster && !imgFailed ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={item.poster}
+              alt={item.title}
+              loading="lazy"
+              onError={() => setImgFailed(true)}
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center text-lg font-extrabold text-white/30">
+              {(item.title[0] || "A").toUpperCase()}
+            </div>
+          )}
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[14px] font-bold text-white">
+            {item.title}
+          </p>
+          <p className="mt-0.5 truncate text-[11.5px] font-medium text-[#8B9BC4]">
+            {item.year > 0 ? item.year : ""}
+            {item.genres.length > 0
+              ? `${item.year > 0 ? " · " : ""}${item.genres.slice(0, 2).join(", ")}`
+              : ""}
+          </p>
+          <div className="mt-2 flex items-center gap-1.5">
+            {item.rating > 0 && (
+              <span className="rounded-[6px] border border-[#F5B724]/35 bg-[#0A1024]/90 px-1.5 py-0.5 text-[10px] font-extrabold text-[#F5B724]">
+                {item.rating.toFixed(1)}
+              </span>
+            )}
+            <span className="rounded-[6px] border border-white/15 bg-[#0A1024]/90 px-1.5 py-0.5 text-[10px] font-bold text-white">
+              {item.quality || "HD"}
+            </span>
+          </div>
+        </div>
+      </Link>
+
+      <button
+        type="button"
+        onClick={() => toggleSaved(item)}
+        aria-pressed={saved}
+        aria-label={saved ? `Remove ${item.title}` : `Save ${item.title}`}
+        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] transition-colors cursor-pointer ${
+          saved ? "apk-card-bookmark-saved" : "apk-card-bookmark"
+        }`}
+      >
+        <BookmarkIcon filled={saved} className="h-4 w-4" />
+      </button>
+    </div>
+  );
 }
 
 export default function MobileCatalogView({ kind }: MobileCatalogViewProps) {
@@ -54,11 +141,17 @@ export default function MobileCatalogView({ kind }: MobileCatalogViewProps) {
 
   const [genre, setGenre] = useState<string>("All");
   const [sort, setSort] = useState<SortKey>("popular");
+  const [viewMode, setViewMode] = useState<ViewMode>("grid");
+  const [sortMenuOpen, setSortMenuOpen] = useState<boolean>(false);
+  const [filtersOpen, setFiltersOpen] = useState<boolean>(false);
+  const [yearFilter, setYearFilter] = useState<YearFilter>("all");
+  const [ratingFilter, setRatingFilter] = useState<RatingFilter>("any");
+
   const [page, setPage] = useState<number>(1);
   const [items, setItems] = useState<MobileCatalogItem[]>([]);
   const [hasMore, setHasMore] = useState<boolean>(false);
+  const [totalPages, setTotalPages] = useState<number | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
-  const [loadingMore, setLoadingMore] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [retryTick, setRetryTick] = useState<number>(0);
 
@@ -86,11 +179,14 @@ export default function MobileCatalogView({ kind }: MobileCatalogViewProps) {
             { id: "decent_rated", label: t("decent") },
           ];
 
+  const activeSortLabel =
+    sortOptions.find((o) => o.id === sort)?.label ?? t("popular");
+
   const buildUrl = useCallback(
     (targetPage: number) => {
       const params = new URLSearchParams();
       params.set("page", String(targetPage));
-      params.set("limit", "24");
+      params.set("limit", String(CATALOG_PAGE_SIZE));
       if (genre !== "All") {
         params.set("genre", genre);
       }
@@ -126,11 +222,12 @@ export default function MobileCatalogView({ kind }: MobileCatalogViewProps) {
   useEffect(() => {
     let active = true;
 
-    async function fetchFirstPage() {
+    async function fetchPage() {
       try {
-        const res = await fetch(buildUrl(1));
+        const res = await fetch(buildUrl(page));
         if (!res.ok) throw new Error(`Failed to load ${kind} catalog`);
         const headerMore = res.headers.get("X-Has-More") === "true";
+        const headerTotalPages = Number(res.headers.get("X-Total-Pages") || "0");
         const data = await res.json();
         if (!active) return;
 
@@ -141,8 +238,13 @@ export default function MobileCatalogView({ kind }: MobileCatalogViewProps) {
               ? (data as SeriesShow[]).map(seriesToMobileItem)
               : (data as AnimeShow[]).map(animeToMobileItem)
           : [];
-        setItems(mapped);
+        setItems(mapped.slice(0, CATALOG_PAGE_SIZE));
         setHasMore(headerMore && mapped.length > 0);
+        setTotalPages(
+          Number.isFinite(headerTotalPages) && headerTotalPages > 0
+            ? Math.min(headerTotalPages, 500)
+            : null
+        );
         setError(null);
       } catch (err) {
         if (active) {
@@ -155,13 +257,14 @@ export default function MobileCatalogView({ kind }: MobileCatalogViewProps) {
       }
     }
 
-    void fetchFirstPage();
+    void fetchPage();
     return () => {
       active = false;
     };
-  }, [buildUrl, kind, retryTick]);
+  }, [buildUrl, kind, page, retryTick]);
 
   const handleSelectSort = (nextSort: SortKey) => {
+    setSortMenuOpen(false);
     if (nextSort === sort) return;
     setSort(nextSort);
     setPage(1);
@@ -178,78 +281,269 @@ export default function MobileCatalogView({ kind }: MobileCatalogViewProps) {
   };
 
   const handleRetry = () => {
-    setPage(1);
     setError(null);
     setLoading(true);
     setRetryTick((n) => n + 1);
   };
 
-  const handleLoadMore = async () => {
-    if (loadingMore || !hasMore) return;
-    const nextPage = page + 1;
-    setLoadingMore(true);
-    try {
-      const res = await fetch(buildUrl(nextPage));
-      if (!res.ok) throw new Error("Failed to load more");
-      const headerMore = res.headers.get("X-Has-More") === "true";
-      const data = await res.json();
-      const mapped: MobileCatalogItem[] = Array.isArray(data)
-        ? kind === "movie"
-          ? (data as Movie[]).map(movieToMobileItem)
-          : kind === "series"
-            ? (data as SeriesShow[]).map(seriesToMobileItem)
-            : (data as AnimeShow[]).map(animeToMobileItem)
-        : [];
-
-      setItems((prev) => {
-        const seen = new Set(prev.map((i) => i.id));
-        const added = mapped.filter((i) => !seen.has(i.id));
-        return [...prev, ...added];
-      });
-      setPage(nextPage);
-      setHasMore(headerMore && mapped.length > 0);
-    } catch {
-      setHasMore(false);
-    } finally {
-      setLoadingMore(false);
+  const handlePageChange = (nextPage: number, scrollTop = false) => {
+    if (nextPage < 1 || nextPage === page) return;
+    setPage(nextPage);
+    setError(null);
+    setLoading(true);
+    if (scrollTop && typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
   };
 
-  const topTab = kind === "movie" ? "none" : kind;
+  const visibleItems = useMemo(() => {
+    return items.filter((item) => {
+      if (yearFilter === "2026" && item.year !== 2026) return false;
+      if (yearFilter === "2025" && item.year !== 2025) return false;
+      if (yearFilter === "2024" && item.year !== 2024) return false;
+      if (yearFilter === "2020s" && item.year < 2020) return false;
+      if (ratingFilter === "7" && item.rating < 7) return false;
+      if (ratingFilter === "8" && item.rating < 8) return false;
+      return true;
+    });
+  }, [items, ratingFilter, yearFilter]);
+
+  const activeFilterCount =
+    (genre !== "All" ? 1 : 0) +
+    (yearFilter !== "all" ? 1 : 0) +
+    (ratingFilter !== "any" ? 1 : 0);
+
+  const pageTitle =
+    kind === "movie"
+      ? t("movies")
+      : kind === "series"
+        ? t("series")
+        : t("anime");
+
+  const estimatedTotal =
+    totalPages && totalPages > 1 && yearFilter === "all" && ratingFilter === "any"
+      ? (totalPages * CATALOG_PAGE_SIZE).toLocaleString()
+      : visibleItems.length.toLocaleString();
+
+  const unitLabel =
+    kind === "movie" ? "movies" : kind === "series" ? "series" : "anime";
+
+  const totalCountLabel = `${estimatedTotal} ${unitLabel}`;
+
+  const topTab = kind === "movie" ? "movies" : kind;
 
   return (
     <MobileShell showCategoryTabs activeTopTab={topTab} activeBottomTab="home">
-      {kind === "movie" && (
-        <div className="mb-3 flex items-center justify-between">
-          <h1 className="font-[family-name:var(--font-poppins)] text-[22px] font-extrabold tracking-[-0.02em] text-white">
-            {t("movies")}
+      {/* Page Title + Count + Grid/List View Toggle */}
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h1 className="font-[family-name:var(--font-poppins)] text-[24px] font-extrabold leading-tight tracking-[-0.02em] text-white">
+            {pageTitle}
           </h1>
+          <p className="mt-0.5 text-[12px] font-medium text-[#8B9BC4]">
+            {loading ? t("loading") : `${estimatedTotal} titles`}
+          </p>
         </div>
-      )}
-      {/* Sort Pills */}
-      <div className="apk-no-scrollbar -mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1">
-        {sortOptions.map((opt) => {
-          const active = sort === opt.id;
-          return (
-            <button
-              key={opt.id}
-              type="button"
-              onClick={() => handleSelectSort(opt.id)}
-              aria-pressed={active}
-              className={`min-h-[38px] shrink-0 rounded-full border px-3.5 text-[12.5px] font-bold transition-colors cursor-pointer ${
-                active
-                  ? "border-[#14B87A] bg-[#14B87A] text-[#041810]"
-                  : "border-[#27386E] bg-[#0D1638] text-[#B8C7EC] active:bg-[#162354]"
-              }`}
-            >
-              {opt.label}
-            </button>
-          );
-        })}
+
+        <div
+          role="group"
+          aria-label="Layout view"
+          className="inline-flex items-center rounded-[14px] border border-white/[0.12] bg-[#0B122C]/90 p-1"
+        >
+          <button
+            type="button"
+            onClick={() => setViewMode("grid")}
+            aria-pressed={viewMode === "grid"}
+            aria-label="Grid view"
+            className={`flex h-9 w-10 items-center justify-center rounded-[10px] transition-colors cursor-pointer ${
+              viewMode === "grid"
+                ? "bg-[#3568FF] text-white shadow-[0_4px_14px_rgba(53,104,255,0.45)]"
+                : "text-[#8E9EC9] active:text-white"
+            }`}
+          >
+            <GridIcon className="h-[17px] w-[17px]" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("list")}
+            aria-pressed={viewMode === "list"}
+            aria-label="List view"
+            className={`flex h-9 w-10 items-center justify-center rounded-[10px] transition-colors cursor-pointer ${
+              viewMode === "list"
+                ? "bg-[#3568FF] text-white shadow-[0_4px_14px_rgba(53,104,255,0.45)]"
+                : "text-[#8E9EC9] active:text-white"
+            }`}
+          >
+            <MenuIcon className="h-[17px] w-[17px]" />
+          </button>
+        </div>
       </div>
 
-      {/* Genre Pills */}
-      <div className="apk-no-scrollbar -mx-4 mt-2.5 flex items-center gap-1.5 overflow-x-auto px-4 pb-1">
+      {/* Controls Bar: Emerald Sort Dropdown | Filters + Count | Quick Year Chip */}
+      <div className="mt-3.5 flex items-center gap-2">
+        {/* Emerald Sort Dropdown Button */}
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => {
+              setSortMenuOpen((v) => !v);
+              setFiltersOpen(false);
+            }}
+            aria-expanded={sortMenuOpen}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[12px] bg-[#14B87A] px-3.5 text-[13px] font-extrabold text-[#041810] shadow-[0_4px_16px_rgba(20,184,122,0.28)] active:bg-[#10A16A] transition-colors cursor-pointer"
+          >
+            <span>{activeSortLabel}</span>
+            <ChevronDownIcon
+              className={`h-4 w-4 transition-transform ${
+                sortMenuOpen ? "rotate-180" : ""
+              }`}
+            />
+          </button>
+
+          {sortMenuOpen && (
+            <div className="absolute left-0 top-[46px] z-30 min-w-[156px] overflow-hidden rounded-[14px] border border-[#2C3E78] bg-[#0B1333] p-1 shadow-2xl">
+              {sortOptions.map((opt) => {
+                const active = opt.id === sort;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => handleSelectSort(opt.id)}
+                    className={`flex w-full items-center justify-between rounded-[10px] px-3 py-2 text-left text-[13px] font-bold transition-colors cursor-pointer ${
+                      active
+                        ? "bg-[#3568FF] text-white"
+                        : "text-[#CBD6F2] active:bg-white/10"
+                    }`}
+                  >
+                    <span>{opt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Filters Toggle Button with Active Count Badge */}
+        <button
+          type="button"
+          onClick={() => {
+            setFiltersOpen((v) => !v);
+            setSortMenuOpen(false);
+          }}
+          aria-expanded={filtersOpen}
+          className={`inline-flex min-h-[40px] items-center gap-2 rounded-[12px] border px-3.5 text-[13px] font-bold transition-colors cursor-pointer ${
+            filtersOpen || activeFilterCount > 0
+              ? "border-[#3568FF]/60 bg-[#121F4E] text-white"
+              : "border-white/[0.12] bg-[#0D1638] text-[#DCE6FF]"
+          }`}
+        >
+          <SlidersIcon className="h-4 w-4 text-[#A7B5D8]" />
+          <span>Filters</span>
+          {activeFilterCount > 0 && (
+            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#3568FF] px-1 text-[10.5px] font-extrabold text-white">
+              {activeFilterCount}
+            </span>
+          )}
+        </button>
+
+        {/* Quick 2026 Year Chip */}
+        <button
+          type="button"
+          onClick={() =>
+            setYearFilter((prev) => (prev === "2026" ? "all" : "2026"))
+          }
+          aria-pressed={yearFilter === "2026"}
+          className={`inline-flex min-h-[40px] items-center rounded-[12px] border px-3.5 text-[13px] font-bold transition-colors cursor-pointer ${
+            yearFilter === "2026"
+              ? "border-[#3568FF] bg-[#162763] text-white"
+              : "border-white/[0.12] bg-[#0D1638] text-[#DCE6FF]"
+          }`}
+        >
+          {yearFilter === "all" ? "2026" : yearFilter}
+        </button>
+      </div>
+
+      {/* Expandable Filter Panel */}
+      {filtersOpen && (
+        <div className="apk-card mt-2.5 space-y-3 rounded-[16px] p-3.5">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#8E9FC9]">
+              Release Year
+            </p>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {(
+                [
+                  { id: "all", label: t("all") },
+                  { id: "2026", label: "2026" },
+                  { id: "2025", label: "2025" },
+                  { id: "2024", label: "2024" },
+                  { id: "2020s", label: "2020+" },
+                ] as const
+              ).map((y) => (
+                <button
+                  key={y.id}
+                  type="button"
+                  onClick={() => setYearFilter(y.id)}
+                  className={`min-h-[34px] rounded-[10px] border px-3 text-xs font-bold cursor-pointer ${
+                    yearFilter === y.id
+                      ? "border-[#3568FF] bg-[#3568FF] text-white"
+                      : "border-white/[0.1] bg-[#09112D] text-[#B6C7EF]"
+                  }`}
+                >
+                  {y.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#8E9FC9]">
+                Min Rating
+              </p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {(
+                  [
+                    { id: "any", label: t("all") },
+                    { id: "7", label: "7.0+" },
+                    { id: "8", label: "8.0+" },
+                  ] as const
+                ).map((r) => (
+                  <button
+                    key={r.id}
+                    type="button"
+                    onClick={() => setRatingFilter(r.id)}
+                    className={`min-h-[34px] rounded-[10px] border px-3 text-xs font-bold cursor-pointer ${
+                      ratingFilter === r.id
+                        ? "border-[#3568FF] bg-[#3568FF] text-white"
+                        : "border-white/[0.1] bg-[#09112D] text-[#B6C7EF]"
+                    }`}
+                  >
+                    {r.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {activeFilterCount > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setYearFilter("all");
+                  setRatingFilter("any");
+                  handleSelectGenre("All");
+                }}
+                className="self-end min-h-[34px] rounded-[10px] border border-white/15 px-3 text-xs font-bold text-[#93A4CE] active:text-white cursor-pointer"
+              >
+                {t("clear")}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Genre Strip (homepage rounded-[12px] radius) */}
+      <div className="apk-no-scrollbar -mx-4 mt-3 flex items-center gap-2 overflow-x-auto px-4 pb-1">
         {genres.map((g) => {
           const active = genre === g;
           return (
@@ -258,10 +552,10 @@ export default function MobileCatalogView({ kind }: MobileCatalogViewProps) {
               type="button"
               onClick={() => handleSelectGenre(g)}
               aria-pressed={active}
-              className={`min-h-[36px] shrink-0 rounded-[10px] border px-3 text-[12px] font-semibold transition-colors cursor-pointer ${
+              className={`min-h-[38px] shrink-0 rounded-[12px] border px-3.5 text-[12.5px] transition-colors cursor-pointer ${
                 active
-                  ? "border-[#4B82FF] bg-[#2E6BFF]/25 text-white"
-                  : "border-[#1E2C5E] bg-[#0A112D] text-[#92A3CD] active:text-white"
+                  ? "border-[#3568FF] bg-[#132258] font-bold text-white"
+                  : "border-white/[0.1] bg-[#0B122E] font-semibold text-[#CBD6F2] active:text-white"
               }`}
             >
               {g === "All" ? t("all") : g}
@@ -270,71 +564,98 @@ export default function MobileCatalogView({ kind }: MobileCatalogViewProps) {
         })}
       </div>
 
-      {/* Grid Results */}
+      {/* Error State */}
       {error && (
-        <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-red-500/30 bg-red-950/30 px-4 py-3 text-sm text-red-200">
+        <div className="mt-4 flex items-center justify-between gap-3 rounded-[16px] border border-red-500/30 bg-red-950/30 px-4 py-3 text-sm text-red-200">
           <span>{error}</span>
           <button
             type="button"
             onClick={handleRetry}
-            className="shrink-0 rounded-xl bg-[#2E6BFF] px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
+            className="shrink-0 rounded-[10px] bg-[#3568FF] px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
           >
             {t("retry")}
           </button>
         </div>
       )}
 
+      {/* Top Pagination */}
+      {!error && (
+        <div className="mt-3.5">
+          <MobilePagination
+            page={page}
+            totalPages={totalPages}
+            hasMore={hasMore}
+            totalCountLabel={totalCountLabel}
+            loading={loading}
+            onPageChange={(nextPage) => handlePageChange(nextPage, false)}
+          />
+        </div>
+      )}
+
+      {/* Results (5 rows x 3 columns = 15 items per page, or List View) */}
       {loading ? (
-        <div className="mt-4 grid grid-cols-3 gap-3">
-          {Array.from({ length: 12 }).map((_, idx) => (
+        <div className="mt-3.5 grid grid-cols-3 gap-2.5">
+          {Array.from({ length: CATALOG_PAGE_SIZE }).map((_, idx) => (
             <div key={idx}>
-              <div className="aspect-[2/3] w-full rounded-[14px] bg-[#111B42] animate-pulse" />
+              <div className="aspect-[2/3] w-full rounded-[16px] bg-[#111B42] animate-pulse" />
               <div className="mt-2 h-3.5 w-4/5 rounded bg-[#162456] animate-pulse" />
+              <div className="mt-1 h-2.5 w-3/5 rounded bg-[#111B42] animate-pulse" />
             </div>
           ))}
         </div>
-      ) : items.length === 0 ? (
-        <div className="apk-card mt-8 rounded-[20px] p-8 text-center">
+      ) : visibleItems.length === 0 ? (
+        <div className="apk-card mt-6 rounded-[20px] p-8 text-center">
           <p className="text-sm font-bold text-white">{t("noResults")}</p>
           <button
             type="button"
             onClick={() => {
+              setYearFilter("all");
+              setRatingFilter("any");
               setGenre("All");
               setSort("popular");
               setPage(1);
               setError(null);
               setLoading(true);
             }}
-            className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-[12px] bg-[#2E6BFF] px-5 text-sm font-bold text-white cursor-pointer"
+            className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-[12px] bg-[#3568FF] px-5 text-sm font-bold text-white cursor-pointer"
           >
             {t("all")}
           </button>
         </div>
       ) : (
         <>
-          <div className="mt-4 grid grid-cols-3 gap-3">
-            {items.map((item) => (
-              <PosterCard
-                key={`${item.kind}-${item.id}`}
-                item={item}
-                variant="grid"
-                showRating
-              />
-            ))}
-          </div>
-
-          {hasMore && (
-            <div className="mt-6 flex justify-center">
-              <button
-                type="button"
-                onClick={handleLoadMore}
-                disabled={loadingMore}
-                className="flex min-h-[46px] w-full max-w-xs items-center justify-center rounded-[14px] border border-[#2C3E78] bg-[#0E183F] px-6 text-sm font-bold text-white active:bg-[#192862] disabled:opacity-50 cursor-pointer"
-              >
-                {loadingMore ? t("loading") : t("loadMore")}
-              </button>
+          {viewMode === "grid" ? (
+            <div className="mt-3.5 grid grid-cols-3 gap-2.5">
+              {visibleItems.map((item) => (
+                <PosterCard
+                  key={`${item.kind}-${item.id}`}
+                  item={item}
+                  variant="grid"
+                  showRating
+                  showQualityBadge
+                  showGenreLine
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="mt-3.5 space-y-2.5">
+              {visibleItems.map((item) => (
+                <CatalogListRow key={`${item.kind}-${item.id}`} item={item} />
+              ))}
             </div>
           )}
+
+          {/* Bottom Pagination */}
+          <div className="mt-5">
+            <MobilePagination
+              page={page}
+              totalPages={totalPages}
+              hasMore={hasMore}
+              totalCountLabel={totalCountLabel}
+              loading={loading}
+              onPageChange={(nextPage) => handlePageChange(nextPage, true)}
+            />
+          </div>
         </>
       )}
     </MobileShell>

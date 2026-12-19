@@ -16,7 +16,6 @@ import {
   getPosterFallbackGradient,
   movieToMobileItem,
   seriesToMobileItem,
-  splitHeroTitle,
   type MobileCatalogItem,
   type MobileMediaKind,
 } from "../model/mobileTypes";
@@ -29,6 +28,7 @@ import {
   PlayIcon,
   RefreshIcon,
   ServerIcon,
+  ShareIcon,
 } from "./MobileIcons";
 import MobileShell from "./MobileShell";
 import PosterCard from "./PosterCard";
@@ -129,6 +129,9 @@ export default function MobileWatchView({ kind, mediaId }: MobileWatchViewProps)
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [posterFailed, setPosterFailed] = useState(false);
+  const [backdropFailed, setBackdropFailed] = useState(false);
+  const [shareCopied, setShareCopied] = useState(false);
+  const [overviewExpanded, setOverviewExpanded] = useState(false);
 
   // Episode selection state
   const [selectedSeason, setSelectedSeason] = useState<number>(
@@ -174,7 +177,29 @@ export default function MobileWatchView({ kind, mediaId }: MobileWatchViewProps)
           const data = (await res.json()) as MovieDetailResponse;
           if (!active) return;
           setMovieDetail(data.movie);
-          setSuggestions((data.suggestions ?? []).map(movieToMobileItem));
+          const initialSuggestions = (data.suggestions ?? [])
+            .map(movieToMobileItem)
+            .filter((item) => String(item.id) !== String(data.movie.id));
+          if (initialSuggestions.length > 0) {
+            setSuggestions(initialSuggestions);
+          } else {
+            const firstGenre = data.movie.genres?.[0];
+            const fallbackUrl = firstGenre
+              ? `/api/movies?genre=${encodeURIComponent(firstGenre)}&limit=12`
+              : "/api/movies?category=popular&limit=12";
+            fetch(fallbackUrl)
+              .then((r) => (r.ok ? r.json() : []))
+              .then((list: unknown) => {
+                if (!active || !Array.isArray(list)) return;
+                setSuggestions(
+                  (list as Movie[])
+                    .filter((m) => String(m.id) !== String(data.movie.id))
+                    .slice(0, 12)
+                    .map(movieToMobileItem)
+                );
+              })
+              .catch(() => {});
+          }
         } else if (kind === "series") {
           const res = await fetch(`/api/series/${encodeURIComponent(mediaId)}`);
           if (!res.ok) throw new Error("Series not found");
@@ -201,6 +226,23 @@ export default function MobileWatchView({ kind, mediaId }: MobileWatchViewProps)
             eps[0] ||
             null;
           setSelectedSeriesEp(matchingEp);
+
+          const firstGenre = data.show.genres?.[0];
+          const relatedUrl = firstGenre
+            ? `/api/series?genre=${encodeURIComponent(firstGenre)}&limit=12`
+            : "/api/series?sort=popular&limit=12";
+          fetch(relatedUrl)
+            .then((r) => (r.ok ? r.json() : []))
+            .then((list: unknown) => {
+              if (!active || !Array.isArray(list)) return;
+              setSuggestions(
+                (list as SeriesShow[])
+                  .filter((s) => String(s.id) !== String(data.show.id))
+                  .slice(0, 12)
+                  .map(seriesToMobileItem)
+              );
+            })
+            .catch(() => {});
         } else {
           const res = await fetch(`/api/anime/${encodeURIComponent(mediaId)}`);
           if (!res.ok) throw new Error("Anime not found");
@@ -215,6 +257,23 @@ export default function MobileWatchView({ kind, mediaId }: MobileWatchViewProps)
               ? episodeParam
               : eps[0]?.number ?? 1;
           setSelectedAnimeEp(initialEp);
+
+          const firstGenre = data.anime.genres?.[0];
+          const relatedUrl = firstGenre
+            ? `/api/anime?genre=${encodeURIComponent(firstGenre)}&limit=12`
+            : "/api/anime?filter=bypopularity&limit=12";
+          fetch(relatedUrl)
+            .then((r) => (r.ok ? r.json() : []))
+            .then((list: unknown) => {
+              if (!active || !Array.isArray(list)) return;
+              setSuggestions(
+                (list as AnimeShow[])
+                  .filter((a) => String(a.id) !== String(data.anime.id))
+                  .slice(0, 12)
+                  .map(animeToMobileItem)
+              );
+            })
+            .catch(() => {});
         }
         if (active) setError(null);
       } catch (err) {
@@ -420,24 +479,6 @@ export default function MobileWatchView({ kind, mediaId }: MobileWatchViewProps)
         : animeDetail?.synopsis
   );
 
-  const castList = useMemo(() => {
-    if (kind === "movie" && movieDetail?.cast) {
-      return movieDetail.cast.slice(0, 10).map((c) => ({
-        name: c.name,
-        role: c.character_name || "",
-        image: c.url_small_image || "",
-      }));
-    }
-    if (kind === "series" && seriesDetail?.cast) {
-      return seriesDetail.cast.slice(0, 10).map((c) => ({
-        name: c.name,
-        role: c.character || "",
-        image: c.image || "",
-      }));
-    }
-    return [];
-  }, [kind, movieDetail, seriesDetail]);
-
   const kindLabel =
     kind === "series"
       ? t("seriesKind")
@@ -445,85 +486,199 @@ export default function MobileWatchView({ kind, mediaId }: MobileWatchViewProps)
         ? t("animeKind")
         : t("movie");
 
-  const subtitleMeta =
-    kind === "movie" && movieDetail?.runtime
-      ? `${movieDetail.runtime} min`
-      : kind === "series" && seriesSeasons.length > 0
-        ? `${seriesSeasons.length} ${t("season")}${seriesSeasons.length > 1 ? "s" : ""}`
-        : kind === "anime" && animeDetail?.episodes_count
-          ? `${animeDetail.episodes_count} eps`
-          : kindLabel;
+  const seeAllHref =
+    kind === "movie"
+      ? "/mobile/movies"
+      : kind === "series"
+        ? "/mobile/series"
+        : "/mobile/anime";
 
-  const heroTitleParts = catalogItem
-    ? splitHeroTitle(catalogItem.title)
-    : { lead: "", accent: "" };
+  const isPreBlurredYtsBg = (url?: string) =>
+    Boolean(url && /\/assets\/images\/movies\/.*background/i.test(url));
+
+  const backdropUrl = useMemo(() => {
+    if (backdropFailed || !catalogItem) return "";
+    if (kind === "movie" && movieDetail) {
+      const candidates = [
+        !isPreBlurredYtsBg(catalogItem.backdrop) ? catalogItem.backdrop : "",
+        movieDetail.large_screenshot_image1,
+        movieDetail.large_cover_image,
+        catalogItem.backdrop,
+        catalogItem.poster,
+      ];
+      return candidates.find((u): u is string => Boolean(u && u.trim())) || "";
+    }
+    return catalogItem.backdrop || catalogItem.poster || "";
+  }, [backdropFailed, catalogItem, kind, movieDetail]);
+
+  const heroPosterUrl =
+    kind === "movie" && movieDetail?.large_cover_image
+      ? movieDetail.large_cover_image
+      : catalogItem?.poster || "";
+
+  const handleBack = () => {
+    if (window.history.length > 1) {
+      router.back();
+    } else {
+      router.push("/mobile");
+    }
+  };
+
+  const handleShare = async () => {
+    const url = typeof window !== "undefined" ? window.location.href : "";
+    const title = catalogItem?.title || "ArvlFlix";
+    try {
+      if (typeof navigator !== "undefined" && navigator.share) {
+        await navigator.share({ title, url });
+        return;
+      }
+      if (typeof navigator !== "undefined" && navigator.clipboard && url) {
+        await navigator.clipboard.writeText(url);
+        setShareCopied(true);
+        window.setTimeout(() => setShareCopied(false), 1800);
+      }
+    } catch {
+      // Ignore cancelled share or clipboard errors
+    }
+  };
+
+  const showReadMore = overview.length > 220;
+  const displayedOverview =
+    showReadMore && !overviewExpanded
+      ? `${overview.slice(0, 220).trimEnd()}...`
+      : overview;
 
   return (
-    <MobileShell hideHeader hideBottomNav>
-      {/* Sticky Compact Watch Header */}
-      <div className="sticky top-0 z-30 -mx-4 mb-3 flex items-center justify-between gap-2 border-b border-white/[0.06] bg-[#070E2E]/95 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2.5">
-        <button
-          type="button"
-          onClick={() => {
-            if (window.history.length > 1) {
-              router.back();
-            } else {
-              router.push("/mobile");
-            }
-          }}
-          aria-label={t("back")}
-          className="apk-icon-btn flex h-11 items-center gap-1 rounded-[12px] px-3 text-sm font-bold cursor-pointer"
+    <MobileShell hideHeader activeBottomTab="home">
+      {shareCopied && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-16 left-1/2 z-50 -translate-x-1/2 rounded-full border border-[#4B82FF]/50 bg-[#0D1A4A] px-4 py-2 text-xs font-bold text-white shadow-xl whitespace-nowrap"
         >
-          <BackIcon className="h-4 w-4" />
-          <span>{t("back")}</span>
-        </button>
-
-        <p className="min-w-0 flex-1 truncate text-center text-sm font-extrabold text-white">
-          {catalogItem?.title || t("loading")}
-        </p>
-
-        {catalogItem ? (
-          <button
-            type="button"
-            onClick={() => toggleSaved(catalogItem)}
-            aria-label={saved ? t("savedLabel") : t("save")}
-            aria-pressed={saved}
-            className={`flex h-11 w-11 items-center justify-center rounded-[12px] border transition-colors cursor-pointer ${
-              saved
-                ? "border-[#2E6BFF] bg-[#182B6B] text-white"
-                : "apk-icon-btn"
-            }`}
-          >
-            <BookmarkIcon filled={saved} className="h-[18px] w-[18px]" />
-          </button>
-        ) : (
-          <div className="h-11 w-11" />
-        )}
-      </div>
+          Link copied
+        </div>
+      )}
 
       {error && !catalogItem ? (
-        <div className="apk-card mt-6 rounded-[20px] p-8 text-center">
-          <p className="text-sm font-bold text-red-200">{error}</p>
-          <Link
-            href="/mobile"
-            className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-[12px] bg-[#2E6BFF] px-5 text-sm font-bold text-white"
+        <div className="pt-[max(0.75rem,env(safe-area-inset-top))]">
+          <button
+            type="button"
+            onClick={handleBack}
+            aria-label={t("back")}
+            className="apk-glass-icon-btn flex h-11 w-11 items-center justify-center rounded-[15px] cursor-pointer"
           >
-            {t("home")}
-          </Link>
+            <BackIcon className="h-5 w-5" />
+          </button>
+          <div className="apk-card mt-6 rounded-[20px] p-8 text-center">
+            <p className="text-sm font-bold text-red-200">{error}</p>
+            <Link
+              href="/mobile"
+              className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-[12px] bg-[#2E6BFF] px-5 text-sm font-bold text-white"
+            >
+              {t("home")}
+            </Link>
+          </div>
         </div>
       ) : loading && !catalogItem ? (
-        <div className="space-y-4">
-          <div className="apk-hero-card h-72 rounded-[22px] animate-pulse" />
-          <div className="apk-card h-36 rounded-[18px] animate-pulse" />
+        <div className="space-y-4 pt-[max(0.75rem,env(safe-area-inset-top))]">
+          <div className="flex items-center justify-between">
+            <div className="h-11 w-11 rounded-[15px] bg-[#111B42] animate-pulse" />
+            <div className="flex gap-2">
+              <div className="h-11 w-11 rounded-[15px] bg-[#111B42] animate-pulse" />
+              <div className="h-11 w-11 rounded-[15px] bg-[#111B42] animate-pulse" />
+            </div>
+          </div>
+          <div className="mx-auto h-[236px] w-[158px] rounded-[20px] bg-[#111B42] animate-pulse" />
+          <div className="mx-auto h-7 w-2/3 rounded-lg bg-[#162456] animate-pulse" />
+          <div className="h-[52px] w-full rounded-[18px] bg-[#162456] animate-pulse" />
         </div>
       ) : (
-        <div ref={playerTopRef} className="space-y-4">
-          {/* Active Video Player Section */}
-          {isWatching && (
-            <section aria-label="Video player" className="space-y-3">
-              <div className="relative aspect-video w-full overflow-hidden rounded-[18px] border border-[#22346E] bg-black shadow-[0_14px_34px_rgba(0,0,0,0.65)]">
-                {streamLoading ? (
-                  <div className="flex h-full w-full flex-col items-center justify-center gap-2.5 bg-[#060B20] px-4 text-center">
+        <div ref={playerTopRef} className="space-y-5">
+          {/* Full-bleed Backdrop Hero Header */}
+          <div className="relative -mx-4 -mt-3 overflow-hidden px-4 pt-[max(0.9rem,env(safe-area-inset-top))] pb-6">
+            {/* Movie/Series/Anime Background Image */}
+            {backdropUrl ? (
+              <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={backdropUrl}
+                  alt=""
+                  aria-hidden="true"
+                  onError={() => setBackdropFailed(true)}
+                  className="h-full w-full object-cover object-top blur-[2px] scale-[1.02]"
+                  style={{
+                    maskImage:
+                      "linear-gradient(180deg, rgba(0,0,0,1) 0%, rgba(0,0,0,0.96) 68%, rgba(0,0,0,0.55) 86%, rgba(0,0,0,0) 100%)",
+                    WebkitMaskImage:
+                      "linear-gradient(180deg, rgba(0,0,0,1) 0%, rgba(0,0,0,0.96) 68%, rgba(0,0,0,0.55) 86%, rgba(0,0,0,0) 100%)",
+                  }}
+                />
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0"
+                  style={{
+                    background:
+                      "linear-gradient(180deg, rgba(5,9,30,0.12) 0%, rgba(5,9,30,0.08) 38%, rgba(5,9,30,0.22) 66%, rgba(5,9,30,0.58) 82%, rgba(5,9,30,0.92) 94%, #05091e 100%)",
+                  }}
+                />
+              </div>
+            ) : (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 top-0 z-0 h-[360px]"
+                style={{
+                  background:
+                    "radial-gradient(ellipse 90% 60% at 50% 10%, rgba(46,107,255,0.3) 0%, rgba(5,9,30,0) 75%)",
+                }}
+              />
+            )}
+
+            {/* Floating Top Action Bar: Back | Share + Bookmark */}
+            <div className="relative z-10 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={handleBack}
+                aria-label={t("back")}
+                className="apk-glass-icon-btn flex h-11 w-11 items-center justify-center rounded-[15px] transition-transform active:scale-95 cursor-pointer"
+              >
+                <BackIcon className="h-5 w-5" />
+              </button>
+
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={handleShare}
+                  aria-label="Share"
+                  className="apk-glass-icon-btn flex h-11 w-11 items-center justify-center rounded-[15px] transition-transform active:scale-95 cursor-pointer"
+                >
+                  <ShareIcon className="h-[19px] w-[19px]" />
+                </button>
+
+                {catalogItem && (
+                  <button
+                    type="button"
+                    onClick={() => toggleSaved(catalogItem)}
+                    aria-label={saved ? t("savedLabel") : t("save")}
+                    aria-pressed={saved}
+                    className={`flex h-11 w-11 items-center justify-center rounded-[15px] border transition-all active:scale-95 cursor-pointer ${
+                      saved
+                        ? "border-[#4B82FF] bg-[#2E6BFF] text-white shadow-[0_6px_18px_rgba(46,107,255,0.45)]"
+                        : "apk-glass-icon-btn"
+                    }`}
+                  >
+                    <BookmarkIcon filled={saved} className="h-[19px] w-[19px]" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Active Video Player Section (when watching) */}
+            {isWatching && (
+              <section aria-label="Video player" className="relative z-10 mt-3.5 space-y-3">
+                <div className="relative aspect-video w-full overflow-hidden rounded-[18px] border border-[#22346E] bg-black shadow-[0_14px_34px_rgba(0,0,0,0.65)]">
+                  {streamLoading ? (
+                    <div className="flex h-full w-full flex-col items-center justify-center gap-2.5 bg-[#060B20] px-4 text-center">
                     <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#2E6BFF] border-t-transparent" />
                     <p className="text-xs font-bold text-[#C7D7FF]">
                       {t("connecting", { server: servers[serverIdx] || "Server" })}
@@ -774,32 +929,12 @@ export default function MobileWatchView({ kind, mediaId }: MobileWatchViewProps)
             </section>
           )}
 
-          {/* Hero Detail Card (matches Featured Hero Card design) */}
+          {/* Centered Poster + Title + Metadata + CTA */}
           {catalogItem && (
-            <section className="apk-hero-card relative overflow-hidden rounded-[22px] p-4">
-              {catalogItem.backdrop && catalogItem.backdrop !== catalogItem.poster && (
-                <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={catalogItem.backdrop}
-                    alt=""
-                    aria-hidden="true"
-                    className="h-full w-full object-cover object-center opacity-45"
-                  />
-                  <div
-                    aria-hidden="true"
-                    className="absolute inset-0"
-                    style={{
-                      background:
-                        "linear-gradient(180deg, rgba(7,13,38,0.5) 0%, rgba(7,12,35,0.82) 55%, rgba(6,10,28,0.97) 100%)",
-                    }}
-                  />
-                </div>
-              )}
-
-              <div className="relative z-10 flex items-start gap-3.5">
+            <section className="relative z-10 flex flex-col items-center pt-3">
+              {!isWatching && (
                 <div
-                  className="apk-hero-poster relative w-[96px] aspect-[2/3] shrink-0 overflow-hidden rounded-[13px]"
+                  className="relative z-0 w-[158px] sm:w-[172px] aspect-[2/3] overflow-hidden rounded-[20px] shadow-[0_24px_60px_-10px_rgba(0,0,0,0.82),0_10px_28px_-8px_rgba(0,0,0,0.6)]"
                   style={{
                     background: getPosterFallbackGradient(
                       catalogItem.title,
@@ -807,79 +942,63 @@ export default function MobileWatchView({ kind, mediaId }: MobileWatchViewProps)
                     ),
                   }}
                 >
-                  {catalogItem.poster && !posterFailed ? (
+                  {heroPosterUrl && !posterFailed ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
-                      src={catalogItem.poster}
+                      src={heroPosterUrl}
                       alt={catalogItem.title}
                       onError={() => setPosterFailed(true)}
                       className="h-full w-full object-cover"
                     />
                   ) : (
-                    <div className="flex h-full w-full items-end p-2">
-                      <span className="text-[11px] font-extrabold uppercase leading-tight text-white">
+                    <div className="flex h-full w-full items-end p-3">
+                      <span className="text-xs font-extrabold uppercase leading-tight text-white">
                         {catalogItem.title}
                       </span>
                     </div>
                   )}
+
+                  <span className="absolute top-2.5 left-2.5 rounded-full bg-[#3568FF] px-3 py-1 text-[11px] font-bold leading-none text-white shadow-[0_4px_12px_rgba(53,104,255,0.5)]">
+                    {catalogItem.rating >= 7.5 ? "Featured" : kindLabel}
+                  </span>
                 </div>
+              )}
 
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="inline-flex items-center rounded-[8px] bg-[#2E6BFF] px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wider text-white">
-                      {kindLabel}
-                    </span>
-                    {catalogItem.genres.slice(0, 2).map((g) => (
-                      <span
-                        key={g}
-                        className="inline-flex items-center rounded-[8px] border border-[#2C3E78] bg-[#121D46] px-2.5 py-1 text-[11px] font-semibold text-[#D9E4FF]"
-                      >
-                        {g}
-                      </span>
-                    ))}
-                    <span className="inline-flex items-center rounded-[8px] border border-[#2C3E78] bg-[#121D46] px-2.5 py-1 text-[11px] font-semibold text-[#D9E4FF]">
-                      {catalogItem.quality || "HD"}
-                    </span>
-                  </div>
-
-                  <div className="mt-3 flex items-center gap-3">
-                    <RatingRing rating={catalogItem.rating} size={46} />
-                    <div className="min-w-0">
-                      <p className="truncate text-[13.5px] font-bold text-white">
-                        {catalogItem.year > 0 ? `${catalogItem.year} · ` : ""}
-                        {subtitleMeta}
-                      </p>
-                      <p className="truncate text-[12px] font-medium text-[#93A4CE]">
-                        {catalogItem.rating > 0
-                          ? t("ratedOf", {
-                              rating: catalogItem.rating.toFixed(1),
-                            })
-                          : kindLabel}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <h1 className="relative z-10 mt-3.5 font-[family-name:var(--font-poppins)] text-[24px] font-extrabold leading-[1.15] tracking-[-0.02em] text-white">
-                <span>{heroTitleParts.lead}</span>
-                {heroTitleParts.accent && (
-                  <>
-                    {" "}
-                    <span className="text-[#19CC88]">
-                      {heroTitleParts.accent}
-                    </span>
-                  </>
-                )}
+              {/* Title */}
+              <h1 className="relative z-10 mt-4 max-w-[360px] text-center font-[family-name:var(--font-poppins)] text-[25px] font-extrabold leading-[1.18] tracking-[-0.02em] text-white">
+                {catalogItem.title}
               </h1>
 
-              {/* Primary CTA Row */}
-              <div className="relative z-10 mt-4 flex items-center gap-2.5">
+              {/* Metadata Row: Rating Ring | Year | Kind | HD */}
+              <div className="relative z-10 mt-3 flex flex-wrap items-center justify-center gap-3 text-[13.5px] font-semibold text-[#D9E4FF]">
+                <RatingRing rating={catalogItem.rating} size={46} />
+                {catalogItem.year > 0 && (
+                  <>
+                    <span>{catalogItem.year}</span>
+                    <span className="h-4 w-px bg-white/15" aria-hidden="true" />
+                  </>
+                )}
+                <span>{kindLabel}</span>
+                <span className="h-4 w-px bg-white/15" aria-hidden="true" />
+                <span className="rounded-[7px] border border-white/25 bg-white/[0.04] px-2 py-0.5 text-[11.5px] font-bold text-white">
+                  {catalogItem.quality || "HD"}
+                </span>
+              </div>
+
+              {/* Genres Line */}
+              {catalogItem.genres.length > 0 && (
+                <p className="relative z-10 mt-2.5 text-center text-[13px] font-medium text-[#8E9FC9]">
+                  {catalogItem.genres.slice(0, 3).join(", ")}
+                </p>
+              )}
+
+              {/* Primary Action Row: Compact Blue Watch Now + Bookmark (+ optional Download) */}
+              <div className="relative z-10 mt-5 flex w-full items-center justify-center gap-2.5">
                 {!isWatching && (
                   <button
                     type="button"
                     onClick={handleStartWatching}
-                    className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-[14px] bg-[#14B87A] px-4 text-[15px] font-extrabold text-[#041810] shadow-[0_6px_18px_rgba(20,184,122,0.3)] active:bg-[#10A16A] cursor-pointer"
+                    className="apk-watch-cta flex min-h-[50px] flex-1 max-w-[225px] items-center justify-center gap-2.5 rounded-[18px] px-5 text-[15px] font-extrabold transition-transform active:scale-[0.98] cursor-pointer"
                   >
                     <PlayIcon className="h-4 w-4" />
                     <span>{t("watchNow")}</span>
@@ -890,16 +1009,17 @@ export default function MobileWatchView({ kind, mediaId }: MobileWatchViewProps)
                   type="button"
                   onClick={() => toggleSaved(catalogItem)}
                   aria-pressed={saved}
-                  className={`flex min-h-[48px] ${
-                    isWatching ? "flex-1" : ""
-                  } items-center justify-center gap-2 rounded-[14px] border px-4 text-[14px] font-bold cursor-pointer ${
+                  aria-label={saved ? t("savedLabel") : t("save")}
+                  className={`flex h-[50px] ${
+                    isWatching ? "flex-1 max-w-[225px] gap-2 px-4" : "w-[50px] shrink-0"
+                  } items-center justify-center rounded-[17px] border text-[14px] font-bold transition-all active:scale-95 cursor-pointer ${
                     saved
-                      ? "border-[#2E6BFF] bg-[#172A66] text-white"
-                      : "border-[#2C3E78] bg-[#0D1638] text-white active:bg-[#162354]"
+                      ? "border-[#4B82FF] bg-[#182B6B] text-white"
+                      : "border-white/[0.14] bg-[#0D1533]/90 text-[#E6EEFF] active:bg-[#162354]"
                   }`}
                 >
-                  <BookmarkIcon filled={saved} className="h-[18px] w-[18px]" />
-                  <span>{saved ? t("savedLabel") : t("save")}</span>
+                  <BookmarkIcon filled={saved} className="h-5 w-5" />
+                  {isWatching && <span>{saved ? t("savedLabel") : t("save")}</span>}
                 </button>
 
                 {downloadableTorrents.length > 0 && (
@@ -907,24 +1027,24 @@ export default function MobileWatchView({ kind, mediaId }: MobileWatchViewProps)
                     type="button"
                     onClick={() => setShowDownloads((v) => !v)}
                     aria-expanded={showDownloads}
-                    className="flex min-h-[48px] items-center justify-center gap-1.5 rounded-[14px] border border-[#2C3E78] bg-[#0D1638] px-3.5 text-[13.5px] font-bold text-[#D9E4FF] active:bg-[#162354] cursor-pointer"
+                    aria-label={t("downloadTorrent")}
+                    className="flex h-[50px] w-[42px] shrink-0 items-center justify-center rounded-[15px] border border-white/[0.14] bg-[#0D1533]/90 text-[#E6EEFF] active:bg-[#162354] transition-all active:scale-95 cursor-pointer"
                   >
-                    <DownloadIcon className="h-4 w-4" />
-                    <span>{t("downloadTorrent")}</span>
+                    <DownloadIcon className="h-[18px] w-[18px]" />
                   </button>
                 )}
               </div>
 
               {/* Movie Torrent Download Drawer */}
               {showDownloads && downloadableTorrents.length > 0 && movieDetail && (
-                <div className="relative z-10 mt-3 space-y-2 border-t border-[#1D2B5B] pt-3">
+                <div className="mt-3 w-full space-y-2 rounded-[16px] border border-[#1D2B5B] bg-[#0A1230]/90 p-3">
                   {downloadableTorrents.slice(0, 5).map((tor) => {
                     const torrentFileUrl = getTorrentDownloadUrl(tor);
                     const magnet = getMagnetLink(movieDetail, tor);
                     return (
                       <div
                         key={`${tor.hash}-${tor.quality}`}
-                        className="flex items-center justify-between gap-2 rounded-xl border border-[#243468] bg-[#0A1230] px-3 py-2.5"
+                        className="flex items-center justify-between gap-2 rounded-xl border border-[#243468] bg-[#070E27] px-3 py-2.5"
                       >
                         <div className="min-w-0">
                           <p className="text-xs font-extrabold text-white">
@@ -955,8 +1075,27 @@ export default function MobileWatchView({ kind, mediaId }: MobileWatchViewProps)
                   })}
                 </div>
               )}
+
+              {/* Overview Text (clean directly on dark surface) */}
+              {overview && (
+                <div className="mt-4 w-full text-left">
+                  <p className="text-[13.5px] leading-[1.6] text-[#B8C6E8]">
+                    {displayedOverview}
+                  </p>
+                  {showReadMore && (
+                    <button
+                      type="button"
+                      onClick={() => setOverviewExpanded((v) => !v)}
+                      className="mt-1 text-xs font-bold text-[#6B9BFF] active:opacity-75 cursor-pointer"
+                    >
+                      {overviewExpanded ? "Show less" : "Read more"}
+                    </button>
+                  )}
+                </div>
+              )}
             </section>
           )}
+          </div>
 
           {/* Series Seasons & Episodes Picker */}
           {kind === "series" && seriesSeasons.length > 0 && (
@@ -1091,72 +1230,26 @@ export default function MobileWatchView({ kind, mediaId }: MobileWatchViewProps)
             </section>
           )}
 
-          {/* Overview & Cast */}
-          {(overview || castList.length > 0) && (
-            <section className="apk-card rounded-[20px] p-4 space-y-4">
-              {overview && (
-                <div>
-                  <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#9EB0DC]">
-                    {t("overview")}
-                  </h2>
-                  <p className="mt-2 text-[13.5px] leading-relaxed text-[#D0DCF8]">
-                    {overview}
-                  </p>
-                </div>
-              )}
-
-              {castList.length > 0 && (
-                <div>
-                  <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#9EB0DC]">
-                    {t("cast")}
-                  </h2>
-                  <div className="apk-no-scrollbar -mx-4 mt-2.5 flex gap-2.5 overflow-x-auto px-4 pb-1">
-                    {castList.map((member) => (
-                      <div
-                        key={`${member.name}-${member.role}`}
-                        className="w-[96px] shrink-0 rounded-xl border border-[#1E2C5E] bg-[#09112D] p-2 text-center"
-                      >
-                        <div className="mx-auto flex h-12 w-12 items-center justify-center overflow-hidden rounded-full bg-[#152459] text-xs font-extrabold text-[#B8CCFF]">
-                          {member.image ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={member.image}
-                              alt={member.name}
-                              loading="lazy"
-                              className="h-full w-full object-cover"
-                            />
-                          ) : (
-                            member.name.slice(0, 2).toUpperCase()
-                          )}
-                        </div>
-                        <p className="mt-1.5 truncate text-[11px] font-bold text-white">
-                          {member.name}
-                        </p>
-                        {member.role && (
-                          <p className="truncate text-[10px] text-[#8B9BC4]">
-                            {member.role}
-                          </p>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </section>
-          )}
-
-          {/* Similar Titles (Movies) */}
+          {/* More like this (Movies, Series, Anime — bigger cards) */}
           {suggestions.length > 0 && (
-            <section className="pt-1">
-              <h2 className="mb-3 font-[family-name:var(--font-poppins)] text-[19px] font-extrabold tracking-[-0.02em] text-white">
-                {t("relatedTitles")}
-              </h2>
-              <HorizontalCarousel ariaLabel={t("relatedTitles")}>
+            <section className="relative z-10 pt-2 pb-2">
+              <div className="mb-3.5 flex items-center justify-between gap-3">
+                <h2 className="font-[family-name:var(--font-poppins)] text-[19px] font-extrabold tracking-[-0.02em] text-white">
+                  More like this
+                </h2>
+                <Link
+                  href={seeAllHref}
+                  className="apk-see-all-pill inline-flex min-h-[34px] items-center rounded-full px-4 text-[12.5px] font-bold active:opacity-75 transition-opacity"
+                >
+                  {t("seeAll")}
+                </Link>
+              </div>
+              <HorizontalCarousel ariaLabel="More like this">
                 {suggestions.map((item) => (
                   <PosterCard
                     key={`${item.kind}-${item.id}`}
                     item={item}
-                    variant="carousel"
+                    variant="carousel-lg"
                     showRating
                   />
                 ))}

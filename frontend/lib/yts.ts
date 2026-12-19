@@ -181,7 +181,15 @@ async function fetchYtsEndpoint(
   }
 }
 
-export async function fetchYtsMovies(params: YtsQueryParams): Promise<Movie[]> {
+export interface YtsMoviesPageResult {
+  movies: Movie[];
+  movieCount: number;
+  totalPages: number;
+}
+
+export async function fetchYtsMoviesPage(
+  params: YtsQueryParams
+): Promise<YtsMoviesPageResult> {
   const searchParams = new URLSearchParams();
   if (params.query_term) searchParams.set("query_term", params.query_term);
   if (params.genre) searchParams.set("genre", params.genre);
@@ -194,12 +202,27 @@ export async function fetchYtsMovies(params: YtsQueryParams): Promise<Movie[]> {
   }
 
   const payload = await fetchYtsEndpoint("/api/v2/list_movies.json", searchParams);
-  const movies = payload.data?.movies;
-  if (!Array.isArray(movies)) {
-    return [];
-  }
+  const rawMovies = payload.data?.movies;
+  const movies = Array.isArray(rawMovies) ? rawMovies.map(normalizeMovie) : [];
+  const effectiveLimit = params.limit && params.limit > 0 ? params.limit : 20;
+  const currentPage = params.page && params.page > 0 ? params.page : 1;
+  const movieCount =
+    typeof payload.data?.movie_count === "number" && payload.data.movie_count > 0
+      ? payload.data.movie_count
+      : movies.length;
+  const totalPages =
+    movieCount > 0
+      ? Math.max(currentPage, Math.ceil(movieCount / effectiveLimit))
+      : movies.length >= effectiveLimit
+        ? currentPage + 1
+        : currentPage;
 
-  return movies.map(normalizeMovie);
+  return { movies, movieCount, totalPages };
+}
+
+export async function fetchYtsMovies(params: YtsQueryParams): Promise<Movie[]> {
+  const { movies } = await fetchYtsMoviesPage(params);
+  return movies;
 }
 
 export async function fetchYtsMovieDetails(movieId: number): Promise<Movie | null> {

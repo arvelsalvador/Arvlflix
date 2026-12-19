@@ -266,7 +266,7 @@ export function SportsCardBackdrop({ match }: { match: SportplusFixture }) {
           alt=""
           loading="lazy"
           onError={() => setImgFailed(true)}
-          className="h-full w-full object-cover object-center opacity-35"
+          className="h-full w-full object-cover object-center opacity-55"
         />
       ) : (
         <SportMotifSvg theme={spec.theme} />
@@ -275,7 +275,7 @@ export function SportsCardBackdrop({ match }: { match: SportplusFixture }) {
         className="absolute inset-0"
         style={{
           background:
-            "linear-gradient(180deg, rgba(6,11,30,0.48) 0%, rgba(6,11,30,0.74) 55%, rgba(5,9,26,0.92) 100%)",
+            "linear-gradient(180deg, rgba(6,11,30,0.32) 0%, rgba(6,11,30,0.62) 55%, rgba(5,9,26,0.88) 100%)",
         }}
       />
     </div>

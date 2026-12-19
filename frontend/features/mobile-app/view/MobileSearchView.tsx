@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { AnimeShow } from "@/types/anime";
 import type { HomeFeedResponse, Movie } from "@/types/movie";
 import type { SeriesShow } from "@/types/series";
@@ -12,10 +12,13 @@ import {
   type MobileCatalogItem,
 } from "../model/mobileTypes";
 import { CloseIcon, SearchIcon } from "./MobileIcons";
+import MobilePagination from "./MobilePagination";
 import MobileShell from "./MobileShell";
 import PosterCard from "./PosterCard";
 
 type SearchScope = "all" | "movie" | "series" | "anime";
+
+const SEARCH_PAGE_SIZE = 15;
 
 const RECENT_SEARCHES_KEY = "arvlflix_mobile_recent_searches";
 
@@ -60,6 +63,7 @@ export default function MobileSearchView() {
   const [recent, setRecent] = useState<string[]>(() => readRecentSearches());
   const [loading, setLoading] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
+  const [page, setPage] = useState(1);
 
   useEffect(() => {
     let active = true;
@@ -152,6 +156,7 @@ export default function MobileSearchView() {
           }
         }
         setResults(combined);
+        setPage(1);
         if (combined.length > 0) {
           setRecent(saveRecentSearch(trimmed));
         }
@@ -181,6 +186,21 @@ export default function MobileSearchView() {
     { id: "series", label: t("series") },
     { id: "anime", label: t("anime") },
   ];
+
+  const totalPages = Math.max(1, Math.ceil(results.length / SEARCH_PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedResults = useMemo(() => {
+    const start = (safePage - 1) * SEARCH_PAGE_SIZE;
+    return results.slice(start, start + SEARCH_PAGE_SIZE);
+  }, [results, safePage]);
+
+  const handlePageChange = (nextPage: number, scrollTop = false) => {
+    const clamped = Math.max(1, Math.min(totalPages, nextPage));
+    setPage(clamped);
+    if (scrollTop && typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
 
   return (
     <MobileShell activeBottomTab="none">
@@ -271,17 +291,43 @@ export default function MobileSearchView() {
               ))}
             </div>
           ) : results.length > 0 ? (
-            <div className="grid grid-cols-3 gap-3">
-              {results.map((item) => (
-                <PosterCard
-                  key={`${item.kind}-${item.id}`}
-                  item={item}
-                  variant="grid"
-                  showRating
-                  showKindBadge={scope === "all"}
-                />
-              ))}
-            </div>
+            <>
+              {results.length > SEARCH_PAGE_SIZE && (
+                <div className="mb-3.5">
+                  <MobilePagination
+                    page={safePage}
+                    totalPages={totalPages}
+                    hasMore={safePage < totalPages}
+                    totalCountLabel={`${results.length.toLocaleString()} results`}
+                    onPageChange={(nextPage) => handlePageChange(nextPage, false)}
+                  />
+                </div>
+              )}
+
+              <div className="grid grid-cols-3 gap-3">
+                {pagedResults.map((item) => (
+                  <PosterCard
+                    key={`${item.kind}-${item.id}`}
+                    item={item}
+                    variant="grid"
+                    showRating
+                    showKindBadge={scope === "all"}
+                  />
+                ))}
+              </div>
+
+              {results.length > SEARCH_PAGE_SIZE && (
+                <div className="mt-5">
+                  <MobilePagination
+                    page={safePage}
+                    totalPages={totalPages}
+                    hasMore={safePage < totalPages}
+                    totalCountLabel={`${results.length.toLocaleString()} results`}
+                    onPageChange={(nextPage) => handlePageChange(nextPage, true)}
+                  />
+                </div>
+              )}
+            </>
           ) : hasSearched ? (
             <div className="apk-card mt-4 rounded-[20px] p-8 text-center">
               <p className="text-sm font-bold text-white">{t("noResults")}</p>

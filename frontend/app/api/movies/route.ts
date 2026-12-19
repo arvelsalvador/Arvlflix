@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import {
   fetchYtsMovies,
+  fetchYtsMoviesPage,
+  type YtsMoviesPageResult,
   type YtsQueryParams,
 } from "@/lib/yts";
 import {
@@ -24,6 +26,16 @@ async function safeFetchYtsMovies(params: YtsQueryParams): Promise<Movie[]> {
     return await fetchYtsMovies(params);
   } catch {
     return [];
+  }
+}
+
+async function safeFetchYtsMoviesPage(
+  params: YtsQueryParams
+): Promise<YtsMoviesPageResult> {
+  try {
+    return await fetchYtsMoviesPage(params);
+  } catch {
+    return { movies: [], movieCount: 0, totalPages: 1 };
   }
 }
 
@@ -110,7 +122,7 @@ export async function GET(request: Request) {
         }
       }
 
-      const ytsPrimary = await safeFetchYtsMovies({
+      const ytsPrimary = await safeFetchYtsMoviesPage({
         genre: genre || undefined,
         sort_by: "rating",
         order_by: "desc",
@@ -118,11 +130,15 @@ export async function GET(request: Request) {
         limit: Math.min(50, limit + 10),
         page,
       });
-      const orderedPrimary = filterAndSortPool(dedupeById(ytsPrimary), category);
+      const orderedPrimary = filterAndSortPool(
+        dedupeById(ytsPrimary.movies),
+        category
+      );
       if (orderedPrimary.length > 0) {
         return jsonPaginated(
           orderedPrimary.slice(0, limit),
-          orderedPrimary.length >= limit
+          orderedPrimary.length >= limit || page < ytsPrimary.totalPages,
+          ytsPrimary.totalPages
         );
       }
 
@@ -150,16 +166,20 @@ export async function GET(request: Request) {
       }
 
       if (category === "latest") {
-        const ytsLatestGenre = await safeFetchYtsMovies({
+        const ytsLatestGenre = await safeFetchYtsMoviesPage({
           genre,
           sort_by: "date_added",
           order_by: "desc",
           limit,
           page,
         });
-        if (ytsLatestGenre.length > 0) {
-          const deduped = dedupeById(ytsLatestGenre);
-          return jsonPaginated(deduped.slice(0, limit), deduped.length >= limit);
+        if (ytsLatestGenre.movies.length > 0) {
+          const deduped = dedupeById(ytsLatestGenre.movies);
+          return jsonPaginated(
+            deduped.slice(0, limit),
+            deduped.length >= limit || page < ytsLatestGenre.totalPages,
+            ytsLatestGenre.totalPages
+          );
         }
         const pool = await fetchCinemetaMoviePool(genre);
         const ordered = filterAndSortPool(pool, "latest");
@@ -167,16 +187,20 @@ export async function GET(request: Request) {
         return jsonPaginated(pageItems, hasMore, totalPages);
       }
 
-      const ytsGenre = await safeFetchYtsMovies({
+      const ytsGenre = await safeFetchYtsMoviesPage({
         genre,
         sort_by: "download_count",
         order_by: "desc",
         limit,
         page,
       });
-      if (ytsGenre.length > 0) {
-        const deduped = dedupeById(ytsGenre);
-        return jsonPaginated(deduped.slice(0, limit), deduped.length >= limit);
+      if (ytsGenre.movies.length > 0) {
+        const deduped = dedupeById(ytsGenre.movies);
+        return jsonPaginated(
+          deduped.slice(0, limit),
+          deduped.length >= limit || page < ytsGenre.totalPages,
+          ytsGenre.totalPages
+        );
       }
 
       const skip = (page - 1) * limit;
@@ -201,17 +225,18 @@ export async function GET(request: Request) {
           );
         }
       }
-      const ytsPopular = await safeFetchYtsMovies({
+      const ytsPopular = await safeFetchYtsMoviesPage({
         sort_by: "seeds",
         order_by: "desc",
         limit: targetLimit,
         page,
       });
-      if (ytsPopular.length > 0) {
-        const deduped = dedupeById(ytsPopular);
+      if (ytsPopular.movies.length > 0) {
+        const deduped = dedupeById(ytsPopular.movies);
         return jsonPaginated(
           deduped.slice(0, targetLimit),
-          deduped.length >= targetLimit
+          deduped.length >= targetLimit || page < ytsPopular.totalPages,
+          ytsPopular.totalPages
         );
       }
 
@@ -238,15 +263,19 @@ export async function GET(request: Request) {
           );
         }
       }
-      const ytsLatest = await safeFetchYtsMovies({
+      const ytsLatest = await safeFetchYtsMoviesPage({
         sort_by: "date_added",
         order_by: "desc",
         limit,
         page,
       });
-      if (ytsLatest.length > 0) {
-        const deduped = dedupeById(ytsLatest);
-        return jsonPaginated(deduped.slice(0, limit), deduped.length >= limit);
+      if (ytsLatest.movies.length > 0) {
+        const deduped = dedupeById(ytsLatest.movies);
+        return jsonPaginated(
+          deduped.slice(0, limit),
+          deduped.length >= limit || page < ytsLatest.totalPages,
+          ytsLatest.totalPages
+        );
       }
 
       const currentYear = new Date().getFullYear();
@@ -270,15 +299,19 @@ export async function GET(request: Request) {
           );
         }
       }
-      const ytsAll = await safeFetchYtsMovies({
+      const ytsAll = await safeFetchYtsMoviesPage({
         sort_by: "date_added",
         order_by: "desc",
         limit,
         page,
       });
-      if (ytsAll.length > 0) {
-        const deduped = dedupeById(ytsAll);
-        return jsonPaginated(deduped.slice(0, limit), deduped.length >= limit);
+      if (ytsAll.movies.length > 0) {
+        const deduped = dedupeById(ytsAll.movies);
+        return jsonPaginated(
+          deduped.slice(0, limit),
+          deduped.length >= limit || page < ytsAll.totalPages,
+          ytsAll.totalPages
+        );
       }
 
       const currentYear = new Date().getFullYear();

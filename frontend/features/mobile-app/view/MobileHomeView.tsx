@@ -18,7 +18,7 @@ import {
 } from "../model/mobileTypes";
 import FeaturedHeroCard from "./FeaturedHeroCard";
 import HorizontalCarousel from "./HorizontalCarousel";
-import { CloseIcon, PlayIcon } from "./MobileIcons";
+import { ChevronRightIcon, CloseIcon, PlayIcon } from "./MobileIcons";
 import MobileShell from "./MobileShell";
 import PosterCard from "./PosterCard";
 import { SportsCardBackdrop, TeamCircleLogo } from "./SportsMatchCardVisuals";
@@ -51,15 +51,16 @@ function SectionRow({
 }) {
   return (
     <section className="mt-6">
-      <div className="mb-3 flex items-baseline justify-between gap-3">
+      <div className="mb-3 flex items-center justify-between gap-3">
         <h2 className="font-[family-name:var(--font-poppins)] text-[21px] font-extrabold tracking-[-0.02em] text-white">
           {title}
         </h2>
         <Link
           href={seeAllHref}
-          className="min-h-[36px] inline-flex items-center text-[13.5px] font-semibold text-[#4B82FF] underline underline-offset-4 active:opacity-75"
+          className="apk-see-all-pill inline-flex min-h-[34px] items-center gap-1 px-3.5 text-[12.5px] font-bold active:opacity-75 transition-opacity"
         >
-          {seeAllLabel}
+          <span>{seeAllLabel}</span>
+          <ChevronRightIcon className="h-3.5 w-3.5" />
         </Link>
       </div>
 
@@ -184,7 +185,9 @@ export default function MobileHomeView() {
     };
   }, [reloadTick]);
 
-  const featuredItems = useMemo(() => movies.slice(0, 5), [movies]);
+  const featuredMovies = useMemo(() => movies.slice(0, 5), [movies]);
+  const featuredSeries = useMemo(() => series.slice(0, 5), [series]);
+  const featuredAnime = useMemo(() => anime.slice(0, 5), [anime]);
   const liveCount = useMemo(
     () => sportsMatches.filter((m) => m.is_live).length,
     [sportsMatches]
@@ -192,8 +195,15 @@ export default function MobileHomeView() {
 
   return (
     <MobileShell showCategoryTabs activeTopTab="home" activeBottomTab="home">
-      {/* Featured Hero Card */}
-      <FeaturedHeroCard items={featuredItems} loading={moviesLoading} />
+      {/* Featured Hero Card with Movies / Series / Anime toggle */}
+      <FeaturedHeroCard
+        movies={featuredMovies}
+        series={featuredSeries}
+        anime={featuredAnime}
+        loadingMovies={moviesLoading}
+        loadingSeries={seriesLoading}
+        loadingAnime={animeLoading}
+      />
 
       {error && movies.length === 0 && (
         <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-red-500/30 bg-red-950/30 px-4 py-3 text-sm text-red-200">
@@ -328,9 +338,10 @@ export default function MobileHomeView() {
             </div>
             <Link
               href="/mobile/sports"
-              className="min-h-[36px] inline-flex items-center text-[13.5px] font-semibold text-[#4B82FF] underline underline-offset-4 active:opacity-75"
+              className="apk-see-all-pill inline-flex min-h-[34px] items-center gap-1 px-3.5 text-[12.5px] font-bold active:opacity-75 transition-opacity"
             >
-              {t("seeAll")}
+              <span>{t("seeAll")}</span>
+              <ChevronRightIcon className="h-3.5 w-3.5" />
             </Link>
           </div>
 
@@ -339,62 +350,71 @@ export default function MobileHomeView() {
               <Link
                 key={match.id}
                 href={`/mobile/sports?match=${match.id}`}
-                className="relative flex w-[246px] shrink-0 flex-col justify-between overflow-hidden rounded-[18px] p-3.5 shadow-[0_8px_22px_rgba(0,0,0,0.45)] active:opacity-85"
+                className="relative flex w-[276px] min-h-[172px] shrink-0 flex-col justify-between overflow-hidden rounded-[20px] p-4 shadow-[0_10px_26px_rgba(0,0,0,0.5)] active:opacity-85"
               >
                 <SportsCardBackdrop match={match} />
 
                 <div className="relative z-10 flex items-center justify-between gap-2">
-                  <span className="truncate text-[11px] font-bold text-[#C7D7FF] drop-shadow-sm">
+                  <span className="truncate text-[12px] font-bold text-[#D7E4FF] drop-shadow-[0_1px_3px_rgba(0,0,0,0.85)]">
                     {match.tournament_name || match.sport_name || "Sports"}
                   </span>
                   {match.is_live ? (
-                    <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-red-600/85 px-1.5 py-0.5 text-[10px] font-extrabold uppercase text-white shadow-sm">
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-red-600/90 px-2 py-0.5 text-[10px] font-extrabold uppercase text-white shadow-sm">
                       <span className="h-1.5 w-1.5 rounded-full bg-white" />
                       {t("live")}
                     </span>
                   ) : (
-                    <span className="shrink-0 rounded-md bg-[#0E183E]/90 px-1.5 py-0.5 text-[10px] font-semibold text-[#C8D8FF]">
+                    <span className="shrink-0 rounded-md bg-[#0E183E]/90 px-2 py-0.5 text-[10px] font-semibold text-[#D2E0FF]">
                       {t("upcoming")}
                     </span>
                   )}
                 </div>
 
-                <div className="relative z-10 mt-3 space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-2">
+                <div className="relative z-10 my-3 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2.5">
+                    <div className="flex min-w-0 items-center gap-2.5">
                       <TeamCircleLogo
                         team={match.home}
                         fallbackColor={match.home_color}
-                        size="sm"
+                        size="md"
                       />
-                      <span className="truncate text-[13px] font-bold text-white drop-shadow-sm">
+                      <span className="truncate text-[14px] font-bold text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]">
                         {match.home?.name || "Home"}
                       </span>
                     </div>
                     {match.is_live && match.home_score !== null && (
-                      <span className="shrink-0 text-[13.5px] font-extrabold text-[#19CC88]">
+                      <span className="shrink-0 text-[15px] font-extrabold text-[#19CC88]">
                         {match.home_score}
                       </span>
                     )}
                   </div>
 
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-2">
+                  <div className="flex items-center justify-between gap-2.5">
+                    <div className="flex min-w-0 items-center gap-2.5">
                       <TeamCircleLogo
                         team={match.away}
                         fallbackColor={match.away_color}
-                        size="sm"
+                        size="md"
                       />
-                      <span className="truncate text-[13px] font-bold text-white drop-shadow-sm">
+                      <span className="truncate text-[14px] font-bold text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]">
                         {match.away?.name || "Away"}
                       </span>
                     </div>
                     {match.is_live && match.away_score !== null && (
-                      <span className="shrink-0 text-[13.5px] font-extrabold text-[#19CC88]">
+                      <span className="shrink-0 text-[15px] font-extrabold text-[#19CC88]">
                         {match.away_score}
                       </span>
                     )}
                   </div>
+                </div>
+
+                <div className="relative z-10 flex items-center justify-between border-t border-white/10 pt-2 text-[11.5px] font-bold">
+                  <span className="text-[#B8CAEE]">
+                    {match.sport_name || t("sports")}
+                  </span>
+                  <span className="text-[#19CC88]">
+                    {match.is_live ? `${t("watchLive")} →` : `${t("upcoming")} →`}
+                  </span>
                 </div>
               </Link>
             ))}

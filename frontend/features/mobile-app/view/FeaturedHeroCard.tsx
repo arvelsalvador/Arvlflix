@@ -7,36 +7,67 @@ import { useMobileSaved } from "../model/mobileSaved";
 import {
   getMobileWatchHref,
   getPosterFallbackGradient,
-  splitHeroTitle,
   type MobileCatalogItem,
+  type MobileMediaKind,
 } from "../model/mobileTypes";
 import { BookmarkIcon, PlayIcon } from "./MobileIcons";
 import RatingRing from "./RatingRing";
 
 interface FeaturedHeroCardProps {
-  items: MobileCatalogItem[];
-  loading?: boolean;
+  movies: MobileCatalogItem[];
+  series: MobileCatalogItem[];
+  anime: MobileCatalogItem[];
+  loadingMovies?: boolean;
+  loadingSeries?: boolean;
+  loadingAnime?: boolean;
 }
 
-const SWIPE_THRESHOLD_PX = 42;
+const SWIPE_THRESHOLD_PX = 32;
+const FLICK_MIN_PX = 18;
+const FLICK_VELOCITY_PX_MS = 0.32;
 
 export default function FeaturedHeroCard({
-  items,
-  loading = false,
+  movies,
+  series,
+  anime,
+  loadingMovies = false,
+  loadingSeries = false,
+  loadingAnime = false,
 }: FeaturedHeroCardProps) {
   const { t } = useMobileLang();
   const { isSaved, toggleSaved } = useMobileSaved();
+  const [featuredKind, setFeaturedKind] = useState<MobileMediaKind>("movie");
   const [activeIndex, setActiveIndex] = useState(0);
+  const [slideAnim, setSlideAnim] = useState<"none" | "next" | "prev">("none");
+  const [animNonce, setAnimNonce] = useState(0);
   const [paused, setPaused] = useState(false);
   const [dragOffset, setDragOffset] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
   const [failedPosterIds, setFailedPosterIds] = useState<Record<string, boolean>>({});
   const [failedBackdropIds, setFailedBackdropIds] = useState<Record<string, boolean>>({});
 
-  const dragStartRef = useRef<{ x: number; y: number; locked: "none" | "x" | "y" } | null>(null);
+  const dragStartRef = useRef<{
+    x: number;
+    y: number;
+    time: number;
+    locked: "none" | "x" | "y";
+  } | null>(null);
   const suppressClickRef = useRef(false);
 
-  const slides = items.slice(0, 5);
+  const rawPool =
+    featuredKind === "series"
+      ? series
+      : featuredKind === "anime"
+        ? anime
+        : movies;
+  const isCurrentLoading =
+    featuredKind === "series"
+      ? loadingSeries
+      : featuredKind === "anime"
+        ? loadingAnime
+        : loadingMovies;
+
+  const slides = rawPool.slice(0, 5);
   const safeIdx = slides.length > 0 ? activeIndex % slides.length : 0;
   const current = slides[safeIdx];
 
@@ -49,19 +80,37 @@ export default function FeaturedHeroCard({
       return;
     }
     const id = window.setInterval(() => {
+      setSlideAnim("next");
+      setAnimNonce((n) => n + 1);
       setActiveIndex((prev) => (prev + 1) % slides.length);
     }, 6500);
     return () => window.clearInterval(id);
   }, [slides.length, paused]);
 
+  const switchCategory = (nextKind: MobileMediaKind) => {
+    if (nextKind === featuredKind) return;
+    setFeaturedKind(nextKind);
+    setActiveIndex(0);
+    setSlideAnim("next");
+    setAnimNonce((n) => n + 1);
+    setPaused(true);
+  };
+
   const goRelative = (delta: number) => {
     if (slides.length <= 1) return;
+    setSlideAnim(delta > 0 ? "next" : "prev");
+    setAnimNonce((n) => n + 1);
     setActiveIndex((prev) => (prev + delta + slides.length) % slides.length);
   };
 
   const startDrag = (clientX: number, clientY: number) => {
     if (slides.length <= 1) return;
-    dragStartRef.current = { x: clientX, y: clientY, locked: "none" };
+    dragStartRef.current = {
+      x: clientX,
+      y: clientY,
+      time: Date.now(),
+      locked: "none",
+    };
     suppressClickRef.current = false;
   };
 
@@ -72,16 +121,16 @@ export default function FeaturedHeroCard({
     const dy = clientY - start.y;
 
     if (start.locked === "none") {
-      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
       start.locked = Math.abs(dx) >= Math.abs(dy) ? "x" : "y";
     }
 
     if (start.locked === "x") {
       setPaused(true);
       setIsDragging(true);
-      const clamped = Math.max(-110, Math.min(110, dx * 0.72));
+      const clamped = Math.max(-120, Math.min(120, dx * 0.85));
       setDragOffset(clamped);
-      if (Math.abs(dx) > 14) {
+      if (Math.abs(dx) > 12) {
         suppressClickRef.current = true;
       }
     }
@@ -96,65 +145,102 @@ export default function FeaturedHeroCard({
       return;
     }
 
-    if (dragOffset <= -SWIPE_THRESHOLD_PX) {
-      goRelative(1);
-    } else if (dragOffset >= SWIPE_THRESHOLD_PX) {
-      goRelative(-1);
+    const elapsed = Math.max(1, Date.now() - start.time);
+    const velocity = Math.abs(dragOffset) / elapsed;
+    const shouldAdvance =
+      Math.abs(dragOffset) >= SWIPE_THRESHOLD_PX ||
+      (Math.abs(dragOffset) >= FLICK_MIN_PX && velocity >= FLICK_VELOCITY_PX_MS);
+
+    if (shouldAdvance) {
+      goRelative(dragOffset < 0 ? 1 : -1);
     }
 
     setIsDragging(false);
     setDragOffset(0);
     window.setTimeout(() => {
       suppressClickRef.current = false;
-    }, 60);
+    }, 50);
   };
 
-  if (loading || !current) {
+  const categoryTabs: { id: MobileMediaKind; label: string }[] = [
+    { id: "movie", label: t("movies") },
+    { id: "series", label: t("series") },
+    { id: "anime", label: t("anime") },
+  ];
+
+  const renderCategoryToggle = () => (
+    <div
+      className="relative z-20 mb-3.5 flex items-center"
+      onTouchStart={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
+    >
+      <div
+        role="tablist"
+        aria-label="Featured category"
+        className="inline-flex items-center rounded-[14px] border border-white/[0.1] bg-[#0A1024]/60 p-1"
+      >
+        {categoryTabs.map((tab) => {
+          const active = featuredKind === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => switchCategory(tab.id)}
+              className={`min-h-[32px] rounded-[10px] px-3.5 text-[12px] font-bold transition-all cursor-pointer ${
+                active
+                  ? "bg-[#3568FF] text-white shadow-[0_6px_20px_rgba(53,104,255,0.55)]"
+                  : "text-[#CBD5F0] active:text-white"
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+
+  if (isCurrentLoading || !current) {
     return (
       <section
         aria-label="Featured title loading"
         className="apk-hero-card rounded-[22px] p-4"
       >
-        <div className="flex items-start gap-3.5">
-          <div className="w-[98px] aspect-[2/3] shrink-0 rounded-[14px] bg-[#131F4A] animate-pulse" />
-          <div className="flex-1 space-y-2.5 pt-1">
-            <div className="flex gap-2">
-              <div className="h-6 w-20 rounded-lg bg-[#1A2A60] animate-pulse" />
-              <div className="h-6 w-24 rounded-lg bg-[#14204D] animate-pulse" />
+        {renderCategoryToggle()}
+        <div className="flex items-center justify-between gap-3.5">
+          <div className="min-w-0 flex-1 space-y-3">
+            <div className="space-y-1.5">
+              <div className="h-6 w-3/4 rounded bg-[#1A285B] animate-pulse" />
+              <div className="h-6 w-1/2 rounded bg-[#162354] animate-pulse" />
             </div>
-            <div className="flex gap-2">
-              <div className="h-6 w-20 rounded-lg bg-[#14204D] animate-pulse" />
-              <div className="h-6 w-12 rounded-lg bg-[#14204D] animate-pulse" />
+            <div className="flex items-center gap-2.5">
+              <div className="h-10 w-10 rounded-full bg-[#162354] animate-pulse" />
+              <div className="h-3.5 w-28 rounded bg-[#1A285B] animate-pulse" />
             </div>
-            <div className="flex items-center gap-3 pt-2">
-              <div className="h-11 w-11 rounded-full bg-[#162354] animate-pulse" />
-              <div className="space-y-1.5 flex-1">
-                <div className="h-3.5 w-28 rounded bg-[#1A285B] animate-pulse" />
-                <div className="h-3 w-32 rounded bg-[#14204D] animate-pulse" />
-              </div>
+            <div className="h-3 w-32 rounded bg-[#14204D] animate-pulse" />
+            <div className="flex gap-2 pt-1">
+              <div className="h-11 w-32 rounded-[14px] bg-[#3168FF]/40 animate-pulse" />
+              <div className="h-11 w-22 rounded-[14px] bg-[#14204D] animate-pulse" />
             </div>
           </div>
+          <div className="w-[104px] aspect-[2/3] shrink-0 rounded-[16px] bg-[#131F4A] animate-pulse" />
         </div>
-        <div className="mt-4 space-y-2">
-          <div className="h-7 w-48 rounded bg-[#19285E] animate-pulse" />
-          <div className="h-7 w-36 rounded bg-[#133840] animate-pulse" />
-        </div>
-        <div className="mt-4 flex gap-2.5">
-          <div className="h-12 flex-1 rounded-[14px] bg-[#14B87A]/40 animate-pulse" />
-          <div className="h-12 w-28 rounded-[14px] bg-[#14204D] animate-pulse" />
+        <div className="mt-4 flex items-center gap-1.5">
+          <div className="h-1.5 w-6 rounded-full bg-[#3168FF]/50" />
+          <div className="h-1.5 w-1.5 rounded-full bg-white/20" />
+          <div className="h-1.5 w-1.5 rounded-full bg-white/20" />
         </div>
       </section>
     );
   }
 
   const saved = isSaved(current.id, current.kind);
-  const { lead, accent } = splitHeroTitle(current.title);
   const mediaKey = `${current.kind}:${current.id}`;
   const showPosterImg = Boolean(current.poster) && !failedPosterIds[mediaKey];
-  const hasDistinctBackdrop =
-    Boolean(current.backdrop) &&
-    current.backdrop !== current.poster &&
-    !failedBackdropIds[mediaKey];
+  const backdropSrc = current.backdrop || current.poster;
+  const hasBackdrop = Boolean(backdropSrc) && !failedBackdropIds[mediaKey];
   const fallbackBg = getPosterFallbackGradient(current.title, current.id);
   const kindLabel =
     current.kind === "series"
@@ -180,6 +266,13 @@ export default function FeaturedHeroCard({
       // Ignore storage errors
     }
   };
+
+  const slideAnimClass =
+    !isDragging && slideAnim === "next"
+      ? "apk-slide-next"
+      : !isDragging && slideAnim === "prev"
+        ? "apk-slide-prev"
+        : "";
 
   return (
     <section
@@ -218,26 +311,26 @@ export default function FeaturedHeroCard({
         }
       }}
     >
-      {/* Distinct Backdrop Artwork Layer */}
-      {hasDistinctBackdrop && (
+      {/* Soft Ambient Blurred Backdrop Artwork Layer (Movies, Series & Anime) */}
+      {hasBackdrop && (
         <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             key={`bg-${mediaKey}`}
-            src={current.backdrop}
+            src={backdropSrc}
             alt=""
             aria-hidden="true"
             onError={() =>
               setFailedBackdropIds((prev) => ({ ...prev, [mediaKey]: true }))
             }
-            className="h-full w-full object-cover object-center opacity-55 transition-opacity duration-300"
+            className="h-full w-full scale-110 object-cover object-center opacity-70 blur-[18px]"
           />
           <div
             aria-hidden="true"
             className="absolute inset-0"
             style={{
               background:
-                "linear-gradient(180deg, rgba(7,13,38,0.45) 0%, rgba(7,12,35,0.78) 54%, rgba(6,10,28,0.96) 100%)",
+                "linear-gradient(90deg, rgba(7,12,30,0.94) 0%, rgba(11,17,38,0.78) 45%, rgba(16,22,40,0.44) 100%)",
             }}
           />
           <div
@@ -245,29 +338,98 @@ export default function FeaturedHeroCard({
             className="absolute inset-0"
             style={{
               background:
-                "linear-gradient(90deg, rgba(6,10,28,0.72) 0%, rgba(6,10,28,0.18) 60%, rgba(6,10,28,0.45) 100%)",
+                "linear-gradient(180deg, rgba(7,12,30,0.34) 0%, rgba(7,12,30,0.14) 48%, rgba(6,10,26,0.82) 100%)",
             }}
           />
         </div>
       )}
 
-      {/* Slide Content */}
-      <div
-        className="relative z-10 p-4"
-        style={{
-          transform: `translate3d(${dragOffset}px, 0, 0)`,
-          transition: isDragging
-            ? "none"
-            : "transform 220ms cubic-bezier(0.22, 1, 0.36, 1)",
-        }}
-      >
-        <div className="flex items-start gap-3.5">
-          {/* Glowing Emerald-Bordered Vertical Poster */}
+      <div className="relative z-10 p-4">
+        {/* Top-Left Pill Toggle: Movies | Series | Anime */}
+        {renderCategoryToggle()}
+
+        {/* Swipeable Two-Column Layout */}
+        <div
+          key={`${mediaKey}-${animNonce}`}
+          className={`flex items-center justify-between gap-3.5 ${slideAnimClass}`}
+          style={{
+            transform: isDragging
+              ? `translate3d(${dragOffset}px, 0, 0)`
+              : undefined,
+            transition: isDragging
+              ? "none"
+              : "transform 140ms cubic-bezier(0.2, 0.9, 0.3, 1)",
+          }}
+        >
+          {/* Left Column: Title, Rating + Meta, Genres, CTAs */}
+          <div className="min-w-0 flex-1">
+            <h1 className="font-[family-name:var(--font-poppins)] text-[22px] sm:text-[26px] font-extrabold leading-[1.14] tracking-[-0.02em] text-white line-clamp-2 drop-shadow-[0_2px_6px_rgba(0,0,0,0.65)]">
+              {current.title}
+            </h1>
+
+            {/* Gold Rating Ring + Year | Kind | HD */}
+            <div className="mt-2.5 flex items-center gap-2">
+              <RatingRing rating={current.rating} size={38} />
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-[12px] font-medium text-[#D6E0F5]">
+                {current.year > 0 && <span>{current.year}</span>}
+                {current.year > 0 && (
+                  <span className="text-white/30" aria-hidden="true">
+                    |
+                  </span>
+                )}
+                <span>{kindLabel}</span>
+                <span className="text-white/30" aria-hidden="true">
+                  |
+                </span>
+                <span className="inline-flex items-center rounded-[5px] border border-white/25 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+                  {current.quality || "HD"}
+                </span>
+              </div>
+            </div>
+
+            {/* Comma-separated Genres */}
+            {current.genres.length > 0 && (
+              <p className="mt-2 truncate text-[12px] font-medium text-[#A9B7D8]">
+                {current.genres.slice(0, 3).join(", ")}
+              </p>
+            )}
+
+            {/* Action Buttons: Royal Blue Watch now + Dark Save */}
+            <div className="mt-3.5 flex items-center gap-2">
+              <Link
+                href={getMobileWatchHref(current.kind, current.id, {
+                  autoplay: true,
+                })}
+                onClick={cacheCurrentPreview}
+                draggable={false}
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[14px] bg-[#3568FF] px-5 sm:px-6 text-[13px] sm:text-[14px] font-bold text-white shadow-[0_8px_24px_rgba(53,104,255,0.52)] active:bg-[#2A5CE6] transition-colors whitespace-nowrap"
+              >
+                <PlayIcon className="h-3.5 w-3.5 shrink-0" />
+                <span>{t("watchNow")}</span>
+              </Link>
+
+              <button
+                type="button"
+                onClick={() => toggleSaved(current)}
+                aria-pressed={saved}
+                className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[14px] border px-3 sm:px-3.5 text-[13px] sm:text-[14px] font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                  saved
+                    ? "border-[#4B82FF] bg-[#1A2D66]/95 text-white"
+                    : "border-white/[0.14] bg-[#21263B]/85 text-white active:bg-[#2C334F]"
+                }`}
+              >
+                <BookmarkIcon filled={saved} className="h-[15px] w-[15px] shrink-0" />
+                <span>{saved ? t("savedLabel") : t("save")}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Right Column: Clean Rounded Poster with top-left Featured Badge */}
           <Link
             href={getMobileWatchHref(current.kind, current.id)}
             onClick={cacheCurrentPreview}
             draggable={false}
-            className="apk-hero-poster relative block w-[98px] aspect-[2/3] shrink-0 overflow-hidden rounded-[13px] active:opacity-90 transition-opacity"
+            className="relative block w-[104px] sm:w-[124px] aspect-[2/3] shrink-0 overflow-hidden rounded-[16px] shadow-[0_12px_28px_rgba(0,0,0,0.55)] active:opacity-90 transition-opacity"
             style={{ background: fallbackBg }}
           >
             {showPosterImg ? (
@@ -277,7 +439,10 @@ export default function FeaturedHeroCard({
                 alt={current.title}
                 draggable={false}
                 onError={() =>
-                  setFailedPosterIds((prev) => ({ ...prev, [mediaKey]: true }))
+                  setFailedPosterIds((prev) => ({
+                    ...prev,
+                    [mediaKey]: true,
+                  }))
                 }
                 className="h-full w-full object-cover"
               />
@@ -288,85 +453,21 @@ export default function FeaturedHeroCard({
                 </span>
               </div>
             )}
+
+            <span className="absolute top-2 left-2 rounded-[7px] bg-[#3568FF] px-2 py-0.5 text-[10px] font-bold leading-tight text-white shadow-md">
+              {t("featured").charAt(0) + t("featured").slice(1).toLowerCase()}
+            </span>
           </Link>
-
-          {/* Right Metadata Column */}
-          <div className="min-w-0 flex-1">
-            {/* Badges */}
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="inline-flex items-center rounded-[8px] bg-[#2E6BFF] px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wider text-white shadow-sm">
-                {t("featured")}
-              </span>
-              {current.genres.slice(0, 2).map((genre) => (
-                <span
-                  key={genre}
-                  className="inline-flex items-center rounded-[8px] border border-[#2C3E78] bg-[#0E183F]/90 px-2.5 py-1 text-[11px] font-semibold text-[#D9E4FF]"
-                >
-                  {genre}
-                </span>
-              ))}
-              <span className="inline-flex items-center rounded-[8px] border border-[#2C3E78] bg-[#0E183F]/90 px-2.5 py-1 text-[11px] font-semibold text-[#D9E4FF]">
-                {current.quality || "HD"}
-              </span>
-            </div>
-
-            {/* Gold Rating Ring + Year & Kind */}
-            <div className="mt-3 flex items-center gap-3">
-              <RatingRing rating={current.rating} size={46} />
-              <div className="min-w-0">
-                <p className="truncate text-[13.5px] font-bold text-white drop-shadow-sm">
-                  {current.year > 0 ? `${current.year} · ` : ""}
-                  {kindLabel}
-                </p>
-                <p className="truncate text-[12px] font-medium text-[#B0C0E8]">
-                  {current.rating > 0
-                    ? t("ratedOf", { rating: current.rating.toFixed(1) })
-                    : "Featured pick"}
-                </p>
-              </div>
-            </div>
-          </div>
         </div>
 
-        {/* Two-Tone Hero Title */}
-        <h1 className="mt-3.5 font-[family-name:var(--font-poppins)] text-[26px] font-extrabold leading-[1.12] tracking-[-0.02em] text-white drop-shadow-sm">
-          <span className="block">{lead}</span>
-          {accent && <span className="block text-[#19CC88]">{accent}</span>}
-        </h1>
-
-        {/* Action Buttons */}
-        <div className="mt-4 flex items-center gap-2.5">
-          <Link
-            href={getMobileWatchHref(current.kind, current.id, { autoplay: true })}
-            onClick={cacheCurrentPreview}
-            draggable={false}
-            className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-[14px] bg-[#14B87A] px-4 text-[15px] font-extrabold text-[#041810] shadow-[0_6px_18px_rgba(20,184,122,0.3)] active:bg-[#10A16A] transition-colors"
-          >
-            <PlayIcon className="h-4 w-4" />
-            <span>{t("watchNow")}</span>
-          </Link>
-
-          <button
-            type="button"
-            onClick={() => toggleSaved(current)}
-            aria-pressed={saved}
-            className={`flex min-h-[48px] items-center justify-center gap-2 rounded-[14px] border px-4 text-[14.5px] font-bold transition-colors cursor-pointer ${
-              saved
-                ? "border-[#2E6BFF] bg-[#172A66]/95 text-white"
-                : "border-[#2C3E78] bg-[#0D1638]/90 text-white active:bg-[#162354]"
-            }`}
-          >
-            <BookmarkIcon filled={saved} className="h-[18px] w-[18px]" />
-            <span>{saved ? t("savedLabel") : t("save")}</span>
-          </button>
-        </div>
-
-        {/* Slide Indicator Dots */}
+        {/* Left-Aligned Slide Indicator Dots */}
         {slides.length > 1 && (
           <div
-            className="mt-3 flex items-center justify-center gap-1.5"
+            className="mt-3.5 flex items-center justify-start gap-1.5"
             role="tablist"
             aria-label="Featured slides"
+            onTouchStart={(e) => e.stopPropagation()}
+            onPointerDown={(e) => e.stopPropagation()}
           >
             {slides.map((slide, idx) => {
               const isCurrent = idx === safeIdx;
@@ -379,13 +480,15 @@ export default function FeaturedHeroCard({
                   aria-label={`Show featured slide ${idx + 1}: ${slide.title}`}
                   onClick={() => {
                     setPaused(true);
+                    setSlideAnim(idx >= safeIdx ? "next" : "prev");
+                    setAnimNonce((n) => n + 1);
                     setActiveIndex(idx);
                   }}
-                  className="flex h-6 items-center justify-center px-1 cursor-pointer"
+                  className="flex h-5 items-center justify-center cursor-pointer"
                 >
                   <span
-                    className={`block h-1.5 rounded-full transition-all ${
-                      isCurrent ? "w-6 bg-[#2E6BFF]" : "w-1.5 bg-[#3B4F8F]"
+                    className={`block h-1.5 rounded-full transition-all duration-150 ${
+                      isCurrent ? "w-6 bg-[#366BFF]" : "w-1.5 bg-white/30"
                     }`}
                   />
                 </button>

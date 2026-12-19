@@ -14,8 +14,11 @@ import {
 } from "@/lib/sportplus";
 import { useMobileLang } from "../model/mobileI18n";
 import { BackIcon, PlayIcon, RefreshIcon, TrophyIcon } from "./MobileIcons";
+import MobilePagination from "./MobilePagination";
 import MobileShell from "./MobileShell";
 import { SportsCardBackdrop, TeamCircleLogo } from "./SportsMatchCardVisuals";
+
+const SPORTS_PAGE_SIZE = 10;
 
 const SPORT_PRIORITY: Record<string, number> = {
   basketball: 1,
@@ -247,6 +250,7 @@ export default function MobileSportsView() {
   const [matches, setMatches] = useState<SportplusFixture[]>([]);
   const [selectedSportId, setSelectedSportId] = useState<string>("all");
   const [liveOnly, setLiveOnly] = useState<boolean>(false);
+  const [page, setPage] = useState<number>(1);
   const [loading, setLoading] = useState<boolean>(true);
   const [activeMatch, setActiveMatch] = useState<SportplusFixture | null>(null);
   const openedParamRef = useRef(false);
@@ -299,13 +303,28 @@ export default function MobileSportsView() {
       });
   }, [liveOnly, matches, selectedSportId]);
 
+  const totalPages = Math.max(1, Math.ceil(filteredMatches.length / SPORTS_PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedMatches = useMemo(() => {
+    const start = (safePage - 1) * SPORTS_PAGE_SIZE;
+    return filteredMatches.slice(start, start + SPORTS_PAGE_SIZE);
+  }, [filteredMatches, safePage]);
+
+  const handlePageChange = (nextPage: number, scrollTop = false) => {
+    const clamped = Math.max(1, Math.min(totalPages, nextPage));
+    setPage(clamped);
+    if (scrollTop && typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
   const liveTotal = useMemo(
     () => matches.filter((m) => m.is_live).length,
     [matches]
   );
 
   return (
-    <MobileShell showCategoryTabs activeTopTab="sports" activeBottomTab="sports">
+    <MobileShell showCategoryTabs activeTopTab="sports" activeBottomTab="none">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <h1 className="font-[family-name:var(--font-poppins)] text-[22px] font-extrabold tracking-[-0.02em] text-white">
@@ -321,7 +340,10 @@ export default function MobileSportsView() {
 
         <button
           type="button"
-          onClick={() => setLiveOnly((v) => !v)}
+          onClick={() => {
+            setLiveOnly((v) => !v);
+            setPage(1);
+          }}
           aria-pressed={liveOnly}
           className={`min-h-[38px] rounded-full border px-3.5 text-xs font-bold transition-colors cursor-pointer ${
             liveOnly
@@ -337,7 +359,10 @@ export default function MobileSportsView() {
       <div className="apk-no-scrollbar -mx-4 mt-3 flex items-center gap-2 overflow-x-auto px-4 pb-1">
         <button
           type="button"
-          onClick={() => setSelectedSportId("all")}
+          onClick={() => {
+            setSelectedSportId("all");
+            setPage(1);
+          }}
           aria-pressed={selectedSportId === "all"}
           className={`min-h-[38px] shrink-0 rounded-full border px-3.5 text-[12.5px] font-bold transition-colors cursor-pointer ${
             selectedSportId === "all"
@@ -355,7 +380,10 @@ export default function MobileSportsView() {
             <button
               key={sid}
               type="button"
-              onClick={() => setSelectedSportId(sid)}
+              onClick={() => {
+                setSelectedSportId(sid);
+                setPage(1);
+              }}
               aria-pressed={active}
               className={`min-h-[38px] shrink-0 rounded-full border px-3.5 text-[12.5px] font-bold transition-colors cursor-pointer ${
                 active
@@ -368,6 +396,19 @@ export default function MobileSportsView() {
           );
         })}
       </div>
+
+      {/* Top Pagination */}
+      {!loading && filteredMatches.length > SPORTS_PAGE_SIZE && (
+        <div className="mt-3.5">
+          <MobilePagination
+            page={safePage}
+            totalPages={totalPages}
+            hasMore={safePage < totalPages}
+            totalCountLabel={`${filteredMatches.length.toLocaleString()} matches`}
+            onPageChange={(nextPage) => handlePageChange(nextPage, false)}
+          />
+        </div>
+      )}
 
       {/* Matches List */}
       {loading ? (
@@ -385,62 +426,63 @@ export default function MobileSportsView() {
           <p className="mt-3 text-sm font-bold text-white">{t("noMatches")}</p>
         </div>
       ) : (
-        <div className="mt-4 space-y-3">
-          {filteredMatches.map((match) => (
+        <>
+        <div className="mt-3.5 space-y-3.5">
+          {pagedMatches.map((match) => (
             <article
               key={match.id}
-              className="relative overflow-hidden rounded-[18px] p-4 shadow-[0_8px_24px_rgba(0,0,0,0.45)]"
+              className="relative flex min-h-[188px] flex-col justify-between overflow-hidden rounded-[20px] p-5 shadow-[0_10px_28px_rgba(0,0,0,0.5)]"
             >
               <SportsCardBackdrop match={match} />
 
               <div className="relative z-10 flex items-center justify-between gap-2">
-                <span className="truncate text-[11.5px] font-bold text-[#C7D7FF] drop-shadow-sm">
+                <span className="truncate text-[12px] font-bold text-[#D7E4FF] drop-shadow-[0_1px_3px_rgba(0,0,0,0.85)]">
                   {match.tournament_name || match.sport_name || "Match"}
                 </span>
                 {match.is_live ? (
-                  <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-red-600/85 px-2 py-0.5 text-[10px] font-extrabold uppercase text-white shadow-sm">
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-red-600/90 px-2 py-0.5 text-[10px] font-extrabold uppercase text-white shadow-sm">
                     <span className="h-1.5 w-1.5 rounded-full bg-white" />
                     {t("live")}
                   </span>
                 ) : (
-                  <span className="shrink-0 rounded-md bg-[#0E183E]/85 px-2 py-0.5 text-[11px] font-semibold text-[#C8D8FF]">
+                  <span className="shrink-0 rounded-md bg-[#0E183E]/85 px-2.5 py-0.5 text-[11px] font-semibold text-[#D2E0FF]">
                     {formatStartTime(match.start)}
                   </span>
                 )}
               </div>
 
-              <div className="relative z-10 mt-3 space-y-2.5">
+              <div className="relative z-10 my-3.5 space-y-3">
                 <div className="flex items-center justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-2.5">
+                  <div className="flex min-w-0 items-center gap-3">
                     <TeamCircleLogo
                       team={match.home}
                       fallbackColor={match.home_color}
                       size="md"
                     />
-                    <span className="truncate text-[14.5px] font-bold text-white drop-shadow-sm">
+                    <span className="truncate text-[15px] font-bold text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]">
                       {match.home?.name || "Home"}
                     </span>
                   </div>
                   {match.is_live && match.home_score !== null && (
-                    <span className="text-[16px] font-extrabold text-[#19CC88]">
+                    <span className="text-[17px] font-extrabold text-[#19CC88]">
                       {match.home_score}
                     </span>
                   )}
                 </div>
 
                 <div className="flex items-center justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-2.5">
+                  <div className="flex min-w-0 items-center gap-3">
                     <TeamCircleLogo
                       team={match.away}
                       fallbackColor={match.away_color}
                       size="md"
                     />
-                    <span className="truncate text-[14.5px] font-bold text-white drop-shadow-sm">
+                    <span className="truncate text-[15px] font-bold text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]">
                       {match.away?.name || "Away"}
                     </span>
                   </div>
                   {match.is_live && match.away_score !== null && (
-                    <span className="text-[16px] font-extrabold text-[#19CC88]">
+                    <span className="text-[17px] font-extrabold text-[#19CC88]">
                       {match.away_score}
                     </span>
                   )}
@@ -451,7 +493,7 @@ export default function MobileSportsView() {
                 <button
                   type="button"
                   onClick={() => setActiveMatch(match)}
-                  className="relative z-10 mt-3.5 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[12px] bg-[#14B87A] text-[14px] font-extrabold text-[#041810] shadow-[0_6px_16px_rgba(20,184,122,0.3)] active:bg-[#10A16A] transition-colors cursor-pointer"
+                  className="relative z-10 mt-1 flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[13px] bg-[#14B87A] text-[14px] font-extrabold text-[#041810] shadow-[0_6px_16px_rgba(20,184,122,0.3)] active:bg-[#10A16A] transition-colors cursor-pointer"
                 >
                   <PlayIcon className="h-3.5 w-3.5" />
                   <span>{t("watchLive")}</span>
@@ -460,6 +502,20 @@ export default function MobileSportsView() {
             </article>
           ))}
         </div>
+
+        {/* Bottom Pagination */}
+        {filteredMatches.length > SPORTS_PAGE_SIZE && (
+          <div className="mt-5">
+            <MobilePagination
+              page={safePage}
+              totalPages={totalPages}
+              hasMore={safePage < totalPages}
+              totalCountLabel={`${filteredMatches.length.toLocaleString()} matches`}
+              onPageChange={(nextPage) => handlePageChange(nextPage, true)}
+            />
+          </div>
+        )}
+        </>
       )}
 
       {activeMatch && (

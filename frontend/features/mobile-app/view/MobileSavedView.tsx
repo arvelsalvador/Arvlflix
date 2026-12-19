@@ -6,20 +6,39 @@ import { useMobileLang } from "../model/mobileI18n";
 import { useMobileSaved } from "../model/mobileSaved";
 import type { MobileMediaKind } from "../model/mobileTypes";
 import { BookmarkIcon } from "./MobileIcons";
+import MobilePagination from "./MobilePagination";
 import MobileShell from "./MobileShell";
 import PosterCard from "./PosterCard";
 
 type SavedFilter = "all" | MobileMediaKind;
 
+const SAVED_PAGE_SIZE = 15;
+
 export default function MobileSavedView() {
   const { t } = useMobileLang();
   const { savedItems, removeSaved } = useMobileSaved();
   const [filter, setFilter] = useState<SavedFilter>("all");
+  const [page, setPage] = useState<number>(1);
 
   const filtered = useMemo(() => {
     if (filter === "all") return savedItems;
     return savedItems.filter((item) => item.kind === filter);
   }, [filter, savedItems]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / SAVED_PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedFiltered = useMemo(() => {
+    const start = (safePage - 1) * SAVED_PAGE_SIZE;
+    return filtered.slice(start, start + SAVED_PAGE_SIZE);
+  }, [filtered, safePage]);
+
+  const handlePageChange = (nextPage: number, scrollTop = false) => {
+    const clamped = Math.max(1, Math.min(totalPages, nextPage));
+    setPage(clamped);
+    if (scrollTop && typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
 
   const counts = useMemo(
     () => ({
@@ -57,7 +76,10 @@ export default function MobileSavedView() {
             <button
               key={tab.id}
               type="button"
-              onClick={() => setFilter(tab.id)}
+              onClick={() => {
+                setFilter(tab.id);
+                setPage(1);
+              }}
               aria-pressed={active}
               className={`min-h-[38px] shrink-0 rounded-full border px-3.5 text-[12.5px] font-bold transition-colors cursor-pointer ${
                 active
@@ -90,19 +112,45 @@ export default function MobileSavedView() {
           </Link>
         </div>
       ) : (
-        <div className="mt-4 grid grid-cols-3 gap-3">
-          {filtered.map((item) => (
-            <PosterCard
-              key={`${item.kind}-${item.id}`}
-              item={item}
-              variant="grid"
-              showRating
-              showKindBadge={filter === "all"}
-              onRemove={() => removeSaved(item.id, item.kind)}
-              removeLabel={t("remove")}
-            />
-          ))}
-        </div>
+        <>
+          {filtered.length > SAVED_PAGE_SIZE && (
+            <div className="mt-3.5">
+              <MobilePagination
+                page={safePage}
+                totalPages={totalPages}
+                hasMore={safePage < totalPages}
+                totalCountLabel={`${filtered.length.toLocaleString()} saved`}
+                onPageChange={(nextPage) => handlePageChange(nextPage, false)}
+              />
+            </div>
+          )}
+
+          <div className="mt-4 grid grid-cols-3 gap-3">
+            {pagedFiltered.map((item) => (
+              <PosterCard
+                key={`${item.kind}-${item.id}`}
+                item={item}
+                variant="grid"
+                showRating
+                showKindBadge={filter === "all"}
+                onRemove={() => removeSaved(item.id, item.kind)}
+                removeLabel={t("remove")}
+              />
+            ))}
+          </div>
+
+          {filtered.length > SAVED_PAGE_SIZE && (
+            <div className="mt-5">
+              <MobilePagination
+                page={safePage}
+                totalPages={totalPages}
+                hasMore={safePage < totalPages}
+                totalCountLabel={`${filtered.length.toLocaleString()} saved`}
+                onPageChange={(nextPage) => handlePageChange(nextPage, true)}
+              />
+            </div>
+          )}
+        </>
       )}
     </MobileShell>
   );

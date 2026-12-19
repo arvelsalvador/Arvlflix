@@ -149,7 +149,7 @@ export default function MobileMoreView() {
           className="flex w-full items-center justify-between gap-3 p-4 text-left cursor-pointer"
         >
           <div className="flex min-w-0 items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#111E4C] text-[#F5B724]">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0B2E22] text-[#19CC88]">
               <BoltIcon className="h-5 w-5" />
             </span>
             <div className="min-w-0">

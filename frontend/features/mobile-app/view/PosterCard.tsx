@@ -2,17 +2,22 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useMobileSaved } from "../model/mobileSaved";
 import {
   getMobileWatchHref,
   getPosterFallbackGradient,
   type MobileCatalogItem,
 } from "../model/mobileTypes";
+import { BookmarkIcon } from "./MobileIcons";
 
 interface PosterCardProps {
   item: MobileCatalogItem;
-  variant?: "carousel" | "grid";
+  variant?: "carousel" | "carousel-lg" | "grid";
   showRating?: boolean;
+  showQualityBadge?: boolean;
+  showGenreLine?: boolean;
   showKindBadge?: boolean;
+  showBookmark?: boolean;
   onRemove?: () => void;
   removeLabel?: string;
 }
@@ -21,11 +26,16 @@ export default function PosterCard({
   item,
   variant = "carousel",
   showRating = false,
+  showQualityBadge = false,
+  showGenreLine = false,
   showKindBadge = false,
+  showBookmark = true,
   onRemove,
   removeLabel = "Remove",
 }: PosterCardProps) {
   const [imgFailed, setImgFailed] = useState(false);
+  const { isSaved, toggleSaved } = useMobileSaved();
+  const saved = isSaved(item.id, item.kind);
   const href = getMobileWatchHref(item.kind, item.id);
   const fallbackBg = getPosterFallbackGradient(item.title, item.id);
   const initial = (item.title.trim()[0] || "A").toUpperCase();
@@ -52,16 +62,20 @@ export default function PosterCard({
   return (
     <div
       className={`group relative flex flex-col ${
-        variant === "carousel" ? "w-[116px] sm:w-[132px] shrink-0" : "w-full min-w-0"
+        variant === "carousel-lg"
+          ? "w-[144px] sm:w-[158px] shrink-0"
+          : variant === "carousel"
+            ? "w-[118px] sm:w-[132px] shrink-0"
+            : "w-full min-w-0"
       }`}
     >
       <Link
         href={href}
         onClick={cachePreview}
-        className="block focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4B82FF] rounded-[14px] active:opacity-85 transition-opacity"
+        className="block focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4B82FF] rounded-[16px] active:opacity-85 transition-opacity"
       >
         <div
-          className="relative aspect-[2/3] w-full overflow-hidden rounded-[14px] shadow-[0_6px_18px_rgba(0,0,0,0.45)]"
+          className="relative aspect-[2/3] w-full overflow-hidden rounded-[16px] shadow-[0_8px_20px_rgba(0,0,0,0.45)]"
           style={{ background: fallbackBg }}
         >
           {hasPoster ? (
@@ -83,25 +97,55 @@ export default function PosterCard({
           )}
 
           {showRating && item.rating > 0 && (
-            <span className="absolute top-1.5 right-1.5 rounded-md bg-[#060B22]/90 border border-[#F5B724]/50 px-1.5 py-0.5 text-[10px] font-extrabold text-[#F5B724]">
+            <span className="absolute top-2 left-2 rounded-[7px] bg-[#0A1024]/88 border border-[#F5B724]/35 px-1.5 py-0.5 text-[10px] font-extrabold leading-tight text-[#F5B724]">
               {item.rating.toFixed(1)}
             </span>
           )}
 
+          {showQualityBadge && !showKindBadge && (
+            <span className="absolute bottom-2 left-2 rounded-[6px] bg-[#0A1024]/85 border border-white/15 px-1.5 py-0.5 text-[9.5px] font-bold leading-tight text-white">
+              {item.quality || "HD"}
+            </span>
+          )}
+
           {showKindBadge && (
-            <span className="absolute bottom-1.5 left-1.5 rounded-md bg-[#060B22]/90 border border-[#2E6BFF]/50 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[#B6CCFF]">
+            <span className="absolute bottom-2 left-2 rounded-md bg-[#060B22]/90 border border-[#2E6BFF]/50 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[#B6CCFF]">
               {item.kind}
             </span>
           )}
         </div>
 
-        <p className="mt-1.5 truncate text-[12.5px] font-bold leading-snug text-white">
+        <p className="mt-2 truncate text-[12.5px] font-bold leading-snug text-white">
           {item.title}
         </p>
-        {variant === "grid" && item.year > 0 && (
-          <p className="text-[11px] font-medium text-[#8B9BC4]">{item.year}</p>
+        {(item.year > 0 || (showGenreLine && item.genres.length > 0)) && (
+          <p className="mt-0.5 truncate text-[11px] font-medium leading-tight text-[#7F8FB8]">
+            {item.year > 0 ? item.year : ""}
+            {showGenreLine && item.genres.length > 0
+              ? `${item.year > 0 ? " · " : ""}${item.genres[0]}`
+              : ""}
+          </p>
         )}
       </Link>
+
+      {/* Top-right circular bookmark toggle (hidden when onRemove is provided) */}
+      {showBookmark && !onRemove && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            toggleSaved(item);
+          }}
+          aria-pressed={saved}
+          aria-label={saved ? `Remove ${item.title} from saved` : `Save ${item.title}`}
+          className={`absolute top-2 right-2 z-10 flex h-8 w-8 items-center justify-center transition-colors active:scale-95 cursor-pointer ${
+            saved ? "apk-card-bookmark-saved" : "apk-card-bookmark"
+          }`}
+        >
+          <BookmarkIcon filled={saved} className="h-[15px] w-[15px]" />
+        </button>
+      )}
 
       {onRemove && (
         <button
@@ -112,7 +156,7 @@ export default function PosterCard({
             onRemove();
           }}
           aria-label={`${removeLabel} ${item.title}`}
-          className="absolute top-1.5 left-1.5 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-[#060B22]/90 border border-white/20 text-white active:bg-red-600/80 transition-colors cursor-pointer"
+          className="absolute top-2 right-2 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-[#060B22]/85 border border-white/20 text-white active:bg-red-600/80 transition-colors cursor-pointer"
         >
           <span className="text-xs font-bold leading-none" aria-hidden="true">
             ×
