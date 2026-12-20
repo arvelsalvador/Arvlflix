@@ -158,10 +158,10 @@ export default function MobileInstructionsView() {
               type="button"
               onClick={() => setActiveTab(tab.id)}
               aria-pressed={active}
-              className={`min-h-[40px] shrink-0 rounded-full border px-4 text-[13px] font-bold transition-colors cursor-pointer ${
+              className={`min-h-[40px] shrink-0 rounded-[14px] border px-4 text-[13px] font-bold transition-all cursor-pointer ${
                 active
-                  ? "border-white bg-[#2E6BFF] text-white"
-                  : "border-[#27386E] bg-[#0D1638] text-[#A9B9E2] active:text-white"
+                  ? "border-[#7EA9FF]/45 bg-gradient-to-b from-[#558BFF] to-[#3264FA] text-white"
+                  : "border-white/[0.12] bg-[#111936]/90 text-[#D0DCF8] active:bg-[#1A264F]"
               }`}
             >
               {tab.label}
@@ -221,28 +221,30 @@ export default function MobileInstructionsView() {
             {SERVER_GUIDES.map((guide) => (
               <article
                 key={guide.name}
-                className="apk-card overflow-hidden rounded-[20px]"
+                className="apk-card overflow-hidden rounded-[20px] p-3.5"
               >
-                <div className="relative aspect-video w-full bg-[#060B22]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="rounded-[9px] bg-[#2E6BFF] px-2.5 py-1 text-[11px] font-extrabold text-white shadow">
+                    {guide.name}
+                  </span>
+                  <span className="rounded-[9px] border border-white/15 bg-[#070E2A]/90 px-2.5 py-1 text-[10.5px] font-bold text-[#D7E4FF]">
+                    {guide.tag}
+                  </span>
+                </div>
+
+                <div className="mt-3 overflow-hidden rounded-[12px] border border-white/[0.1] bg-black">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={guide.image}
                     alt={`${guide.name} player controls guide`}
                     loading="lazy"
-                    className="h-full w-full object-cover"
+                    className="block h-auto w-full object-contain"
                   />
-                  <span className="absolute top-2.5 left-2.5 rounded-lg bg-[#2E6BFF] px-2.5 py-1 text-[11px] font-extrabold text-white shadow">
-                    {guide.name}
-                  </span>
-                  <span className="absolute top-2.5 right-2.5 rounded-lg border border-white/15 bg-[#070E2A]/90 px-2.5 py-1 text-[10.5px] font-bold text-[#D7E4FF]">
-                    {guide.tag}
-                  </span>
                 </div>
-                <div className="p-3.5">
-                  <p className="text-xs leading-relaxed text-[#CBD8F6]">
-                    {lang === "tl" ? guide.tlDesc : guide.enDesc}
-                  </p>
-                </div>
+
+                <p className="mt-3 text-xs leading-relaxed text-[#CBD8F6]">
+                  {lang === "tl" ? guide.tlDesc : guide.enDesc}
+                </p>
               </article>
             ))}
           </div>

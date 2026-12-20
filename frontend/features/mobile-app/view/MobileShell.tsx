@@ -45,6 +45,15 @@ export default function MobileShell({
   const { lowEndMode, toggleLowEndMode } = useLowEndMode();
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
+  // Prevent global body padding-bottom from stacking under MobileShell's bottom-nav padding
+  useEffect(() => {
+    const prev = document.body.style.paddingBottom;
+    document.body.style.paddingBottom = "0px";
+    return () => {
+      document.body.style.paddingBottom = prev;
+    };
+  }, []);
+
   useEffect(() => {
     if (!toastMsg) return;
     const timer = window.setTimeout(() => setToastMsg(null), 1800);
@@ -181,7 +190,7 @@ export default function MobileShell({
                   title={t("lowEndModeDesc")}
                   className={`relative flex h-11 w-11 items-center justify-center rounded-[15px] border transition-colors cursor-pointer ${
                     lowEndMode
-                      ? "border-[#14B87A] bg-[#0A2D22] text-[#19CC88] shadow-[0_0_14px_rgba(20,184,122,0.34)]"
+                      ? "border-[#14B87A] bg-[#0A2D22] text-[#19CC88]"
                       : "border-white/[0.14] bg-[#141C34]/90 text-[#E6EEFF] active:bg-[#1E294A]"
                   }`}
                 >
@@ -260,7 +269,7 @@ export default function MobileShell({
           className={`flex-1 px-4 pt-3 ${
             hideBottomNav
               ? "pb-[max(1.5rem,env(safe-area-inset-bottom))]"
-              : "pb-[calc(5.8rem+env(safe-area-inset-bottom))]"
+              : "pb-[calc(5.2rem+env(safe-area-inset-bottom))]"
           }`}
         >
           {children}
@@ -282,16 +291,10 @@ export default function MobileShell({
                 className="relative flex min-h-[58px] flex-col items-center justify-center gap-1 pt-2 active:opacity-80 transition-opacity"
               >
                 {resolvedBottomTab === "home" && (
-                  <>
-                    <span
-                      aria-hidden="true"
-                      className="apk-bottom-active-bar absolute -top-1 left-1/2 h-[3.5px] w-9 -translate-x-1/2"
-                    />
-                    <span
-                      aria-hidden="true"
-                      className="apk-bottom-active-glow pointer-events-none absolute inset-0"
-                    />
-                  </>
+                  <span
+                    aria-hidden="true"
+                    className="apk-bottom-active-bar absolute -top-1 left-1/2 h-[3.5px] w-9 -translate-x-1/2"
+                  />
                 )}
                 <HomeIcon
                   className={`relative z-10 h-[22px] w-[22px] transition-colors ${
@@ -316,16 +319,10 @@ export default function MobileShell({
                 className="relative flex min-h-[58px] flex-col items-center justify-center gap-1 pt-2 active:opacity-80 transition-opacity"
               >
                 {resolvedBottomTab === "instructions" && (
-                  <>
-                    <span
-                      aria-hidden="true"
-                      className="apk-bottom-active-bar absolute -top-1 left-1/2 h-[3.5px] w-9 -translate-x-1/2"
-                    />
-                    <span
-                      aria-hidden="true"
-                      className="apk-bottom-active-glow pointer-events-none absolute inset-0"
-                    />
-                  </>
+                  <span
+                    aria-hidden="true"
+                    className="apk-bottom-active-bar absolute -top-1 left-1/2 h-[3.5px] w-9 -translate-x-1/2"
+                  />
                 )}
                 <BookOpenIcon
                   className={`relative z-10 h-[22px] w-[22px] transition-colors ${
@@ -372,16 +369,10 @@ export default function MobileShell({
                 className="relative flex min-h-[58px] flex-col items-center justify-center gap-1 pt-2 active:opacity-80 transition-opacity"
               >
                 {resolvedBottomTab === "saved" && (
-                  <>
-                    <span
-                      aria-hidden="true"
-                      className="apk-bottom-active-bar absolute -top-1 left-1/2 h-[3.5px] w-9 -translate-x-1/2"
-                    />
-                    <span
-                      aria-hidden="true"
-                      className="apk-bottom-active-glow pointer-events-none absolute inset-0"
-                    />
-                  </>
+                  <span
+                    aria-hidden="true"
+                    className="apk-bottom-active-bar absolute -top-1 left-1/2 h-[3.5px] w-9 -translate-x-1/2"
+                  />
                 )}
                 <span className="relative z-10 inline-flex items-center justify-center">
                   <BookmarkIcon
@@ -413,16 +404,10 @@ export default function MobileShell({
                 className="relative flex min-h-[58px] flex-col items-center justify-center gap-1 pt-2 active:opacity-80 transition-opacity"
               >
                 {resolvedBottomTab === "more" && (
-                  <>
-                    <span
-                      aria-hidden="true"
-                      className="apk-bottom-active-bar absolute -top-1 left-1/2 h-[3.5px] w-9 -translate-x-1/2"
-                    />
-                    <span
-                      aria-hidden="true"
-                      className="apk-bottom-active-glow pointer-events-none absolute inset-0"
-                    />
-                  </>
+                  <span
+                    aria-hidden="true"
+                    className="apk-bottom-active-bar absolute -top-1 left-1/2 h-[3.5px] w-9 -translate-x-1/2"
+                  />
                 )}
                 <MenuIcon
                   className={`relative z-10 h-[22px] w-[22px] transition-colors ${

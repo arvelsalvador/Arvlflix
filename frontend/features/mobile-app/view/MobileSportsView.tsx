@@ -71,6 +71,7 @@ function SportsStreamModal({
     (match.embed_streams?.length ?? 0) === 0
   );
   const [activeIdx, setActiveIdx] = useState(0);
+  const [showServers, setShowServers] = useState(false);
   const [reloadNonce, setReloadNonce] = useState(0);
 
   useEffect(() => {
@@ -196,43 +197,118 @@ function SportsStreamModal({
 
       {/* Stream Switcher */}
       <div className="flex-1 overflow-y-auto px-4 py-4">
-        <div className="apk-card rounded-[18px] p-4">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-extrabold uppercase tracking-wider text-[#9EB0DC]">
-              {t("mainServers")}
-            </span>
-            {match.is_live && (
-              <span className="rounded-full bg-red-500/20 border border-red-400/40 px-2 py-0.5 text-[10px] font-extrabold text-red-300">
-                {t("live")}
-              </span>
-            )}
+        <div className="rounded-[22px] border border-white/[0.12] bg-[#0B122C]/92 p-2 shadow-[0_12px_32px_rgba(2,6,22,0.55)]">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowServers((v) => !v)}
+              aria-expanded={showServers}
+              aria-label={`Server: ${currentStream?.label || `Stream ${activeIdx + 1}`}`}
+              className="flex min-w-0 flex-1 items-center gap-3 rounded-[15px] px-2.5 py-1.5 text-left transition-colors active:bg-white/[0.04] cursor-pointer"
+            >
+              {loadingStreams ? (
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#F5B724]/15">
+                  <span
+                    aria-hidden="true"
+                    className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-[#F5B724] border-t-transparent"
+                  />
+                </span>
+              ) : (
+                <span
+                  aria-hidden="true"
+                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#19CC88]/18"
+                >
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#19CC88]" />
+                </span>
+              )}
+
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <p className="text-[11.5px] font-semibold leading-tight text-[#8E9FC9]">
+                    Server
+                  </p>
+                  {match.is_live && (
+                    <span className="rounded-full border border-red-400/40 bg-red-500/20 px-1.5 py-0.5 text-[9px] font-extrabold leading-none text-red-300">
+                      {t("live")}
+                    </span>
+                  )}
+                </div>
+                <p className="truncate font-[family-name:var(--font-poppins)] text-[16px] font-extrabold leading-tight tracking-[-0.01em] text-white">
+                  {currentStream
+                    ? `${currentStream.label || `Stream ${activeIdx + 1}`}${currentStream.quality ? ` · ${currentStream.quality}` : ""}`
+                    : loadingStreams
+                      ? t("loading")
+                      : t("noMatches")}
+                </p>
+              </div>
+
+              {!showServers && (
+                <span className="shrink-0 rounded-full border border-[#4B82FF]/35 bg-[#15255C]/75 px-2.5 py-1 text-[10.5px] font-bold tracking-tight text-[#A9C4FF]">
+                  Click here
+                </span>
+              )}
+
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+                className={`h-5 w-5 shrink-0 text-[#9DB0DB] transition-transform duration-200 ${
+                  showServers ? "rotate-180" : ""
+                }`}
+              >
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setReloadNonce((n) => n + 1)}
+              aria-label={t("reloadPlayer")}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] border border-white/[0.14] bg-[#131C3A] text-[#E6EEFF] active:bg-[#1B2852] transition-all active:scale-95 cursor-pointer"
+            >
+              <RefreshIcon className="h-[19px] w-[19px]" />
+            </button>
           </div>
 
-          {streams.length > 0 ? (
-            <div className="mt-3 flex flex-wrap gap-2">
-              {streams.map((st, idx) => {
-                const active = idx === activeIdx;
-                return (
-                  <button
-                    key={`${st.url}-${idx}`}
-                    type="button"
-                    onClick={() => setActiveIdx(idx)}
-                    className={`min-h-[42px] rounded-[12px] border px-3.5 text-xs font-bold transition-colors cursor-pointer ${
-                      active
-                        ? "border-[#14B87A] bg-[#14B87A] text-[#041810]"
-                        : "border-[#2B3C73] bg-[#0E183E] text-[#D7E3FF]"
-                    }`}
-                  >
-                    {st.label || `Stream ${idx + 1}`}
-                    {st.quality ? ` · ${st.quality}` : ""}
-                  </button>
-                );
-              })}
+          {showServers && (
+            <div className="mt-2 border-t border-white/[0.08] px-1.5 pt-2.5 pb-1">
+              {streams.length > 0 ? (
+                <div className="grid grid-cols-2 gap-2">
+                  {streams.map((st, idx) => {
+                    const active = idx === activeIdx;
+                    return (
+                      <button
+                        key={`${st.url}-${idx}`}
+                        type="button"
+                        onClick={() => {
+                          setActiveIdx(idx);
+                          setShowServers(false);
+                        }}
+                        aria-pressed={active}
+                        className={`flex min-h-[38px] items-center justify-center rounded-[11px] border px-2.5 text-[12.5px] font-bold transition-colors cursor-pointer ${
+                          active
+                            ? "border-[#4B82FF] bg-[#172B66] text-white"
+                            : "border-white/[0.12] bg-[#151E3E] text-[#E6EEFF] active:bg-[#1E2B57]"
+                        }`}
+                      >
+                        <span className="truncate">
+                          {st.label || `Stream ${idx + 1}`}
+                          {st.quality ? ` · ${st.quality}` : ""}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="text-xs text-[#8D9EC8]">
+                  {t("streamSwitchHint")}
+                </p>
+              )}
             </div>
-          ) : (
-            <p className="mt-2 text-xs text-[#8D9EC8]">
-              {t("streamSwitchHint")}
-            </p>
           )}
         </div>
       </div>
@@ -332,7 +408,7 @@ export default function MobileSportsView() {
           </h1>
           {liveTotal > 0 && (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[#EF4444]/40 bg-[#4A1221]/85 px-2.5 py-1 text-[11px] font-extrabold leading-none text-[#FF9EA8]">
-              <span className="h-2 w-2 rounded-full bg-[#EF4444] shadow-[0_0_8px_#EF4444]" />
+              <span className="h-2 w-2 rounded-full bg-[#EF4444]" />
               {liveTotal} {t("live")}
             </span>
           )}
@@ -355,7 +431,7 @@ export default function MobileSportsView() {
             aria-hidden="true"
             className={`relative inline-flex h-[24px] w-[42px] shrink-0 items-center rounded-full transition-colors ${
               liveOnly
-                ? "bg-[#3B71FF] shadow-[0_0_12px_rgba(59,113,255,0.55)]"
+                ? "bg-[#3B71FF]"
                 : "bg-[#24315A]"
             }`}
           >
@@ -379,7 +455,7 @@ export default function MobileSportsView() {
           aria-pressed={selectedSportId === "all"}
           className={`min-h-[40px] shrink-0 rounded-[14px] border px-4 text-[13px] font-bold transition-all cursor-pointer ${
             selectedSportId === "all"
-              ? "border-[#7EA9FF]/45 bg-gradient-to-b from-[#558BFF] to-[#3264FA] text-white shadow-[0_6px_18px_rgba(53,104,255,0.48)]"
+              ? "border-[#7EA9FF]/45 bg-gradient-to-b from-[#558BFF] to-[#3264FA] text-white"
               : "border-white/[0.12] bg-[#111936]/90 text-[#D0DCF8] active:bg-[#1A264F]"
           }`}
         >
@@ -400,7 +476,7 @@ export default function MobileSportsView() {
               aria-pressed={active}
               className={`min-h-[40px] shrink-0 rounded-[14px] border px-4 text-[13px] font-bold transition-all cursor-pointer ${
                 active
-                  ? "border-[#7EA9FF]/45 bg-gradient-to-b from-[#558BFF] to-[#3264FA] text-white shadow-[0_6px_18px_rgba(53,104,255,0.48)]"
+                  ? "border-[#7EA9FF]/45 bg-gradient-to-b from-[#558BFF] to-[#3264FA] text-white"
                   : "border-white/[0.12] bg-[#111936]/90 text-[#D0DCF8] active:bg-[#1A264F]"
               }`}
             >
@@ -472,7 +548,7 @@ export default function MobileSportsView() {
                   </span>
 
                   {match.is_live ? (
-                    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[10px] bg-gradient-to-b from-[#FF4655] to-[#E11D37] px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wide text-white shadow-[0_0_16px_rgba(239,68,68,0.65)]">
+                    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[10px] bg-gradient-to-b from-[#FF4655] to-[#E11D37] px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wide text-white">
                       <span className="h-1.5 w-1.5 rounded-full bg-white" />
                       {t("live")}
                     </span>

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { upsertContinueWatching } from "@/lib/continueWatching";
+import { upsertContinueWatching, useContinueWatching } from "@/lib/continueWatching";
 import { getDownloadableTorrents, getMagnetLink, getTorrentDownloadUrl } from "@/lib/torrent";
 import type { AnimeDetailResponse, AnimeEpisode, AnimeSeasonOption, AnimeShow } from "@/types/anime";
 import type { Movie, MovieDetailResponse } from "@/types/movie";
@@ -13,7 +13,6 @@ import { useMobileSaved } from "../model/mobileSaved";
 import {
   animeToMobileItem,
   getMobileWatchHref,
-  getPosterFallbackGradient,
   movieToMobileItem,
   seriesToMobileItem,
   type MobileCatalogItem,
@@ -26,14 +25,13 @@ import {
   BookmarkIcon,
   ChevronRightIcon,
   DownloadIcon,
+  GlobeIcon,
   PlayIcon,
   RefreshIcon,
-  ServerIcon,
-  ShareIcon,
+  StarIcon,
 } from "./MobileIcons";
 import MobileShell from "./MobileShell";
 import PosterCard from "./PosterCard";
-import RatingRing from "./RatingRing";
 
 const MOVIE_TV_MAIN_COUNT = 4;
 const MOVIE_TV_SERVERS = [
@@ -43,23 +41,36 @@ const MOVIE_TV_SERVERS = [
   "VidLink",
   "VidFast",
   "CineSrc",
-  "VidRock",
-  "VixSrc",
   "Vidora",
+  "SmashyStream",
+  "VidSrc.cc",
+  "MultiEmbed",
+  "VidSrc.xyz",
 ] as const;
 
-const ANIME_MAIN_COUNT = 5;
+const ANIME_MAIN_COUNT = 2;
 const ANIME_SERVERS = [
   "MegaPlay Sub",
-  "BingeAPI",
-  "VidPro",
-  "EmbedWave",
   "MegaPlay Dub",
+  "BingeAPI",
+  "VidLink",
+  "VidFast",
+  "EmbedWave",
+  "VidPro",
   "CineSrc",
-  "VidNest",
+  "VidSrc.cc",
+  "MultiEmbed",
 ] as const;
 
-const SUBTITLE_LANG_KEY = "arvlflix_tv_sub_lang";
+const SERVER_DESCRIPTORS: Record<string, { meta: string; tag: string }> = {
+  BingeAPI: { meta: "1080p · Clean default", tag: "Fast" },
+  VidPro: { meta: "1080p · Multi-mirror", tag: "Online" },
+  EmbedWave: { meta: "1080p · Quick start", tag: "Online" },
+  VidLink: { meta: "1080p · Subtitles", tag: "Online" },
+  "MegaPlay Sub": { meta: "1080p · Subbed", tag: "Fast" },
+  "MegaPlay Dub": { meta: "1080p · Dubbed", tag: "Online" },
+};
+
 const SUBTITLE_CHOICES = [
   { code: "en", label: "EN" },
   { code: "tl", label: "TL" },
@@ -68,6 +79,9 @@ const SUBTITLE_CHOICES = [
   { code: "ja", label: "JA" },
   { code: "off", label: "Off" },
 ] as const;
+
+const SUBTITLE_LANG_KEY = "arvlflix_tv_sub_lang";
+const AUTO_SWITCH_KEY = "arvlflix_auto_switch_server";
 
 function stripHtml(text?: string): string {
   if (!text) return "";
@@ -81,6 +95,15 @@ function formatRuntime(minutes?: number | null): string {
   if (h > 0 && m > 0) return `${h}h ${m}m`;
   if (h > 0) return `${h}h`;
   return `${m}m`;
+}
+
+function formatClock(totalSeconds: number): string {
+  const sec = Math.max(0, Math.floor(totalSeconds));
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = sec % 60;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
 }
 
 function readCachedMovie(id: string): Movie | null {
@@ -107,26 +130,35 @@ function readCachedSeries(id: string): SeriesShow | null {
   }
 }
 
+interface CastEntry {
+  name: string;
+  role?: string;
+  image?: string;
+}
+
 interface MobileWatchViewProps {
   kind: MobileMediaKind;
   mediaId: string;
 }
 
-export default function MobileWatchView({ kind, mediaId }: MobileWatchViewProps) {
+export default function MobileWatchView({
+  kind,
+  mediaId,
+}: MobileWatchViewProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { t } = useMobileLang();
   const { isSaved, toggleSaved } = useMobileSaved();
+  const { items: continueItems } = useContinueWatching();
 
   const autoplayParam = searchParams.get("autoplay") === "1";
   const seasonParam = Number(searchParams.get("season") || "0");
   const episodeParam = Number(searchParams.get("episode") || "0");
 
-  // Detail state
+  // Media details
   const [movieDetail, setMovieDetail] = useState<Movie | null>(() =>
     kind === "movie" ? readCachedMovie(mediaId) : null
   );
-  const [suggestions, setSuggestions] = useState<MobileCatalogItem[]>([]);
   const [seriesDetail, setSeriesDetail] = useState<SeriesShow | null>(() =>
     kind === "series" ? readCachedSeries(mediaId) : null
   );
@@ -138,10 +170,10 @@ export default function MobileWatchView({ kind, mediaId }: MobileWatchViewProps)
 
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-  const [posterFailed, setPosterFailed] = useState(false);
   const [backdropFailed, setBackdropFailed] = useState(false);
-  const [shareCopied, setShareCopied] = useState(false);
+  const [failedCastImages, setFailedCastImages] = useState<Record<string, boolean>>({});
   const [overviewExpanded, setOverviewExpanded] = useState(false);
+  const [showAllCast, setShowAllCast] = useState(false);
 
   // Episode selection state
   const [selectedSeason, setSelectedSeason] = useState<number>(
@@ -154,10 +186,23 @@ export default function MobileWatchView({ kind, mediaId }: MobileWatchViewProps)
     episodeParam > 0 ? episodeParam : 1
   );
 
+  // Suggestions
+  const [suggestions, setSuggestions] = useState<MobileCatalogItem[]>([]);
+
   // Player state
   const [isWatching, setIsWatching] = useState<boolean>(autoplayParam);
   const [serverIdx, setServerIdx] = useState<number>(0);
+  const [showServers, setShowServers] = useState<boolean>(false);
   const [showAltServers, setShowAltServers] = useState<boolean>(false);
+  const [autoSwitchServer, setAutoSwitchServer] = useState<boolean>(() => {
+    if (typeof window === "undefined") return true;
+    try {
+      const stored = window.localStorage.getItem(AUTO_SWITCH_KEY);
+      return stored === null ? true : stored === "true";
+    } catch {
+      return true;
+    }
+  });
   const [showDownloads, setShowDownloads] = useState<boolean>(false);
   const [embedUrl, setEmbedUrl] = useState<string | null>(null);
   const [supportsSubtitles, setSupportsSubtitles] = useState<boolean>(false);
@@ -169,11 +214,14 @@ export default function MobileWatchView({ kind, mediaId }: MobileWatchViewProps)
       return "en";
     }
   });
-  const [streamLoading, setStreamLoading] = useState<boolean>(false);
+  const [streamLoading, setStreamLoading] = useState<boolean>(autoplayParam);
   const [streamError, setStreamError] = useState<string | null>(null);
   const [reloadNonce, setReloadNonce] = useState<number>(0);
 
   const playerTopRef = useRef<HTMLDivElement | null>(null);
+  const downloadsRef = useRef<HTMLDivElement | null>(null);
+  const serverSectionRef = useRef<HTMLDivElement | null>(null);
+  const autoSwitchedCountRef = useRef<number>(0);
 
   // Load media detail payload
   useEffect(() => {
@@ -263,9 +311,7 @@ export default function MobileWatchView({ kind, mediaId }: MobileWatchViewProps)
           setAnimeEpisodes(eps);
           setAnimeSeasons(Array.isArray(data.seasons) ? data.seasons : []);
           const initialEp =
-            episodeParam > 0
-              ? episodeParam
-              : eps[0]?.number ?? 1;
+            episodeParam > 0 ? episodeParam : eps[0]?.number ?? 1;
           setSelectedAnimeEp(initialEp);
 
           const firstGenre = data.anime.genres?.[0];
@@ -301,7 +347,6 @@ export default function MobileWatchView({ kind, mediaId }: MobileWatchViewProps)
     };
   }, [kind, mediaId, seasonParam, episodeParam]);
 
-  // Normalized item for Header, Hero, Save button
   const catalogItem: MobileCatalogItem | null = useMemo(() => {
     if (kind === "movie" && movieDetail) return movieToMobileItem(movieDetail);
     if (kind === "series" && seriesDetail) return seriesToMobileItem(seriesDetail);
@@ -354,6 +399,7 @@ export default function MobileWatchView({ kind, mediaId }: MobileWatchViewProps)
         if (!active) return;
 
         if (data?.success && data.url) {
+          autoSwitchedCountRef.current = 0;
           setEmbedUrl(data.url);
           setStreamError(null);
           setSupportsSubtitles(Boolean(data.supportsSubtitles));
@@ -392,14 +438,31 @@ export default function MobileWatchView({ kind, mediaId }: MobileWatchViewProps)
             });
           }
         } else {
+          if (
+            autoSwitchServer &&
+            autoSwitchedCountRef.current < mainServerCount - 1 &&
+            serverIdx + 1 < mainServerCount
+          ) {
+            autoSwitchedCountRef.current += 1;
+            setServerIdx((i) => i + 1);
+            return;
+          }
           setEmbedUrl(null);
           setStreamError(data?.error || t("streamUnavailable"));
         }
       } catch {
-        if (active) {
-          setEmbedUrl(null);
-          setStreamError(t("streamUnavailable"));
+        if (!active) return;
+        if (
+          autoSwitchServer &&
+          autoSwitchedCountRef.current < mainServerCount - 1 &&
+          serverIdx + 1 < mainServerCount
+        ) {
+          autoSwitchedCountRef.current += 1;
+          setServerIdx((i) => i + 1);
+          return;
         }
+        setEmbedUrl(null);
+        setStreamError(t("streamUnavailable"));
       } finally {
         if (active) setStreamLoading(false);
       }
@@ -410,9 +473,11 @@ export default function MobileWatchView({ kind, mediaId }: MobileWatchViewProps)
       active = false;
     };
   }, [
+    autoSwitchServer,
     catalogItem,
     isWatching,
     kind,
+    mainServerCount,
     reloadNonce,
     selectedAnimeEp,
     selectedSeriesEp,
@@ -429,9 +494,46 @@ export default function MobileWatchView({ kind, mediaId }: MobileWatchViewProps)
   };
 
   const handleStartWatching = () => {
+    autoSwitchedCountRef.current = 0;
     beginStreamLoad();
     setIsWatching(true);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleSelectServer = (idx: number) => {
+    autoSwitchedCountRef.current = 0;
+    setServerIdx(idx);
+    setShowServers(false);
+    if (isWatching) {
+      beginStreamLoad();
+    } else {
+      beginStreamLoad();
+      setIsWatching(true);
+    }
+  };
+
+  const handleSwitchNextServer = () => {
+    const nextIdx = (serverIdx + 1) % servers.length;
+    handleSelectServer(nextIdx);
+  };
+
+  const handleOpenServerPicker = () => {
+    setShowServers(true);
+    window.requestAnimationFrame(() => {
+      serverSectionRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+      });
+    });
+  };
+
+  const toggleAutoSwitch = () => {
+    const next = !autoSwitchServer;
+    setAutoSwitchServer(next);
+    try {
+      window.localStorage.setItem(AUTO_SWITCH_KEY, String(next));
+    } catch {
+      // Ignore storage errors
+    }
   };
 
   // Episode navigation helpers
@@ -479,6 +581,37 @@ export default function MobileWatchView({ kind, mediaId }: MobileWatchViewProps)
 
   const saved = catalogItem ? isSaved(catalogItem.id, catalogItem.kind) : false;
 
+  const resumeItem = useMemo(() => {
+    if (!catalogItem) return null;
+    return (
+      continueItems.find(
+        (item) => item.key === `${kind}:${catalogItem.id}`
+      ) ?? null
+    );
+  }, [catalogItem, continueItems, kind]);
+
+  const castList = useMemo<CastEntry[]>(() => {
+    if (kind === "movie" && Array.isArray(movieDetail?.cast)) {
+      return movieDetail.cast
+        .filter((c) => Boolean(c?.name))
+        .map((c) => ({
+          name: c.name,
+          role: c.character_name,
+          image: c.url_small_image,
+        }));
+    }
+    if (kind === "series" && Array.isArray(seriesDetail?.cast)) {
+      return seriesDetail.cast
+        .filter((c) => Boolean(c?.name))
+        .map((c) => ({
+          name: c.name,
+          role: c.character,
+          image: c.image,
+        }));
+    }
+    return [];
+  }, [kind, movieDetail, seriesDetail]);
+
   const overview = stripHtml(
     kind === "movie"
       ? movieDetail?.description_full ||
@@ -496,6 +629,13 @@ export default function MobileWatchView({ kind, mediaId }: MobileWatchViewProps)
         ? t("animeKind")
         : t("movie");
 
+  const runtimeLabel =
+    kind === "movie"
+      ? formatRuntime(movieDetail?.runtime)
+      : kind === "series"
+        ? formatRuntime(seriesDetail?.runtime)
+        : (animeDetail?.duration || "").replace(/\s*per ep\.?/i, "").trim();
+
   const seeAllHref =
     kind === "movie"
       ? "/mobile/movies"
@@ -506,8 +646,8 @@ export default function MobileWatchView({ kind, mediaId }: MobileWatchViewProps)
   const isPreBlurredYtsBg = (url?: string) =>
     Boolean(url && /\/assets\/images\/movies\/.*background/i.test(url));
 
-  const backdropUrl = useMemo(() => {
-    if (backdropFailed || !catalogItem) return "";
+  const playerPreviewUrl = useMemo(() => {
+    if (!catalogItem) return "";
     if (kind === "movie" && movieDetail) {
       const candidates = [
         !isPreBlurredYtsBg(catalogItem.backdrop) ? catalogItem.backdrop : "",
@@ -518,31 +658,60 @@ export default function MobileWatchView({ kind, mediaId }: MobileWatchViewProps)
       ];
       return candidates.find((u): u is string => Boolean(u && u.trim())) || "";
     }
-    return catalogItem.backdrop || catalogItem.poster || "";
-  }, [backdropFailed, catalogItem, kind, movieDetail]);
+    const firstEpStill =
+      kind === "series"
+        ? seriesEpisodes[0]?.image
+        : kind === "anime"
+          ? animeEpisodes[0]?.image
+          : "";
+    const candidates = [catalogItem.backdrop, firstEpStill, catalogItem.poster];
+    return candidates.find((u): u is string => Boolean(u && u.trim())) || "";
+  }, [animeEpisodes, catalogItem, kind, movieDetail, seriesEpisodes]);
 
-  const heroPosterUrl =
-    kind === "movie" && movieDetail?.large_cover_image
-      ? movieDetail.large_cover_image
-      : catalogItem?.poster || "";
-
-  const runtimeLabel =
-    kind === "movie"
-      ? formatRuntime(movieDetail?.runtime)
-      : kind === "series"
-        ? formatRuntime(seriesDetail?.runtime)
-        : (animeDetail?.duration || "").replace(/\s*per ep\.?/i, "").trim();
-
-  const metaPrimaryLine = [
-    catalogItem?.year && catalogItem.year > 0 ? String(catalogItem.year) : "",
-    runtimeLabel,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  // Always pick a distinct image for the blurred top background so it never duplicates the player bar.
+  const pageBackdropUrl = useMemo(() => {
+    if (backdropFailed || !catalogItem) return "";
+    const normalizedPlayer = playerPreviewUrl.trim();
+    const candidates: (string | undefined)[] =
+      kind === "movie" && movieDetail
+        ? [
+            movieDetail.large_screenshot_image2,
+            movieDetail.large_screenshot_image3,
+            movieDetail.large_cover_image,
+            movieDetail.medium_cover_image,
+            movieDetail.large_screenshot_image1,
+            movieDetail.background_image_original,
+            catalogItem.poster,
+          ]
+        : [
+            catalogItem.poster,
+            kind === "series"
+              ? seriesEpisodes[0]?.image
+              : animeEpisodes[0]?.image,
+            catalogItem.backdrop,
+          ];
+    return (
+      candidates.find(
+        (u): u is string =>
+          Boolean(u && u.trim() && u.trim() !== normalizedPlayer)
+      ) || ""
+    );
+  }, [
+    animeEpisodes,
+    backdropFailed,
+    catalogItem,
+    kind,
+    movieDetail,
+    playerPreviewUrl,
+    seriesEpisodes,
+  ]);
 
   const torrentDownloadDrawer =
     showDownloads && downloadableTorrents.length > 0 && movieDetail ? (
-      <div className="mt-3 w-full space-y-2 rounded-[16px] border border-[#1D2B5B] bg-[#0A1230]/90 p-3">
+      <div
+        ref={downloadsRef}
+        className="w-full space-y-2 rounded-[18px] border border-[#1D2B5B] bg-[#0A1230]/92 p-3"
+      >
         {downloadableTorrents.slice(0, 5).map((tor) => {
           const torrentFileUrl = getTorrentDownloadUrl(tor);
           const magnet = getMagnetLink(movieDetail, tor);
@@ -591,29 +760,32 @@ export default function MobileWatchView({ kind, mediaId }: MobileWatchViewProps)
     }
   };
 
-  const handleShare = async () => {
-    const url = typeof window !== "undefined" ? window.location.href : "";
-    const title = catalogItem?.title || "ArvlFlix";
-    try {
-      if (typeof navigator !== "undefined" && navigator.share) {
-        await navigator.share({ title, url });
-        return;
+  const handleToggleDownloads = () => {
+    setShowDownloads((prev) => {
+      const next = !prev;
+      if (next) {
+        window.requestAnimationFrame(() => {
+          downloadsRef.current?.scrollIntoView({
+            behavior: "smooth",
+            block: "nearest",
+          });
+        });
       }
-      if (typeof navigator !== "undefined" && navigator.clipboard && url) {
-        await navigator.clipboard.writeText(url);
-        setShareCopied(true);
-        window.setTimeout(() => setShareCopied(false), 1800);
-      }
-    } catch {
-      // Ignore cancelled share or clipboard errors
-    }
+      return next;
+    });
   };
 
-  const showReadMore = overview.length > 220;
+  const showReadMore = overview.length > 155;
   const displayedOverview =
     showReadMore && !overviewExpanded
-      ? `${overview.slice(0, 220).trimEnd()}...`
+      ? `${overview.slice(0, 155).trimEnd()}...`
       : overview;
+
+  const activeServerName = servers[serverIdx] || "Server";
+  const activeIsMain = serverIdx < mainServerCount;
+  const activeServerTag = activeIsMain
+    ? SERVER_DESCRIPTORS[activeServerName]?.tag || "Online"
+    : "Backup";
 
   const episodesSection =
     kind === "series" && seriesSeasons.length > 0 ? (
@@ -630,7 +802,14 @@ export default function MobileWatchView({ kind, mediaId }: MobileWatchViewProps)
               <button
                 key={s}
                 type="button"
-                onClick={() => setSelectedSeason(s)}
+                onClick={() => {
+                  setSelectedSeason(s);
+                  const first = seriesEpisodes.find((ep) => ep.season === s);
+                  if (first) {
+                    setSelectedSeriesEp(first);
+                    if (isWatching) beginStreamLoad();
+                  }
+                }}
                 aria-pressed={active}
                 className={`min-h-[32px] shrink-0 rounded-full border px-3 text-[11.5px] font-bold cursor-pointer ${
                   active
@@ -644,10 +823,10 @@ export default function MobileWatchView({ kind, mediaId }: MobileWatchViewProps)
           })}
         </div>
 
-        {/* Episode List */}
-        <div className="mt-2 max-h-[340px] space-y-1.5 overflow-y-auto pr-0.5">
+        {/* Compact Episode Number Grid */}
+        <div className="mt-2.5 grid grid-cols-5 sm:grid-cols-6 gap-1.5">
           {seasonEpisodes.map((ep) => {
-            const isCurrent =
+            const active =
               selectedSeriesEp?.season === ep.season &&
               selectedSeriesEp?.number === ep.number;
             return (
@@ -655,81 +834,78 @@ export default function MobileWatchView({ kind, mediaId }: MobileWatchViewProps)
                 key={ep.id}
                 type="button"
                 onClick={() => {
-                  beginStreamLoad();
                   setSelectedSeriesEp(ep);
+                  beginStreamLoad();
                   setIsWatching(true);
-                  window.scrollTo({ top: 0, behavior: "smooth" });
                 }}
-                className={`flex w-full items-center gap-2.5 rounded-[12px] border p-2 text-left transition-colors cursor-pointer ${
-                  isCurrent && isWatching
-                    ? "border-[#14B87A] bg-[#0E2B2A]"
-                    : "border-[#1D2B5B] bg-[#0A112E] active:bg-[#142052]"
+                aria-pressed={active}
+                title={`S${ep.season}E${ep.number}${ep.name ? ` — ${ep.name}` : ""}`}
+                className={`flex h-9 items-center justify-center rounded-[10px] border text-xs font-extrabold transition-colors cursor-pointer ${
+                  active
+                    ? "border-[#14B87A] bg-[#14B87A] text-[#041810]"
+                    : "border-[#223266] bg-[#0A1230] text-[#D7E3FF] active:bg-[#18275D]"
                 }`}
               >
-                <span
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[11px] font-extrabold ${
-                    isCurrent && isWatching
-                      ? "bg-[#14B87A] text-[#041810]"
-                      : "bg-[#121F4E] text-[#C6D6FF]"
-                  }`}
-                >
-                  E{ep.number}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] font-bold leading-tight text-white">
-                    {ep.name || `Episode ${ep.number}`}
-                  </p>
-                  <p className="mt-0.5 text-[10.5px] leading-tight text-[#8D9EC8]">
-                    {ep.airdate || ""}
-                    {ep.runtime ? ` · ${ep.runtime}m` : ""}
-                  </p>
-                </div>
-                <PlayIcon className="h-3.5 w-3.5 shrink-0 text-[#19CC88]" />
+                {ep.number}
               </button>
             );
           })}
         </div>
+
+        {selectedSeriesEp?.name && (
+          <p className="mt-2 truncate text-[11.5px] font-medium text-[#9EB0DC]">
+            E{selectedSeriesEp.number}: {selectedSeriesEp.name}
+          </p>
+        )}
       </section>
     ) : kind === "anime" ? (
       <section className="apk-card rounded-[18px] p-3">
-        <h2 className="font-[family-name:var(--font-poppins)] text-[15px] font-extrabold text-white">
-          {t("episodes")}
-        </h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-[family-name:var(--font-poppins)] text-[15px] font-extrabold text-white">
+            {t("episodes")}
+          </h2>
+          <span className="text-[11px] font-bold text-[#8E9FC9]">
+            {animeEpisodeNumbers.length} eps
+          </span>
+        </div>
 
         {animeSeasons.length > 1 && (
           <div className="apk-no-scrollbar -mx-3 mt-2 flex items-center gap-1.5 overflow-x-auto px-3 pb-0.5">
-            {animeSeasons.map((seasonOpt) => (
-              <Link
-                key={seasonOpt.id}
-                href={getMobileWatchHref("anime", seasonOpt.id, { autoplay: true })}
-                className={`inline-flex min-h-[32px] shrink-0 items-center rounded-full border px-3 text-[11.5px] font-bold ${
-                  seasonOpt.isCurrent
-                    ? "border-white bg-[#2E6BFF] text-white"
-                    : "border-[#27386E] bg-[#0D1638] text-[#A6B6DF]"
-                }`}
-              >
-                {t("season")} {seasonOpt.seasonNumber}
-              </Link>
-            ))}
+            {animeSeasons.map((s) => {
+              const current = String(s.id) === String(animeDetail?.id);
+              return (
+                <Link
+                  key={s.id}
+                  href={getMobileWatchHref("anime", s.id)}
+                  className={`inline-flex min-h-[32px] shrink-0 items-center rounded-full border px-3 text-[11.5px] font-bold ${
+                    current
+                      ? "border-white bg-[#2E6BFF] text-white"
+                      : "border-[#27386E] bg-[#0D1638] text-[#A6B6DF]"
+                  }`}
+                >
+                  {s.title}
+                </Link>
+              );
+            })}
           </div>
         )}
 
-        <div className="mt-2 grid max-h-[300px] grid-cols-5 gap-1.5 overflow-y-auto pr-0.5">
+        <div className="mt-2.5 grid grid-cols-5 sm:grid-cols-6 gap-1.5">
           {animeEpisodeNumbers.map((num) => {
+            const active = selectedAnimeEp === num;
             const epObj = animeEpisodes.find((e) => e.number === num);
-            const active = selectedAnimeEp === num && isWatching;
             return (
               <button
                 key={num}
                 type="button"
                 onClick={() => {
-                  beginStreamLoad();
                   setSelectedAnimeEp(num);
+                  beginStreamLoad();
                   setIsWatching(true);
-                  window.scrollTo({ top: 0, behavior: "smooth" });
                 }}
+                aria-pressed={active}
                 title={epObj?.title || `Episode ${num}`}
-                className={`flex min-h-[38px] flex-col items-center justify-center rounded-[10px] border text-xs font-extrabold transition-colors cursor-pointer ${
+                className={`flex min-h-[36px] flex-col items-center justify-center rounded-[10px] border text-xs font-extrabold transition-colors cursor-pointer ${
                   active
                     ? "border-[#14B87A] bg-[#14B87A] text-[#041810]"
                     : epObj?.filler
@@ -747,16 +923,6 @@ export default function MobileWatchView({ kind, mediaId }: MobileWatchViewProps)
 
   return (
     <MobileShell hideHeader activeBottomTab="home">
-      {shareCopied && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed top-16 left-1/2 z-50 -translate-x-1/2 rounded-full border border-[#4B82FF]/50 bg-[#0D1A4A] px-4 py-2 text-xs font-bold text-white shadow-xl whitespace-nowrap"
-        >
-          Link copied
-        </div>
-      )}
-
       {error && !catalogItem ? (
         <div className="pt-[max(0.75rem,env(safe-area-inset-top))]">
           <button
@@ -778,41 +944,36 @@ export default function MobileWatchView({ kind, mediaId }: MobileWatchViewProps)
           </div>
         </div>
       ) : loading && !catalogItem ? (
-        <div className="space-y-4 pt-[max(0.75rem,env(safe-area-inset-top))]">
+        <div className="space-y-4 pt-[max(0.9rem,env(safe-area-inset-top))]">
           <div className="flex items-center justify-between">
-            <div className="h-11 w-11 rounded-[15px] bg-[#111B42] animate-pulse" />
+            <div className="h-11 w-11 rounded-[15px] bg-[#162456] animate-pulse" />
             <div className="flex gap-2">
-              <div className="h-11 w-11 rounded-[15px] bg-[#111B42] animate-pulse" />
-              <div className="h-11 w-11 rounded-[15px] bg-[#111B42] animate-pulse" />
+              <div className="h-11 w-11 rounded-[15px] bg-[#162456] animate-pulse" />
+              <div className="h-11 w-11 rounded-[15px] bg-[#162456] animate-pulse" />
             </div>
           </div>
-          <div className="mx-auto h-[236px] w-[158px] rounded-[20px] bg-[#111B42] animate-pulse" />
-          <div className="mx-auto h-7 w-2/3 rounded-lg bg-[#162456] animate-pulse" />
-          <div className="h-[52px] w-full rounded-[18px] bg-[#162456] animate-pulse" />
+          <div className="h-7 w-2/3 rounded-lg bg-[#162456] animate-pulse" />
+          <div className="aspect-video w-full rounded-[20px] bg-[#121D45] animate-pulse" />
+          <div className="h-[64px] w-full rounded-[20px] bg-[#121D45] animate-pulse" />
         </div>
       ) : (
-        <div ref={playerTopRef} className="space-y-3">
-          {/* Full-bleed Backdrop Hero Header */}
-          <div className="relative -mx-4 -mt-3 overflow-hidden px-4 pt-[max(0.9rem,env(safe-area-inset-top))] pb-3">
-            {/* Movie/Series/Anime Background Image */}
-            {backdropUrl ? (
-              <div
-                className={`pointer-events-none absolute z-0 overflow-hidden ${
-                  isWatching ? "inset-x-0 top-0 h-[340px] opacity-45" : "inset-0"
-                }`}
-              >
+        <div ref={playerTopRef} className="space-y-4">
+          {/* Full-bleed Blurred Backdrop Header + Player + Server */}
+          <div className="relative -mx-4 -mt-3 overflow-hidden px-4 pt-[max(0.9rem,env(safe-area-inset-top))] pb-1">
+            {pageBackdropUrl ? (
+              <div className="pointer-events-none absolute inset-x-0 top-0 z-0 h-[360px] overflow-hidden opacity-60">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={backdropUrl}
+                  src={pageBackdropUrl}
                   alt=""
                   aria-hidden="true"
                   onError={() => setBackdropFailed(true)}
-                  className="h-full w-full object-cover object-top blur-[5px] scale-[1.04]"
+                  className="h-full w-full object-cover object-top blur-[14px] scale-[1.1]"
                   style={{
                     maskImage:
-                      "linear-gradient(180deg, rgba(0,0,0,1) 0%, rgba(0,0,0,0.96) 68%, rgba(0,0,0,0.55) 86%, rgba(0,0,0,0) 100%)",
+                      "linear-gradient(180deg, rgba(0,0,0,1) 0%, rgba(0,0,0,0.85) 55%, rgba(0,0,0,0) 100%)",
                     WebkitMaskImage:
-                      "linear-gradient(180deg, rgba(0,0,0,1) 0%, rgba(0,0,0,0.96) 68%, rgba(0,0,0,0.55) 86%, rgba(0,0,0,0) 100%)",
+                      "linear-gradient(180deg, rgba(0,0,0,1) 0%, rgba(0,0,0,0.85) 55%, rgba(0,0,0,0) 100%)",
                   }}
                 />
                 <div
@@ -820,22 +981,22 @@ export default function MobileWatchView({ kind, mediaId }: MobileWatchViewProps)
                   className="absolute inset-0"
                   style={{
                     background:
-                      "linear-gradient(180deg, rgba(5,9,30,0.12) 0%, rgba(5,9,30,0.08) 38%, rgba(5,9,30,0.22) 66%, rgba(5,9,30,0.58) 82%, rgba(5,9,30,0.92) 94%, #05091e 100%)",
+                      "linear-gradient(180deg, rgba(5,9,30,0.34) 0%, rgba(5,9,30,0.58) 58%, #05091e 100%)",
                   }}
                 />
               </div>
             ) : (
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 top-0 z-0 h-[360px]"
+                className="pointer-events-none absolute inset-x-0 top-0 z-0 h-[340px]"
                 style={{
                   background:
-                    "radial-gradient(ellipse 90% 60% at 50% 10%, rgba(46,107,255,0.3) 0%, rgba(5,9,30,0) 75%)",
+                    "radial-gradient(ellipse 90% 60% at 50% 10%, rgba(46,107,255,0.22) 0%, rgba(5,9,30,0) 75%)",
                 }}
               />
             )}
 
-            {/* Floating Top Action Bar: Back | Share + Bookmark */}
+            {/* Top Action Bar: Back | Save + Download + Tutorial */}
             <div className="relative z-10 flex items-center justify-between gap-2">
               <button
                 type="button"
@@ -846,16 +1007,7 @@ export default function MobileWatchView({ kind, mediaId }: MobileWatchViewProps)
                 <BackIcon className="h-5 w-5" />
               </button>
 
-              <div className="flex items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={handleShare}
-                  aria-label="Share"
-                  className="apk-glass-icon-btn flex h-11 w-11 items-center justify-center rounded-[15px] transition-transform active:scale-95 cursor-pointer"
-                >
-                  <ShareIcon className="h-[19px] w-[19px]" />
-                </button>
-
+              <div className="flex items-center gap-2">
                 {catalogItem && (
                   <button
                     type="button"
@@ -864,585 +1016,691 @@ export default function MobileWatchView({ kind, mediaId }: MobileWatchViewProps)
                     aria-pressed={saved}
                     className={`flex h-11 w-11 items-center justify-center rounded-[15px] border transition-all active:scale-95 cursor-pointer ${
                       saved
-                        ? "border-[#4B82FF] bg-[#2E6BFF] text-white shadow-[0_6px_18px_rgba(46,107,255,0.45)]"
+                        ? "border-[#4B82FF] bg-[#2E6BFF] text-white"
                         : "apk-glass-icon-btn"
                     }`}
                   >
                     <BookmarkIcon filled={saved} className="h-[19px] w-[19px]" />
                   </button>
                 )}
+
+                {downloadableTorrents.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleToggleDownloads}
+                    aria-label={t("downloadTorrent")}
+                    aria-expanded={showDownloads}
+                    className={`flex h-11 w-11 items-center justify-center rounded-[15px] border transition-all active:scale-95 cursor-pointer ${
+                      showDownloads
+                        ? "border-[#4B82FF] bg-[#2E6BFF] text-white"
+                        : "apk-glass-icon-btn"
+                    }`}
+                  >
+                    <DownloadIcon className="h-[19px] w-[19px]" />
+                  </button>
+                )}
+
+                <Link
+                  href="/mobile/instructions"
+                  aria-label={t("instructions")}
+                  title={t("instructionsTitle")}
+                  className="apk-glass-icon-btn flex h-11 w-11 items-center justify-center rounded-[15px] transition-transform active:scale-95"
+                >
+                  <GlobeIcon className="h-[19px] w-[19px]" />
+                </Link>
               </div>
             </div>
 
-            {/* Active Video Player Section (when watching) */}
-            {isWatching && (
-              <section aria-label="Video player" className="relative z-10 mt-3 space-y-2.5">
-                <div className="relative aspect-video w-full overflow-hidden rounded-[20px] border border-[#243468] bg-black shadow-[0_14px_34px_rgba(0,0,0,0.65)]">
-                  {streamLoading ? (
-                    <div className="flex h-full w-full flex-col items-center justify-center gap-2.5 bg-[#060B20] px-4 text-center">
-                      <div className="h-9 w-9 animate-spin rounded-full border-2 border-[#4B82FF] border-t-transparent" />
-                      <p className="text-xs font-bold text-[#C7D7FF]">
-                        {t("connecting", { server: servers[serverIdx] || "Server" })}
-                      </p>
-                    </div>
-                  ) : streamError || !embedUrl ? (
-                    <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-[#060B20] px-5 text-center">
-                      <p className="text-xs font-semibold text-red-200">
-                        {streamError || t("streamUnavailable")}
-                      </p>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            beginStreamLoad();
-                            setReloadNonce((n) => n + 1);
-                          }}
-                          className="min-h-[38px] rounded-xl bg-[#2E6BFF] px-4 text-xs font-bold text-white cursor-pointer"
-                        >
-                          {t("retry")}
-                        </button>
-                        {serverIdx + 1 < servers.length && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              beginStreamLoad();
-                              setServerIdx((i) => i + 1);
-                            }}
-                            className="min-h-[38px] rounded-xl bg-[#14B87A] px-4 text-xs font-extrabold text-[#041810] cursor-pointer"
-                          >
-                            {servers[serverIdx + 1]} →
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  ) : (
-                    <iframe
-                      key={`${embedUrl}-${reloadNonce}`}
-                      src={embedUrl}
-                      title={catalogItem?.title || "Stream Player"}
-                      allowFullScreen
-                      allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-                      referrerPolicy="no-referrer"
-                      className="h-full w-full border-0"
-                    />
+            {/* Left-Aligned Title, Metadata & Genre Header */}
+            {catalogItem && (
+              <div className="relative z-10 mt-4">
+                <h1 className="font-[family-name:var(--font-poppins)] text-[25px] font-extrabold leading-[1.15] tracking-[-0.02em] text-white">
+                  {catalogItem.title}
+                </h1>
+
+                <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] font-semibold text-[#D6E1FA]">
+                  {catalogItem.rating > 0 && (
+                    <span className="inline-flex items-center gap-1 font-bold text-white">
+                      <StarIcon className="h-3.5 w-3.5 text-[#F5B724]" />
+                      <span>{catalogItem.rating.toFixed(1)}</span>
+                    </span>
                   )}
+
+                  {catalogItem.year > 0 && <span>{catalogItem.year}</span>}
+
+                  <span className="text-white/25" aria-hidden="true">
+                    |
+                  </span>
+                  <span>{kindLabel}</span>
+
+                  {runtimeLabel && (
+                    <>
+                      <span className="text-white/25" aria-hidden="true">
+                        |
+                      </span>
+                      <span>{runtimeLabel}</span>
+                    </>
+                  )}
+
+                  <span className="rounded-[6px] border border-white/25 bg-white/[0.06] px-1.5 py-0.5 text-[10.5px] font-bold leading-none text-white">
+                    {catalogItem.quality || "HD"}
+                  </span>
                 </div>
 
-                {/* Episode quick navigation bar (Series & Anime) */}
-                {(kind === "series" || kind === "anime") && (
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="min-w-0 flex-1 truncate text-xs font-extrabold text-[#19CC88]">
-                      {kind === "series" && selectedSeriesEp
-                        ? `S${selectedSeriesEp.season} · E${selectedSeriesEp.number}${selectedSeriesEp.name ? ` — ${selectedSeriesEp.name}` : ""}`
-                        : `EP ${selectedAnimeEp}`}
-                    </p>
-                    <div className="flex items-center gap-1.5">
-                      {kind === "series" && prevSeriesEp && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            beginStreamLoad();
-                            setSelectedSeason(prevSeriesEp.season);
-                            setSelectedSeriesEp(prevSeriesEp);
-                          }}
-                          className="apk-icon-btn min-h-[36px] rounded-[11px] px-2.5 text-xs font-bold cursor-pointer"
-                        >
-                          {t("prevEpisode")}
-                        </button>
-                      )}
-                      {kind === "series" && nextSeriesEp && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            beginStreamLoad();
-                            setSelectedSeason(nextSeriesEp.season);
-                            setSelectedSeriesEp(nextSeriesEp);
-                          }}
-                          className="min-h-[36px] rounded-[11px] bg-[#14B87A] px-3 text-xs font-extrabold text-[#041810] cursor-pointer"
-                        >
-                          {t("nextEpisode")}
-                        </button>
-                      )}
-                      {kind === "anime" && prevAnimeEp !== null && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            beginStreamLoad();
-                            setSelectedAnimeEp(prevAnimeEp);
-                          }}
-                          className="apk-icon-btn min-h-[36px] rounded-[11px] px-2.5 text-xs font-bold cursor-pointer"
-                        >
-                          {t("prevEpisode")}
-                        </button>
-                      )}
-                      {kind === "anime" && nextAnimeEp !== null && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            beginStreamLoad();
-                            setSelectedAnimeEp(nextAnimeEp);
-                          }}
-                          className="min-h-[36px] rounded-[11px] bg-[#14B87A] px-3 text-xs font-extrabold text-[#041810] cursor-pointer"
-                        >
-                          {t("nextEpisode")}
-                        </button>
-                      )}
-                    </div>
-                  </div>
+                {catalogItem.genres.length > 0 && (
+                  <p className="mt-1.5 text-[12.5px] font-medium text-[#92A3CC]">
+                    {catalogItem.genres.slice(0, 3).join(", ")}
+                  </p>
                 )}
+              </div>
+            )}
 
-                {/* Servers Card */}
-                <div className="rounded-[18px] border border-[#24356B] bg-[#0B122C]/92 p-3 shadow-[0_12px_32px_rgba(2,6,22,0.55)]">
-                  {/* Header: Icon + Servers + Reload button */}
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border border-white/[0.1] bg-[#14204A] text-[#8AAFFF]">
-                        <ServerIcon className="h-4 w-4" />
-                      </span>
-                      <span className="font-[family-name:var(--font-poppins)] text-[15px] font-extrabold tracking-[-0.01em] text-white">
-                        Servers
-                      </span>
-                    </div>
+            {/* Unified Interactive Player Card (Preview / Loading / Error / Live Embed) */}
+            <section aria-label="Video player" className="relative z-10 mt-4 space-y-3">
+              <div className="relative aspect-video w-full overflow-hidden rounded-[20px] border border-white/[0.14] bg-[#050918]">
+                {!isWatching ? (
+                  <button
+                    type="button"
+                    onClick={handleStartWatching}
+                    aria-label={t("watchNow")}
+                    className="group relative flex h-full w-full items-center justify-center text-left cursor-pointer"
+                  >
+                    {playerPreviewUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={playerPreviewUrl}
+                        alt=""
+                        aria-hidden="true"
+                        className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-300 group-active:scale-[1.02]"
+                      />
+                    ) : (
+                      <div
+                        aria-hidden="true"
+                        className="absolute inset-0 bg-gradient-to-br from-[#162966] via-[#0B1434] to-[#050918]"
+                      />
+                    )}
+                    <div
+                      aria-hidden="true"
+                      className="absolute inset-0 bg-gradient-to-b from-black/35 via-black/25 to-black/80"
+                    />
 
+                    {/* Top-left Resume pill (only when saved progress exists) */}
+                    {resumeItem && resumeItem.currentTime > 0 && (
+                      <span className="absolute top-3 left-3 rounded-[10px] border border-white/15 bg-black/60 px-2.5 py-1 text-[11px] font-bold text-white">
+                        Resume · {formatClock(resumeItem.currentTime)}
+                      </span>
+                    )}
+
+                    {/* Top-right Quality pill */}
+                    <span className="absolute top-3 right-3 rounded-[9px] border border-white/15 bg-black/55 px-2.5 py-1 text-[11px] font-bold text-white">
+                      {catalogItem?.quality || "HD"}
+                    </span>
+
+                    {/* Center Circular Play CTA */}
+                    <span className="relative z-10 flex h-16 w-16 items-center justify-center rounded-full bg-[#3568FF] text-white ring-8 ring-[#3568FF]/20 transition-transform group-active:scale-95">
+                      <PlayIcon className="ml-0.5 h-7 w-7" />
+                    </span>
+
+                    {/* Bottom Progress Bar (only when resume progress exists) */}
+                    {resumeItem && resumeItem.duration > 0 && (
+                      <div className="absolute inset-x-3 bottom-3 z-10">
+                        <div className="h-1 w-full overflow-hidden rounded-full bg-white/20">
+                          <div
+                            className="h-full rounded-full bg-[#3568FF]"
+                            style={{
+                              width: `${Math.min(100, Math.max(4, resumeItem.progress || 10))}%`,
+                            }}
+                          />
+                        </div>
+                        <div className="mt-1.5 flex items-center justify-between text-[11px] font-semibold tabular-nums text-[#DCE6FF]">
+                          <span>
+                            {formatClock(resumeItem.currentTime)} /{" "}
+                            {formatClock(resumeItem.duration)}
+                          </span>
+                          <span className="rounded border border-white/20 bg-black/45 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                            {catalogItem?.quality || "HD"}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                  </button>
+                ) : streamLoading ? (
+                  /* LOADING STATE */
+                  <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-[#050918] px-5 text-center">
+                    <div className="h-11 w-11 animate-spin rounded-full border-2 border-white/15 border-t-white" />
+                    <p className="text-[13px] font-medium text-[#9EB0DC]">
+                      {t("connecting", { server: activeServerName })}
+                    </p>
                     <button
                       type="button"
-                      onClick={() => {
-                        beginStreamLoad();
-                        setReloadNonce((n) => n + 1);
-                      }}
-                      aria-label={t("reloadPlayer")}
-                      className="flex h-8 items-center gap-1.5 rounded-[10px] border border-white/[0.15] bg-[#121C40] px-2.5 text-[11.5px] font-bold text-[#E6EEFF] active:bg-[#1B2A5C] transition-colors cursor-pointer"
+                      onClick={handleOpenServerPicker}
+                      className="text-[12.5px] font-bold text-[#6B9BFF] active:opacity-75 cursor-pointer"
                     >
-                      <RefreshIcon className="h-3.5 w-3.5" />
-                      <span>{t("reloadPlayer")}</span>
+                      Taking long? Switch server
                     </button>
                   </div>
-
-                  {/* Active Status + Hint */}
-                  <div className="mt-2 space-y-0.5">
-                    <div className="flex items-center gap-1.5 text-[12px] font-bold">
-                      {streamLoading ? (
-                        <>
-                          <span
-                            aria-hidden="true"
-                            className="h-3 w-3 shrink-0 animate-spin rounded-full border-2 border-[#F5B724] border-t-transparent"
-                          />
-                          <span className="truncate text-[#F5B724]">
-                            {t("connecting", { server: servers[serverIdx] || "Server" })}
-                          </span>
-                        </>
-                      ) : streamError ? (
-                        <>
-                          <AlertTriangleIcon className="h-3.5 w-3.5 shrink-0 text-[#F5B724]" />
-                          <span className="truncate text-[#F5B724]">
-                            {servers[serverIdx]} unavailable
-                          </span>
-                        </>
-                      ) : (
-                        <>
-                          <span
-                            aria-hidden="true"
-                            className="h-2 w-2 shrink-0 rounded-full bg-[#19CC88]"
-                          />
-                          <span className="truncate text-[#19CC88]">
-                            {servers[serverIdx]}
-                          </span>
-                        </>
-                      )}
-                    </div>
-                    <p className="text-[11px] text-[#8A9AC4]">
-                      {t("streamSwitchHint")}
+                ) : streamError || !embedUrl ? (
+                  /* ERROR STATE */
+                  <div className="flex h-full w-full flex-col items-center justify-center gap-2.5 bg-[#070C20] px-5 text-center">
+                    <span className="flex h-11 w-11 items-center justify-center rounded-[13px] border border-[#F5B724]/35 bg-[#F5B724]/10 text-[#F5B724]">
+                      <AlertTriangleIcon className="h-5 w-5" />
+                    </span>
+                    <p className="font-[family-name:var(--font-poppins)] text-[15px] font-extrabold text-white">
+                      Couldn&apos;t load this stream
                     </p>
-                  </div>
-
-                  {/* Main Servers 2-Column Grid */}
-                  <div className="mt-2.5 grid grid-cols-2 gap-2">
-                    {servers.slice(0, mainServerCount).map((name, idx) => {
-                      const active = serverIdx === idx;
-                      const isWarnState = active && (Boolean(streamError) || streamLoading);
-                      return (
-                        <button
-                          key={name}
-                          type="button"
-                          onClick={() => {
-                            beginStreamLoad();
-                            setServerIdx(idx);
-                          }}
-                          aria-pressed={active}
-                          className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-[11px] border px-2.5 text-[12.5px] font-bold transition-colors cursor-pointer ${
-                            isWarnState
-                              ? "border-[#B68838] bg-[#241E22] text-[#F7CA63]"
-                              : active
-                                ? "border-[#4B82FF] bg-[#172B66] text-white shadow-[0_0_14px_rgba(53,104,255,0.28)]"
-                                : "border-white/[0.12] bg-[#151E3E] text-[#E6EEFF] active:bg-[#1E2B57]"
-                          }`}
-                        >
-                          {active && streamError && (
-                            <AlertTriangleIcon className="h-3.5 w-3.5 shrink-0 text-[#F5B724]" />
-                          )}
-                          <span className="truncate">{name}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* Alternative Servers Toggle */}
-                  {servers.length > mainServerCount && (
-                    <div className="mt-2.5 border-t border-white/[0.08] pt-2.5">
+                    <p className="text-[12px] text-[#8E9FC9]">
+                      {activeServerName} isn&apos;t responding.
+                    </p>
+                    <div className="mt-1 flex items-center gap-2.5">
                       <button
                         type="button"
-                        onClick={() => setShowAltServers((v) => !v)}
-                        aria-expanded={showAltServers}
-                        className="flex w-full items-center justify-between text-[12.5px] font-bold text-[#DCE6FF] cursor-pointer"
+                        onClick={() => {
+                          beginStreamLoad();
+                          setReloadNonce((n) => n + 1);
+                        }}
+                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[13px] bg-[#3568FF] px-4 text-[13px] font-bold text-white active:bg-[#2A5CE6] cursor-pointer"
                       >
-                        <span>{t("altServers")}</span>
-                        <ChevronRightIcon
-                          className={`h-4 w-4 text-[#8E9FC9] transition-transform ${
-                            showAltServers ? "rotate-90" : ""
+                        <RefreshIcon className="h-3.5 w-3.5" />
+                        <span>{t("retry")}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleSwitchNextServer}
+                        className="inline-flex min-h-[40px] items-center rounded-[13px] border border-white/15 bg-[#141D3D] px-4 text-[13px] font-bold text-white active:bg-[#1C2852] cursor-pointer"
+                      >
+                        Switch server
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  /* LIVE STREAM EMBED */
+                  <iframe
+                    key={`${embedUrl}-${reloadNonce}`}
+                    src={embedUrl}
+                    title={catalogItem?.title || "Stream Player"}
+                    allowFullScreen
+                    allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+                    referrerPolicy="no-referrer"
+                    className="h-full w-full border-0"
+                  />
+                )}
+              </div>
+
+              {/* Episode quick navigation bar (Series & Anime when watching) */}
+              {isWatching && (kind === "series" || kind === "anime") && (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="min-w-0 flex-1 truncate text-xs font-extrabold text-[#19CC88]">
+                    {kind === "series" && selectedSeriesEp
+                      ? `S${selectedSeriesEp.season} · E${selectedSeriesEp.number}${selectedSeriesEp.name ? ` — ${selectedSeriesEp.name}` : ""}`
+                      : `EP ${selectedAnimeEp}`}
+                  </p>
+                  <div className="flex items-center gap-1.5">
+                    {kind === "series" && prevSeriesEp && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          beginStreamLoad();
+                          setSelectedSeason(prevSeriesEp.season);
+                          setSelectedSeriesEp(prevSeriesEp);
+                        }}
+                        className="apk-icon-btn min-h-[36px] rounded-[11px] px-2.5 text-xs font-bold cursor-pointer"
+                      >
+                        {t("prevEpisode")}
+                      </button>
+                    )}
+                    {kind === "series" && nextSeriesEp && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          beginStreamLoad();
+                          setSelectedSeason(nextSeriesEp.season);
+                          setSelectedSeriesEp(nextSeriesEp);
+                        }}
+                        className="min-h-[36px] rounded-[11px] bg-[#14B87A] px-3 text-xs font-extrabold text-[#041810] cursor-pointer"
+                      >
+                        {t("nextEpisode")}
+                      </button>
+                    )}
+                    {kind === "anime" && prevAnimeEp !== null && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          beginStreamLoad();
+                          setSelectedAnimeEp(prevAnimeEp);
+                        }}
+                        className="apk-icon-btn min-h-[36px] rounded-[11px] px-2.5 text-xs font-bold cursor-pointer"
+                      >
+                        {t("prevEpisode")}
+                      </button>
+                    )}
+                    {kind === "anime" && nextAnimeEp !== null && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          beginStreamLoad();
+                          setSelectedAnimeEp(nextAnimeEp);
+                        }}
+                        className="min-h-[36px] rounded-[11px] bg-[#14B87A] px-3 text-xs font-extrabold text-[#041810] cursor-pointer"
+                      >
+                        {t("nextEpisode")}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Torrent Downloads Drawer (toggled from top-bar Download button) */}
+              {torrentDownloadDrawer}
+
+              {/* Compact Server Bar + Rich Server Picker */}
+              <div
+                ref={serverSectionRef}
+                className="rounded-[22px] border border-white/[0.12] bg-[#0B122C]/92 p-2"
+              >
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowServers((v) => !v)}
+                    aria-expanded={showServers}
+                    aria-label={`Server: ${activeServerName}`}
+                    className="flex min-w-0 flex-1 items-center gap-3 rounded-[15px] px-2.5 py-1.5 text-left transition-colors active:bg-white/[0.04] cursor-pointer"
+                  >
+                    {streamLoading ? (
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#F5B724]/15">
+                        <span
+                          aria-hidden="true"
+                          className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-[#F5B724] border-t-transparent"
+                        />
+                      </span>
+                    ) : streamError ? (
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#F5B724]/15">
+                        <AlertTriangleIcon className="h-3.5 w-3.5 text-[#F5B724]" />
+                      </span>
+                    ) : (
+                      <span
+                        aria-hidden="true"
+                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${
+                          activeIsMain ? "bg-[#19CC88]/18" : "bg-[#F5B724]/18"
+                        }`}
+                      >
+                        <span
+                          className={`h-2.5 w-2.5 rounded-full ${
+                            activeIsMain ? "bg-[#19CC88]" : "bg-[#F5B724]"
                           }`}
                         />
-                      </button>
+                      </span>
+                    )}
 
-                      {showAltServers && (
-                        <>
-                          <p className="mt-1 text-[11px] text-[#7E8FB8]">
-                            {t("altServersHint")}
-                          </p>
-                          <div className="mt-2 grid grid-cols-2 gap-1.5">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[11px] font-semibold leading-tight text-[#8E9FC9]">
+                        {streamLoading
+                          ? t("connecting", { server: activeServerName })
+                          : streamError
+                            ? "Server unavailable"
+                            : "Server"}
+                      </p>
+                      <div className="mt-0.5 flex items-center gap-2">
+                        <p className="truncate font-[family-name:var(--font-poppins)] text-[15.5px] font-extrabold leading-tight tracking-[-0.01em] text-white">
+                          {activeServerName}
+                        </p>
+                        <span
+                          className={`shrink-0 rounded-[7px] border px-2 py-0.5 text-[10px] font-bold leading-none ${
+                            activeIsMain
+                              ? "border-[#19CC88]/35 bg-[#19CC88]/12 text-[#35E0A1]"
+                              : "border-[#F5B724]/35 bg-[#F5B724]/12 text-[#F7CA63]"
+                          }`}
+                        >
+                          {activeServerTag}
+                        </span>
+                      </div>
+                    </div>
+
+                    {!showServers && (
+                      <span className="shrink-0 rounded-full border border-[#4B82FF]/35 bg-[#15255C]/75 px-2.5 py-1 text-[10.5px] font-bold tracking-tight text-[#A9C4FF]">
+                        Click here
+                      </span>
+                    )}
+
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                      className={`h-5 w-5 shrink-0 text-[#9DB0DB] transition-transform duration-200 ${
+                        showServers ? "rotate-180" : ""
+                      }`}
+                    >
+                      <polyline points="6 9 12 15 18 9" />
+                    </svg>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      beginStreamLoad();
+                      setIsWatching(true);
+                      setReloadNonce((n) => n + 1);
+                    }}
+                    aria-label={t("reloadPlayer")}
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] border border-white/[0.14] bg-[#131C3A] text-[#E6EEFF] active:bg-[#1B2852] transition-all active:scale-95 cursor-pointer"
+                  >
+                    <RefreshIcon className="h-[19px] w-[19px]" />
+                  </button>
+                </div>
+
+                {/* Expanded Server Picker ("Choose server" list + Auto-switch toggle) */}
+                {showServers && (
+                  <div className="mt-2 border-t border-white/[0.08] px-2 pt-3 pb-1.5">
+                    <div className="flex items-center justify-between">
+                      <p className="font-[family-name:var(--font-poppins)] text-[14px] font-extrabold text-white">
+                        Choose server
+                      </p>
+                      <span className="text-[11.5px] font-medium text-[#8E9FC9]">
+                        {servers.length} available
+                      </span>
+                    </div>
+
+                    {/* Main Server Radio Rows */}
+                    <div className="mt-2 divide-y divide-white/[0.07]">
+                      {servers.slice(0, mainServerCount).map((name, idx) => {
+                        const active = serverIdx === idx;
+                        const info = SERVER_DESCRIPTORS[name] ?? {
+                          meta: "1080p · Main server",
+                          tag: "Online",
+                        };
+                        return (
+                          <button
+                            key={name}
+                            type="button"
+                            onClick={() => handleSelectServer(idx)}
+                            aria-pressed={active}
+                            className="flex w-full items-center gap-3 py-3 text-left active:opacity-80 cursor-pointer"
+                          >
+                            <span
+                              aria-hidden="true"
+                              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#19CC88]/18"
+                            >
+                              <span className="h-2.5 w-2.5 rounded-full bg-[#19CC88]" />
+                            </span>
+
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-[14px] font-bold text-white">
+                                {name}
+                              </p>
+                              <p className="text-[11.5px] text-[#8E9FC9]">
+                                {info.meta}
+                              </p>
+                            </div>
+
+                            <span className="shrink-0 rounded-[7px] border border-[#19CC88]/35 bg-[#19CC88]/12 px-2 py-0.5 text-[10.5px] font-bold text-[#35E0A1]">
+                              {info.tag}
+                            </span>
+
+                            <span
+                              aria-hidden="true"
+                              className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${
+                                active
+                                  ? "border-[#4B82FF]"
+                                  : "border-white/25"
+                              }`}
+                            >
+                              {active && (
+                                <span className="h-2.5 w-2.5 rounded-full bg-[#4B82FF]" />
+                              )}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Alternative / Backup Servers */}
+                    {servers.length > mainServerCount && (
+                      <div className="border-t border-white/[0.08] pt-2.5">
+                        <button
+                          type="button"
+                          onClick={() => setShowAltServers((v) => !v)}
+                          aria-expanded={showAltServers}
+                          className="flex w-full items-center justify-between py-1 text-[12.5px] font-bold text-[#DCE6FF] cursor-pointer"
+                        >
+                          <span>{t("altServers")}</span>
+                          <ChevronRightIcon
+                            className={`h-4 w-4 text-[#8E9FC9] transition-transform ${
+                              showAltServers ? "rotate-90" : ""
+                            }`}
+                          />
+                        </button>
+
+                        {showAltServers && (
+                          <div className="mt-1 divide-y divide-white/[0.07]">
                             {servers.slice(mainServerCount).map((name, offset) => {
                               const idx = mainServerCount + offset;
                               const active = serverIdx === idx;
-                              const isWarnState =
-                                active && (Boolean(streamError) || streamLoading);
                               return (
                                 <button
                                   key={name}
                                   type="button"
-                                  onClick={() => {
-                                    beginStreamLoad();
-                                    setServerIdx(idx);
-                                  }}
+                                  onClick={() => handleSelectServer(idx)}
                                   aria-pressed={active}
-                                  className={`flex min-h-[36px] items-center justify-center gap-1.5 rounded-[10px] border px-2.5 text-xs font-bold transition-colors cursor-pointer ${
-                                    isWarnState
-                                      ? "border-[#B68838] bg-[#241E22] text-[#F7CA63]"
-                                      : active
-                                        ? "border-[#4B82FF] bg-[#172B66] text-white"
-                                        : "border-white/[0.1] bg-[#121A36] text-[#C8D5F5] active:bg-[#1B274F]"
-                                  }`}
+                                  className="flex w-full items-center gap-3 py-2.5 text-left active:opacity-80 cursor-pointer"
                                 >
-                                  {active && streamError && (
-                                    <AlertTriangleIcon className="h-3.5 w-3.5 shrink-0 text-[#F5B724]" />
-                                  )}
-                                  <span className="truncate">{name}</span>
+                                  <span
+                                    aria-hidden="true"
+                                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#F5B724]/18"
+                                  >
+                                    <span className="h-2.5 w-2.5 rounded-full bg-[#F5B724]" />
+                                  </span>
+
+                                  <div className="min-w-0 flex-1">
+                                    <p className="truncate text-[13.5px] font-bold text-white">
+                                      {name}
+                                    </p>
+                                    <p className="text-[11px] text-[#8E9FC9]">
+                                      {t("altServersHint")}
+                                    </p>
+                                  </div>
+
+                                  <span className="shrink-0 rounded-[7px] border border-[#F5B724]/35 bg-[#F5B724]/12 px-2 py-0.5 text-[10px] font-bold text-[#F7CA63]">
+                                    Backup
+                                  </span>
+
+                                  <span
+                                    aria-hidden="true"
+                                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${
+                                      active
+                                        ? "border-[#4B82FF]"
+                                        : "border-white/25"
+                                    }`}
+                                  >
+                                    {active && (
+                                      <span className="h-2.5 w-2.5 rounded-full bg-[#4B82FF]" />
+                                    )}
+                                  </span>
                                 </button>
                               );
                             })}
                           </div>
-                        </>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Subtitle Language Strip (for supported servers) */}
-                  {supportsSubtitles && (
-                    <div className="mt-2.5 border-t border-white/[0.08] pt-2.5">
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#93A4CE]">
-                        {t("subtitleLang")}
-                      </p>
-                      <div className="mt-1.5 flex flex-wrap gap-1.5">
-                        {SUBTITLE_CHOICES.map((opt) => (
-                          <button
-                            key={opt.code}
-                            type="button"
-                            onClick={() => {
-                              setSubLang(opt.code);
-                              try {
-                                window.localStorage.setItem(
-                                  SUBTITLE_LANG_KEY,
-                                  opt.code
-                                );
-                              } catch {
-                                // Ignore
-                              }
-                            }}
-                            className={`min-h-[30px] rounded-lg border px-2.5 text-[11px] font-extrabold cursor-pointer ${
-                              subLang === opt.code
-                                ? "border-[#2E6BFF] bg-[#2E6BFF] text-white"
-                                : "border-[#243468] bg-[#09112D] text-[#A6B6DF]"
-                            }`}
-                          >
-                            {opt.label}
-                          </button>
-                        ))}
+                        )}
                       </div>
-                    </div>
-                  )}
-                </div>
-              </section>
-            )}
+                    )}
 
-            {/* Episodes right after Servers when watching Series/Anime */}
-            {isWatching && episodesSection && (
-              <div className="relative z-10 mt-2.5">{episodesSection}</div>
-            )}
-
-            {/* Media Info: Horizontal compact layout when watching, centered hero preview before watching */}
-            {catalogItem &&
-              (isWatching ? (
-                <section className="relative z-10 mt-4">
-                  <div className="flex items-start gap-3.5">
-                    {/* Compact Poster Thumbnail */}
-                    <div
-                      className="relative w-[96px] aspect-[2/3] shrink-0 overflow-hidden rounded-[14px] border border-white/[0.1] shadow-[0_10px_24px_rgba(0,0,0,0.55)]"
-                      style={{
-                        background: getPosterFallbackGradient(
-                          catalogItem.title,
-                          catalogItem.id
-                        ),
-                      }}
+                    {/* Auto-switch toggle */}
+                    <button
+                      type="button"
+                      onClick={toggleAutoSwitch}
+                      role="switch"
+                      aria-checked={autoSwitchServer}
+                      className="mt-2.5 flex w-full items-center justify-between gap-3 border-t border-white/[0.08] pt-3 pb-1 text-left cursor-pointer"
                     >
-                      {heroPosterUrl && !posterFailed ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={heroPosterUrl}
-                          alt={catalogItem.title}
-                          onError={() => setPosterFailed(true)}
-                          className="h-full w-full object-cover"
+                      <span className="text-[13px] font-bold text-white">
+                        Auto-switch if a server fails
+                      </span>
+                      <span
+                        className={`relative inline-flex h-[26px] w-[46px] shrink-0 items-center rounded-full transition-colors ${
+                          autoSwitchServer ? "bg-[#3568FF]" : "bg-[#1B2752]"
+                        }`}
+                      >
+                        <span
+                          className={`inline-block h-[18px] w-[18px] transform rounded-full bg-white transition-transform ${
+                            autoSwitchServer ? "translate-x-[24px]" : "translate-x-[4px]"
+                          }`}
                         />
-                      ) : (
-                        <div className="flex h-full w-full items-end p-2">
-                          <span className="text-[10px] font-extrabold uppercase leading-tight text-white">
-                            {catalogItem.title}
-                          </span>
-                        </div>
-                      )}
-                    </div>
+                      </span>
+                    </button>
 
-                    {/* Right Info Column */}
-                    <div className="min-w-0 flex-1 pt-0.5">
-                      <h1 className="font-[family-name:var(--font-poppins)] text-[22px] font-extrabold leading-[1.15] tracking-[-0.02em] text-white">
-                        {catalogItem.title}
-                      </h1>
-
-                      {/* Rating Ring + Year/Runtime & Kind/Quality */}
-                      <div className="mt-2.5 flex items-center gap-3">
-                        <RatingRing rating={catalogItem.rating} size={42} />
-                        <div className="min-w-0">
-                          {metaPrimaryLine && (
-                            <p className="text-[13px] font-bold leading-snug text-white">
-                              {metaPrimaryLine}
-                            </p>
-                          )}
-                          <div className="mt-0.5 flex items-center gap-2 text-[12px] font-semibold text-[#8E9FC9]">
-                            <span>{kindLabel}</span>
-                            <span className="rounded-[6px] border border-white/25 bg-white/[0.04] px-1.5 py-0.5 text-[10.5px] font-bold leading-none text-white">
-                              {catalogItem.quality || "HD"}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Genre Pills */}
-                      {catalogItem.genres.length > 0 && (
-                        <div className="mt-2.5 flex flex-wrap gap-1.5">
-                          {catalogItem.genres.slice(0, 3).map((genre) => (
-                            <span
-                              key={genre}
-                              className="rounded-full border border-white/[0.14] bg-[#121B3D] px-2.5 py-1 text-[11px] font-semibold leading-none text-[#DCE6FF]"
+                    {/* Subtitle Language Strip (when supported by active server) */}
+                    {supportsSubtitles && (
+                      <div className="mt-2.5 border-t border-white/[0.08] pt-2.5">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#93A4CE]">
+                          {t("subtitleLang")}
+                        </p>
+                        <div className="mt-1.5 flex flex-wrap gap-1.5">
+                          {SUBTITLE_CHOICES.map((opt) => (
+                            <button
+                              key={opt.code}
+                              type="button"
+                              onClick={() => {
+                                setSubLang(opt.code);
+                                try {
+                                  window.localStorage.setItem(
+                                    SUBTITLE_LANG_KEY,
+                                    opt.code
+                                  );
+                                } catch {
+                                  // Ignore
+                                }
+                              }}
+                              className={`min-h-[30px] rounded-lg border px-2.5 text-[11px] font-extrabold cursor-pointer ${
+                                subLang === opt.code
+                                  ? "border-[#2E6BFF] bg-[#2E6BFF] text-white"
+                                  : "border-[#243468] bg-[#09112D] text-[#A6B6DF]"
+                              }`}
                             >
-                              {genre}
-                            </span>
+                              {opt.label}
+                            </button>
                           ))}
                         </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Wide Save + Optional Download Button */}
-                  <div className="mt-4 flex w-full items-center gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => toggleSaved(catalogItem)}
-                      aria-pressed={saved}
-                      aria-label={saved ? t("savedLabel") : t("save")}
-                      className={`flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-[15px] border px-4 text-[14px] font-bold transition-all active:scale-[0.99] cursor-pointer ${
-                        saved
-                          ? "border-[#4B82FF] bg-[#182B6B] text-white"
-                          : "border-white/[0.15] bg-[#141D3D] text-white active:bg-[#1C2852]"
-                      }`}
-                    >
-                      <BookmarkIcon filled={saved} className="h-[18px] w-[18px]" />
-                      <span>{saved ? t("savedLabel") : t("save")}</span>
-                    </button>
-
-                    {downloadableTorrents.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => setShowDownloads((v) => !v)}
-                        aria-expanded={showDownloads}
-                        aria-label={t("downloadTorrent")}
-                        className="flex h-[48px] w-[48px] shrink-0 items-center justify-center rounded-[15px] border border-white/[0.15] bg-[#141D3D] text-[#E6EEFF] active:bg-[#1C2852] transition-all active:scale-95 cursor-pointer"
-                      >
-                        <DownloadIcon className="h-[19px] w-[19px]" />
-                      </button>
-                    )}
-                  </div>
-
-                  {torrentDownloadDrawer}
-
-                  {/* Overview Heading + Body */}
-                  {overview && (
-                    <div className="mt-5 w-full text-left">
-                      <h2 className="font-[family-name:var(--font-poppins)] text-[16px] font-extrabold tracking-[-0.01em] text-white">
-                        {t("overview")}
-                      </h2>
-                      <p className="mt-1.5 text-[13.5px] leading-[1.6] text-[#B8C6E8]">
-                        {displayedOverview}
-                      </p>
-                      {showReadMore && (
-                        <button
-                          type="button"
-                          onClick={() => setOverviewExpanded((v) => !v)}
-                          className="mt-1.5 text-xs font-bold text-[#6B9BFF] active:opacity-75 cursor-pointer"
-                        >
-                          {overviewExpanded ? "Show less" : "Read more"}
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </section>
-              ) : (
-                <section className="relative z-10 flex flex-col items-center pt-3">
-                  <div
-                    className="relative z-0 w-[158px] sm:w-[172px] aspect-[2/3] overflow-hidden rounded-[20px] shadow-[0_24px_60px_-10px_rgba(0,0,0,0.82),0_10px_28px_-8px_rgba(0,0,0,0.6)]"
-                    style={{
-                      background: getPosterFallbackGradient(
-                        catalogItem.title,
-                        catalogItem.id
-                      ),
-                    }}
-                  >
-                    {heroPosterUrl && !posterFailed ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={heroPosterUrl}
-                        alt={catalogItem.title}
-                        onError={() => setPosterFailed(true)}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-full w-full items-end p-3">
-                        <span className="text-xs font-extrabold uppercase leading-tight text-white">
-                          {catalogItem.title}
-                        </span>
                       </div>
                     )}
-
-                    <span className="absolute top-2.5 left-2.5 rounded-full bg-[#3568FF] px-3 py-1 text-[11px] font-bold leading-none text-white shadow-[0_4px_12px_rgba(53,104,255,0.5)]">
-                      {catalogItem.rating >= 7.5 ? "Featured" : kindLabel}
-                    </span>
                   </div>
-
-                  {/* Title */}
-                  <h1 className="relative z-10 mt-4 max-w-[360px] text-center font-[family-name:var(--font-poppins)] text-[25px] font-extrabold leading-[1.18] tracking-[-0.02em] text-white">
-                    {catalogItem.title}
-                  </h1>
-
-                  {/* Metadata Row: Rating Ring | Year | Kind | HD */}
-                  <div className="relative z-10 mt-3 flex flex-wrap items-center justify-center gap-3 text-[13.5px] font-semibold text-[#D9E4FF]">
-                    <RatingRing rating={catalogItem.rating} size={46} />
-                    {catalogItem.year > 0 && (
-                      <>
-                        <span>{catalogItem.year}</span>
-                        <span className="h-4 w-px bg-white/15" aria-hidden="true" />
-                      </>
-                    )}
-                    <span>{kindLabel}</span>
-                    <span className="h-4 w-px bg-white/15" aria-hidden="true" />
-                    <span className="rounded-[7px] border border-white/25 bg-white/[0.04] px-2 py-0.5 text-[11.5px] font-bold text-white">
-                      {catalogItem.quality || "HD"}
-                    </span>
-                  </div>
-
-                  {/* Genres Line */}
-                  {catalogItem.genres.length > 0 && (
-                    <p className="relative z-10 mt-2.5 text-center text-[13px] font-medium text-[#8E9FC9]">
-                      {catalogItem.genres.slice(0, 3).join(", ")}
-                    </p>
-                  )}
-
-                  {/* Primary Action Row: Compact Blue Watch Now + Bookmark (+ optional Download) */}
-                  <div className="relative z-10 mt-5 flex w-full items-center justify-center gap-2.5">
-                    <button
-                      type="button"
-                      onClick={handleStartWatching}
-                      className="apk-watch-cta flex min-h-[50px] flex-1 max-w-[225px] items-center justify-center gap-2.5 rounded-[18px] px-5 text-[15px] font-extrabold transition-transform active:scale-[0.98] cursor-pointer"
-                    >
-                      <PlayIcon className="h-4 w-4" />
-                      <span>{t("watchNow")}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => toggleSaved(catalogItem)}
-                      aria-pressed={saved}
-                      aria-label={saved ? t("savedLabel") : t("save")}
-                      className={`flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-[17px] border text-[14px] font-bold transition-all active:scale-95 cursor-pointer ${
-                        saved
-                          ? "border-[#4B82FF] bg-[#182B6B] text-white"
-                          : "border-white/[0.14] bg-[#0D1533]/90 text-[#E6EEFF] active:bg-[#162354]"
-                      }`}
-                    >
-                      <BookmarkIcon filled={saved} className="h-5 w-5" />
-                    </button>
-
-                    {downloadableTorrents.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => setShowDownloads((v) => !v)}
-                        aria-expanded={showDownloads}
-                        aria-label={t("downloadTorrent")}
-                        className="flex h-[50px] w-[42px] shrink-0 items-center justify-center rounded-[15px] border border-white/[0.14] bg-[#0D1533]/90 text-[#E6EEFF] active:bg-[#162354] transition-all active:scale-95 cursor-pointer"
-                      >
-                        <DownloadIcon className="h-[18px] w-[18px]" />
-                      </button>
-                    )}
-                  </div>
-
-                  {torrentDownloadDrawer}
-
-                  {/* Overview Text (clean directly on dark surface) */}
-                  {overview && (
-                    <div className="mx-auto mt-6 w-full max-w-[380px] text-center">
-                      <p className="text-justify text-[13.5px] leading-[1.6] text-[#B8C6E8]">
-                        {displayedOverview}
-                      </p>
-                      {showReadMore && (
-                        <button
-                          type="button"
-                          onClick={() => setOverviewExpanded((v) => !v)}
-                          className="mt-1.5 text-xs font-bold text-[#6B9BFF] active:opacity-75 cursor-pointer"
-                        >
-                          {overviewExpanded ? "Show less" : "Read more"}
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </section>
-              ))}
+                )}
+              </div>
+            </section>
           </div>
 
-          {/* More like this (Movies, Series, Anime — bigger cards) */}
+          {/* Episodes right after Server bar for Series/Anime */}
+          {episodesSection}
+
+          {/* Overview */}
+          {overview && (
+            <section className="relative z-10">
+              <h2 className="font-[family-name:var(--font-poppins)] text-[16px] font-extrabold tracking-[-0.01em] text-white">
+                {t("overview")}
+              </h2>
+              <p className="mt-1.5 text-[13.5px] leading-[1.6] text-[#B8C6E8]">
+                {displayedOverview}
+                {showReadMore && (
+                  <>
+                    {" "}
+                    <button
+                      type="button"
+                      onClick={() => setOverviewExpanded((v) => !v)}
+                      className="inline text-[13px] font-bold text-[#6B9BFF] active:opacity-75 cursor-pointer"
+                    >
+                      {overviewExpanded ? "Show less" : "Read more"}
+                    </button>
+                  </>
+                )}
+              </p>
+            </section>
+          )}
+
+          {/* Cast */}
+          {castList.length > 0 && (
+            <section className="relative z-10">
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <h2 className="font-[family-name:var(--font-poppins)] text-[17px] font-extrabold tracking-[-0.01em] text-white">
+                  {t("cast")}
+                </h2>
+                {castList.length > 5 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllCast((v) => !v)}
+                    className="apk-see-all-pill inline-flex min-h-[32px] items-center rounded-full px-3.5 text-[12px] font-bold active:opacity-75 transition-opacity cursor-pointer"
+                  >
+                    {showAllCast ? "Show less" : t("seeAll")}
+                  </button>
+                )}
+              </div>
+
+              <div
+                className={
+                  showAllCast
+                    ? "grid grid-cols-4 gap-3"
+                    : "apk-no-scrollbar -mx-4 flex gap-3.5 overflow-x-auto px-4 pb-1"
+                }
+              >
+                {(showAllCast ? castList : castList.slice(0, 8)).map(
+                  (actor, idx) => (
+                    <div
+                      key={`${actor.name}-${idx}`}
+                      className={`flex flex-col items-center text-center ${
+                        showAllCast ? "min-w-0" : "w-[68px] shrink-0"
+                      }`}
+                    >
+                      <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-full border border-white/[0.14] bg-[#131F48] text-[#8FA4D6]">
+                        {actor.image && !failedCastImages[actor.image] ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={actor.image}
+                            alt={actor.name}
+                            loading="lazy"
+                            onError={() =>
+                              setFailedCastImages((prev) => ({
+                                ...prev,
+                                [actor.image!]: true,
+                              }))
+                            }
+                            className="h-full w-full object-cover object-top"
+                          />
+                        ) : (
+                          <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.7"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
+                            className="h-6 w-6"
+                          >
+                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                            <circle cx="12" cy="7" r="4" />
+                          </svg>
+                        )}
+                      </div>
+                      <p className="mt-1.5 w-full truncate text-[11.5px] font-bold text-[#DCE6FF]">
+                        {actor.name}
+                      </p>
+                    </div>
+                  )
+                )}
+              </div>
+            </section>
+          )}
+
+          {/* More like this */}
           {suggestions.length > 0 && (
-            <section className="relative z-10 pb-2">
-              <div className="mb-3.5 flex items-center justify-between gap-3">
-                <h2 className="font-[family-name:var(--font-poppins)] text-[19px] font-extrabold tracking-[-0.02em] text-white">
+            <section className="relative z-10 pt-1">
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <h2 className="font-[family-name:var(--font-poppins)] text-[17px] font-extrabold tracking-[-0.01em] text-white">
                   More like this
                 </h2>
                 <Link
                   href={seeAllHref}
-                  className="apk-see-all-pill inline-flex min-h-[34px] items-center gap-1 rounded-full px-3.5 text-[12.5px] font-bold active:opacity-75 transition-opacity"
+                  className="apk-see-all-pill inline-flex min-h-[32px] items-center gap-1 rounded-full px-3.5 text-[12px] font-bold active:opacity-75 transition-opacity"
                 >
                   <span>{t("seeAll")}</span>
                   <ChevronRightIcon className="h-3.5 w-3.5" />

@@ -190,7 +190,7 @@ export default function FeaturedHeroCard({
               onClick={() => switchCategory(tab.id)}
               className={`min-h-[32px] rounded-[10px] px-3.5 text-[12px] font-bold transition-all cursor-pointer ${
                 active
-                  ? "bg-[#3568FF] text-white shadow-[0_6px_20px_rgba(53,104,255,0.55)]"
+                  ? "bg-[#3568FF] text-white"
                   : "text-[#CBD5F0] active:text-white"
               }`}
             >
@@ -402,7 +402,7 @@ export default function FeaturedHeroCard({
                 })}
                 onClick={cacheCurrentPreview}
                 draggable={false}
-                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[14px] bg-[#3568FF] px-5 sm:px-6 text-[13px] sm:text-[14px] font-bold text-white shadow-[0_8px_24px_rgba(53,104,255,0.52)] active:bg-[#2A5CE6] transition-colors whitespace-nowrap"
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[14px] bg-[#3568FF] px-5 sm:px-6 text-[13px] sm:text-[14px] font-bold text-white active:bg-[#2A5CE6] transition-colors whitespace-nowrap"
               >
                 <PlayIcon className="h-3.5 w-3.5 shrink-0" />
                 <span>{t("watchNow")}</span>

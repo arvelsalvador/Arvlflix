@@ -376,7 +376,7 @@ export default function MobileUpdatePrompt() {
         className="fixed inset-0 z-[120] flex items-center justify-center bg-[#030716]/90 px-5 backdrop-blur-sm overscroll-contain touch-none"
       >
         <div className="w-full max-w-[368px] max-h-[88dvh] overflow-y-auto overscroll-contain touch-pan-y rounded-[24px] border border-[#14B87A]/45 bg-gradient-to-b from-[#0E1E3F] to-[#080E27] p-5 text-center shadow-[0_24px_64px_rgba(0,0,0,0.82)]">
-          <div className="relative mx-auto flex h-16 w-16 items-center justify-center rounded-[20px] border border-[#14B87A]/50 bg-[#0A1A36] shadow-[0_8px_28px_rgba(20,184,122,0.28)]">
+          <div className="relative mx-auto flex h-16 w-16 items-center justify-center rounded-[20px] border border-[#14B87A]/50 bg-[#0A1A36]">
             <Image
               src={logoMark}
               alt=""
@@ -442,7 +442,7 @@ export default function MobileUpdatePrompt() {
     >
       <div className="w-full max-w-[368px] max-h-[88dvh] overflow-y-auto overscroll-contain touch-pan-y rounded-[24px] border border-[#3555A8]/60 bg-gradient-to-b from-[#101C47] to-[#080E27] p-5 text-center shadow-[0_24px_64px_rgba(0,0,0,0.82)]">
         {/* ArvlFlix Logo Badge */}
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-[20px] border border-[#4B82FF]/45 bg-[#0A1336] shadow-[0_8px_28px_rgba(53,104,255,0.38)]">
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-[20px] border border-[#4B82FF]/45 bg-[#0A1336]">
           <Image
             src={logoMark}
             alt=""

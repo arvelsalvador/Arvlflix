@@ -1288,3 +1288,47 @@ export async function fetchTmdbMovieDetails(
 
   return { movie, imdbCode, suggestions };
 }
+
+/**
+ * Look up TMDB cast with actor headshots for a movie identified by IMDb ID
+ * (used to enrich Cinemeta / YTS movies whose cast entries lack profile photos).
+ */
+export async function fetchTmdbMovieCastByImdb(
+  imdbCode: string
+): Promise<CastMember[] | null> {
+  if (!isTmdbConfigured()) return null;
+  const cleanImdb = imdbCode.trim().toLowerCase();
+  if (!/^tt\d{5,9}$/.test(cleanImdb)) return null;
+
+  const found = await fetchTmdbJson<{
+    movie_results?: { id?: number }[];
+  }>(`/find/${encodeURIComponent(cleanImdb)}`, {
+    external_source: "imdb_id",
+  }, 2000);
+
+  const tmdbId = found?.movie_results?.[0]?.id;
+  if (!tmdbId || !Number.isInteger(tmdbId)) return null;
+
+  const credits = await fetchTmdbJson<{
+    cast?: {
+      name?: string;
+      character?: string;
+      profile_path?: string | null;
+    }[];
+  }>(`/movie/${tmdbId}/credits`, { language: "en-US" }, 2000);
+
+  if (!Array.isArray(credits?.cast) || credits.cast.length === 0) return null;
+
+  const mapped: CastMember[] = credits.cast
+    .filter((c) => Boolean(c?.name?.trim()))
+    .slice(0, 8)
+    .map((c) => ({
+      name: c.name!.trim(),
+      character_name: c.character?.trim() || undefined,
+      url_small_image: c.profile_path
+        ? `${TMDB_IMAGE_BASE}/w185${c.profile_path}`
+        : undefined,
+    }));
+
+  return mapped.length > 0 ? mapped : null;
+}

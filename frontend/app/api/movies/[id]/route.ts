@@ -12,7 +12,11 @@ import {
   imdbIdToMovieId,
   movieIdToImdbId,
 } from "@/lib/cinemeta";
-import { fetchTmdbMovieDetails, movieIdToTmdbId } from "@/lib/tmdb";
+import {
+  fetchTmdbMovieCastByImdb,
+  fetchTmdbMovieDetails,
+  movieIdToTmdbId,
+} from "@/lib/tmdb";
 import type { Movie, Torrent } from "@/types/movie";
 
 const YTS_TIMEOUT_MS = 2200;
@@ -146,13 +150,18 @@ async function handleImdbMovieRequest(imdbCode: string, numericId: number, lite 
           };
         }
 
-        // Stage 1: Fetch Cinemeta metadata, optional YTS match by IMDb code, Torrentio, and Pirate Bay torrents in parallel
-    const [cinemetaMovie, ytsMatches, torrentioTorrents, tpbByImdb] = await Promise.all([
+        // Stage 1: Fetch Cinemeta metadata, optional YTS match by IMDb code, TMDB cast headshots, Torrentio, and Pirate Bay torrents in parallel
+    const [cinemetaMovie, ytsMatches, tmdbCast, torrentioTorrents, tpbByImdb] = await Promise.all([
       fetchCinemetaMovieDetails(imdbCode).catch(() => null),
       withTimeout(
         fetchYtsMovies({ query_term: imdbCode, limit: 1 }),
         [] as Movie[],
         YTS_TIMEOUT_MS
+      ),
+      withTimeout(
+        fetchTmdbMovieCastByImdb(imdbCode),
+        null,
+        FALLBACK_TIMEOUT_MS
       ),
       withTimeout(
         fetchTorrentioMovieTorrents(imdbCode, 6),
@@ -174,10 +183,18 @@ async function handleImdbMovieRequest(imdbCode: string, numericId: number, lite 
       return null;
     }
 
+    const enrichedCast =
+      tmdbCast && tmdbCast.length > 0
+        ? tmdbCast
+        : ytsMovie?.cast?.some((c) => Boolean(c.url_small_image))
+          ? ytsMovie.cast
+          : cinemetaMovie?.cast || ytsMovie?.cast;
+
     const baseMovie: Movie = cinemetaMovie
       ? {
           ...cinemetaMovie,
           id: numericId,
+          cast: enrichedCast,
           // Enrich with YTS fields when YTS actually had the movie
           yt_trailer_code:
             cinemetaMovie.yt_trailer_code || ytsMovie?.yt_trailer_code,
@@ -190,6 +207,7 @@ async function handleImdbMovieRequest(imdbCode: string, numericId: number, lite 
       : {
           ...ytsMovie!,
           id: numericId,
+          cast: enrichedCast,
         };
 
     const title = baseMovie.title_english || baseMovie.title || "";
@@ -467,9 +485,18 @@ export async function GET(
         (t) => (t.seeds ?? 0) >= 10
       ).length;
 
+      const needsCastPhotos = !movie.cast?.some((c) => Boolean(c.url_small_image));
+
       // Option 2: Query Torrentio alongside YTS, and fall back to Pirate Bay + Nyaa
       // when YTS has few or no well-seeded streams
-      const [torrentioFallback, tpbFallback, nyaaFallback] = await Promise.all([
+      const [tmdbCast, torrentioFallback, tpbFallback, nyaaFallback] = await Promise.all([
+        needsCastPhotos && movie.imdb_code
+          ? withTimeout(
+              fetchTmdbMovieCastByImdb(movie.imdb_code),
+              null,
+              FALLBACK_TIMEOUT_MS
+            )
+          : Promise.resolve(null),
         movie.imdb_code
           ? withTimeout(
               fetchTorrentioMovieTorrents(movie.imdb_code, 6),
@@ -509,7 +536,11 @@ export async function GET(
       );
 
       return {
-        movie: { ...movie, torrents: mergedTorrents },
+        movie: {
+          ...movie,
+          cast: tmdbCast && tmdbCast.length > 0 ? tmdbCast : movie.cast,
+          torrents: mergedTorrents,
+        },
         suggestions,
       };
     }, lite));

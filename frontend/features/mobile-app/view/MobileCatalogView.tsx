@@ -357,7 +357,7 @@ export default function MobileCatalogView({ kind }: MobileCatalogViewProps) {
             aria-label="Grid view"
             className={`flex h-9 w-10 items-center justify-center rounded-[10px] transition-colors cursor-pointer ${
               viewMode === "grid"
-                ? "bg-[#3568FF] text-white shadow-[0_4px_14px_rgba(53,104,255,0.45)]"
+                ? "bg-[#3568FF] text-white"
                 : "text-[#8E9EC9] active:text-white"
             }`}
           >
@@ -370,7 +370,7 @@ export default function MobileCatalogView({ kind }: MobileCatalogViewProps) {
             aria-label="List view"
             className={`flex h-9 w-10 items-center justify-center rounded-[10px] transition-colors cursor-pointer ${
               viewMode === "list"
-                ? "bg-[#3568FF] text-white shadow-[0_4px_14px_rgba(53,104,255,0.45)]"
+                ? "bg-[#3568FF] text-white"
                 : "text-[#8E9EC9] active:text-white"
             }`}
           >
@@ -390,7 +390,7 @@ export default function MobileCatalogView({ kind }: MobileCatalogViewProps) {
               setFiltersOpen(false);
             }}
             aria-expanded={sortMenuOpen}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[12px] bg-[#14B87A] px-3.5 text-[13px] font-extrabold text-[#041810] shadow-[0_4px_16px_rgba(20,184,122,0.28)] active:bg-[#10A16A] transition-colors cursor-pointer"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[12px] bg-[#14B87A] px-3.5 text-[13px] font-extrabold text-[#041810] active:bg-[#10A16A] transition-colors cursor-pointer"
           >
             <span>{activeSortLabel}</span>
             <ChevronDownIcon
