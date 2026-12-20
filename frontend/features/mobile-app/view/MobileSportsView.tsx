@@ -15,22 +15,21 @@ import {
 import { useMobileLang } from "../model/mobileI18n";
 import {
   BackIcon,
-  ChevronDownIcon,
   ClockIcon,
-  CloseIcon,
   GridIcon,
+  MenuIcon,
   PlayIcon,
   RefreshIcon,
-  SearchIcon,
   TrophyIcon,
 } from "./MobileIcons";
 import MobilePagination from "./MobilePagination";
 import MobileShell from "./MobileShell";
 import { SportsCardBackdrop, TeamCircleLogo } from "./SportsMatchCardVisuals";
 
-const SPORTS_PAGE_SIZE = 24;
+const SPORTS_PAGE_SIZE = 7;
 
 type SportsTab = "live" | "upcoming" | "all";
+type SportsViewMode = "grid" | "list";
 
 function SportCategoryIcon({ name, className }: { name: string; className?: string }) {
   const n = name.trim().toLowerCase();
@@ -59,7 +58,16 @@ function SportCategoryIcon({ name, className }: { name: string; className?: stri
       </svg>
     );
   }
-  if (n.includes("tennis") || n.includes("baseball") || n.includes("cricket")) {
+  if (n.includes("cricket")) {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
+        <path d="m14.5 4.5 5 5-8.5 8.5-5-5 8.5-8.5Z" />
+        <path d="m6 18-2.5 2.5" />
+        <circle cx="17.5" cy="17.5" r="2" />
+      </svg>
+    );
+  }
+  if (n.includes("tennis") || n.includes("baseball")) {
     return (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
         <circle cx="12" cy="12" r="9" />
@@ -259,7 +267,7 @@ function SportsStreamModal({
             title={match.name}
             allowFullScreen
             allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-            referrerPolicy="no-referrer"
+            referrerPolicy="origin"
             className="h-full w-full border-0"
           />
         )}
@@ -387,7 +395,7 @@ function SportsStreamModal({
 }
 
 export default function MobileSportsView() {
-  const { lang, t } = useMobileLang();
+  const { t } = useMobileLang();
   const { lowEndMode } = useLowEndMode();
   const searchParams = useSearchParams();
   const initialMatchParam = searchParams.get("match");
@@ -396,9 +404,7 @@ export default function MobileSportsView() {
   const [matches, setMatches] = useState<SportplusFixture[]>([]);
   const [selectedSportId, setSelectedSportId] = useState<string>("all");
   const [activeTab, setActiveTab] = useState<SportsTab>("live");
-  const [searchOpen, setSearchOpen] = useState<boolean>(false);
-  const [searchQuery, setSearchQuery] = useState<string>("");
-  const [collapsedLeagues, setCollapsedLeagues] = useState<Record<string, boolean>>({});
+  const [viewMode, setViewMode] = useState<SportsViewMode>("grid");
   const [page, setPage] = useState<number>(1);
   const [loading, setLoading] = useState<boolean>(true);
   const [activeMatch, setActiveMatch] = useState<SportplusFixture | null>(null);
@@ -443,7 +449,6 @@ export default function MobileSportsView() {
   );
 
   const sportMatches = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
     return matches.filter((m) => {
       if (
         selectedSportId !== "all" &&
@@ -451,13 +456,9 @@ export default function MobileSportsView() {
       ) {
         return false;
       }
-      if (q) {
-        const hay = `${m.name || ""} ${m.home?.name || ""} ${m.away?.name || ""} ${m.tournament_name || ""} ${m.sport_name || ""}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
       return true;
     });
-  }, [matches, searchQuery, selectedSportId]);
+  }, [matches, selectedSportId]);
 
   const tabCounts = useMemo(() => {
     let live = 0;
@@ -482,10 +483,10 @@ export default function MobileSportsView() {
       });
   }, [activeTab, sportMatches]);
 
-  const featuredLive = useMemo(
-    () => sportMatches.filter((m) => m.is_live).slice(0, 6),
-    [sportMatches]
-  );
+  const handleSelectSport = (sid: string) => {
+    setSelectedSportId(sid);
+    setPage(1);
+  };
 
   const totalPages = Math.max(1, Math.ceil(filteredMatches.length / SPORTS_PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -552,91 +553,79 @@ export default function MobileSportsView() {
     }
   };
 
+  const sectionHeading =
+    activeTab === "live"
+      ? t("liveMatches")
+      : activeTab === "upcoming"
+        ? t("upcomingMatches")
+        : t("allMatches");
+
   return (
     <MobileShell showCategoryTabs activeTopTab="sports" activeBottomTab="none">
-      {/* Sports Header: Icon Tile + Sports + Live Pill + Search Button */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] border border-[#2E468A] bg-[#132258] text-white">
-            <TrophyIcon className="h-5 w-5" />
+      {/* Sports Header: Icon Tile + Sports + Right Live Now Pill */}
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] border border-[#2B3E78] bg-[#101A3F] text-[#9BB4F6]">
+            <TrophyIcon className="h-[19px] w-[19px]" />
           </span>
-          <h1 className="font-[family-name:var(--font-poppins)] text-[23px] font-extrabold leading-none tracking-[-0.02em] text-white">
+          <h1 className="font-[family-name:var(--font-poppins)] text-[24px] font-extrabold leading-none tracking-[-0.02em] text-white">
             {t("sports")}
           </h1>
-          {liveTotal > 0 && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#EF4444]/40 bg-[#4A1221]/85 px-2.5 py-1 text-[11px] font-extrabold leading-none text-[#FF9EA8] tabular-nums">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#EF4444]" />
-              {liveTotal} {t("live")}
-            </span>
-          )}
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setSearchOpen((v) => {
-              if (v) setSearchQuery("");
-              return !v;
-            });
-          }}
-          aria-label={t("search")}
-          aria-expanded={searchOpen}
-          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] border transition-colors cursor-pointer ${
-            searchOpen
-              ? "border-[#4B82FF] bg-[#172B66] text-white"
-              : "border-white/[0.12] bg-[#101836] text-[#DCE6FF] active:bg-[#192652]"
-          }`}
+        <div
+          role="group"
+          aria-label="Layout view"
+          className="inline-flex shrink-0 items-center rounded-[14px] border border-white/[0.12] bg-[#0B122C]/90 p-1"
         >
-          {searchOpen ? (
-            <CloseIcon className="h-[18px] w-[18px]" />
-          ) : (
-            <SearchIcon className="h-[18px] w-[18px]" />
-          )}
-        </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("grid")}
+            aria-pressed={viewMode === "grid"}
+            aria-label="Card view"
+            className={`flex h-9 w-10 items-center justify-center rounded-[10px] transition-colors cursor-pointer ${
+              viewMode === "grid"
+                ? "bg-[#3568FF] text-white"
+                : "text-[#8E9EC9] active:text-white"
+            }`}
+          >
+            <GridIcon className="h-[17px] w-[17px]" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("list")}
+            aria-pressed={viewMode === "list"}
+            aria-label="List view"
+            className={`flex h-9 w-10 items-center justify-center rounded-[10px] transition-colors cursor-pointer ${
+              viewMode === "list"
+                ? "bg-[#3568FF] text-white"
+                : "text-[#8E9EC9] active:text-white"
+            }`}
+          >
+            <MenuIcon className="h-[17px] w-[17px]" />
+          </button>
+        </div>
       </div>
 
-      {/* Optional Inline Match / League Search */}
-      {searchOpen && (
-        <div className="mt-3">
-          <input
-            type="search"
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value);
-              setPage(1);
-            }}
-            placeholder={
-              lang === "tl"
-                ? "Maghanap ng laban o liga..."
-                : "Search team or league..."
-            }
-            className="w-full rounded-[14px] border border-[#2C3F7A] bg-[#0B122C] px-3.5 py-2.5 text-[13.5px] font-medium text-white placeholder:text-[#7E8FB8] focus:border-[#4B82FF] focus:outline-none"
-          />
-        </div>
-      )}
-
-      {/* Tall Rounded Sport Category Tiles */}
-      <div className="apk-no-scrollbar -mx-4 mt-4 flex items-stretch gap-2.5 overflow-x-auto px-4 pb-1">
+      {/* Horizontal Sport Filter Chips */}
+      <div className="apk-no-scrollbar -mx-4 mt-4 flex items-center gap-2 overflow-x-auto px-4 pb-0.5">
         <button
           type="button"
-          onClick={() => {
-            setSelectedSportId("all");
-            setPage(1);
-          }}
+          onClick={() => handleSelectSport("all")}
           aria-pressed={selectedSportId === "all"}
-          className={`flex min-w-[76px] shrink-0 flex-col items-center justify-center gap-1 rounded-[20px] border px-3 py-3 transition-colors cursor-pointer ${
+          className={`inline-flex h-[42px] shrink-0 items-center gap-2 rounded-[15px] border px-3.5 text-[13px] font-semibold transition-colors cursor-pointer ${
             selectedSportId === "all"
-              ? "border-[#7EA9FF]/45 bg-gradient-to-b from-[#558BFF] to-[#3264FA] text-white"
-              : "border-white/[0.12] bg-[#0B122C]/90 text-[#B8C7EA] active:bg-[#141E45]"
+              ? "border-[#4E7BFF] bg-[#101C45] text-white"
+              : "border-white/[0.10] bg-[#0B1126] text-[#CBD5EE] active:bg-[#131C3A]"
           }`}
         >
-          <GridIcon className="h-5 w-5" />
-          <span className="text-[12px] font-bold leading-tight whitespace-nowrap">
-            {t("all")}
-          </span>
+          <GridIcon className="h-4 w-4 shrink-0" />
+          <span className="whitespace-nowrap">{t("all")}</span>
           <span
-            className={`text-[11px] font-semibold leading-none tabular-nums ${
-              selectedSportId === "all" ? "text-white/85" : "text-[#7E8FB8]"
+            className={`rounded-full px-2 py-0.5 text-[11px] font-bold leading-none tabular-nums ${
+              selectedSportId === "all"
+                ? "bg-[#3D72FF] text-white"
+                : "bg-[#19223E] text-[#8F9FC6]"
             }`}
           >
             {allTabTotal}
@@ -657,24 +646,21 @@ export default function MobileSportsView() {
             <button
               key={sid}
               type="button"
-              onClick={() => {
-                setSelectedSportId(sid);
-                setPage(1);
-              }}
+              onClick={() => handleSelectSport(sid)}
               aria-pressed={active}
-              className={`flex min-w-[82px] shrink-0 flex-col items-center justify-center gap-1 rounded-[20px] border px-3 py-3 transition-colors cursor-pointer ${
+              className={`inline-flex h-[42px] shrink-0 items-center gap-2 rounded-[15px] border px-3.5 text-[13px] font-semibold transition-colors cursor-pointer ${
                 active
-                  ? "border-[#7EA9FF]/45 bg-gradient-to-b from-[#558BFF] to-[#3264FA] text-white"
-                  : "border-white/[0.12] bg-[#0B122C]/90 text-[#B8C7EA] active:bg-[#141E45]"
+                  ? "border-[#4E7BFF] bg-[#101C45] text-white"
+                  : "border-white/[0.10] bg-[#0B1126] text-[#CBD5EE] active:bg-[#131C3A]"
               }`}
             >
-              <SportCategoryIcon name={sport.name} className="h-5 w-5" />
-              <span className="max-w-[78px] truncate text-[12px] font-bold leading-tight">
-                {sport.name}
-              </span>
+              <SportCategoryIcon name={sport.name} className="h-4 w-4 shrink-0" />
+              <span className="whitespace-nowrap">{sport.name}</span>
               <span
-                className={`text-[11px] font-semibold leading-none tabular-nums ${
-                  active ? "text-white/85" : "text-[#7E8FB8]"
+                className={`rounded-full px-2 py-0.5 text-[11px] font-bold leading-none tabular-nums ${
+                  active
+                    ? "bg-[#3D72FF] text-white"
+                    : "bg-[#19223E] text-[#8F9FC6]"
                 }`}
               >
                 {cnt}
@@ -684,11 +670,15 @@ export default function MobileSportsView() {
         })}
       </div>
 
-      {/* Underline Tabs: Live [N] | Upcoming | All */}
-      <div className="mt-4 flex items-center gap-5 border-b border-white/[0.08]">
+      {/* Segmented Status Bar: Live [N] | Upcoming N | All N */}
+      <div
+        role="tablist"
+        aria-label="Match status"
+        className="mt-3.5 grid grid-cols-3 items-center gap-1 rounded-[16px] border border-white/[0.10] bg-[#0A1024] p-1"
+      >
         {(
           [
-            { id: "live", label: t("live"), count: tabCounts.live },
+            { id: "live", label: "Live", count: tabCounts.live },
             { id: "upcoming", label: t("upcoming"), count: tabCounts.upcoming },
             { id: "all", label: t("all"), count: tabCounts.all },
           ] as const
@@ -698,92 +688,39 @@ export default function MobileSportsView() {
             <button
               key={tab.id}
               type="button"
+              role="tab"
+              aria-selected={active}
               onClick={() => {
                 setActiveTab(tab.id);
                 setPage(1);
               }}
-              aria-pressed={active}
-              className={`relative flex items-center gap-1.5 pb-2.5 text-[14px] font-bold transition-colors cursor-pointer ${
-                active ? "text-white" : "text-[#8E9FC9] active:text-white"
+              className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-[12px] border px-2 text-[13px] transition-colors cursor-pointer ${
+                active
+                  ? "border-[#3B57A4] bg-[#142048] font-bold text-white"
+                  : "border-transparent font-semibold text-[#8F9FC6] active:text-white"
               }`}
             >
-              <span>{tab.label}</span>
-              {tab.id === "live" && tab.count > 0 && (
-                <span className="rounded-full border border-[#EF4444]/35 bg-[#4A1221]/80 px-2 py-0.5 text-[10.5px] font-extrabold leading-none text-[#FF9EA8] tabular-nums">
+              {tab.id === "live" && (
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#FF4D5E]" />
+              )}
+              <span className="truncate">{tab.label}</span>
+              {tab.id === "live" && active ? (
+                <span className="rounded-full border border-[#7E283E]/55 bg-[#3A1628] px-2 py-0.5 text-[11px] font-bold leading-none text-[#FF9EA8] tabular-nums">
                   {tab.count}
                 </span>
-              )}
-              {tab.id !== "live" && tab.count > 0 && (
-                <span className="text-[11.5px] font-semibold text-[#7E8FB8] tabular-nums">
+              ) : active ? (
+                <span className="rounded-full bg-[#243772] px-2 py-0.5 text-[11px] font-bold leading-none text-[#C6D8FF] tabular-nums">
                   {tab.count}
                 </span>
-              )}
-              {active && (
-                <span
-                  aria-hidden="true"
-                  className="absolute right-0 bottom-0 left-0 h-[3px] rounded-full bg-[#3568FF]"
-                />
+              ) : (
+                <span className="text-[12px] font-medium text-[#6C7BA3] tabular-nums">
+                  {tab.count}
+                </span>
               )}
             </button>
           );
         })}
       </div>
-
-      {/* Featured Live Carousel */}
-      {!loading && activeTab !== "upcoming" && featuredLive.length > 0 && (
-        <div className="apk-no-scrollbar -mx-4 mt-4 flex gap-3 overflow-x-auto px-4 pb-1">
-          {featuredLive.map((match) => {
-            const homeName = match.home?.name?.trim() || "";
-            const awayName = match.away?.name?.trim() || "";
-            const title =
-              match.name?.trim() ||
-              (homeName && awayName ? `${homeName} vs ${awayName}` : homeName || awayName || "Live Match");
-            const hasScores =
-              match.home_score !== null && match.away_score !== null;
-
-            return (
-              <button
-                key={`feat-${match.id}`}
-                type="button"
-                onClick={() => setActiveMatch(match)}
-                className="relative flex w-[288px] shrink-0 flex-col justify-between overflow-hidden rounded-[22px] border border-white/[0.12] p-4 text-left active:scale-[0.99] transition-transform cursor-pointer"
-              >
-                <SportsCardBackdrop match={match} />
-
-                <div className="relative z-10 flex items-center gap-2">
-                  <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#EF4444]/40 bg-[#4A1221]/85 px-2.5 py-1 text-[10.5px] font-extrabold uppercase leading-none text-[#FF9EA8]">
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#EF4444]" />
-                    {t("live")}
-                  </span>
-                  <span className="truncate text-[12px] font-semibold text-[#CBD8F5]">
-                    {match.tournament_name || match.sport_name || "Sports"}
-                  </span>
-                </div>
-
-                <div className="relative z-10 mt-6 flex items-end justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="line-clamp-2 font-[family-name:var(--font-poppins)] text-[16px] font-extrabold leading-[1.2] text-white">
-                      {title}
-                    </p>
-                    <p className="mt-1.5 flex items-center gap-2 text-[12px] font-semibold text-[#B8C7EA] tabular-nums">
-                      <span className="text-[#19CC88]">{formatLiveMinute(match)}</span>
-                      {hasScores && (
-                        <span>
-                          {match.home_score} - {match.away_score}
-                        </span>
-                      )}
-                    </p>
-                  </div>
-
-                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#3568FF] text-white">
-                    <PlayIcon className="ml-0.5 h-5 w-5" />
-                  </span>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      )}
 
       {/* Top Pagination */}
       {!loading && filteredMatches.length > SPORTS_PAGE_SIZE && (
@@ -798,168 +735,283 @@ export default function MobileSportsView() {
         </div>
       )}
 
-      {/* Grouped League Match Cards */}
+      {/* Section Heading */}
+      <div className="mt-4 flex items-center justify-between gap-2">
+        <h2 className="font-[family-name:var(--font-poppins)] text-[17px] font-extrabold tracking-[-0.01em] text-white">
+          {sectionHeading}
+        </h2>
+      </div>
+
+      {/* Unified League Cards */}
       {loading ? (
-        <div className="mt-4 space-y-3">
+        <div className="mt-3 space-y-3">
           {Array.from({ length: 4 }).map((_, idx) => (
             <div
               key={idx}
-              className="apk-card h-28 rounded-[20px] animate-pulse"
+              className="apk-card h-32 rounded-[20px] animate-pulse"
             />
           ))}
         </div>
       ) : leagueGroups.length === 0 ? (
-        <div className="mt-6 flex flex-col items-center rounded-[24px] border border-[#243468]/75 bg-[#09102A]/88 p-8 text-center">
+        <div className="mt-4 flex flex-col items-center rounded-[20px] border border-[#1E2B54] bg-[#090F24] p-8 text-center">
           <TrophyIcon className="h-8 w-8 text-[#4B82FF]" />
           <p className="mt-3 text-sm font-bold text-white">{t("noMatches")}</p>
         </div>
       ) : (
-        <div className="mt-4 space-y-4">
-          {leagueGroups.map((group) => {
-            const collapsed = Boolean(collapsedLeagues[group.key]);
-            return (
-              <section key={group.key}>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setCollapsedLeagues((prev) => ({
-                      ...prev,
-                      [group.key]: !prev[group.key],
-                    }))
-                  }
-                  aria-expanded={!collapsed}
-                  className="mb-2 flex w-full items-center justify-between gap-2 py-0.5 text-left cursor-pointer"
-                >
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border border-[#2B3E78]/80 bg-[#0E183D] text-[#A9C2FF]">
-                      <SportCategoryIcon
-                        name={group.sportName}
-                        className="h-4 w-4"
-                      />
-                    </span>
-                    <h2 className="truncate font-[family-name:var(--font-poppins)] text-[15px] font-extrabold text-white">
-                      {group.name}
-                    </h2>
-                    <span className="shrink-0 text-[12px] font-semibold text-[#7E8FB8] tabular-nums">
-                      ·{" "}
-                      {group.liveCount > 0
-                        ? `${group.liveCount} live`
-                        : `${group.items.length}`}
-                    </span>
-                  </div>
-                  <ChevronDownIcon
-                    className={`h-4 w-4 shrink-0 text-[#8E9FC9] transition-transform duration-200 ${
-                      collapsed ? "-rotate-90" : ""
-                    }`}
+        <div className="mt-3 space-y-3">
+          {leagueGroups.map((group) => (
+            <section
+              key={group.key}
+              className="overflow-hidden rounded-[20px] border border-[#1E2B54] bg-[#090F24]"
+            >
+              <div className="flex items-center gap-3 border-b border-[#162145] px-3.5 py-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] border border-[#283B78] bg-[#131F4A] text-[#9BB7FF]">
+                  <SportCategoryIcon
+                    name={group.sportName}
+                    className="h-[18px] w-[18px]"
                   />
-                </button>
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h3 className="truncate font-[family-name:var(--font-poppins)] text-[14px] font-bold leading-snug text-white">
+                    {group.name}
+                  </h3>
+                  <p className="mt-0.5 flex items-center gap-1.5 truncate text-[11.5px] font-medium text-[#8B9BC2]">
+                    <span className="truncate">{group.sportName}</span>
+                    <span aria-hidden="true" className="text-[#4E5E88]">
+                      •
+                    </span>
+                    {group.liveCount > 0 ? (
+                      <span className="inline-flex shrink-0 items-center gap-1 text-[#A4B4D8] tabular-nums">
+                        <span className="h-1.5 w-1.5 rounded-full bg-[#FF4D5E]" />
+                        {group.liveCount} live
+                      </span>
+                    ) : (
+                      <span className="shrink-0 tabular-nums">
+                        {group.items.length}
+                      </span>
+                    )}
+                  </p>
+                </div>
+              </div>
 
-                {!collapsed && (
-                  <div className="overflow-hidden rounded-[20px] border border-[#243468]/75 bg-[#09102A]/88 divide-y divide-[#18244D]">
-                    {group.items.map((match) => {
-                      const homeName = match.home?.name?.trim() || match.name || "Home";
-                      const awayName = match.away?.name?.trim() || "";
-                      const hasScores =
-                        match.is_live &&
-                        match.home_score !== null &&
-                        match.away_score !== null;
+              {viewMode === "grid" ? (
+                <div className="space-y-2.5 p-3">
+                  {group.items.map((match) => {
+                    const homeName = match.home?.name?.trim() || "";
+                    const awayName = match.away?.name?.trim() || "";
+                    const title =
+                      match.name?.trim() ||
+                      (homeName && awayName
+                        ? `${homeName} vs ${awayName}`
+                        : homeName || awayName || "Live Match");
+                    const hasScores =
+                      match.is_live &&
+                      match.home_score !== null &&
+                      match.away_score !== null;
 
-                      return (
-                        <div
-                          key={match.id}
-                          className="flex items-center gap-3 px-3.5 py-3"
-                        >
-                          {/* Left Live / Time Column */}
-                          <div className="flex w-[48px] shrink-0 flex-col items-center justify-center text-center">
-                            {match.is_live ? (
-                              <>
-                                <span className="inline-flex items-center gap-1 text-[9.5px] font-extrabold uppercase tracking-wide text-[#FF7B89]">
-                                  <span className="h-1.5 w-1.5 rounded-full bg-[#EF4444]" />
-                                  LIVE
-                                </span>
-                                <span className="mt-1 text-[12.5px] font-extrabold text-[#19CC88] tabular-nums">
-                                  {formatLiveMinute(match)}
-                                </span>
-                              </>
-                            ) : (
-                              <>
-                                <span className="text-[11px] font-bold text-[#94A5CE] tabular-nums">
-                                  {formatCompactTime(match.start)}
-                                </span>
-                                <span className="mt-0.5 text-[9.5px] font-medium text-[#6F80AA]">
-                                  {formatStartTime(match.start).split(",")[0]}
-                                </span>
-                              </>
-                            )}
-                          </div>
+                    const cardContent = (
+                      <>
+                        <SportsCardBackdrop match={match} />
 
-                          {/* Middle Team Rows */}
-                          <div className="min-w-0 flex-1 space-y-1.5">
-                            <div className="flex items-center justify-between gap-2">
-                              <div className="flex min-w-0 items-center gap-2">
-                                <TeamCircleLogo
-                                  team={match.home}
-                                  fallbackColor={match.home_color}
-                                  size="sm"
-                                />
-                                <span className="truncate text-[13.5px] font-bold text-white">
-                                  {homeName}
-                                </span>
-                              </div>
-                              {hasScores && (
-                                <span className="shrink-0 text-[15px] font-extrabold text-white tabular-nums">
-                                  {match.home_score}
+                        <div className="relative z-10 flex items-center gap-2">
+                          {match.is_live ? (
+                            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#EF4444]/40 bg-[#4A1221]/85 px-2.5 py-1 text-[10.5px] font-extrabold uppercase leading-none text-[#FF9EA8]">
+                              <span className="h-1.5 w-1.5 rounded-full bg-[#EF4444]" />
+                              {t("live")}
+                            </span>
+                          ) : (
+                            <span className="inline-flex shrink-0 items-center rounded-full border border-white/[0.14] bg-[#0B122C]/80 px-2.5 py-1 text-[10.5px] font-extrabold uppercase leading-none text-[#B8C7EA]">
+                              {t("upcoming")}
+                            </span>
+                          )}
+                          <span className="truncate text-[12px] font-semibold text-[#CBD8F5]">
+                            {match.tournament_name || match.sport_name || "Sports"}
+                          </span>
+                        </div>
+
+                        <div className="relative z-10 mt-6 flex items-end justify-between gap-3">
+                          <div className="min-w-0 flex-1">
+                            <p className="line-clamp-2 font-[family-name:var(--font-poppins)] text-[16px] font-extrabold leading-[1.2] text-white">
+                              {title}
+                            </p>
+                            <p className="mt-1.5 flex items-center gap-2 text-[12px] font-semibold text-[#B8C7EA] tabular-nums">
+                              {match.is_live ? (
+                                <>
+                                  <span className="text-[#19CC88]">
+                                    {formatLiveMinute(match)}
+                                  </span>
+                                  {hasScores && (
+                                    <span>
+                                      {match.home_score} - {match.away_score}
+                                    </span>
+                                  )}
+                                </>
+                              ) : (
+                                <span className="text-[#CBD8F5]">
+                                  {formatStartTime(match.start)}
                                 </span>
                               )}
-                            </div>
-
-                            {awayName && (
-                              <div className="flex items-center justify-between gap-2">
-                                <div className="flex min-w-0 items-center gap-2">
-                                  <TeamCircleLogo
-                                    team={match.away}
-                                    fallbackColor={match.away_color}
-                                    size="sm"
-                                  />
-                                  <span className="truncate text-[13.5px] font-bold text-white">
-                                    {awayName}
-                                  </span>
-                                </div>
-                                {hasScores && (
-                                  <span className="shrink-0 text-[15px] font-extrabold text-white tabular-nums">
-                                    {match.away_score}
-                                  </span>
-                                )}
-                              </div>
-                            )}
+                            </p>
                           </div>
 
-                          {/* Right Play Action Tile */}
                           {match.is_live ? (
-                            <button
-                              type="button"
-                              onClick={() => setActiveMatch(match)}
-                              aria-label={`${t("watchLive")} ${match.name || homeName}`}
-                              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] border border-[#2E468A] bg-[#132258] text-[#B6CCFF] active:bg-[#3568FF] active:text-white transition-colors cursor-pointer"
+                            <span
+                              aria-hidden="true"
+                              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#3568FF] text-white shadow-[0_6px_18px_rgba(53,104,255,0.45)]"
                             >
-                              <PlayIcon className="ml-0.5 h-4 w-4" />
-                            </button>
+                              <PlayIcon className="ml-0.5 h-5 w-5" />
+                            </span>
                           ) : (
                             <span
                               aria-hidden="true"
-                              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] border border-white/[0.08] bg-white/[0.03] text-[#647499]"
+                              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-white/[0.12] bg-[#0B122C]/75 text-[#8E9FC9]"
                             >
-                              <ClockIcon className="h-4 w-4" />
+                              <ClockIcon className="h-5 w-5" />
                             </span>
                           )}
                         </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </section>
-            );
-          })}
+                      </>
+                    );
+
+                    return match.is_live ? (
+                      <button
+                        key={match.id}
+                        type="button"
+                        onClick={() => setActiveMatch(match)}
+                        aria-label={`${t("watchLive")} ${title}`}
+                        className="relative flex w-full flex-col justify-between overflow-hidden rounded-[22px] border border-white/[0.12] p-4 text-left transition-transform active:scale-[0.99] cursor-pointer"
+                      >
+                        {cardContent}
+                      </button>
+                    ) : (
+                      <div
+                        key={match.id}
+                        className="relative flex w-full flex-col justify-between overflow-hidden rounded-[22px] border border-white/[0.12] p-4 text-left"
+                      >
+                        {cardContent}
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="divide-y divide-[#162145]">
+                  {group.items.map((match) => {
+                    const homeName = match.home?.name?.trim() || match.name || "Home";
+                    const awayName = match.away?.name?.trim() || "";
+                    const hasScores =
+                      match.is_live &&
+                      match.home_score !== null &&
+                      match.away_score !== null;
+
+                    const rowContent = (
+                      <>
+                        {/* Left Live / Time Column */}
+                        <div className="flex w-[54px] shrink-0 flex-col items-start justify-center border-r border-[#18244A] pr-2.5">
+                          {match.is_live ? (
+                            <>
+                              <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wide text-[#FF6B7B]">
+                                <span className="h-1.5 w-1.5 rounded-full bg-[#FF4D5E]" />
+                                LIVE
+                              </span>
+                              <span className="mt-1 text-[12px] font-semibold text-[#2AD696] tabular-nums">
+                                {formatLiveMinute(match)}
+                              </span>
+                            </>
+                          ) : (
+                            <>
+                              <span className="text-[11.5px] font-bold text-[#A2B3DA] tabular-nums">
+                                {formatCompactTime(match.start)}
+                              </span>
+                              <span className="mt-0.5 text-[10px] font-medium text-[#6C7BA3]">
+                                {formatStartTime(match.start).split(",")[0]}
+                              </span>
+                            </>
+                          )}
+                        </div>
+
+                        {/* Middle Team Rows */}
+                        <div className="min-w-0 flex-1 space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              <TeamCircleLogo
+                                team={match.home}
+                                fallbackColor={match.home_color}
+                                size="xs"
+                              />
+                              <span className="truncate text-[13.5px] font-semibold text-white">
+                                {homeName}
+                              </span>
+                            </div>
+                            {hasScores && (
+                              <span className="shrink-0 text-[14.5px] font-extrabold text-white tabular-nums">
+                                {match.home_score}
+                              </span>
+                            )}
+                          </div>
+
+                          {awayName && (
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex min-w-0 items-center gap-2.5">
+                                <TeamCircleLogo
+                                  team={match.away}
+                                  fallbackColor={match.away_color}
+                                  size="xs"
+                                />
+                                <span className="truncate text-[13.5px] font-semibold text-white">
+                                  {awayName}
+                                </span>
+                              </div>
+                              {hasScores && (
+                                <span className="shrink-0 text-[14.5px] font-extrabold text-white tabular-nums">
+                                  {match.away_score}
+                                </span>
+                              )}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Right Play / Clock Tile */}
+                        {match.is_live ? (
+                          <span
+                            aria-hidden="true"
+                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] border border-[#2B4285] bg-[#131F49] text-[#84A8FF]"
+                          >
+                            <PlayIcon className="ml-0.5 h-3.5 w-3.5" />
+                          </span>
+                        ) : (
+                          <span
+                            aria-hidden="true"
+                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] border border-white/[0.08] bg-white/[0.03] text-[#647499]"
+                          >
+                            <ClockIcon className="h-4 w-4" />
+                          </span>
+                        )}
+                      </>
+                    );
+
+                    return match.is_live ? (
+                      <button
+                        key={match.id}
+                        type="button"
+                        onClick={() => setActiveMatch(match)}
+                        aria-label={`${t("watchLive")} ${match.name || homeName}`}
+                        className="flex w-full items-center gap-3 px-3.5 py-3 text-left transition-colors active:bg-white/[0.04] cursor-pointer"
+                      >
+                        {rowContent}
+                      </button>
+                    ) : (
+                      <div
+                        key={match.id}
+                        className="flex items-center gap-3 px-3.5 py-3"
+                      >
+                        {rowContent}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          ))}
         </div>
       )}
 

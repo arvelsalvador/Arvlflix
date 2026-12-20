@@ -489,7 +489,7 @@ export function TeamCircleLogo({
 }: {
   team?: SportplusTeam;
   fallbackColor?: string | null;
-  size?: "sm" | "md";
+  size?: "xs" | "sm" | "md";
 }) {
   const [failed, setFailed] = useState(false);
   const name = team?.name || "Team";
@@ -501,7 +501,12 @@ export function TeamCircleLogo({
     ? { background: `linear-gradient(135deg, #${rawHex} 0%, #0A1330 130%)` }
     : { background: TEAM_PALETTES[hashTeamName(name) % TEAM_PALETTES.length] };
 
-  const sizeClass = size === "sm" ? "h-7 w-7 text-[9.5px]" : "h-8 w-8 text-[10.5px]";
+  const sizeClass =
+    size === "xs"
+      ? "h-[26px] w-[26px] text-[9px]"
+      : size === "sm"
+        ? "h-7 w-7 text-[9.5px]"
+        : "h-8 w-8 text-[10.5px]";
 
   if (src && !failed) {
     return (
@@ -522,7 +527,7 @@ export function TeamCircleLogo({
 
   return (
     <span
-      className={`flex ${sizeClass} shrink-0 items-center justify-center rounded-full ring-1 ring-white/25 font-extrabold tracking-tight text-white shadow-sm select-none`}
+      className={`flex ${sizeClass} shrink-0 items-center justify-center rounded-full ring-1 ring-white/20 font-extrabold tracking-tight text-white shadow-sm select-none`}
       style={bgStyle}
       aria-hidden="true"
     >

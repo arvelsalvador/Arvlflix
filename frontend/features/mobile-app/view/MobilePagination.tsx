@@ -41,7 +41,7 @@ export default function MobilePagination({
   page,
   totalPages,
   hasMore,
-  showSummary = true,
+  showSummary = false,
   loading = false,
   onPageChange,
 }: MobilePaginationProps) {
