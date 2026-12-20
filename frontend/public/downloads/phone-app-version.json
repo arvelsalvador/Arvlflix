@@ -2,5 +2,11 @@
   "versionCode": 4,
   "versionName": "1.0.3",
   "apkUrl": "/downloads/ArvlFlix-Phone.apk",
-  "notes": "Auto-landscape fullscreen video and built-in one-tap app updates."
+  "notes": "Smoother viewing, redesigned Sports & Watch screens, and built-in updates.",
+  "changes": [
+    "Automatic horizontal landscape mode when playing videos fullscreen",
+    "Redesigned Sports cards with match-specific backgrounds and Live Only toggle",
+    "Compact watching layout with faster Servers and Episodes switching",
+    "Built-in one-tap in-app updater — no need to reinstall from the main site"
+  ]
 }

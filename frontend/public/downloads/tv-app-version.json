@@ -2,5 +2,10 @@
   "versionCode": 7,
   "versionName": "1.6",
   "apkUrl": "/downloads/ArvlFlix-TV.apk",
-  "notes": "Built-in one-tap TV app updates right from your remote."
+  "notes": "Stay updated directly from your TV remote without reinstalling manually.",
+  "changes": [
+    "Built-in one-tap TV app updater with step-by-step download and install progress",
+    "Automatic launch update alert and top-bar Update button",
+    "What's New changelog popup so you always see what changed after updating"
+  ]
 }
