@@ -22,21 +22,41 @@ async function SportsContent() {
 
 function SportsSkeleton() {
   return (
-    <div className="mx-auto max-w-[1440px] px-3.5 sm:px-6 py-6 space-y-6">
-      <div className="h-12 w-64 rounded-lg bg-white/10" />
-      <div className="flex flex-wrap gap-2">
-        {Array.from({ length: 7 }).map((_, idx) => (
+    <div className="mx-auto w-full max-w-[1280px] space-y-4 px-3.5 py-3 sm:px-6 lg:px-8">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="size-10 rounded-xl bg-[#121c38]" />
+          <div className="h-7 w-28 rounded-lg bg-white/10" />
+        </div>
+        <div className="h-9 w-28 rounded-full bg-rose-950/60" />
+      </div>
+
+      {/* Sport Pills */}
+      <div className="flex flex-nowrap gap-2 overflow-hidden">
+        {Array.from({ length: 6 }).map((_, idx) => (
           <div
             key={idx}
-            className="h-9 w-24 shrink-0 rounded-full border border-white/10 bg-[#0b1b33]/50"
+            className="h-11 w-28 shrink-0 rounded-2xl border border-white/[0.08] bg-[#0e1529]"
           />
         ))}
       </div>
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {Array.from({ length: 8 }).map((_, idx) => (
+
+      {/* Segmented Status Bar */}
+      <div className="h-13 w-full rounded-2xl border border-white/[0.08] bg-[#0b1223]" />
+
+      {/* Featured Carousel Skeleton */}
+      <div className="flex gap-3.5 overflow-hidden">
+        <div className="arvl-shimmer h-60 w-[86%] shrink-0 rounded-[24px] border border-white/[0.08] bg-[#0e172c] sm:w-[70%] md:w-[54%] lg:w-[46%]" />
+        <div className="arvl-shimmer h-60 w-[86%] shrink-0 rounded-[24px] border border-white/[0.08] bg-[#0e172c]/70 sm:w-[70%] md:w-[54%] lg:w-[46%]" />
+      </div>
+
+      {/* Collapsible League Cards Skeleton */}
+      <div className="grid grid-cols-1 gap-3.5 pt-2 lg:grid-cols-2 lg:gap-4">
+        {Array.from({ length: 4 }).map((_, idx) => (
           <div
             key={idx}
-            className="h-52 rounded-2xl border border-white/10 bg-[#0b1b33]/40 arvl-shimmer"
+            className="arvl-shimmer h-44 rounded-2xl border border-white/[0.08] bg-[#0c1326]"
           />
         ))}
       </div>
@@ -48,7 +68,7 @@ export default function SportsPage() {
   return (
     <div className="flex min-h-screen flex-col bg-transparent text-white">
       <SportsNavbar />
-      <main className="animate-arvl-page-in relative z-20 flex-1 pt-4 sm:pt-5">
+      <main className="animate-arvl-page-in relative z-20 flex-1 pt-2 sm:pt-4">
         <Suspense fallback={<SportsSkeleton />}>
           <SportsContent />
         </Suspense>

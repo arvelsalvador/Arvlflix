@@ -10,6 +10,7 @@ import { useLowEndMode } from "@/lib/lowEndMode";
 import { useMobileLang, type MobileLang } from "../model/mobileI18n";
 import { getMobileWatchHref } from "../model/mobileTypes";
 import {
+  BackIcon,
   BellIcon,
   BoltIcon,
   ChevronRightIcon,
@@ -20,8 +21,8 @@ import {
   GlobeIcon,
   HdIcon,
   InfoIcon,
-  MenuIcon,
   PlayIcon,
+  RefreshIcon,
   TrashIcon,
 } from "./MobileIcons";
 import MobileShell from "./MobileShell";
@@ -97,6 +98,7 @@ export default function MobileMoreView() {
 
   const [activeModal, setActiveModal] = useState<PickerType>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [manualChecking, setManualChecking] = useState(false);
   const [cacheSize, setCacheSize] = useState<string>(() => estimateStorageLabel());
 
   const [autoNext, setAutoNext] = useState(() => readLocal(AUTONEXT_STORAGE_KEY, "true") === "true");
@@ -193,6 +195,58 @@ export default function MobileMoreView() {
     setToastMsg(lang === "tl" ? "Nabura na ang cache at data" : "Cache & data cleared");
   };
 
+  const handleCheckUpdates = async () => {
+    if (appUpdate.hasUpdate) {
+      appUpdate.startUpdate();
+      return;
+    }
+    setManualChecking(true);
+    try {
+      if (appUpdate.isApk) {
+        await appUpdate.checkForUpdate();
+      }
+      const res = await fetch(`/downloads/phone-app-version.json?t=${Date.now()}`, {
+        cache: "no-store",
+      });
+      const data = res.ok
+        ? ((await res.json()) as { versionCode?: number; versionName?: string })
+        : null;
+      if (
+        appUpdate.isApk &&
+        data?.versionCode &&
+        data.versionCode > appUpdate.installedVersionCode
+      ) {
+        setToastMsg(
+          lang === "tl"
+            ? `May bagong update: v${data.versionName || ""}`
+            : `Update available: v${data.versionName || ""}`
+        );
+      } else {
+        setToastMsg(
+          lang === "tl"
+            ? `Nasa pinakabagong bersyon ka na (v${data?.versionName || versionDisplay})`
+            : `You're up to date (v${data?.versionName || versionDisplay})`
+        );
+      }
+    } catch {
+      setToastMsg(
+        lang === "tl"
+          ? "Hindi masuri ang update ngayon"
+          : "Could not check for updates right now"
+      );
+    } finally {
+      setManualChecking(false);
+    }
+  };
+
+  const handleBack = () => {
+    if (typeof window !== "undefined" && window.history.length > 1) {
+      router.back();
+    } else {
+      router.push("/mobile");
+    }
+  };
+
   const handleOpenOfficialWebsite = () => {
     try {
       window.localStorage.removeItem("arvlflix_app_context");
@@ -221,13 +275,18 @@ export default function MobileMoreView() {
       )}
 
       <div className="pt-[max(0.5rem,env(safe-area-inset-top))] pb-2">
-        {/* Top Bar: Menu Icon + More */}
+        {/* Top Bar: Back Button + Settings */}
         <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] border border-[#2E468A] bg-[#132258] text-white">
-            <MenuIcon className="h-5 w-5" />
-          </span>
+          <button
+            type="button"
+            onClick={handleBack}
+            aria-label={t("back")}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] border border-[#2E468A] bg-[#132258] text-white active:scale-95 transition-transform cursor-pointer"
+          >
+            <BackIcon className="h-5 w-5" />
+          </button>
           <h1 className="font-[family-name:var(--font-poppins)] text-[24px] font-extrabold tracking-[-0.02em] text-white">
-            {t("more")}
+            {t("settingsTitle")}
           </h1>
         </div>
 
@@ -262,6 +321,70 @@ export default function MobileMoreView() {
             {lang === "tl" ? "Tungkol" : "About Us"}
           </span>
         </button>
+
+        {/* Separate Updates Bar (before Preferences / Language) */}
+        <p className="mt-6 mb-2.5 px-1 text-[11px] font-bold uppercase tracking-[0.14em] text-[#7D8FB8]">
+          {lang === "tl" ? "MGA UPDATE" : "UPDATES"}
+        </p>
+        <section className="overflow-hidden rounded-[24px] border border-[#243468]/75 bg-[#09102A]/88 divide-y divide-[#18244D]">
+          <button
+            type="button"
+            disabled={
+              manualChecking ||
+              appUpdate.checking ||
+              appUpdate.downloadState === "downloading" ||
+              appUpdate.downloadState === "installing"
+            }
+            onClick={() => void handleCheckUpdates()}
+            className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left active:bg-white/[0.03] disabled:opacity-70 cursor-pointer"
+          >
+            <div className="flex min-w-0 items-center gap-3.5">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] border border-[#2B3E78]/80 bg-[#0E183D] text-[#A9C2FF]">
+                {appUpdate.hasUpdate ? (
+                  <DownloadIcon className="h-[19px] w-[19px]" />
+                ) : (
+                  <RefreshIcon
+                    className={`h-[19px] w-[19px] ${
+                      manualChecking || appUpdate.checking ? "animate-spin" : ""
+                    }`}
+                  />
+                )}
+              </span>
+              <div className="min-w-0">
+                <p className="text-[15px] font-bold text-white">
+                  {appUpdate.hasUpdate
+                    ? t("updateAvailable")
+                    : lang === "tl"
+                      ? "Suriin ang update"
+                      : "Check updates"}
+                </p>
+                <p className="truncate text-[12px] text-[#8E9FC9]">
+                  {appUpdate.downloadState === "downloading"
+                    ? `${t("downloadingUpdate")} ${appUpdate.progress > 0 ? `${appUpdate.progress}%` : ""}`
+                    : appUpdate.downloadState === "installing"
+                      ? t("installingUpdate")
+                      : appUpdate.hasUpdate && appUpdate.remote
+                        ? `v${versionDisplay} → v${appUpdate.remote.versionName}`
+                        : `Version ${versionDisplay} · ${t("upToDate")}`}
+                </p>
+              </div>
+            </div>
+
+            <span
+              className={`shrink-0 rounded-full px-3.5 py-1.5 text-[12px] font-bold ${
+                appUpdate.hasUpdate
+                  ? "bg-[#3568FF] text-white"
+                  : "border border-[#2B3E78] bg-[#0E183D] text-[#C6D6FF]"
+              }`}
+            >
+              {manualChecking || appUpdate.checking
+                ? "..."
+                : appUpdate.hasUpdate
+                  ? t("updateNow")
+                  : t("checkForUpdates")}
+            </span>
+          </button>
+        </section>
 
         {/* Section 1: PREFERENCES */}
         <p className="mt-6 mb-2.5 px-1 text-[11px] font-bold uppercase tracking-[0.14em] text-[#7D8FB8]">

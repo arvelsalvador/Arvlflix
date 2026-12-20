@@ -15,7 +15,7 @@ type SavedFilter = "all" | MobileMediaKind;
 const SAVED_PAGE_SIZE = 15;
 
 export default function MobileSavedView() {
-  const { t } = useMobileLang();
+  const { lang, t } = useMobileLang();
   const { savedItems, removeSaved } = useMobileSaved();
   const [filter, setFilter] = useState<SavedFilter>("all");
   const [page, setPage] = useState<number>(1);
@@ -59,99 +59,147 @@ export default function MobileSavedView() {
 
   return (
     <MobileShell activeBottomTab="saved">
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="font-[family-name:var(--font-poppins)] text-[22px] font-extrabold tracking-[-0.02em] text-white">
-          {t("saved")}
-        </h1>
-        <span className="rounded-full border border-[#2C3E78] bg-[#10193C] px-3 py-1 text-xs font-extrabold text-[#B6CCFF]">
-          {savedItems.length}
-        </span>
-      </div>
-
-      {/* Category Filter Chips */}
-      <div className="apk-no-scrollbar -mx-4 mt-3 flex items-center gap-2 overflow-x-auto px-4 pb-1">
-        {tabs.map((tab) => {
-          const active = filter === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => {
-                setFilter(tab.id);
-                setPage(1);
-              }}
-              aria-pressed={active}
-              className={`min-h-[38px] shrink-0 rounded-full border px-3.5 text-[12.5px] font-bold transition-colors cursor-pointer ${
-                active
-                  ? "border-white bg-[#2E6BFF] text-white"
-                  : "border-[#27386E] bg-[#0D1638] text-[#A6B6DF]"
-              }`}
-            >
-              {tab.label} ({tab.count})
-            </button>
-          );
-        })}
-      </div>
-
-      {filtered.length === 0 ? (
-        <div className="apk-card mt-8 flex flex-col items-center rounded-[22px] px-6 py-10 text-center">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#2C3E78] bg-[#101A42] text-[#4B82FF]">
-            <BookmarkIcon className="h-7 w-7" />
+      <div className="pb-2">
+        {/* Top Bar: Boxed Icon + Saved (matches More page) */}
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] border border-[#2E468A] bg-[#132258] text-white">
+              <BookmarkIcon filled className="h-5 w-5" />
+            </span>
+            <h1 className="font-[family-name:var(--font-poppins)] text-[24px] font-extrabold tracking-[-0.02em] text-white">
+              {t("saved")}
+            </h1>
           </div>
-          <h2 className="mt-4 text-base font-extrabold text-white">
-            {t("savedEmptyTitle")}
-          </h2>
-          <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-[#93A4CE]">
-            {t("savedEmptyDesc")}
-          </p>
+
+          <span className="rounded-full border border-[#2B3E78] bg-[#0E183D] px-3 py-1 text-[12px] font-bold text-[#B6CCFF] tabular-nums">
+            {savedItems.length}{" "}
+            {savedItems.length === 1
+              ? lang === "tl"
+                ? "pamagat"
+                : "title"
+              : lang === "tl"
+                ? "pamagat"
+                : "titles"}
+          </span>
+        </div>
+
+        {/* Top Watchlist Summary Card (matches More page hero card) */}
+        <div className="mt-5 flex w-full items-center gap-3.5 rounded-[24px] border border-[#2F468C]/55 bg-gradient-to-r from-[#132258]/80 via-[#0E1940]/90 to-[#0A112C]/95 p-4">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[16px] border border-[#2E468A] bg-[#0A1336] text-[#A9C2FF]">
+            <BookmarkIcon filled className="h-5 w-5" />
+          </span>
+
+          <div className="min-w-0 flex-1">
+            <p className="font-[family-name:var(--font-poppins)] text-[16px] font-extrabold leading-tight text-white">
+              {lang === "tl" ? "Iyong Watchlist" : "Your Watchlist"}
+            </p>
+            <p className="mt-1 truncate text-[12px] leading-snug text-[#94A5CE] tabular-nums">
+              {counts.movie} {t("movies")} · {counts.series} {t("series")} ·{" "}
+              {counts.anime} {t("anime")}
+            </p>
+          </div>
+
           <Link
             href="/mobile/movies"
-            className="mt-5 inline-flex min-h-[46px] items-center justify-center rounded-[14px] bg-[#14B87A] px-6 text-sm font-extrabold text-[#041810] active:bg-[#10A16A]"
+            className="shrink-0 rounded-full border border-[#4B82FF]/60 bg-[#14255E]/75 px-3.5 py-2 text-[12.5px] font-bold text-white active:opacity-85 transition-opacity"
           >
-            {t("exploreMovies")}
+            {lang === "tl" ? "Tingnan" : "Explore"}
           </Link>
         </div>
-      ) : (
-        <>
-          {filtered.length > SAVED_PAGE_SIZE && (
-            <div className="mt-3.5">
-              <MobilePagination
-                page={safePage}
-                totalPages={totalPages}
-                hasMore={safePage < totalPages}
-                totalCountLabel={`${filtered.length.toLocaleString()} saved`}
-                onPageChange={(nextPage) => handlePageChange(nextPage, false)}
-              />
-            </div>
-          )}
 
-          <div className="mt-4 grid grid-cols-3 gap-3">
-            {pagedFiltered.map((item) => (
-              <PosterCard
-                key={`${item.kind}-${item.id}`}
-                item={item}
-                variant="grid"
-                showRating
-                showKindBadge={filter === "all"}
-                onRemove={() => removeSaved(item.id, item.kind)}
-                removeLabel={t("remove")}
-              />
-            ))}
+        {/* Filter Section */}
+        <p className="mt-6 mb-2.5 px-1 text-[11px] font-bold uppercase tracking-[0.14em] text-[#7D8FB8]">
+          {lang === "tl" ? "KATEGORYA" : "CATEGORY"}
+        </p>
+        <div className="apk-no-scrollbar -mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1">
+          {tabs.map((tab) => {
+            const active = filter === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  setFilter(tab.id);
+                  setPage(1);
+                }}
+                aria-pressed={active}
+                className={`min-h-[40px] shrink-0 rounded-[14px] border px-4 text-[13px] font-bold transition-colors cursor-pointer ${
+                  active
+                    ? "border-[#7EA9FF]/45 bg-gradient-to-b from-[#558BFF] to-[#3264FA] text-white"
+                    : "border-white/[0.12] bg-[#111936]/90 text-[#D0DCF8] active:bg-[#1A264F]"
+                }`}
+              >
+                {tab.label} ({tab.count})
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Saved Titles Content */}
+        {filtered.length === 0 ? (
+          <section className="mt-5 flex flex-col items-center rounded-[24px] border border-[#243468]/75 bg-[#09102A]/88 px-6 py-10 text-center">
+            <div className="flex h-14 w-14 items-center justify-center rounded-[18px] border border-[#2B3E78]/80 bg-[#0E183D] text-[#A9C2FF]">
+              <BookmarkIcon className="h-7 w-7" />
+            </div>
+            <h2 className="mt-4 font-[family-name:var(--font-poppins)] text-[17px] font-extrabold text-white">
+              {t("savedEmptyTitle")}
+            </h2>
+            <p className="mt-1.5 max-w-xs text-[12.5px] leading-relaxed text-[#94A5CE]">
+              {t("savedEmptyDesc")}
+            </p>
+            <Link
+              href="/mobile/movies"
+              className="apk-watch-cta mt-5 inline-flex min-h-[46px] items-center justify-center rounded-[15px] px-6 text-[14px] font-extrabold active:scale-[0.98] transition-transform"
+            >
+              {t("exploreMovies")}
+            </Link>
+          </section>
+        ) : (
+          <div className="mt-5">
+            <p className="mb-3 px-1 text-[11px] font-bold uppercase tracking-[0.14em] text-[#7D8FB8]">
+              {lang === "tl" ? "MGA NAKA-SAVE" : "SAVED TITLES"}
+            </p>
+
+            {filtered.length > SAVED_PAGE_SIZE && (
+              <div className="mb-3.5">
+                <MobilePagination
+                  page={safePage}
+                  totalPages={totalPages}
+                  hasMore={safePage < totalPages}
+                  totalCountLabel={`${filtered.length.toLocaleString()} saved`}
+                  onPageChange={(nextPage) => handlePageChange(nextPage, false)}
+                />
+              </div>
+            )}
+
+            <div className="grid grid-cols-3 gap-3">
+              {pagedFiltered.map((item) => (
+                <PosterCard
+                  key={`${item.kind}-${item.id}`}
+                  item={item}
+                  variant="grid"
+                  showRating
+                  showKindBadge={filter === "all"}
+                  onRemove={() => removeSaved(item.id, item.kind)}
+                  removeLabel={t("remove")}
+                />
+              ))}
+            </div>
+
+            {filtered.length > SAVED_PAGE_SIZE && (
+              <div className="mt-5">
+                <MobilePagination
+                  page={safePage}
+                  totalPages={totalPages}
+                  hasMore={safePage < totalPages}
+                  totalCountLabel={`${filtered.length.toLocaleString()} saved`}
+                  onPageChange={(nextPage) => handlePageChange(nextPage, true)}
+                />
+              </div>
+            )}
           </div>
-
-          {filtered.length > SAVED_PAGE_SIZE && (
-            <div className="mt-5">
-              <MobilePagination
-                page={safePage}
-                totalPages={totalPages}
-                hasMore={safePage < totalPages}
-                totalCountLabel={`${filtered.length.toLocaleString()} saved`}
-                onPageChange={(nextPage) => handlePageChange(nextPage, true)}
-              />
-            </div>
-          )}
-        </>
-      )}
+        )}
+      </div>
     </MobileShell>
   );
 }
