@@ -10,6 +10,7 @@ import { useMobileSaved } from "../model/mobileSaved";
 import {
   BoltIcon,
   BookmarkIcon,
+  DownloadIcon,
   ExternalLinkIcon,
   GlobeIcon,
   InfoIcon,
@@ -18,6 +19,7 @@ import {
   TrashIcon,
 } from "./MobileIcons";
 import MobileShell from "./MobileShell";
+import { useMobileAppUpdate } from "./MobileUpdatePrompt";
 
 const AUTONEXT_STORAGE_KEY = "arvlflix_series_autonext";
 const SUBTITLE_LANG_KEY = "arvlflix_tv_sub_lang";
@@ -38,6 +40,7 @@ export default function MobileMoreView() {
   const { lowEndMode, toggleLowEndMode } = useLowEndMode();
   const { items: continueItems, remove: removeContinue } = useContinueWatching();
   const { savedItems } = useMobileSaved();
+  const appUpdate = useMobileAppUpdate();
 
   const [autoNext, setAutoNext] = useState(() => {
     if (typeof window === "undefined") return true;
@@ -236,6 +239,62 @@ export default function MobileMoreView() {
 
       {/* Utilities */}
       <section className="apk-card mt-4 divide-y divide-[#1A2654] rounded-[20px]">
+        {appUpdate.isApk && (
+          <div className="flex items-center justify-between gap-3 p-4">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#111E4C] text-[#4B82FF]">
+                <DownloadIcon className="h-5 w-5" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-white">
+                  {t("appUpdates")}
+                  {appUpdate.installedVersionName && (
+                    <span className="ml-1.5 text-[11px] font-semibold text-[#8E9FC9]">
+                      v{appUpdate.installedVersionName}
+                    </span>
+                  )}
+                </p>
+                <p className="text-[11.5px] text-[#8E9FC9]">
+                  {appUpdate.downloadState === "downloading"
+                    ? `${t("downloadingUpdate")} ${appUpdate.progress > 0 ? `${appUpdate.progress}%` : ""}`
+                    : appUpdate.downloadState === "installing"
+                      ? t("installingUpdate")
+                      : appUpdate.statusMessage
+                        ? appUpdate.statusMessage
+                        : appUpdate.hasUpdate && appUpdate.remote
+                          ? `${t("updateAvailable")}: v${appUpdate.remote.versionName}`
+                          : t("upToDate")}
+                </p>
+              </div>
+            </div>
+
+            {appUpdate.hasUpdate ? (
+              <button
+                type="button"
+                disabled={
+                  appUpdate.downloadState === "downloading" ||
+                  appUpdate.downloadState === "installing"
+                }
+                onClick={appUpdate.startUpdate}
+                className="min-h-[38px] shrink-0 rounded-xl bg-[#2E6BFF] px-3.5 text-xs font-extrabold text-white active:bg-[#2356D8] disabled:opacity-60 cursor-pointer"
+              >
+                {appUpdate.downloadState === "downloading"
+                  ? `${appUpdate.progress}%`
+                  : t("updateNow")}
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={appUpdate.checking}
+                onClick={() => void appUpdate.checkForUpdate()}
+                className="min-h-[38px] shrink-0 rounded-xl border border-[#27386E] bg-[#0D1638] px-3 text-xs font-bold text-[#C6D6FF] active:bg-[#162456] disabled:opacity-60 cursor-pointer"
+              >
+                {appUpdate.checking ? "..." : t("checkForUpdates")}
+              </button>
+            )}
+          </div>
+        )}
+
         {continueItems.length > 0 && (
           <div className="flex items-center justify-between gap-3 p-4">
             <div className="flex min-w-0 items-center gap-3">

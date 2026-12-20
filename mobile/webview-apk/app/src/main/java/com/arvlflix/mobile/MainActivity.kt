@@ -8,8 +8,10 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -32,11 +34,16 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import java.io.ByteArrayInputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
 
 class MainActivity : AppCompatActivity() {
 
@@ -51,6 +58,8 @@ class MainActivity : AppCompatActivity() {
     private var customViewCallback: WebChromeClient.CustomViewCallback? = null
     private var previousOrientation: Int = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
     private var lastBackPressMs: Long = 0L
+    @Volatile private var updateDownloading: Boolean = false
+    private var pendingInstallApkFile: File? = null
 
     private val allowedHost: String by lazy {
         runCatching { Uri.parse(BuildConfig.APP_URL).host?.lowercase() }.getOrNull().orEmpty()
@@ -281,7 +290,9 @@ class MainActivity : AppCompatActivity() {
                 )
                 fullscreenContainer.visibility = View.VISIBLE
                 webViewContainer.visibility = View.GONE
-                previousOrientation = requestedOrientation
+                if (requestedOrientation != ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE) {
+                    previousOrientation = requestedOrientation
+                }
                 requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                 window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 applyImmersiveFullscreen()
@@ -413,6 +424,152 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        val pendingFile = pendingInstallApkFile
+        if (pendingFile != null && pendingFile.exists()) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || packageManager.canRequestPackageInstalls()) {
+                pendingInstallApkFile = null
+                launchApkInstaller(pendingFile)
+            }
+        }
+    }
+
+    private fun notifyUpdateState(state: String, progress: Int = 0, message: String = "") {
+        val safeMsg = message
+            .replace("\\", "\\\\")
+            .replace("\"", "\\\"")
+            .replace("\n", " ")
+        val js = "window.dispatchEvent(new CustomEvent('arvlflix-update-state',{detail:{state:'$state',progress:$progress,message:\"$safeMsg\"}}));"
+        runOnUiThread {
+            if (::webView.isInitialized) {
+                webView.evaluateJavascript(js, null)
+            }
+        }
+    }
+
+    private fun startInAppApkUpdate(rawUrl: String) {
+        if (updateDownloading) return
+        val resolvedUri = runCatching {
+            if (rawUrl.startsWith("/")) {
+                val base = Uri.parse(BuildConfig.APP_URL)
+                Uri.parse("${base.scheme}://${base.authority}$rawUrl")
+            } else {
+                Uri.parse(rawUrl)
+            }
+        }.getOrNull()
+
+        val scheme = resolvedUri?.scheme?.lowercase().orEmpty()
+        val host = resolvedUri?.host?.lowercase().orEmpty()
+        val isAllowed = (scheme == "https" || scheme == "http") &&
+            (allowedHost.isEmpty() || host == allowedHost || host.endsWith(".$allowedHost"))
+
+        if (resolvedUri == null || !isAllowed) {
+            notifyUpdateState("error", 0, "Invalid update link")
+            return
+        }
+
+        updateDownloading = true
+        notifyUpdateState("downloading", 0)
+
+        Thread {
+            try {
+                val updatesDir = File(cacheDir, "updates").apply { mkdirs() }
+                val tmpFile = File(updatesDir, "ArvlFlix-Phone.apk.tmp")
+                val targetFile = File(updatesDir, "ArvlFlix-Phone.apk")
+
+                val conn = (URL(resolvedUri.toString()).openConnection() as HttpURLConnection).apply {
+                    instanceFollowRedirects = true
+                    connectTimeout = 15_000
+                    readTimeout = 60_000
+                    setRequestProperty("User-Agent", "ArvlFlixMobile/${BuildConfig.VERSION_NAME}")
+                }
+                try {
+                    val code = conn.responseCode
+                    if (code !in 200..299) {
+                        throw IllegalStateException("Server returned HTTP $code")
+                    }
+                    val totalBytes = conn.contentLengthLong
+                    var downloaded = 0L
+                    var lastPct = -1
+
+                    conn.inputStream.use { input ->
+                        FileOutputStream(tmpFile).use { output ->
+                            val buffer = ByteArray(16 * 1024)
+                            while (true) {
+                                val read = input.read(buffer)
+                                if (read <= 0) break
+                                output.write(buffer, 0, read)
+                                downloaded += read
+                                if (totalBytes > 0) {
+                                    val pct = ((downloaded * 100L) / totalBytes).toInt().coerceIn(0, 100)
+                                    if (pct != lastPct && (pct == 100 || pct - lastPct >= 4)) {
+                                        lastPct = pct
+                                        notifyUpdateState("downloading", pct)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } finally {
+                    conn.disconnect()
+                }
+
+                if (targetFile.exists()) targetFile.delete()
+                if (!tmpFile.renameTo(targetFile)) {
+                    tmpFile.copyTo(targetFile, overwrite = true)
+                    tmpFile.delete()
+                }
+
+                notifyUpdateState("installing", 100)
+                runOnUiThread {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
+                        pendingInstallApkFile = targetFile
+                        Toast.makeText(
+                            this,
+                            "Allow ArvlFlix to install updates, then press Back to finish.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                        runCatching {
+                            startActivity(
+                                Intent(
+                                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                    Uri.parse("package:$packageName")
+                                )
+                            )
+                        }
+                        notifyUpdateState("permission", 100, "Allow install permission to finish updating.")
+                    } else {
+                        launchApkInstaller(targetFile)
+                    }
+                }
+            } catch (e: Exception) {
+                notifyUpdateState("error", 0, e.message ?: "Download failed")
+            } finally {
+                updateDownloading = false
+            }
+        }.start()
+    }
+
+    private fun launchApkInstaller(apkFile: File) {
+        try {
+            val contentUri = FileProvider.getUriForFile(
+                this,
+                "${BuildConfig.APPLICATION_ID}.fileprovider",
+                apkFile
+            )
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(contentUri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+        } catch (e: Exception) {
+            Toast.makeText(this, "Could not open installer: ${e.message}", Toast.LENGTH_LONG).show()
+            notifyUpdateState("error", 0, "Could not launch installer")
+        }
+    }
+
     private fun openMagnetUri(uri: Uri) {
         val intent = Intent(Intent.ACTION_VIEW, uri).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -477,6 +634,31 @@ class MainActivity : AppCompatActivity() {
     private inner class MobileAppBridge {
         @JavascriptInterface
         fun isMobileApk(): Boolean = true
+
+        @JavascriptInterface
+        fun getVersionCode(): Int = BuildConfig.VERSION_CODE
+
+        @JavascriptInterface
+        fun getVersionName(): String = BuildConfig.VERSION_NAME
+
+        @JavascriptInterface
+        fun downloadAndInstallUpdate(apkUrl: String) {
+            startInAppApkUpdate(apkUrl)
+        }
+
+        @JavascriptInterface
+        fun setFullscreenLandscape(enabled: Boolean) {
+            runOnUiThread {
+                if (enabled) {
+                    if (requestedOrientation != ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE) {
+                        previousOrientation = requestedOrientation
+                    }
+                    requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                } else if (customView == null) {
+                    requestedOrientation = previousOrientation
+                }
+            }
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

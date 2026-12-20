@@ -17,6 +17,7 @@ import {
   MenuIcon,
   SearchIcon,
 } from "./MobileIcons";
+import MobileUpdatePrompt from "./MobileUpdatePrompt";
 
 export type MobileTopTab = "home" | "movies" | "series" | "anime" | "sports" | "none";
 export type MobileBottomTab = "home" | "instructions" | "saved" | "more" | "none";
@@ -64,6 +65,15 @@ export default function MobileShell({
       const isFullscreen = Boolean(
         document.fullscreenElement || doc.webkitFullscreenElement
       );
+
+      const mobileApp = (
+        window as Window & {
+          ArvlFlixMobileApp?: {
+            setFullscreenLandscape?: (enabled: boolean) => void;
+          };
+        }
+      ).ArvlFlixMobileApp;
+      mobileApp?.setFullscreenLandscape?.(isFullscreen);
 
       if (isFullscreen) {
         orientation.lock?.("landscape").catch(() => {});
@@ -136,6 +146,7 @@ export default function MobileShell({
 
   return (
     <div className="apk-root flex min-h-dvh flex-col">
+      <MobileUpdatePrompt />
       <div className="mx-auto flex w-full max-w-[540px] flex-1 flex-col">
         {!hideHeader && (
           <header className="sticky top-0 z-30 bg-[#070D28]/95 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 px-4">

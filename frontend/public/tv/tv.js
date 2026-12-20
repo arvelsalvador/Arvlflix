@@ -301,6 +301,16 @@
       helpFullDesignDesc: "Leave TV Mode and return to the standard ArvlFlix website.",
       helpRemoteHint: "Remote: Arrows to move · OK to select · Back to close or return",
       close: "Close",
+      update: "Update",
+      updateAvailable: "Update Available",
+      updateAvailableSub: "New version v{version} is ready to install",
+      updateNow: "Update now",
+      later: "Later",
+      downloadingUpdate: "Downloading update...",
+      installingUpdate: "Opening installer...",
+      upToDate: "You're up to date",
+      upToDateSub: "ArvlFlix TV v{version} is the latest version.",
+      checkUpdateSub: "Check for ArvlFlix TV app updates",
       animeAudioSub: "Sub",
       animeAudioDub: "Dub",
       animeAudioSubHint: "Switch to Subtitled anime servers",
@@ -631,6 +641,16 @@
       helpFullDesignDesc: "Lumabas sa TV Mode at bumalik sa karaniwang ArvlFlix website.",
       helpRemoteHint: "Remote: Arrows upang gumalaw · OK upang pumili · Back upang isara o bumalik",
       close: "Isara",
+      update: "Update",
+      updateAvailable: "May Bagong Update",
+      updateAvailableSub: "Handa nang i-install ang bagong bersyon v{version}",
+      updateNow: "I-update ngayon",
+      later: "Mamaya",
+      downloadingUpdate: "Dina-download ang update...",
+      installingUpdate: "Binubuksan ang installer...",
+      upToDate: "Nasa pinakabagong bersyon na",
+      upToDateSub: "Ang ArvlFlix TV v{version} ang pinakabagong bersyon.",
+      checkUpdateSub: "Suriin kung may bagong update ng ArvlFlix TV",
       animeAudioSub: "Sub",
       animeAudioDub: "Dub",
       animeAudioSubHint: "Lumipat sa mga Subtitled na anime server",
@@ -2289,6 +2309,8 @@
       '<svg class="tv-btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>',
     help:
       '<svg class="tv-btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>',
+    download:
+      '<svg class="tv-btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
     external:
       '<svg class="tv-btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>',
     externalLarge:
@@ -2774,7 +2796,7 @@
   }
 
   function goBack(fromPopstate) {
-    if (closeHelpModal()) {
+    if (closeUpdateModal() || closeHelpModal()) {
       if (fromPopstate) {
         try {
           window.history.pushState({ tvRoute: currentRoute }, "", routeToUrl(currentRoute));
@@ -3471,6 +3493,351 @@
     };
   }
 
+  var TV_UPDATE_DISMISS_KEY = "arvlflix_tv_update_dismissed_v1";
+  var activeUpdateModal = null;
+  var tvUpdateRemote = null;
+  var tvUpdateState = { state: "idle", progress: 0, message: "" };
+
+  function getTvApkBridge() {
+    try {
+      var bridge = typeof window !== "undefined" ? window.ArvlFlixTvApp : null;
+      if (bridge && typeof bridge.isTvApk === "function" && bridge.isTvApk()) {
+        return bridge;
+      }
+    } catch (e) {
+      // Ignore bridge access errors
+    }
+    return null;
+  }
+
+  function getTvInstalledVersionCode() {
+    var bridge = getTvApkBridge();
+    if (!bridge || typeof bridge.getVersionCode !== "function") return 0;
+    try {
+      return Number(bridge.getVersionCode()) || 0;
+    } catch (e) {
+      return 0;
+    }
+  }
+
+  function getTvInstalledVersionName() {
+    var bridge = getTvApkBridge();
+    if (!bridge || typeof bridge.getVersionName !== "function") return "";
+    try {
+      return String(bridge.getVersionName() || "");
+    } catch (e) {
+      return "";
+    }
+  }
+
+  function hasTvAppUpdate() {
+    return Boolean(
+      getTvApkBridge() &&
+        tvUpdateRemote &&
+        typeof tvUpdateRemote.versionCode === "number" &&
+        tvUpdateRemote.versionCode > getTvInstalledVersionCode()
+    );
+  }
+
+  function syncTvUpdateButtons() {
+    if (typeof document === "undefined") return;
+    var ready = hasTvAppUpdate();
+    var btns = document.querySelectorAll("[data-tv-update-btn]");
+    for (var i = 0; i < btns.length; i++) {
+      var btn = btns[i];
+      btn.classList.toggle("tv-btn-update-ready", ready);
+      var sub =
+        ready && tvUpdateRemote
+          ? uiText("updateAvailableSub", { version: tvUpdateRemote.versionName || "" })
+          : uiText("checkUpdateSub");
+      btn.setAttribute("aria-label", ready ? uiText("updateAvailable") : uiText("update"));
+      btn.title = sub;
+      if (btn._tvCoords && btn._tvCoords.meta) {
+        btn._tvCoords.meta.title = ready ? uiText("updateAvailable") : uiText("update");
+        btn._tvCoords.meta.subtitle = sub;
+      }
+    }
+  }
+
+  function makeTvUpdateButton() {
+    var ready = hasTvAppUpdate();
+    var btn = makePillButton("dark", ICONS.download, uiText("update"));
+    btn.classList.add("tv-btn-update");
+    if (ready) btn.classList.add("tv-btn-update-ready");
+    btn.setAttribute("data-tv-update-btn", "true");
+    btn.insertAdjacentHTML("beforeend", '<span class="tv-update-dot" aria-hidden="true"></span>');
+    return btn;
+  }
+
+  function startTvApkUpdate() {
+    if (!tvUpdateRemote || !tvUpdateRemote.apkUrl) return;
+    var bridge = getTvApkBridge();
+    var sep = tvUpdateRemote.apkUrl.indexOf("?") >= 0 ? "&" : "?";
+    var versionedUrl =
+      tvUpdateRemote.apkUrl +
+      sep +
+      "v=" +
+      encodeURIComponent(tvUpdateRemote.versionName || String(tvUpdateRemote.versionCode));
+
+    if (bridge && typeof bridge.downloadAndInstallUpdate === "function") {
+      tvUpdateState = { state: "downloading", progress: 0, message: "" };
+      refreshActiveUpdateModal();
+      bridge.downloadAndInstallUpdate(versionedUrl);
+    } else {
+      var a = document.createElement("a");
+      a.href = versionedUrl;
+      a.download = "ArvlFlix-TV.apk";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+  }
+
+  function closeUpdateModal(rememberDismiss) {
+    if (!activeUpdateModal) return false;
+    if (tvUpdateState.state === "downloading" || tvUpdateState.state === "installing") {
+      return true;
+    }
+    var state = activeUpdateModal;
+    activeUpdateModal = null;
+    if (rememberDismiss) {
+      try {
+        window.sessionStorage.setItem(TV_UPDATE_DISMISS_KEY, "1");
+      } catch (e) {
+        // Ignore storage errors
+      }
+    }
+    if (state.el && state.el.parentNode) {
+      state.el.parentNode.removeChild(state.el);
+    }
+    if (state.prevRows && state.prevRows.length > 0) {
+      registerRows(state.prevRows, state.prevRow, state.prevCol);
+    }
+    return true;
+  }
+
+  function refreshActiveUpdateModal() {
+    if (!activeUpdateModal) return;
+    var busy =
+      tvUpdateState.state === "downloading" || tvUpdateState.state === "installing";
+    if (activeUpdateModal.progressWrap) {
+      activeUpdateModal.progressWrap.style.display = busy ? "block" : "none";
+    }
+    if (activeUpdateModal.progressFill) {
+      var pct =
+        tvUpdateState.state === "installing"
+          ? 100
+          : Math.max(8, tvUpdateState.progress || 0);
+      activeUpdateModal.progressFill.style.width = pct + "%";
+    }
+    if (activeUpdateModal.progressLabel) {
+      activeUpdateModal.progressLabel.textContent =
+        tvUpdateState.state === "installing"
+          ? uiText("installingUpdate")
+          : uiText("downloadingUpdate") +
+            (tvUpdateState.progress > 0 ? " " + tvUpdateState.progress + "%" : "");
+    }
+    if (activeUpdateModal.statusEl) {
+      var showStatus =
+        tvUpdateState.message &&
+        (tvUpdateState.state === "error" || tvUpdateState.state === "permission");
+      activeUpdateModal.statusEl.style.display = showStatus ? "block" : "none";
+      activeUpdateModal.statusEl.textContent = showStatus ? tvUpdateState.message : "";
+      activeUpdateModal.statusEl.className =
+        "tv-update-status " +
+        (tvUpdateState.state === "error"
+          ? "tv-update-status-error"
+          : "tv-update-status-warn");
+    }
+    if (activeUpdateModal.btnPrimary) {
+      activeUpdateModal.btnPrimary.disabled = busy;
+      var labelSpan = activeUpdateModal.btnPrimary.querySelector(".tv-btn-label");
+      if (labelSpan) {
+        labelSpan.textContent =
+          tvUpdateState.state === "downloading"
+            ? tvUpdateState.progress > 0
+              ? tvUpdateState.progress + "%"
+              : uiText("downloadingUpdate")
+            : tvUpdateState.state === "installing"
+              ? uiText("installingUpdate")
+              : uiText("updateNow");
+      }
+    }
+    if (activeUpdateModal.btnLater) {
+      activeUpdateModal.btnLater.disabled = busy;
+    }
+  }
+
+  function openUpdateModal(manualCheck) {
+    if (!getTvApkBridge()) return;
+    if (activeUpdateModal) return;
+
+    var prevRows = focusRows.slice();
+    var prevRow = focusRow;
+    var prevCol = focusCol;
+    var ready = hasTvAppUpdate();
+    var installedName = getTvInstalledVersionName();
+
+    var overlay = el("div", "tv-help-modal tv-update-modal");
+    overlay.setAttribute("role", "dialog");
+    overlay.setAttribute("aria-modal", "true");
+    overlay.setAttribute(
+      "aria-label",
+      ready ? uiText("updateAvailable") : uiText("upToDate")
+    );
+
+    var panel = el("div", "tv-help-panel tv-update-panel");
+
+    var logoBox = el("div", "tv-update-logo-box");
+    var logoImg = document.createElement("img");
+    logoImg.src = "/icons/logo-mark.png";
+    logoImg.alt = "";
+    logoImg.className = "tv-update-logo";
+    logoBox.appendChild(logoImg);
+    panel.appendChild(logoBox);
+
+    panel.appendChild(
+      el(
+        "h2",
+        "tv-help-title tv-update-title",
+        ready ? uiText("updateAvailable") : uiText("upToDate")
+      )
+    );
+
+    var badgeText = ready && tvUpdateRemote
+      ? installedName
+        ? "v" + installedName + " → v" + tvUpdateRemote.versionName
+        : "v" + tvUpdateRemote.versionName
+      : installedName
+        ? "v" + installedName
+        : "";
+    if (badgeText) {
+      panel.appendChild(el("div", "tv-update-badge", badgeText));
+    }
+
+    var notesText = ready && tvUpdateRemote && tvUpdateRemote.notes
+      ? tvUpdateRemote.notes
+      : !ready
+        ? uiText("upToDateSub", { version: installedName || "latest" })
+        : "";
+    if (notesText) {
+      panel.appendChild(el("p", "tv-update-notes", notesText));
+    }
+
+    var progressWrap = el("div", "tv-update-progress-wrap");
+    progressWrap.style.display = "none";
+    var progressTrack = el("div", "tv-update-progress-track");
+    var progressFill = el("div", "tv-update-progress-fill");
+    progressTrack.appendChild(progressFill);
+    var progressLabel = el("p", "tv-update-progress-label", "");
+    progressWrap.appendChild(progressTrack);
+    progressWrap.appendChild(progressLabel);
+    panel.appendChild(progressWrap);
+
+    var statusEl = el("p", "tv-update-status", "");
+    statusEl.style.display = "none";
+    panel.appendChild(statusEl);
+
+    var btnRow = el("div", "tv-update-actions");
+    var focusItems = [];
+    var btnPrimary = null;
+    var btnLater = null;
+
+    if (ready) {
+      btnPrimary = makePillButton("primary", ICONS.download, uiText("updateNow"));
+      btnLater = makePillButton("dark", "", uiText("later"));
+      btnRow.appendChild(btnPrimary);
+      btnRow.appendChild(btnLater);
+      focusItems.push({
+        el: btnPrimary,
+        title: uiText("updateNow"),
+        subtitle:
+          tvUpdateRemote && tvUpdateRemote.versionName
+            ? uiText("updateAvailableSub", { version: tvUpdateRemote.versionName })
+            : uiText("updateAvailable"),
+        onActivate: startTvApkUpdate,
+      });
+      focusItems.push({
+        el: btnLater,
+        title: uiText("later"),
+        subtitle: uiText("updateAvailable"),
+        onActivate: function () {
+          closeUpdateModal(!manualCheck);
+        },
+      });
+    } else {
+      btnLater = makePillButton("primary", "", uiText("close"));
+      btnRow.appendChild(btnLater);
+      focusItems.push({
+        el: btnLater,
+        title: uiText("close"),
+        subtitle: uiText("upToDate"),
+        onActivate: function () {
+          closeUpdateModal(false);
+        },
+      });
+    }
+
+    panel.appendChild(btnRow);
+    panel.appendChild(el("p", "tv-help-remote-hint tv-update-hint", uiText("helpRemoteHint")));
+
+    overlay.appendChild(panel);
+    overlay.addEventListener("click", function (ev) {
+      if (ev.target === overlay) closeUpdateModal(!manualCheck);
+    });
+    document.body.appendChild(overlay);
+
+    activeUpdateModal = {
+      el: overlay,
+      prevRows: prevRows,
+      prevRow: prevRow,
+      prevCol: prevCol,
+      progressWrap: progressWrap,
+      progressFill: progressFill,
+      progressLabel: progressLabel,
+      statusEl: statusEl,
+      btnPrimary: btnPrimary,
+      btnLater: btnLater,
+    };
+
+    refreshActiveUpdateModal();
+    registerRows([focusItems], 0, 0);
+  }
+
+  function fetchTvAppUpdateManifest(autoPrompt) {
+    if (!getTvApkBridge()) return Promise.resolve(null);
+    return fetch("/downloads/tv-app-version.json?t=" + Date.now(), {
+      cache: "no-store",
+    })
+      .then(function (res) {
+        return res && res.ok ? res.json() : null;
+      })
+      .then(function (data) {
+        if (data && typeof data.versionCode === "number" && data.apkUrl) {
+          tvUpdateRemote = data;
+          syncTvUpdateButtons();
+          if (autoPrompt && hasTvAppUpdate()) {
+            var dismissed = false;
+            try {
+              dismissed = window.sessionStorage.getItem(TV_UPDATE_DISMISS_KEY) === "1";
+            } catch (e) {
+              dismissed = false;
+            }
+            var inPlayer = Boolean(
+              document.body && document.body.classList.contains("tv-player-mode")
+            );
+            if (!dismissed && !inPlayer && !activeHelpModal && !activeUpdateModal) {
+              openUpdateModal(false);
+            }
+          }
+        }
+        return tvUpdateRemote;
+      })
+      .catch(function () {
+        return null;
+      });
+  }
+
   var activeHelpModal = null;
 
   function closeHelpModal() {
@@ -3668,6 +4035,7 @@
       activeTab === "sports";
     var btnSearch = hideTopSearch ? null : makeIconButton("dark", ICONS.search, uiText("search"));
     var btnLang = makeIconButton("dark", ICONS.language, getTvUiLanguageToggleLabel());
+    var btnUpdate = getTvApkBridge() ? makeTvUpdateButton() : null;
     var btnHelp = makePillButton("dark", ICONS.help, uiText("help"));
     btnHelp.classList.add("tv-btn-help");
     var showFullDesign = shouldShowFullDesignButton(getTvAppContext());
@@ -3677,6 +4045,7 @@
     actions.appendChild(btnLowEnd);
     if (btnSearch) actions.appendChild(btnSearch);
     actions.appendChild(btnLang);
+    if (btnUpdate) actions.appendChild(btnUpdate);
     actions.appendChild(btnHelp);
     if (btnFull) actions.appendChild(btnFull);
 
@@ -3706,6 +4075,21 @@
       });
     }
     topRow.push(makeUiLanguageFocusItem(btnLang));
+    if (btnUpdate) {
+      topRow.push({
+        el: btnUpdate,
+        title: hasTvAppUpdate() ? uiText("updateAvailable") : uiText("update"),
+        subtitle:
+          hasTvAppUpdate() && tvUpdateRemote
+            ? uiText("updateAvailableSub", { version: tvUpdateRemote.versionName || "" })
+            : uiText("checkUpdateSub"),
+        onActivate: function () {
+          fetchTvAppUpdateManifest(false).then(function () {
+            openUpdateModal(true);
+          });
+        },
+      });
+    }
     topRow.push({
       el: btnHelp,
       title: uiText("help"),
@@ -9160,6 +9544,17 @@
     }
   });
 
+  window.addEventListener("arvlflix-tv-update-state", function (ev) {
+    var detail = ev && ev.detail;
+    if (!detail || !detail.state) return;
+    tvUpdateState = {
+      state: detail.state,
+      progress: typeof detail.progress === "number" ? detail.progress : tvUpdateState.progress,
+      message: detail.message || "",
+    };
+    refreshActiveUpdateModal();
+  });
+
   // ---------- Boot ----------
 
   (function autoDetectLowEndOnFirstOpen() {
@@ -9208,4 +9603,9 @@
     // Ignore
   }
   renderCurrentRoute(undefined, undefined, null);
+  if (getTvApkBridge()) {
+    window.setTimeout(function () {
+      fetchTvAppUpdateManifest(true);
+    }, 350);
+  }
 })(typeof globalThis !== "undefined" ? globalThis : this);
