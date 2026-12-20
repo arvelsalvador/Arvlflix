@@ -59,6 +59,8 @@ class MainActivity : AppCompatActivity() {
     private var previousOrientation: Int = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
     private var lastBackPressMs: Long = 0L
     @Volatile private var updateDownloading: Boolean = false
+    @Volatile private var installerLaunched: Boolean = false
+    @Volatile private var mandatoryUpdateOpen: Boolean = false
     private var pendingInstallApkFile: File? = null
 
     private val allowedHost: String by lazy {
@@ -321,7 +323,7 @@ class MainActivity : AppCompatActivity() {
                     webView.webChromeClient?.onHideCustomView()
                     return
                 }
-                if (webView.canGoBack()) {
+                if (!mandatoryUpdateOpen && webView.canGoBack()) {
                     webView.goBack()
                     return
                 }
@@ -431,7 +433,13 @@ class MainActivity : AppCompatActivity() {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || packageManager.canRequestPackageInstalls()) {
                 pendingInstallApkFile = null
                 launchApkInstaller(pendingFile)
+                return
             }
+        }
+        if (installerLaunched && !updateDownloading) {
+            // User returned from the Android installer without completing the update.
+            installerLaunched = false
+            notifyUpdateState("idle", 0)
         }
     }
 
@@ -515,6 +523,11 @@ class MainActivity : AppCompatActivity() {
                     conn.disconnect()
                 }
 
+                if (!isValidApkFile(tmpFile)) {
+                    tmpFile.delete()
+                    throw IllegalStateException("Downloaded update package is invalid")
+                }
+
                 if (targetFile.exists()) targetFile.delete()
                 if (!tmpFile.renameTo(targetFile)) {
                     tmpFile.copyTo(targetFile, overwrite = true)
@@ -551,6 +564,17 @@ class MainActivity : AppCompatActivity() {
         }.start()
     }
 
+    private fun isValidApkFile(file: File): Boolean {
+        if (!file.exists() || file.length() < 4L) return false
+        return runCatching {
+            file.inputStream().use { input ->
+                val b0 = input.read()
+                val b1 = input.read()
+                b0 == 0x50 && b1 == 0x4B // APK is a ZIP archive starting with "PK"
+            }
+        }.getOrDefault(false)
+    }
+
     private fun launchApkInstaller(apkFile: File) {
         try {
             val contentUri = FileProvider.getUriForFile(
@@ -563,8 +587,10 @@ class MainActivity : AppCompatActivity() {
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
+            installerLaunched = true
             startActivity(intent)
         } catch (e: Exception) {
+            installerLaunched = false
             Toast.makeText(this, "Could not open installer: ${e.message}", Toast.LENGTH_LONG).show()
             notifyUpdateState("error", 0, "Could not launch installer")
         }
@@ -644,6 +670,25 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun downloadAndInstallUpdate(apkUrl: String) {
             startInAppApkUpdate(apkUrl)
+        }
+
+        @JavascriptInterface
+        fun wasJustUpdated(): Boolean {
+            val prefs = getSharedPreferences(AppUpdateReceiver.PREFS_NAME, Context.MODE_PRIVATE)
+            return prefs.getInt(AppUpdateReceiver.KEY_JUST_UPDATED_VERSION_CODE, 0) == BuildConfig.VERSION_CODE
+        }
+
+        @JavascriptInterface
+        fun clearJustUpdated() {
+            getSharedPreferences(AppUpdateReceiver.PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .remove(AppUpdateReceiver.KEY_JUST_UPDATED_VERSION_CODE)
+                .apply()
+        }
+
+        @JavascriptInterface
+        fun setMandatoryUpdateOpen(open: Boolean) {
+            mandatoryUpdateOpen = open
         }
 
         @JavascriptInterface

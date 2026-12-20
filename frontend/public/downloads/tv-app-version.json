@@ -1,11 +1,11 @@
 {
-  "versionCode": 7,
-  "versionName": "1.6",
+  "versionCode": 8,
+  "versionName": "1.7",
   "apkUrl": "/downloads/ArvlFlix-TV.apk",
-  "notes": "Stay updated directly from your TV remote without reinstalling manually.",
+  "notes": "Mandatory native TV updater with automatic restart and What's New dialog.",
   "changes": [
-    "Built-in one-tap TV app updater with step-by-step download and install progress",
-    "Automatic launch update alert and top-bar Update button",
-    "What's New changelog popup so you always see what changed after updating"
+    "Mandatory one-tap Android TV installer update flow with locked background",
+    "Automatic app restart right after update installation completes",
+    "Post-update What's New popup with OK confirmation"
   ]
 }

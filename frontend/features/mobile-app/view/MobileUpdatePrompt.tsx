@@ -19,6 +19,9 @@ interface MobileAppBridgeApi {
   getVersionCode?: () => number;
   getVersionName?: () => string;
   downloadAndInstallUpdate?: (apkUrl: string) => void;
+  wasJustUpdated?: () => boolean;
+  clearJustUpdated?: () => void;
+  setMandatoryUpdateOpen?: (open: boolean) => void;
 }
 
 type UpdateDownloadState =
@@ -29,7 +32,6 @@ type UpdateDownloadState =
   | "fallback"
   | "error";
 
-const DISMISS_SESSION_KEY = "arvlflix_update_dismissed_v1";
 const LAST_SEEN_VERSION_KEY = "arvlflix_last_seen_apk_version_v1";
 const PENDING_WHATS_NEW_KEY = "arvlflix_pending_whats_new_v1";
 
@@ -87,14 +89,6 @@ export function useMobileAppUpdate() {
   const [downloadState, setDownloadState] = useState<UpdateDownloadState>("idle");
   const [progress, setProgress] = useState<number>(0);
   const [statusMessage, setStatusMessage] = useState<string>("");
-  const [dismissed, setDismissed] = useState<boolean>(() => {
-    if (typeof window === "undefined") return false;
-    try {
-      return window.sessionStorage.getItem(DISMISS_SESSION_KEY) === "1";
-    } catch {
-      return false;
-    }
-  });
   const [showWhatsNew, setShowWhatsNew] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
     const bridge = getBridge();
@@ -109,6 +103,13 @@ export function useMobileAppUpdate() {
       currentCode = 0;
     }
     if (currentCode <= 0) return false;
+    try {
+      if (typeof bridge.wasJustUpdated === "function" && bridge.wasJustUpdated()) {
+        return true;
+      }
+    } catch {
+      // Ignore bridge errors
+    }
     const lastSeen = readStoredNumber(LAST_SEEN_VERSION_KEY);
     const pendingTarget = readStoredNumber(PENDING_WHATS_NEW_KEY);
     if (pendingTarget > 0 && currentCode >= pendingTarget) {
@@ -185,11 +186,8 @@ export function useMobileAppUpdate() {
     };
 
     window.addEventListener("arvlflix-update-state", onNativeUpdateState);
-    const onOpenModal = () => setDismissed(false);
-    window.addEventListener("arvlflix-open-update-modal", onOpenModal);
     return () => {
       window.removeEventListener("arvlflix-update-state", onNativeUpdateState);
-      window.removeEventListener("arvlflix-open-update-modal", onOpenModal);
     };
   }, [isApk]);
 
@@ -200,8 +198,6 @@ export function useMobileAppUpdate() {
   const startUpdate = useCallback(() => {
     if (!remote?.apkUrl) return;
     writeStoredNumber(PENDING_WHATS_NEW_KEY, remote.versionCode);
-    setDismissed(false);
-    window.dispatchEvent(new Event("arvlflix-open-update-modal"));
     const bridge = getBridge();
     const versionedUrl = `${remote.apkUrl}${
       remote.apkUrl.includes("?") ? "&" : "?"
@@ -213,9 +209,9 @@ export function useMobileAppUpdate() {
       setStatusMessage("");
       bridge.downloadAndInstallUpdate(versionedUrl);
     } else {
-      // Fallback for older APK builds (<= v1.0.2) that use WebView DownloadManager
+      // Fallback for older APK builds (<= v1.0.2) without native installer bridge
       setDownloadState("fallback");
-      setProgress(100);
+      setProgress(0);
       setStatusMessage("");
       const a = document.createElement("a");
       a.href = versionedUrl;
@@ -226,17 +222,13 @@ export function useMobileAppUpdate() {
     }
   }, [remote]);
 
-  const dismissPrompt = useCallback(() => {
-    setDismissed(true);
-    try {
-      window.sessionStorage.setItem(DISMISS_SESSION_KEY, "1");
-    } catch {
-      // Ignore storage errors
-    }
-  }, []);
-
   const dismissWhatsNew = useCallback(() => {
     setShowWhatsNew(false);
+    try {
+      getBridge()?.clearJustUpdated?.();
+    } catch {
+      // Ignore bridge errors
+    }
     if (installedVersionCode > 0) {
       writeStoredNumber(LAST_SEEN_VERSION_KEY, installedVersionCode);
     }
@@ -254,49 +246,14 @@ export function useMobileAppUpdate() {
     remote,
     hasUpdate,
     checking,
-    dismissed,
     showWhatsNew,
     downloadState,
     progress,
     statusMessage,
     checkForUpdate,
     startUpdate,
-    dismissPrompt,
     dismissWhatsNew,
   };
-}
-
-function StepDot({ status }: { status: "done" | "active" | "pending" | "warn" }) {
-  if (status === "done") {
-    return (
-      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#14B87A] text-[#041810]">
-        <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <polyline points="20 6 9 17 4 12" />
-        </svg>
-      </span>
-    );
-  }
-  if (status === "active") {
-    return (
-      <span
-        aria-hidden="true"
-        className="h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-[#4B82FF] border-t-transparent"
-      />
-    );
-  }
-  if (status === "warn") {
-    return (
-      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#F5B724]/20 text-[11px] font-black text-[#F5B724]">
-        !
-      </span>
-    );
-  }
-  return (
-    <span
-      aria-hidden="true"
-      className="h-5 w-5 shrink-0 rounded-full border border-white/20 bg-white/[0.04]"
-    />
-  );
 }
 
 function ChangesList({
@@ -335,7 +292,6 @@ export default function MobileUpdatePrompt() {
   const { t } = useMobileLang();
   const {
     hasUpdate,
-    dismissed,
     showWhatsNew,
     installedVersionName,
     remote,
@@ -343,20 +299,83 @@ export default function MobileUpdatePrompt() {
     progress,
     statusMessage,
     startUpdate,
-    dismissPrompt,
     dismissWhatsNew,
   } = useMobileAppUpdate();
 
-  // 1. Post-update "What's New" popup (shown once right after upgrading)
-  if (showWhatsNew && !hasUpdate && remote) {
+  const showingWhatsNew = Boolean(showWhatsNew && !hasUpdate && remote);
+  const showingMandatoryUpdate = Boolean(hasUpdate && remote);
+  const isModalOpen = showingWhatsNew || showingMandatoryUpdate;
+
+  // Lock background page scrolling while any update popup is visible
+  useEffect(() => {
+    if (!isModalOpen) return;
+    const html = document.documentElement;
+    const body = document.body;
+    const scrollY = window.scrollY;
+
+    const prevHtmlOverflow = html.style.overflow;
+    const prevHtmlOverscroll = html.style.overscrollBehavior;
+    const prevBodyOverflow = body.style.overflow;
+    const prevBodyPosition = body.style.position;
+    const prevBodyTop = body.style.top;
+    const prevBodyLeft = body.style.left;
+    const prevBodyRight = body.style.right;
+    const prevBodyWidth = body.style.width;
+    const prevBodyOverscroll = body.style.overscrollBehavior;
+    const prevBodyTouchAction = body.style.touchAction;
+
+    html.style.overflow = "hidden";
+    html.style.overscrollBehavior = "none";
+    body.style.overflow = "hidden";
+    body.style.position = "fixed";
+    body.style.top = `-${scrollY}px`;
+    body.style.left = "0";
+    body.style.right = "0";
+    body.style.width = "100%";
+    body.style.overscrollBehavior = "none";
+    body.style.touchAction = "none";
+
+    return () => {
+      html.style.overflow = prevHtmlOverflow;
+      html.style.overscrollBehavior = prevHtmlOverscroll;
+      body.style.overflow = prevBodyOverflow;
+      body.style.position = prevBodyPosition;
+      body.style.top = prevBodyTop;
+      body.style.left = prevBodyLeft;
+      body.style.right = prevBodyRight;
+      body.style.width = prevBodyWidth;
+      body.style.overscrollBehavior = prevBodyOverscroll;
+      body.style.touchAction = prevBodyTouchAction;
+      window.scrollTo(0, scrollY);
+    };
+  }, [isModalOpen]);
+
+  // Inform native APK when the mandatory update gate is active
+  useEffect(() => {
+    try {
+      getBridge()?.setMandatoryUpdateOpen?.(showingMandatoryUpdate);
+    } catch {
+      // Ignore bridge errors
+    }
+    return () => {
+      try {
+        getBridge()?.setMandatoryUpdateOpen?.(false);
+      } catch {
+        // Ignore bridge errors
+      }
+    };
+  }, [showingMandatoryUpdate]);
+
+  // 1. Post-update "What's New" popup (shown once right after update completes & restarts)
+  if (showingWhatsNew && remote) {
     return (
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="apk-whats-new-title"
-        className="fixed inset-0 z-[120] flex items-center justify-center bg-[#030716]/85 px-5 backdrop-blur-sm"
+        className="fixed inset-0 z-[120] flex items-center justify-center bg-[#030716]/90 px-5 backdrop-blur-sm overscroll-contain touch-none"
       >
-        <div className="w-full max-w-[368px] rounded-[24px] border border-[#14B87A]/45 bg-gradient-to-b from-[#0E1E3F] to-[#080E27] p-5 text-center shadow-[0_24px_64px_rgba(0,0,0,0.82)]">
+        <div className="w-full max-w-[368px] max-h-[88dvh] overflow-y-auto overscroll-contain touch-pan-y rounded-[24px] border border-[#14B87A]/45 bg-gradient-to-b from-[#0E1E3F] to-[#080E27] p-5 text-center shadow-[0_24px_64px_rgba(0,0,0,0.82)]">
           <div className="relative mx-auto flex h-16 w-16 items-center justify-center rounded-[20px] border border-[#14B87A]/50 bg-[#0A1A36] shadow-[0_8px_28px_rgba(20,184,122,0.28)]">
             <Image
               src={logoMark}
@@ -392,43 +411,36 @@ export default function MobileUpdatePrompt() {
             onClick={dismissWhatsNew}
             className="apk-watch-cta mt-5 flex min-h-[46px] w-full items-center justify-center rounded-[15px] px-4 text-[14.5px] font-extrabold transition-transform active:scale-[0.98] cursor-pointer"
           >
-            {t("gotIt")}
+            {t("ok")}
           </button>
         </div>
       </div>
     );
   }
 
-  // 2. Update Available & Step-by-Step Install Progress Modal
-  if (!hasUpdate || dismissed || !remote) return null;
+  // 2. Mandatory Update Gate (blocks app usage until updated)
+  if (!showingMandatoryUpdate || !remote) return null;
 
-  const isInstallingFlow =
-    downloadState === "downloading" ||
-    downloadState === "installing" ||
-    downloadState === "permission" ||
-    downloadState === "fallback";
   const isBusy =
     downloadState === "downloading" || downloadState === "installing";
 
-  const step1Status: "done" | "active" | "pending" =
-    downloadState === "downloading" ? "active" : "done";
-  const step2Status: "done" | "active" | "pending" =
-    downloadState === "downloading" ? "pending" : "done";
-  const step3Status: "done" | "active" | "pending" | "warn" =
+  const buttonLabel =
     downloadState === "downloading"
-      ? "pending"
-      : downloadState === "permission"
-        ? "warn"
-        : "active";
+      ? `${t("downloadingUpdate")} ${progress > 0 ? `${progress}%` : ""}`.trim()
+      : downloadState === "installing"
+        ? t("installingUpdate")
+        : downloadState === "error" || downloadState === "permission"
+          ? t("tryAgain")
+          : t("updateNow");
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="apk-update-title"
-      className="fixed inset-0 z-[120] flex items-center justify-center bg-[#030716]/85 px-5 backdrop-blur-sm"
+      className="fixed inset-0 z-[120] flex items-center justify-center bg-[#030716]/90 px-5 backdrop-blur-sm overscroll-contain touch-none"
     >
-      <div className="w-full max-w-[368px] max-h-[88dvh] overflow-y-auto rounded-[24px] border border-[#3555A8]/60 bg-gradient-to-b from-[#101C47] to-[#080E27] p-5 text-center shadow-[0_24px_64px_rgba(0,0,0,0.82)]">
+      <div className="w-full max-w-[368px] max-h-[88dvh] overflow-y-auto overscroll-contain touch-pan-y rounded-[24px] border border-[#3555A8]/60 bg-gradient-to-b from-[#101C47] to-[#080E27] p-5 text-center shadow-[0_24px_64px_rgba(0,0,0,0.82)]">
         {/* ArvlFlix Logo Badge */}
         <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-[20px] border border-[#4B82FF]/45 bg-[#0A1336] shadow-[0_8px_28px_rgba(53,104,255,0.38)]">
           <Image
@@ -444,7 +456,7 @@ export default function MobileUpdatePrompt() {
           id="apk-update-title"
           className="mt-3.5 font-[family-name:var(--font-poppins)] text-[20px] font-extrabold tracking-[-0.02em] text-white"
         >
-          {isInstallingFlow ? t("downloadingUpdate").replace("...", "") : t("updateAvailable")}
+          {t("updateAvailable")}
         </h2>
 
         <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-[#4B82FF]/40 bg-[#15255C] px-3 py-1 text-[11.5px] font-bold text-[#AFC8FF]">
@@ -457,74 +469,9 @@ export default function MobileUpdatePrompt() {
           )}
         </div>
 
-        {/* Step-by-Step Install Loading View (shown after clicking Update now) */}
-        {isInstallingFlow ? (
-          <div className="mt-4 rounded-[16px] border border-[#2C458A]/60 bg-[#070E28]/90 p-3.5 text-left">
-            <div className="flex items-center justify-between text-xs font-bold">
-              <span className="text-[#DCE6FF]">
-                {downloadState === "installing"
-                  ? t("installingUpdate")
-                  : downloadState === "permission"
-                    ? t("updateStepInstall")
-                    : t("downloadingUpdate")}
-              </span>
-              <span className="tabular-nums text-[#7EA6FF]">
-                {downloadState === "downloading" ? `${progress}%` : "100%"}
-              </span>
-            </div>
-
-            <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#131F48]">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-[#3568FF] to-[#19CC88] transition-all duration-200"
-                style={{
-                  width: `${
-                    downloadState === "downloading"
-                      ? Math.max(8, progress)
-                      : 100
-                  }%`,
-                }}
-              />
-            </div>
-
-            {/* 3-Step Checklist */}
-            <div className="mt-3.5 space-y-2.5">
-              <div className="flex items-center gap-2.5 text-[12.5px] font-semibold text-white">
-                <StepDot status={step1Status} />
-                <span>{t("updateStepDownload")}</span>
-              </div>
-              <div
-                className={`flex items-center gap-2.5 text-[12.5px] font-semibold ${
-                  step2Status === "pending" ? "text-[#7A8BB5]" : "text-white"
-                }`}
-              >
-                <StepDot status={step2Status} />
-                <span>{t("updateStepVerify")}</span>
-              </div>
-              <div
-                className={`flex items-center gap-2.5 text-[12.5px] font-semibold ${
-                  step3Status === "pending" ? "text-[#7A8BB5]" : "text-white"
-                }`}
-              >
-                <StepDot status={step3Status} />
-                <span>{t("updateStepInstall")}</span>
-              </div>
-            </div>
-
-            <p
-              className={`mt-3 rounded-xl px-2.5 py-2 text-[11.5px] leading-relaxed ${
-                downloadState === "permission"
-                  ? "bg-amber-500/15 font-semibold text-amber-200"
-                  : "bg-white/[0.04] text-[#9EB0DC]"
-              }`}
-            >
-              {downloadState === "permission"
-                ? statusMessage || t("updateInstallHint")
-                : downloadState === "fallback"
-                  ? t("updateFallbackHint")
-                  : t("updateInstallHint")}
-            </p>
-          </div>
-        ) : null}
+        <p className="mt-2.5 text-[12px] font-medium text-[#9EB0DC]">
+          {t("updateRequiredDesc")}
+        </p>
 
         {/* What's New Changelog Card */}
         <ChangesList
@@ -533,36 +480,41 @@ export default function MobileUpdatePrompt() {
           notes={remote.notes}
         />
 
+        {downloadState === "permission" && (
+          <p className="mt-3 rounded-xl border border-amber-400/35 bg-amber-500/15 px-3 py-2 text-xs font-semibold text-amber-200">
+            {statusMessage || t("updateInstallHint")}
+          </p>
+        )}
+
+        {downloadState === "fallback" && (
+          <p className="mt-3 rounded-xl border border-[#4B82FF]/35 bg-[#122258]/70 px-3 py-2 text-xs font-medium text-[#C8D8FF]">
+            {t("updateFallbackHint")}
+          </p>
+        )}
+
         {statusMessage && downloadState === "error" && (
           <p className="mt-3 rounded-xl border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-200">
             {statusMessage}
           </p>
         )}
 
-        {/* Action Buttons */}
-        <div className="mt-4 flex flex-col gap-2">
-          {!isBusy && (
-            <button
-              type="button"
-              onClick={startUpdate}
-              className="apk-watch-cta flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[15px] px-4 text-[14.5px] font-extrabold transition-transform active:scale-[0.98] cursor-pointer"
-            >
-              <DownloadIcon className="h-4 w-4" />
-              <span>
-                {downloadState === "error" || downloadState === "permission"
-                  ? t("tryAgain")
-                  : t("updateNow")}
-              </span>
-            </button>
-          )}
-
+        {/* Mandatory Update Action Button (no Later option) */}
+        <div className="mt-4">
           <button
             type="button"
             disabled={isBusy}
-            onClick={dismissPrompt}
-            className="flex min-h-[42px] w-full items-center justify-center rounded-[14px] border border-white/[0.1] bg-white/[0.04] text-[13px] font-bold text-[#9DB0DB] active:bg-white/[0.08] disabled:opacity-45 cursor-pointer"
+            onClick={startUpdate}
+            className="apk-watch-cta flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[15px] px-4 text-[14.5px] font-extrabold transition-transform active:scale-[0.98] disabled:opacity-75 cursor-pointer"
           >
-            {t("later")}
+            {isBusy ? (
+              <span
+                aria-hidden="true"
+                className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-white border-t-transparent"
+              />
+            ) : (
+              <DownloadIcon className="h-4 w-4" />
+            )}
+            <span className="tabular-nums">{buttonLabel}</span>
           </button>
         </div>
       </div>
