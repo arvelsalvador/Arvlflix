@@ -18,7 +18,7 @@ import MobilePagination from "./MobilePagination";
 import MobileShell from "./MobileShell";
 import { SportsCardBackdrop, TeamCircleLogo } from "./SportsMatchCardVisuals";
 
-const SPORTS_PAGE_SIZE = 10;
+const SPORTS_PAGE_SIZE = 5;
 
 const SPORT_PRIORITY: Record<string, number> = {
   basketball: 1,
@@ -326,13 +326,13 @@ export default function MobileSportsView() {
   return (
     <MobileShell showCategoryTabs activeTopTab="sports" activeBottomTab="none">
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <h1 className="font-[family-name:var(--font-poppins)] text-[22px] font-extrabold tracking-[-0.02em] text-white">
+        <div className="flex items-center gap-2.5">
+          <h1 className="font-[family-name:var(--font-poppins)] text-[24px] font-extrabold leading-none tracking-[-0.02em] text-white">
             {t("sports")}
           </h1>
           {liveTotal > 0 && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-red-500/20 border border-red-400/40 px-2.5 py-0.5 text-[11px] font-extrabold text-red-300">
-              <span className="h-1.5 w-1.5 rounded-full bg-red-400" />
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#EF4444]/40 bg-[#4A1221]/85 px-2.5 py-1 text-[11px] font-extrabold leading-none text-[#FF9EA8]">
+              <span className="h-2 w-2 rounded-full bg-[#EF4444] shadow-[0_0_8px_#EF4444]" />
               {liveTotal} {t("live")}
             </span>
           )}
@@ -340,23 +340,36 @@ export default function MobileSportsView() {
 
         <button
           type="button"
+          role="switch"
+          aria-checked={liveOnly}
           onClick={() => {
             setLiveOnly((v) => !v);
             setPage(1);
           }}
-          aria-pressed={liveOnly}
-          className={`min-h-[38px] rounded-full border px-3.5 text-xs font-bold transition-colors cursor-pointer ${
-            liveOnly
-              ? "border-red-400 bg-red-500/25 text-red-200"
-              : "border-[#283972] bg-[#0D1638] text-[#B6C7EF]"
-          }`}
+          className="inline-flex items-center gap-2.5 rounded-full border border-white/[0.15] bg-[#101833]/90 py-1.5 pl-3.5 pr-1.5 transition-colors cursor-pointer"
         >
-          {t("liveOnly")}
+          <span className="text-[12.5px] font-bold text-white whitespace-nowrap">
+            {t("liveOnly")}
+          </span>
+          <span
+            aria-hidden="true"
+            className={`relative inline-flex h-[24px] w-[42px] shrink-0 items-center rounded-full transition-colors ${
+              liveOnly
+                ? "bg-[#3B71FF] shadow-[0_0_12px_rgba(59,113,255,0.55)]"
+                : "bg-[#24315A]"
+            }`}
+          >
+            <span
+              className={`inline-block h-[18px] w-[18px] transform rounded-full bg-white shadow transition-transform ${
+                liveOnly ? "translate-x-[20px]" : "translate-x-[3px]"
+              }`}
+            />
+          </span>
         </button>
       </div>
 
       {/* Sport Filter Strip */}
-      <div className="apk-no-scrollbar -mx-4 mt-3 flex items-center gap-2 overflow-x-auto px-4 pb-1">
+      <div className="apk-no-scrollbar -mx-4 mt-3.5 flex items-center gap-2 overflow-x-auto px-4 pb-1">
         <button
           type="button"
           onClick={() => {
@@ -364,10 +377,10 @@ export default function MobileSportsView() {
             setPage(1);
           }}
           aria-pressed={selectedSportId === "all"}
-          className={`min-h-[38px] shrink-0 rounded-full border px-3.5 text-[12.5px] font-bold transition-colors cursor-pointer ${
+          className={`min-h-[40px] shrink-0 rounded-[14px] border px-4 text-[13px] font-bold transition-all cursor-pointer ${
             selectedSportId === "all"
-              ? "border-white bg-[#2E6BFF] text-white"
-              : "border-[#27386E] bg-[#0D1638] text-[#A9B9E2]"
+              ? "border-[#7EA9FF]/45 bg-gradient-to-b from-[#558BFF] to-[#3264FA] text-white shadow-[0_6px_18px_rgba(53,104,255,0.48)]"
+              : "border-white/[0.12] bg-[#111936]/90 text-[#D0DCF8] active:bg-[#1A264F]"
           }`}
         >
           {t("allSports")}
@@ -385,10 +398,10 @@ export default function MobileSportsView() {
                 setPage(1);
               }}
               aria-pressed={active}
-              className={`min-h-[38px] shrink-0 rounded-full border px-3.5 text-[12.5px] font-bold transition-colors cursor-pointer ${
+              className={`min-h-[40px] shrink-0 rounded-[14px] border px-4 text-[13px] font-bold transition-all cursor-pointer ${
                 active
-                  ? "border-white bg-[#2E6BFF] text-white"
-                  : "border-[#27386E] bg-[#0D1638] text-[#A9B9E2]"
+                  ? "border-[#7EA9FF]/45 bg-gradient-to-b from-[#558BFF] to-[#3264FA] text-white shadow-[0_6px_18px_rgba(53,104,255,0.48)]"
+                  : "border-white/[0.12] bg-[#111936]/90 text-[#D0DCF8] active:bg-[#1A264F]"
               }`}
             >
               {sport.name}
@@ -428,79 +441,94 @@ export default function MobileSportsView() {
       ) : (
         <>
         <div className="mt-3.5 space-y-3.5">
-          {pagedMatches.map((match) => (
-            <article
-              key={match.id}
-              className="relative flex min-h-[188px] flex-col justify-between overflow-hidden rounded-[20px] p-5 shadow-[0_10px_28px_rgba(0,0,0,0.5)]"
-            >
-              <SportsCardBackdrop match={match} />
+          {pagedMatches.map((match) => {
+            const homeName = match.home?.name?.trim() || "";
+            const awayName = match.away?.name?.trim() || "";
+            const matchTitle =
+              match.name?.trim() ||
+              (homeName && awayName ? `${homeName} vs ${awayName}` : homeName || awayName || "Match");
+            const subLabel =
+              homeName && homeName.toLowerCase() === matchTitle.toLowerCase()
+                ? awayName || "Live Feed"
+                : awayName && matchTitle.toLowerCase().includes(homeName.toLowerCase()) && matchTitle.toLowerCase().includes(awayName.toLowerCase())
+                  ? match.sport_name || "Live Feed"
+                  : awayName || homeName || "Live Feed";
+            const hasScores =
+              match.is_live && match.home_score !== null && match.away_score !== null;
 
-              <div className="relative z-10 flex items-center justify-between gap-2">
-                <span className="truncate text-[12px] font-bold text-[#D7E4FF] drop-shadow-[0_1px_3px_rgba(0,0,0,0.85)]">
-                  {match.tournament_name || match.sport_name || "Match"}
-                </span>
-                {match.is_live ? (
-                  <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-red-600/90 px-2 py-0.5 text-[10px] font-extrabold uppercase text-white shadow-sm">
-                    <span className="h-1.5 w-1.5 rounded-full bg-white" />
-                    {t("live")}
+            return (
+              <article
+                key={match.id}
+                className="relative flex flex-col justify-between overflow-hidden rounded-[22px] border border-white/[0.12] p-4 shadow-[0_12px_30px_rgba(0,0,0,0.5)]"
+              >
+                <SportsCardBackdrop match={match} />
+
+                {/* Top row: Tournament/Sport pill + LIVE/Time pill */}
+                <div className="relative z-10 flex items-center justify-between gap-2">
+                  <span className="inline-flex max-w-[70%] items-center rounded-full border border-white/[0.16] bg-white/[0.08] px-3 py-1 text-[11.5px] font-bold leading-none text-[#EEF3FF]">
+                    <span className="truncate">
+                      {match.tournament_name || match.sport_name || "Match"}
+                    </span>
                   </span>
-                ) : (
-                  <span className="shrink-0 rounded-md bg-[#0E183E]/85 px-2.5 py-0.5 text-[11px] font-semibold text-[#D2E0FF]">
-                    {formatStartTime(match.start)}
-                  </span>
+
+                  {match.is_live ? (
+                    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[10px] bg-gradient-to-b from-[#FF4655] to-[#E11D37] px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wide text-white shadow-[0_0_16px_rgba(239,68,68,0.65)]">
+                      <span className="h-1.5 w-1.5 rounded-full bg-white" />
+                      {t("live")}
+                    </span>
+                  ) : (
+                    <span className="shrink-0 rounded-[10px] border border-white/[0.14] bg-[#0B1434]/85 px-2.5 py-1 text-[11px] font-semibold text-[#D2E0FF]">
+                      {formatStartTime(match.start)}
+                    </span>
+                  )}
+                </div>
+
+                {/* Match Title */}
+                <h2 className="relative z-10 mt-3 line-clamp-2 font-[family-name:var(--font-poppins)] text-[17px] font-extrabold leading-[1.25] tracking-[-0.01em] text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
+                  {matchTitle}
+                </h2>
+
+                {/* Overlapping Team Circles + Secondary Label (+ Live Score if present) */}
+                <div className="relative z-10 mt-3 flex items-center justify-between gap-2.5">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <div className="flex shrink-0 items-center -space-x-2">
+                      <TeamCircleLogo
+                        team={match.home}
+                        fallbackColor={match.home_color}
+                        size="md"
+                      />
+                      <TeamCircleLogo
+                        team={match.away}
+                        fallbackColor={match.away_color}
+                        size="md"
+                      />
+                    </div>
+                    <span className="truncate text-[13px] font-medium text-[#D6E1FA] drop-shadow-[0_1px_3px_rgba(0,0,0,0.85)]">
+                      {subLabel}
+                    </span>
+                  </div>
+
+                  {hasScores && (
+                    <span className="shrink-0 rounded-lg border border-white/15 bg-black/45 px-2.5 py-0.5 text-[13px] font-extrabold text-[#19CC88] tabular-nums">
+                      {match.home_score} - {match.away_score}
+                    </span>
+                  )}
+                </div>
+
+                {/* Watch Live CTA */}
+                {match.is_live && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveMatch(match)}
+                    className="apk-watch-cta relative z-10 mt-4 flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[15px] text-[14.5px] font-extrabold active:scale-[0.99] transition-transform cursor-pointer"
+                  >
+                    <PlayIcon className="h-3.5 w-3.5" />
+                    <span>{t("watchLive")}</span>
+                  </button>
                 )}
-              </div>
-
-              <div className="relative z-10 my-3.5 space-y-3">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <TeamCircleLogo
-                      team={match.home}
-                      fallbackColor={match.home_color}
-                      size="md"
-                    />
-                    <span className="truncate text-[15px] font-bold text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]">
-                      {match.home?.name || "Home"}
-                    </span>
-                  </div>
-                  {match.is_live && match.home_score !== null && (
-                    <span className="text-[17px] font-extrabold text-[#19CC88]">
-                      {match.home_score}
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <TeamCircleLogo
-                      team={match.away}
-                      fallbackColor={match.away_color}
-                      size="md"
-                    />
-                    <span className="truncate text-[15px] font-bold text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]">
-                      {match.away?.name || "Away"}
-                    </span>
-                  </div>
-                  {match.is_live && match.away_score !== null && (
-                    <span className="text-[17px] font-extrabold text-[#19CC88]">
-                      {match.away_score}
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              {match.is_live && (
-                <button
-                  type="button"
-                  onClick={() => setActiveMatch(match)}
-                  className="relative z-10 mt-1 flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[13px] bg-[#14B87A] text-[14px] font-extrabold text-[#041810] shadow-[0_6px_16px_rgba(20,184,122,0.3)] active:bg-[#10A16A] transition-colors cursor-pointer"
-                >
-                  <PlayIcon className="h-3.5 w-3.5" />
-                  <span>{t("watchLive")}</span>
-                </button>
-              )}
-            </article>
-          ))}
+              </article>
+            );
+          })}
         </div>
 
         {/* Bottom Pagination */}

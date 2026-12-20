@@ -50,6 +50,40 @@ export default function MobileShell({
     return () => window.clearTimeout(timer);
   }, [toastMsg]);
 
+  // Auto-lock mobile browser videos to landscape on fullscreen and restore on exit
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      const orientation = window.screen?.orientation as
+        | (ScreenOrientation & { lock?: (mode: string) => Promise<void> })
+        | undefined;
+      if (!orientation) return;
+
+      const doc = document as Document & {
+        webkitFullscreenElement?: Element | null;
+      };
+      const isFullscreen = Boolean(
+        document.fullscreenElement || doc.webkitFullscreenElement
+      );
+
+      if (isFullscreen) {
+        orientation.lock?.("landscape").catch(() => {});
+      } else {
+        try {
+          orientation.unlock?.();
+        } catch {
+          // Ignore unsupported unlock
+        }
+      }
+    };
+
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    document.addEventListener("webkitfullscreenchange", handleFullscreenChange);
+    return () => {
+      document.removeEventListener("fullscreenchange", handleFullscreenChange);
+      document.removeEventListener("webkitfullscreenchange", handleFullscreenChange);
+    };
+  }, []);
+
   const resolvedTopTab: MobileTopTab =
     activeTopTab ??
     (pathname.startsWith("/mobile/movies")

@@ -13,6 +13,7 @@ export type SportThemeKey =
   | "football"
   | "cricket"
   | "darts"
+  | "snooker"
   | "tennis"
   | "motorsport"
   | "rugby"
@@ -21,9 +22,99 @@ export type SportThemeKey =
 
 interface SportBackdropSpec {
   theme: SportThemeKey;
-  imageSrc?: string;
+  imagePool: string[];
   gradient: string;
 }
+
+const SPORT_BANNER_POOLS: Record<string, string[]> = {
+  basketball: [
+    "https://images.unsplash.com/photo-1546519638-68e109498ffc?auto=format&fit=crop&w=640&q=75",
+    "https://images.unsplash.com/photo-1570587031956-6b6d5694ea11?auto=format&fit=crop&w=640&q=75",
+  ],
+  football: [
+    "https://images.unsplash.com/photo-1574629810360-7efbbe195018?auto=format&fit=crop&w=640&q=75",
+    "https://images.unsplash.com/photo-1508098682722-e99c43a406b2?auto=format&fit=crop&w=640&q=75",
+    "https://images.unsplash.com/photo-1522778119026-d647f0596c20?auto=format&fit=crop&w=640&q=75",
+    "https://images.unsplash.com/photo-1518091043644-c1d4457512c6?auto=format&fit=crop&w=640&q=75",
+    "https://images.unsplash.com/photo-1546608235-3310a2494cdf?auto=format&fit=crop&w=640&q=75",
+  ],
+  nfl: [
+    "https://images.unsplash.com/photo-1566577739112-5180d4bf9390?auto=format&fit=crop&w=640&q=75",
+    "https://images.unsplash.com/photo-1461896836934-ffe607ba8211?auto=format&fit=crop&w=640&q=75",
+  ],
+  hockey: [
+    "https://images.unsplash.com/photo-1580748141549-71748dbe0bdc?auto=format&fit=crop&w=640&q=75",
+    "https://images.unsplash.com/photo-1515703231179-11ae99e6021d?auto=format&fit=crop&w=640&q=75",
+  ],
+  fight: [
+    "https://images.unsplash.com/photo-1549719386-74dfcbf7dbed?auto=format&fit=crop&w=640&q=75",
+    "https://images.unsplash.com/photo-1517649763962-0c623066013b?auto=format&fit=crop&w=640&q=75",
+  ],
+  cricket: [
+    "https://images.unsplash.com/photo-1531415074968-036ba1b575da?auto=format&fit=crop&w=640&q=75",
+  ],
+  motorsport: [
+    "https://images.unsplash.com/photo-1568605117036-5fe5e7bab0b7?auto=format&fit=crop&w=640&q=75",
+  ],
+  rugby: [
+    "https://images.unsplash.com/photo-1517466787929-bc90951d0974?auto=format&fit=crop&w=640&q=75",
+  ],
+  tennis: [
+    "https://images.unsplash.com/photo-1554068865-24cecd4e34b8?auto=format&fit=crop&w=640&q=75",
+  ],
+  golf: [
+    "https://images.unsplash.com/photo-1535131749006-b7f58c99034b?auto=format&fit=crop&w=640&q=75",
+  ],
+  baseball: [
+    "https://images.unsplash.com/photo-1508344928928-7165b67de128?auto=format&fit=crop&w=640&q=75",
+  ],
+  darts: [
+    "https://images.unsplash.com/photo-1545041552-becc2efcccc4?auto=format&fit=crop&w=640&q=75",
+  ],
+  snooker: [
+    "https://images.unsplash.com/photo-1599474924187-334a4ae5bd3c?auto=format&fit=crop&w=640&q=75",
+  ],
+  stadium: [
+    "https://images.unsplash.com/photo-1461896836934-ffe607ba8211?auto=format&fit=crop&w=640&q=75",
+  ],
+};
+
+const MATCH_ACCENT_HEX = [
+  "#2E6BFF",
+  "#14B87A",
+  "#E11D48",
+  "#D97706",
+  "#7C3AED",
+  "#0891B2",
+  "#DC2626",
+  "#4F46E5",
+];
+
+function resolveTeamHex(
+  team?: SportplusTeam,
+  fallbackColor?: string | null,
+  seedOffset = 0
+): string {
+  const raw = (team?.color || fallbackColor || "").replace(/^#/, "").trim();
+  if (/^[0-9a-fA-F]{6}$/.test(raw)) return `#${raw}`;
+  const name = team?.name?.trim() || "";
+  if (name) {
+    return MATCH_ACCENT_HEX[(hashTeamName(name) + seedOffset) % MATCH_ACCENT_HEX.length];
+  }
+  return MATCH_ACCENT_HEX[seedOffset % MATCH_ACCENT_HEX.length];
+}
+
+function getTeamLogoSrc(team?: SportplusTeam): string | null {
+  return team?.logoUrl || (team?.espnId ? `/api/img/${team.espnId}` : null);
+}
+
+const CROP_POSITIONS = [
+  "object-center",
+  "object-top",
+  "object-bottom",
+  "object-left",
+  "object-right",
+] as const;
 
 export function resolveSportBackdrop(match: SportplusFixture): SportBackdropSpec {
   const haystack = [
@@ -35,18 +126,18 @@ export function resolveSportBackdrop(match: SportplusFixture): SportBackdropSpec
     .join(" ")
     .toLowerCase();
 
-  if (match.poster && /^https?:\/\//i.test(match.poster)) {
+  if (/\bnfl\b|\bamerican football\b|\bncaaf\b|\bcfl\b|\bgridiron\b|\bsuper bowl\b/.test(haystack)) {
     return {
-      theme: "generic",
-      imageSrc: match.poster,
-      gradient: "linear-gradient(135deg, #10245C 0%, #070E28 100%)",
+      theme: "nfl",
+      imagePool: SPORT_BANNER_POOLS.nfl,
+      gradient: "linear-gradient(135deg, #0E4A2F 0%, #102552 55%, #070C24 100%)",
     };
   }
 
-  if (/\bufc\b|\bmma\b|\bfight\b|\bbellator\b|\bone championship\b|\bpfl\b/.test(haystack)) {
+  if (/\bufc\b|\bmma\b|\bfight\b|\bbellator\b|\bone championship\b|\bpfl\b|\bwwe\b|\baew\b|\bwrestling\b|\bkickboxing\b|\bbkfc\b/.test(haystack)) {
     return {
       theme: "ufc",
-      imageSrc: "/tv/ufc-bg.png",
+      imagePool: SPORT_BANNER_POOLS.fight,
       gradient: "linear-gradient(135deg, #6E1420 0%, #240A1E 52%, #080C22 100%)",
     };
   }
@@ -54,31 +145,23 @@ export function resolveSportBackdrop(match: SportplusFixture): SportBackdropSpec
   if (/\bboxing\b|\bwbc\b|\bwba\b|\bibf\b|\bwbo\b/.test(haystack)) {
     return {
       theme: "boxing",
-      imageSrc: "/tv/boxing-bg.svg",
+      imagePool: SPORT_BANNER_POOLS.fight,
       gradient: "linear-gradient(135deg, #6B1624 0%, #26102B 52%, #080C22 100%)",
     };
   }
 
-  if (/\bnba\b|\bbasketball\b|\bncaab\b|\beuroleague\b|\bfiba\b|\bwnba\b/.test(haystack)) {
+  if (/\bnba\b|\bbasketball\b|\bncaab\b|\beuroleague\b|\bfiba\b|\bwnba\b|\bnbl\b/.test(haystack)) {
     return {
       theme: "nba",
-      imageSrc: "/tv/nba-bg.png",
+      imagePool: SPORT_BANNER_POOLS.basketball,
       gradient: "linear-gradient(135deg, #6B3410 0%, #1B245A 55%, #070C24 100%)",
-    };
-  }
-
-  if (/\bnfl\b|\bamerican football\b|\bncaaf\b|\bcfl\b/.test(haystack)) {
-    return {
-      theme: "nfl",
-      imageSrc: "/tv/nfl-bg.png",
-      gradient: "linear-gradient(135deg, #0E4A2F 0%, #102552 55%, #070C24 100%)",
     };
   }
 
   if (/\bnhl\b|\bhockey\b|\bkhl\b/.test(haystack)) {
     return {
       theme: "nhl",
-      imageSrc: "/tv/nhl-bg.png",
+      imagePool: SPORT_BANNER_POOLS.hockey,
       gradient: "linear-gradient(135deg, #124C73 0%, #102552 55%, #070C24 100%)",
     };
   }
@@ -86,14 +169,15 @@ export function resolveSportBackdrop(match: SportplusFixture): SportBackdropSpec
   if (/\bmlb\b|\bbaseball\b|\bnpb\b|\bkbo\b/.test(haystack)) {
     return {
       theme: "mlb",
-      imageSrc: "/tv/mlb-bg.png",
+      imagePool: SPORT_BANNER_POOLS.baseball,
       gradient: "linear-gradient(135deg, #1B3B78 0%, #4E162B 55%, #070C24 100%)",
     };
   }
 
-  if (/\bcricket\b|\bipl\b|\bbbl\b|\bodi\b|\bt20\b|\btest match\b/.test(haystack)) {
+  if (/\bcricket\b|\bipl\b|\bbbl\b|\bodi\b|\bt20\b|\btest match\b|\bashes\b/.test(haystack)) {
     return {
       theme: "cricket",
+      imagePool: SPORT_BANNER_POOLS.cricket,
       gradient: "linear-gradient(135deg, #0D543D 0%, #0D2D44 55%, #070C24 100%)",
     };
   }
@@ -101,51 +185,66 @@ export function resolveSportBackdrop(match: SportplusFixture): SportBackdropSpec
   if (/\bdarts\b|\bpdc\b/.test(haystack)) {
     return {
       theme: "darts",
+      imagePool: SPORT_BANNER_POOLS.darts,
       gradient: "linear-gradient(135deg, #691729 0%, #154233 55%, #070C24 100%)",
+    };
+  }
+
+  if (/\bsnooker\b|\bbilliard\b|\bpool\b/.test(haystack)) {
+    return {
+      theme: "snooker",
+      imagePool: SPORT_BANNER_POOLS.snooker,
+      gradient: "linear-gradient(135deg, #0F4D34 0%, #132A4F 55%, #070C24 100%)",
     };
   }
 
   if (/\btennis\b|\batp\b|\bwta\b|\bwimbledon\b|\broland garros\b|\bus open\b/.test(haystack)) {
     return {
       theme: "tennis",
+      imagePool: SPORT_BANNER_POOLS.tennis,
       gradient: "linear-gradient(135deg, #145369 0%, #26481D 55%, #070C24 100%)",
     };
   }
 
-  if (/\bformula\b|\bf1\b|\bmotogp\b|\bnascar\b|\bmotor\b|\bracing\b|\bindycar\b/.test(haystack)) {
+  if (/\bformula\b|\bf1\b|\bmotogp\b|\bnascar\b|\bmotor\b|\bracing\b|\brally\b|\bindycar\b/.test(haystack)) {
     return {
       theme: "motorsport",
+      imagePool: SPORT_BANNER_POOLS.motorsport,
       gradient: "linear-gradient(135deg, #731B20 0%, #1B234A 55%, #070C24 100%)",
     };
   }
 
-  if (/\brugby\b|\bnrl\b|\bsix nations\b/.test(haystack)) {
+  if (/\brugby\b|\bnrl\b|\bsix nations\b|\bafl\b|\baustralian football\b/.test(haystack)) {
     return {
       theme: "rugby",
+      imagePool: SPORT_BANNER_POOLS.rugby,
       gradient: "linear-gradient(135deg, #0F4D34 0%, #172758 55%, #070C24 100%)",
     };
   }
 
-  if (/\bgolf\b|\bpga\b|\bliv\b/.test(haystack)) {
+  if (/\bgolf\b|\bpga\b|\bliv\b|\bmasters\b/.test(haystack)) {
     return {
       theme: "golf",
+      imagePool: SPORT_BANNER_POOLS.golf,
       gradient: "linear-gradient(135deg, #135937 0%, #11304C 55%, #070C24 100%)",
     };
   }
 
   if (
-    /\bfootball\b|\bsoccer\b|\bpremier league\b|\bepl\b|\bchampions league\b|\blaliga\b|\bserie a\b|\bbundesliga\b|\bligue 1\b|\bmls\b|\buefa\b|\bfifa\b/.test(
+    /\bfootball\b|\bsoccer\b|\bpremier league\b|\bepl\b|\bchampions league\b|\blaliga\b|\bserie a\b|\bbundesliga\b|\bligue 1\b|\bmls\b|\buefa\b|\bfifa\b|\bliga\b|\bcup\b/.test(
       haystack
     )
   ) {
     return {
       theme: "football",
+      imagePool: SPORT_BANNER_POOLS.football,
       gradient: "linear-gradient(135deg, #0F593A 0%, #122A5E 55%, #070C24 100%)",
     };
   }
 
   return {
     theme: "generic",
+    imagePool: SPORT_BANNER_POOLS.stadium,
     gradient: "linear-gradient(135deg, #17347A 0%, #0E1B46 55%, #070C24 100%)",
   };
 }
@@ -249,9 +348,35 @@ function SportMotifSvg({ theme }: { theme: SportThemeKey }) {
 }
 
 export function SportsCardBackdrop({ match }: { match: SportplusFixture }) {
-  const [imgFailed, setImgFailed] = useState(false);
+  const [failedSrcs, setFailedSrcs] = useState<string[]>([]);
   const spec = resolveSportBackdrop(match);
-  const showImage = Boolean(spec.imageSrc) && !imgFailed;
+  const seed = hashTeamName(`${match.id}-${match.name || ""}`);
+
+  const posterSrc =
+    match.poster && /^https?:\/\//i.test(match.poster) ? match.poster : "";
+
+  // Rotate pool starting at a deterministic per-match index so consecutive matches don't duplicate
+  const poolOffset = seed % spec.imagePool.length;
+  const orderedPool = [
+    ...spec.imagePool.slice(poolOffset),
+    ...spec.imagePool.slice(0, poolOffset),
+  ];
+  const candidateSrcs = posterSrc ? [posterSrc, ...orderedPool] : orderedPool;
+  const activeSrc = candidateSrcs.find((url) => !failedSrcs.includes(url)) || "";
+  const usingCustomPoster = Boolean(posterSrc && activeSrc === posterSrc);
+
+  const homeHex = resolveTeamHex(match.home, match.home_color, seed);
+  const awayHex = resolveTeamHex(match.away, match.away_color, seed + 3);
+  const homeLogo = getTeamLogoSrc(match.home);
+  const awayLogo = getTeamLogoSrc(match.away);
+  const showHomeWatermark = Boolean(homeLogo && !failedSrcs.includes(homeLogo));
+  const showAwayWatermark = Boolean(awayLogo && !failedSrcs.includes(awayLogo));
+  const hasTeamWatermarks = !usingCustomPoster && (showHomeWatermark || showAwayWatermark);
+  const cropClass = CROP_POSITIONS[seed % CROP_POSITIONS.length];
+
+  const markFailed = (url: string) => {
+    setFailedSrcs((prev) => (prev.includes(url) ? prev : [...prev, url]));
+  };
 
   return (
     <div
@@ -259,23 +384,67 @@ export function SportsCardBackdrop({ match }: { match: SportplusFixture }) {
       className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
       style={{ background: spec.gradient }}
     >
-      {showImage ? (
+      {/* Sport / match photograph */}
+      {activeSrc && (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={spec.imageSrc}
+          src={activeSrc}
           alt=""
           loading="lazy"
-          onError={() => setImgFailed(true)}
-          className="h-full w-full object-cover object-center opacity-55"
+          decoding="async"
+          onError={() => markFailed(activeSrc)}
+          className={`h-full w-full object-cover ${cropClass} ${
+            usingCustomPoster
+              ? "opacity-65"
+              : "opacity-40 mix-blend-luminosity scale-[1.06]"
+          }`}
         />
-      ) : (
-        <SportMotifSvg theme={spec.theme} />
       )}
+
+      {/* Per-match home vs away team color lighting */}
+      {!usingCustomPoster && (
+        <div
+          className="absolute inset-0"
+          style={{
+            background: `radial-gradient(ellipse 75% 95% at 14% 12%, ${homeHex}66 0%, transparent 64%), radial-gradient(ellipse 75% 95% at 88% 18%, ${awayHex}5C 0%, transparent 64%)`,
+          }}
+        />
+      )}
+
+      {/* Matchup team crest watermarks (or sport motif when no team crests) */}
+      {hasTeamWatermarks ? (
+        <div className="pointer-events-none absolute -right-2 top-1/2 flex -translate-y-1/2 items-center -space-x-5 opacity-[0.22]">
+          {showHomeWatermark && homeLogo && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={homeLogo}
+              alt=""
+              loading="lazy"
+              onError={() => markFailed(homeLogo)}
+              className="h-24 w-24 -rotate-6 object-contain drop-shadow-[0_4px_14px_rgba(0,0,0,0.65)]"
+            />
+          )}
+          {showAwayWatermark && awayLogo && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={awayLogo}
+              alt=""
+              loading="lazy"
+              onError={() => markFailed(awayLogo)}
+              className="h-24 w-24 rotate-6 object-contain drop-shadow-[0_4px_14px_rgba(0,0,0,0.65)]"
+            />
+          )}
+        </div>
+      ) : (
+        !usingCustomPoster && <SportMotifSvg theme={spec.theme} />
+      )}
+
+      {/* Dark readability scrim */}
       <div
         className="absolute inset-0"
         style={{
           background:
-            "linear-gradient(180deg, rgba(6,11,30,0.32) 0%, rgba(6,11,30,0.62) 55%, rgba(5,9,26,0.88) 100%)",
+            "linear-gradient(180deg, rgba(6,11,30,0.34) 0%, rgba(6,11,30,0.56) 54%, rgba(5,9,26,0.9) 100%)",
         }}
       />
     </div>
