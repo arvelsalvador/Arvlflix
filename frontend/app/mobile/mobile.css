@@ -88,10 +88,11 @@
 }
 
 .apk-bottom-fab-core {
-  background-color: #3568ff;
-  background-image: linear-gradient(180deg, #5a8eff 0%, #3162fa 100%);
+  background-color: #0d1742;
+  background-image: linear-gradient(180deg, #162866 0%, #091233 100%);
+  border: 1px solid rgba(91, 142, 255, 0.55);
   border-radius: 9999px;
-  box-shadow: 0 6px 24px rgba(53, 104, 255, 0.58);
+  box-shadow: 0 6px 24px rgba(53, 104, 255, 0.45);
 }
 
 .apk-bottom-active-bar {
@@ -107,14 +108,6 @@
     rgba(68, 123, 255, 0.24) 0%,
     rgba(68, 123, 255, 0) 70%
   );
-}
-
-.apk-play-badge {
-  background-color: #3568ff;
-  background-image: linear-gradient(180deg, #578bff 0%, #2c5df8 100%);
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  border-radius: 13px;
-  box-shadow: 0 6px 18px rgba(53, 104, 255, 0.45);
 }
 
 .apk-wordmark-flix {

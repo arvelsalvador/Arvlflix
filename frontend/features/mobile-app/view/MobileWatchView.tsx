@@ -594,9 +594,9 @@ export default function MobileWatchView({ kind, mediaId }: MobileWatchViewProps)
           <div className="h-[52px] w-full rounded-[18px] bg-[#162456] animate-pulse" />
         </div>
       ) : (
-        <div ref={playerTopRef} className="space-y-5">
+        <div ref={playerTopRef} className="space-y-3">
           {/* Full-bleed Backdrop Hero Header */}
-          <div className="relative -mx-4 -mt-3 overflow-hidden px-4 pt-[max(0.9rem,env(safe-area-inset-top))] pb-6">
+          <div className="relative -mx-4 -mt-3 overflow-hidden px-4 pt-[max(0.9rem,env(safe-area-inset-top))] pb-3">
             {/* Movie/Series/Anime Background Image */}
             {backdropUrl ? (
               <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
@@ -606,7 +606,7 @@ export default function MobileWatchView({ kind, mediaId }: MobileWatchViewProps)
                   alt=""
                   aria-hidden="true"
                   onError={() => setBackdropFailed(true)}
-                  className="h-full w-full object-cover object-top blur-[2px] scale-[1.02]"
+                  className="h-full w-full object-cover object-top blur-[5px] scale-[1.04]"
                   style={{
                     maskImage:
                       "linear-gradient(180deg, rgba(0,0,0,1) 0%, rgba(0,0,0,0.96) 68%, rgba(0,0,0,0.55) 86%, rgba(0,0,0,0) 100%)",
@@ -1078,15 +1078,15 @@ export default function MobileWatchView({ kind, mediaId }: MobileWatchViewProps)
 
               {/* Overview Text (clean directly on dark surface) */}
               {overview && (
-                <div className="mt-4 w-full text-left">
-                  <p className="text-[13.5px] leading-[1.6] text-[#B8C6E8]">
+                <div className="mx-auto mt-6 w-full max-w-[380px] text-center">
+                  <p className="text-justify text-[13.5px] leading-[1.6] text-[#B8C6E8]">
                     {displayedOverview}
                   </p>
                   {showReadMore && (
                     <button
                       type="button"
                       onClick={() => setOverviewExpanded((v) => !v)}
-                      className="mt-1 text-xs font-bold text-[#6B9BFF] active:opacity-75 cursor-pointer"
+                      className="mt-1.5 text-xs font-bold text-[#6B9BFF] active:opacity-75 cursor-pointer"
                     >
                       {overviewExpanded ? "Show less" : "Read more"}
                     </button>
@@ -1232,7 +1232,7 @@ export default function MobileWatchView({ kind, mediaId }: MobileWatchViewProps)
 
           {/* More like this (Movies, Series, Anime — bigger cards) */}
           {suggestions.length > 0 && (
-            <section className="relative z-10 pt-2 pb-2">
+            <section className="relative z-10 pb-2">
               <div className="mb-3.5 flex items-center justify-between gap-3">
                 <h2 className="font-[family-name:var(--font-poppins)] text-[19px] font-extrabold tracking-[-0.02em] text-white">
                   More like this

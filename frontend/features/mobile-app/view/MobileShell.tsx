@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import logoMark from "@/public/icons/logo-mark.png";
 import { useLowEndMode } from "@/lib/lowEndMode";
 import { useMobileLang } from "../model/mobileI18n";
 import { useMobileSaved } from "../model/mobileSaved";
@@ -10,11 +12,9 @@ import {
   BoltIcon,
   BookmarkIcon,
   BookOpenIcon,
-  ClapperPlayIcon,
   GlobeIcon,
   HomeIcon,
   MenuIcon,
-  PlayIcon,
   SearchIcon,
 } from "./MobileIcons";
 
@@ -112,9 +112,14 @@ export default function MobileShell({
                 className="inline-flex items-center gap-2.5 py-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4B82FF] rounded-xl"
                 aria-label="ArvlFlix Home"
               >
-                <span className="apk-play-badge flex h-10 w-10 shrink-0 items-center justify-center text-white">
-                  <PlayIcon className="h-4 w-4 translate-x-[0.5px]" />
-                </span>
+                <Image
+                  src={logoMark}
+                  alt=""
+                  width={40}
+                  height={40}
+                  priority
+                  className="h-10 w-10 shrink-0 object-contain"
+                />
                 <span className="font-[family-name:var(--font-poppins)] text-[26px] font-extrabold tracking-[-0.03em] leading-none select-none">
                   <span className="text-white">Arvl</span>
                   <span className="apk-wordmark-flix">Flix</span>
@@ -302,8 +307,15 @@ export default function MobileShell({
                   aria-label="ArvlFlix Home"
                   className="apk-bottom-fab-ring -mt-7 mb-1 inline-flex items-center justify-center active:scale-95 transition-transform"
                 >
-                  <span className="apk-bottom-fab-core flex h-[54px] w-[54px] items-center justify-center text-white">
-                    <ClapperPlayIcon className="h-[26px] w-[26px]" />
+                  <span className="apk-bottom-fab-core flex h-[54px] w-[54px] items-center justify-center">
+                    <Image
+                      src={logoMark}
+                      alt=""
+                      width={36}
+                      height={36}
+                      priority
+                      className="h-9 w-9 object-contain"
+                    />
                   </span>
                 </Link>
               </div>

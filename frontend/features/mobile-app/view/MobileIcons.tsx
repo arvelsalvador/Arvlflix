@@ -218,18 +218,6 @@ export function SparkleIcon(props: IconProps) {
   );
 }
 
-export function ClapperPlayIcon(props: IconProps) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
-      <path d="M4 11h16v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8Z" />
-      <path d="M4.2 10.6 3.5 7.8a1.6 1.6 0 0 1 1.15-1.95l12.4-3.1a1.6 1.6 0 0 1 1.95 1.15l.7 2.8-15.5 3.9Z" />
-      <path d="m8.2 5.4 1.9 3.6" />
-      <path d="m13.2 4.1 1.9 3.6" />
-      <path d="M10.5 13.7v4.6l4-2.3-4-2.3Z" fill="currentColor" stroke="none" />
-    </svg>
-  );
-}
-
 export function GridIcon(props: IconProps) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
