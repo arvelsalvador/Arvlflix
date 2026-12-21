@@ -2726,6 +2726,10 @@
       if (info.meta && !info.meta.disabled && info.meta.onActivate) info.meta.onActivate();
     });
     elNode.addEventListener("focus", function () {
+      var activeModal = activeUpdateModal || activeHelpModal;
+      if (activeModal && activeModal.el && !activeModal.el.contains(elNode)) {
+        return;
+      }
       var info = elNode._tvCoords;
       if (!info) return;
       if (focusRow !== info.row || focusCol !== info.col) {
@@ -2740,6 +2744,17 @@
     var clean = rows.filter(function (r) {
       return r && r.length > 0;
     });
+    // Don't let async background page renders steal remote focus while a modal is open.
+    var activeModal = activeUpdateModal || activeHelpModal;
+    if (activeModal && activeModal.el && clean.length > 0) {
+      var firstEl = clean[0][0] && clean[0][0].el;
+      if (firstEl && !activeModal.el.contains(firstEl)) {
+        activeModal.prevRows = clean;
+        activeModal.prevRow = typeof targetRow === "number" ? targetRow : 0;
+        activeModal.prevCol = typeof targetCol === "number" ? targetCol : 0;
+        return;
+      }
+    }
     for (var r = 0; r < clean.length; r++) {
       for (var c = 0; c < clean[r].length; c++) {
         bindFocusable(clean[r][c].el, r, c, clean[r][c]);
