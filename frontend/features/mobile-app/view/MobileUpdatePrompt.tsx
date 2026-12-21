@@ -302,9 +302,13 @@ export default function MobileUpdatePrompt() {
     dismissWhatsNew,
   } = useMobileAppUpdate();
 
+  const [dismissedVersionCode, setDismissedVersionCode] = useState<number>(0);
+
   const showingWhatsNew = Boolean(showWhatsNew && !hasUpdate && remote);
-  const showingMandatoryUpdate = Boolean(hasUpdate && remote);
-  const isModalOpen = showingWhatsNew || showingMandatoryUpdate;
+  const showingUpdatePrompt = Boolean(
+    hasUpdate && remote && remote.versionCode !== dismissedVersionCode
+  );
+  const isModalOpen = showingWhatsNew || showingUpdatePrompt;
 
   // Lock background page scrolling while any update popup is visible
   useEffect(() => {
@@ -350,21 +354,14 @@ export default function MobileUpdatePrompt() {
     };
   }, [isModalOpen]);
 
-  // Inform native APK when the mandatory update gate is active
+  // Updates are optional so never lock the native APK back button
   useEffect(() => {
     try {
-      getBridge()?.setMandatoryUpdateOpen?.(showingMandatoryUpdate);
+      getBridge()?.setMandatoryUpdateOpen?.(false);
     } catch {
       // Ignore bridge errors
     }
-    return () => {
-      try {
-        getBridge()?.setMandatoryUpdateOpen?.(false);
-      } catch {
-        // Ignore bridge errors
-      }
-    };
-  }, [showingMandatoryUpdate]);
+  }, [showingUpdatePrompt]);
 
   // 1. Post-update "What's New" popup (shown once right after update completes & restarts)
   if (showingWhatsNew && remote) {
@@ -418,11 +415,15 @@ export default function MobileUpdatePrompt() {
     );
   }
 
-  // 2. Mandatory Update Gate (blocks app usage until updated)
-  if (!showingMandatoryUpdate || !remote) return null;
+  // 2. Optional Update Prompt (can be dismissed with "Not now")
+  if (!showingUpdatePrompt || !remote) return null;
 
   const isBusy =
     downloadState === "downloading" || downloadState === "installing";
+
+  const dismissUpdate = () => {
+    setDismissedVersionCode(remote.versionCode);
+  };
 
   const buttonLabel =
     downloadState === "downloading"
@@ -438,6 +439,9 @@ export default function MobileUpdatePrompt() {
       role="dialog"
       aria-modal="true"
       aria-labelledby="apk-update-title"
+      onClick={(ev) => {
+        if (ev.target === ev.currentTarget) dismissUpdate();
+      }}
       className="fixed inset-0 z-[120] flex items-center justify-center bg-[#030716]/90 px-5 backdrop-blur-sm overscroll-contain touch-none"
     >
       <div className="w-full max-w-[368px] max-h-[88dvh] overflow-y-auto overscroll-contain touch-pan-y rounded-[24px] border border-[#3555A8]/60 bg-gradient-to-b from-[#101C47] to-[#080E27] p-5 text-center shadow-[0_24px_64px_rgba(0,0,0,0.82)]">
@@ -498,8 +502,8 @@ export default function MobileUpdatePrompt() {
           </p>
         )}
 
-        {/* Mandatory Update Action Button (no Later option) */}
-        <div className="mt-4">
+        {/* Update Action Buttons (Update now + Not now) */}
+        <div className="mt-4 flex flex-col gap-2.5">
           <button
             type="button"
             disabled={isBusy}
@@ -515,6 +519,14 @@ export default function MobileUpdatePrompt() {
               <DownloadIcon className="h-4 w-4" />
             )}
             <span className="tabular-nums">{buttonLabel}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={dismissUpdate}
+            className="flex min-h-[44px] w-full items-center justify-center rounded-[15px] border border-white/15 bg-white/[0.06] px-4 text-[14px] font-bold text-[#CBD8F5] transition-colors hover:bg-white/[0.11] active:scale-[0.98] cursor-pointer"
+          >
+            {t("notNow")}
           </button>
         </div>
       </div>

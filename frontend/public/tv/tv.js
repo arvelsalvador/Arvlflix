@@ -303,9 +303,10 @@
       close: "Close",
       update: "Update",
       updateAvailable: "Update Available",
-      updateRequiredDesc: "An update is required to continue using ArvlFlix TV.",
+      updateRequiredDesc: "A new version of ArvlFlix TV is available. You can update now or later.",
       updateAvailableSub: "New version v{version} is ready to install",
       updateNow: "Update now",
+      notNow: "Not now",
       downloadingUpdate: "Downloading update...",
       installingUpdate: "Opening installer...",
       upToDate: "You're up to date",
@@ -650,9 +651,10 @@
       close: "Isara",
       update: "Update",
       updateAvailable: "May Bagong Update",
-      updateRequiredDesc: "Kailangan mag-update para magamit ang ArvlFlix TV.",
+      updateRequiredDesc: "May bagong bersyon ng ArvlFlix TV. Pwede ka nang mag-update o mamaya na.",
       updateAvailableSub: "Handa nang i-install ang bagong bersyon v{version}",
       updateNow: "I-update ngayon",
+      notNow: "Mamaya na",
       downloadingUpdate: "Dina-download ang update...",
       installingUpdate: "Binubuksan ang installer...",
       upToDate: "Nasa pinakabagong bersyon na",
@@ -3511,6 +3513,7 @@
   var TV_PENDING_WHATS_NEW_KEY = "arvlflix_tv_pending_whats_new_v1";
   var activeUpdateModal = null;
   var tvUpdateRemote = null;
+  var tvUpdateDismissedVersion = 0;
   var tvUpdateState = { state: "idle", progress: 0, message: "" };
   var tvModalSavedScrollY = 0;
 
@@ -3932,6 +3935,13 @@
     var focusItems = [];
     var btnPrimary = null;
 
+    function dismissTvUpdate() {
+      if (tvUpdateRemote && tvUpdateRemote.versionCode) {
+        tvUpdateDismissedVersion = tvUpdateRemote.versionCode;
+      }
+      closeUpdateModal();
+    }
+
     if (ready) {
       btnPrimary = makePillButton("primary", ICONS.download, uiText("updateNow"));
       btnRow.appendChild(btnPrimary);
@@ -3943,6 +3953,15 @@
             ? uiText("updateAvailableSub", { version: tvUpdateRemote.versionName })
             : uiText("updateAvailable"),
         onActivate: startTvApkUpdate,
+      });
+
+      var btnLater = makePillButton("dark", "", uiText("notNow"));
+      btnRow.appendChild(btnLater);
+      focusItems.push({
+        el: btnLater,
+        title: uiText("notNow"),
+        subtitle: uiText("close"),
+        onActivate: dismissTvUpdate,
       });
     } else {
       var btnClose = makePillButton("primary", "", uiText("ok"));
@@ -3962,38 +3981,47 @@
       el(
         "p",
         "tv-help-remote-hint tv-update-hint",
-        ready ? uiText("updateMandatoryHint") : uiText("helpRemoteHint")
+        uiText("helpRemoteHint")
       )
     );
 
     overlay.appendChild(panel);
-    if (!ready) {
-      overlay.addEventListener("click", function (ev) {
-        if (ev.target === overlay) closeUpdateModal();
-      });
-    }
+    overlay.addEventListener("click", function (ev) {
+      if (ev.target === overlay) {
+        if (ready) {
+          dismissTvUpdate();
+        } else {
+          closeUpdateModal();
+        }
+      }
+    });
     document.body.appendChild(overlay);
     setTvModalScrollLock(true);
 
-    if (ready) {
-      try {
-        var bridge = getTvApkBridge();
-        if (bridge && typeof bridge.setMandatoryUpdateOpen === "function") {
-          bridge.setMandatoryUpdateOpen(true);
-        }
-      } catch (e) {
-        // Ignore bridge errors
+    try {
+      var bridge = getTvApkBridge();
+      if (bridge && typeof bridge.setMandatoryUpdateOpen === "function") {
+        bridge.setMandatoryUpdateOpen(false);
       }
+    } catch (e) {
+      // Ignore bridge errors
     }
 
     activeUpdateModal = {
       el: overlay,
-      mandatory: ready,
+      mandatory: false,
       prevRows: prevRows,
       prevRow: prevRow,
       prevCol: prevCol,
       statusEl: statusEl,
       btnPrimary: btnPrimary,
+      onCloseExtra: ready
+        ? function () {
+            if (tvUpdateRemote && tvUpdateRemote.versionCode) {
+              tvUpdateDismissedVersion = tvUpdateRemote.versionCode;
+            }
+          }
+        : null,
     };
 
     refreshActiveUpdateModal();
@@ -4014,9 +4042,11 @@
           syncTvUpdateButtons();
           if (autoPrompt) {
             if (hasTvAppUpdate()) {
-              if (activeHelpModal) closeHelpModal();
-              if (!activeUpdateModal) {
-                openUpdateModal();
+              if (tvUpdateRemote.versionCode !== tvUpdateDismissedVersion) {
+                if (activeHelpModal) closeHelpModal();
+                if (!activeUpdateModal) {
+                  openUpdateModal();
+                }
               }
             } else if (shouldShowTvWhatsNew()) {
               var inPlayer = Boolean(
