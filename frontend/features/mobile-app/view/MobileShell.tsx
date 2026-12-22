@@ -188,10 +188,10 @@ export default function MobileShell({
                   aria-pressed={lowEndMode}
                   aria-label={t("lowEndMode")}
                   title={t("lowEndModeDesc")}
-                  className={`relative flex h-11 w-11 items-center justify-center rounded-[15px] border transition-colors cursor-pointer ${
+                  className={`relative flex h-11 w-11 items-center justify-center rounded-[15px] transition-colors cursor-pointer ${
                     lowEndMode
                       ? "border-[#14B87A] bg-[#0A2D22] text-[#19CC88]"
-                      : "border-white/[0.14] bg-[#141C34]/90 text-[#E6EEFF] active:bg-[#1E294A]"
+                      : "apk-icon-btn"
                   }`}
                 >
                   <BoltIcon className="h-[19px] w-[19px]" />
@@ -203,7 +203,7 @@ export default function MobileShell({
                 <Link
                   href="/mobile/search"
                   aria-label={t("search")}
-                  className="flex h-11 w-11 items-center justify-center rounded-[15px] border border-white/[0.14] bg-[#141C34]/90 text-[#E6EEFF] active:bg-[#1E294A] transition-colors"
+                  className="flex h-11 w-11 items-center justify-center rounded-[15px] apk-icon-btn"
                 >
                   <SearchIcon className="h-[19px] w-[19px]" />
                 </Link>
@@ -213,7 +213,7 @@ export default function MobileShell({
                   onClick={handleToggleLanguage}
                   aria-label={`${t("language")} (${lang.toUpperCase()})`}
                   title={t("languageDesc")}
-                  className="relative flex h-11 w-11 items-center justify-center rounded-[15px] border border-white/[0.14] bg-[#141C34]/90 text-[#E6EEFF] active:bg-[#1E294A] transition-colors cursor-pointer"
+                  className="relative flex h-11 w-11 items-center justify-center rounded-[15px] apk-icon-btn cursor-pointer"
                 >
                   <GlobeIcon className="h-[19px] w-[19px]" />
                   {lang === "tl" && (

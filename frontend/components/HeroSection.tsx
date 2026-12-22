@@ -3,6 +3,8 @@
 import { FormEvent, memo, RefObject, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Movie } from "@/types/movie";
+import type { SearchSuggestion } from "@/lib/searchSuggestions";
+import { SEARCH_SUGGESTIONS_CONFIG } from "@/lib/searchSuggestionsConfig";
 import RatingBadge from "@/components/RatingBadge";
 import InstallAppButton from "@/components/InstallAppButton";
 import WatchHelpButton from "@/components/WatchHelpButton";
@@ -57,17 +59,24 @@ function HeroSection({
   const searchBoxRef = useRef<HTMLDivElement | null>(null);
   const [suggestionState, setSuggestionState] = useState<{
     query: string;
-    items: Movie[];
-  }>({ query: "", items: [] });
+    items: SearchSuggestion[];
+    error: string | null;
+  }>({ query: "", items: [], error: null });
+  const requestSeqRef = useRef(0);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
 
   const trimmedQuery = query.trim();
-  const isQueryReady = trimmedQuery.length >= 2;
+  const isQueryReady =
+    trimmedQuery.length >= SEARCH_SUGGESTIONS_CONFIG.minQueryLength;
   const suggestions =
     isQueryReady && suggestionState.query === trimmedQuery
       ? suggestionState.items
       : [];
+  const suggestionsError =
+    isQueryReady && suggestionState.query === trimmedQuery
+      ? suggestionState.error
+      : null;
   const suggestionsLoading =
     isQueryReady && suggestionState.query !== trimmedQuery;
 
@@ -85,38 +94,49 @@ function HeroSection({
     return () => document.removeEventListener("mousedown", onPointerDown);
   }, []);
 
-  // Debounced live movie suggestions as the user types
+  // Debounced live suggestions across movies, series, and anime
   useEffect(() => {
     if (!isQueryReady) return;
 
     const controller = new AbortController();
+    const requestSeq = ++requestSeqRef.current;
 
     const timer = setTimeout(async () => {
       try {
         const res = await fetch(
-          `/api/search?q=${encodeURIComponent(trimmedQuery)}&suggest=1`,
+          `/api/search/suggestions?q=${encodeURIComponent(trimmedQuery)}&limit=${SEARCH_SUGGESTIONS_CONFIG.maxSuggestions}`,
           { signal: controller.signal }
         );
-        if (controller.signal.aborted) return;
-        if (!res.ok) {
-          setSuggestionState({ query: trimmedQuery, items: [] });
+        if (controller.signal.aborted || requestSeq !== requestSeqRef.current) {
           return;
         }
-        const data = await res.json();
-        if (controller.signal.aborted) return;
-        const list: Movie[] = Array.isArray(data)
-          ? data
-          : Array.isArray(data?.movies)
-            ? data.movies
-            : [];
-        setSuggestionState({ query: trimmedQuery, items: list.slice(0, 6) });
+        if (!res.ok) {
+          setSuggestionState({
+            query: trimmedQuery,
+            items: [],
+            error: "Could not load suggestions.",
+          });
+          return;
+        }
+        const data = await res.json().catch(() => null);
+        if (controller.signal.aborted || requestSeq !== requestSeqRef.current) {
+          return;
+        }
+        const list: SearchSuggestion[] = Array.isArray(data?.suggestions)
+          ? data.suggestions.slice(0, SEARCH_SUGGESTIONS_CONFIG.maxSuggestions)
+          : [];
+        setSuggestionState({ query: trimmedQuery, items: list, error: null });
         setActiveIndex(-1);
       } catch {
-        if (!controller.signal.aborted) {
-          setSuggestionState({ query: trimmedQuery, items: [] });
+        if (!controller.signal.aborted && requestSeq === requestSeqRef.current) {
+          setSuggestionState({
+            query: trimmedQuery,
+            items: [],
+            error: "Could not load suggestions.",
+          });
         }
       }
-    }, 250);
+    }, SEARCH_SUGGESTIONS_CONFIG.debounceMs);
 
     return () => {
       clearTimeout(timer);
@@ -124,17 +144,19 @@ function HeroSection({
     };
   }, [isQueryReady, trimmedQuery]);
 
-  const showDropdown =
-    dropdownOpen &&
-    query.trim().length >= 2 &&
-    (suggestionsLoading || suggestions.length > 0);
+  const showDropdown = dropdownOpen && isQueryReady;
 
-  const handleSelectSuggestion = (movie: Movie) => {
+  const handleSelectSuggestion = (item: SearchSuggestion) => {
     setDropdownOpen(false);
-    router.push(`/movie/${movie.id}`);
+    router.push(item.href);
   };
 
   const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Escape" && showDropdown) {
+      e.preventDefault();
+      setDropdownOpen(false);
+      return;
+    }
     if (!showDropdown || suggestions.length === 0) return;
 
     if (e.key === "ArrowDown") {
@@ -145,8 +167,6 @@ function HeroSection({
       setActiveIndex((prev) =>
         prev <= 0 ? suggestions.length - 1 : prev - 1
       );
-    } else if (e.key === "Escape") {
-      setDropdownOpen(false);
     } else if (e.key === "Enter" && activeIndex >= 0) {
       e.preventDefault();
       const chosen = suggestions[activeIndex];
@@ -217,8 +237,8 @@ function HeroSection({
                   setDropdownOpen(true);
                 }}
                 onKeyDown={handleInputKeyDown}
-                placeholder="Search movies..."
-                aria-label="Search for a movie"
+                placeholder="Search movies, series, anime..."
+                aria-label="Search movies, series and anime"
                 aria-expanded={showDropdown}
                 aria-controls="home-movie-suggestions"
                 aria-autocomplete="list"
@@ -239,45 +259,57 @@ function HeroSection({
                 id="home-movie-suggestions"
                 role="listbox"
                 aria-label="Search suggestions"
-                className="absolute left-0 right-0 top-full mt-1.5 z-50 rounded-xl bg-[#0D1224]/98 backdrop-blur-xl border border-white/[0.12] shadow-[0_16px_45px_rgba(0,0,0,0.8)] overflow-hidden text-left"
+                className="absolute left-0 right-0 top-full mt-1.5 z-50 max-h-[60vh] overflow-y-auto rounded-xl bg-[#0D1224]/98 backdrop-blur-xl border border-white/[0.12] shadow-[0_16px_45px_rgba(0,0,0,0.8)] text-left"
               >
                 {suggestionsLoading && suggestions.length === 0 ? (
-                  <div className="p-1.5 space-y-1">
-                    {Array.from({ length: 2 }).map((_, i) => (
+                  <div className="p-1.5 space-y-1" aria-busy="true">
+                    {Array.from({ length: 3 }).map((_, i) => (
                       <div
                         key={i}
-                        className="h-9 rounded-lg arvl-shimmer"
+                        className="h-10 rounded-lg arvl-shimmer"
                       />
                     ))}
                   </div>
+                ) : suggestionsError ? (
+                  <div className="px-3 py-4 text-center text-xs text-rose-300">
+                    {suggestionsError}
+                  </div>
+                ) : suggestions.length === 0 ? (
+                  <div className="px-3 py-4 text-center text-xs text-slate-400">
+                    No results for &ldquo;{trimmedQuery}&rdquo;
+                  </div>
                 ) : (
                   <ul className="p-1 space-y-0.5">
-                    {suggestions.map((movie, idx) => {
+                    {suggestions.map((item, idx) => {
                       const isActive = idx === activeIndex;
-                      const thumb =
-                        movie.medium_cover_image || movie.large_cover_image;
+                      const badgeStyle =
+                        item.kind === "series"
+                          ? "bg-[#2F6BFF]/25 text-[#9AB5FF]"
+                          : item.kind === "anime"
+                            ? "bg-violet-500/25 text-violet-200"
+                            : "bg-white/[0.08] text-slate-300";
                       return (
                         <li
-                          key={movie.id}
+                          key={`${item.kind}-${item.id}`}
                           role="option"
                           aria-selected={isActive}
                         >
                           <button
                             type="button"
                             onMouseEnter={() => setActiveIndex(idx)}
-                            onClick={() => handleSelectSuggestion(movie)}
+                            onClick={() => handleSelectSuggestion(item)}
                             className={`w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-left transition cursor-pointer ${
                               isActive
                                 ? "bg-[#2F6BFF]/20 border border-[#2F6BFF]/40"
                                 : "border border-transparent hover:bg-white/[0.06]"
                             }`}
                           >
-                            <div className="h-9 w-6 shrink-0 rounded overflow-hidden bg-[#151B30] border border-white/[0.08]">
-                              {thumb && (
+                            <div className="h-10 w-7 shrink-0 rounded overflow-hidden bg-[#151B30] border border-white/[0.08]">
+                              {item.poster && (
                                 /* eslint-disable-next-line @next/next/no-img-element */
                                 <img
-                                  src={thumb}
-                                  alt={movie.title_english}
+                                  src={item.poster}
+                                  alt={item.title}
                                   className="h-full w-full object-cover"
                                 />
                               )}
@@ -285,15 +317,22 @@ function HeroSection({
 
                             <div className="min-w-0 flex-1">
                               <p className="text-xs font-semibold text-white truncate">
-                                {movie.title_english || movie.title}
+                                {item.title}
                               </p>
-                              <p className="text-[10px] text-slate-300 truncate">
-                                {movie.genres?.[0] || "Movie"}
-                                {movie.year > 0 ? ` · ${movie.year}` : ""}
-                              </p>
+                              <div className="flex items-center gap-1.5 mt-0.5 text-[10px] text-slate-300 truncate">
+                                <span
+                                  className={`px-1 py-0.2 rounded text-[9px] font-bold uppercase tracking-wide ${badgeStyle}`}
+                                >
+                                  {item.typeLabel}
+                                </span>
+                                {item.year > 0 && <span>{item.year}</span>}
+                                {item.genre && (
+                                  <span className="truncate">· {item.genre}</span>
+                                )}
+                              </div>
                             </div>
 
-                            <RatingBadge rating={movie.rating} size="sm" />
+                            <RatingBadge rating={item.rating} size="sm" />
                           </button>
                         </li>
                       );

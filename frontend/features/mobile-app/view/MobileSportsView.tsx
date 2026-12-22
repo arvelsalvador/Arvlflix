@@ -234,7 +234,7 @@ function SportsStreamModal({
           type="button"
           onClick={() => setReloadNonce((n) => n + 1)}
           aria-label={t("reloadPlayer")}
-          className="apk-icon-btn flex h-11 w-11 items-center justify-center rounded-[12px] cursor-pointer"
+          className="apk-icon-btn flex h-11 w-11 items-center justify-center rounded-[15px] cursor-pointer"
         >
           <RefreshIcon className="h-4 w-4" />
         </button>
@@ -346,7 +346,7 @@ function SportsStreamModal({
               type="button"
               onClick={() => setReloadNonce((n) => n + 1)}
               aria-label={t("reloadPlayer")}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] border border-white/[0.14] bg-[#131C3A] text-[#E6EEFF] active:bg-[#1B2852] transition-all active:scale-95 cursor-pointer"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] apk-icon-btn transition-all active:scale-95 cursor-pointer"
             >
               <RefreshIcon className="h-[19px] w-[19px]" />
             </button>

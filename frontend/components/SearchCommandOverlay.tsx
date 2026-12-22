@@ -2,26 +2,20 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { Movie } from "@/types/movie";
-import type { SeriesShow } from "@/types/series";
 import RatingBadge from "@/components/RatingBadge";
+import type { SearchSuggestion } from "@/lib/searchSuggestions";
+import { SEARCH_SUGGESTIONS_CONFIG } from "@/lib/searchSuggestionsConfig";
 
 interface SearchCommandOverlayProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
-interface SuggestionItem {
-  key: string;
-  id: number;
-  kind: "movie" | "series";
-  title: string;
-  year?: number;
-  genre?: string;
-  rating?: number;
-  poster?: string;
-  href: string;
-}
+const KIND_BADGE_CLASS: Record<SearchSuggestion["kind"], string> = {
+  movie: "bg-white/[0.08] text-slate-300",
+  series: "bg-[#2F6BFF]/25 text-[#9AB5FF]",
+  anime: "bg-violet-500/25 text-violet-200",
+};
 
 export default function SearchCommandOverlay({
   isOpen,
@@ -34,17 +28,23 @@ export default function SearchCommandOverlay({
 function SearchCommandDialog({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const requestSeqRef = useRef(0);
   const [query, setQuery] = useState("");
+  const [retryCount, setRetryCount] = useState(0);
   const [searchState, setSearchState] = useState<{
     query: string;
-    items: SuggestionItem[];
-  }>({ query: "", items: [] });
+    items: SearchSuggestion[];
+    error: string | null;
+  }>({ query: "", items: [], error: null });
   const [activeIndex, setActiveIndex] = useState(0);
 
   const trimmedQuery = query.trim();
-  const isQueryReady = trimmedQuery.length >= 2;
+  const isQueryReady =
+    trimmedQuery.length >= SEARCH_SUGGESTIONS_CONFIG.minQueryLength;
   const results =
     isQueryReady && searchState.query === trimmedQuery ? searchState.items : [];
+  const error =
+    isQueryReady && searchState.query === trimmedQuery ? searchState.error : null;
   const loading = isQueryReady && searchState.query !== trimmedQuery;
 
   // Auto-focus input and lock body scroll while open
@@ -62,90 +62,73 @@ function SearchCommandDialog({ onClose }: { onClose: () => void }) {
     };
   }, []);
 
-  // Debounced live suggestions from movies + series APIs
+  // Debounced live suggestions from unified movies + series + anime API
   useEffect(() => {
     if (!isQueryReady) return;
 
     const controller = new AbortController();
+    const requestSeq = ++requestSeqRef.current;
 
     const timer = setTimeout(async () => {
       try {
-        const [moviesRes, seriesRes] = await Promise.all([
-          fetch(`/api/search?q=${encodeURIComponent(trimmedQuery)}`, {
-            signal: controller.signal,
-          }).catch(() => null),
-          fetch(`/api/series?q=${encodeURIComponent(trimmedQuery)}`, {
-            signal: controller.signal,
-          }).catch(() => null),
-        ]);
+        const res = await fetch(
+          `/api/search/suggestions?q=${encodeURIComponent(trimmedQuery)}&limit=${SEARCH_SUGGESTIONS_CONFIG.maxSuggestions}`,
+          { signal: controller.signal }
+        );
 
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || requestSeq !== requestSeqRef.current) {
+          return;
+        }
 
-        const moviesData =
-          moviesRes && moviesRes.ok ? await moviesRes.json().catch(() => null) : null;
-        const seriesData =
-          seriesRes && seriesRes.ok ? await seriesRes.json().catch(() => null) : null;
+        if (!res.ok) {
+          const errPayload = await res.json().catch(() => null);
+          if (controller.signal.aborted || requestSeq !== requestSeqRef.current) {
+            return;
+          }
+          setSearchState({
+            query: trimmedQuery,
+            items: [],
+            error:
+              typeof errPayload?.error === "string"
+                ? errPayload.error
+                : "Could not load search suggestions. Please try again.",
+          });
+          return;
+        }
 
-        if (controller.signal.aborted) return;
+        const data = await res.json().catch(() => null);
+        if (controller.signal.aborted || requestSeq !== requestSeqRef.current) {
+          return;
+        }
 
-        const rawMovies: Movie[] = Array.isArray(moviesData)
-          ? moviesData
-          : Array.isArray(moviesData?.movies)
-            ? moviesData.movies
-            : [];
-        const rawSeries: SeriesShow[] = Array.isArray(seriesData)
-          ? seriesData
-          : Array.isArray(seriesData?.shows)
-            ? seriesData.shows
-            : [];
-
-        const movieItems: SuggestionItem[] = rawMovies
-          .slice(0, 6)
-          .map((m) => ({
-            key: `movie-${m.id}`,
-            id: m.id,
-            kind: "movie",
-            title: m.title_english || m.title || "Untitled",
-            year: m.year,
-            genre: m.genres?.[0],
-            rating: m.rating,
-            poster: m.medium_cover_image || m.large_cover_image,
-            href: `/movie/${m.id}`,
-          }));
-
-        const seriesItems: SuggestionItem[] = rawSeries
-          .slice(0, 4)
-          .map((s) => ({
-            key: `series-${s.id}`,
-            id: s.id,
-            kind: "series",
-            title: s.name,
-            year: s.year,
-            genre: s.genres?.[0],
-            rating: s.rating,
-            poster: s.poster,
-            href: `/series/${s.id}`,
-          }));
+        const items: SearchSuggestion[] = Array.isArray(data?.suggestions)
+          ? data.suggestions.slice(0, SEARCH_SUGGESTIONS_CONFIG.maxSuggestions)
+          : [];
 
         setSearchState({
           query: trimmedQuery,
-          items: [...movieItems, ...seriesItems],
+          items,
+          error: null,
         });
         setActiveIndex(0);
       } catch {
-        if (!controller.signal.aborted) {
-          setSearchState({ query: trimmedQuery, items: [] });
+        if (!controller.signal.aborted && requestSeq === requestSeqRef.current) {
+          setSearchState({
+            query: trimmedQuery,
+            items: [],
+            error: "Could not load search suggestions. Please try again.",
+          });
         }
       }
-    }, 250);
+    }, SEARCH_SUGGESTIONS_CONFIG.debounceMs);
 
     return () => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [isQueryReady, trimmedQuery]);
+  }, [isQueryReady, trimmedQuery, retryCount]);
 
-  const handleSelect = (item: SuggestionItem) => {
+  const handleSelect = (item: SearchSuggestion) => {
     onClose();
     router.push(item.href);
   };
@@ -202,6 +185,13 @@ function SearchCommandDialog({ onClose }: { onClose: () => void }) {
           <input
             ref={inputRef}
             type="text"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={isQueryReady}
+            aria-controls="quick-search-listbox"
+            aria-activedescendant={
+              results[activeIndex] ? `quick-search-opt-${activeIndex}` : undefined
+            }
             data-no-outline="true"
             value={query}
             onChange={(e) => {
@@ -209,7 +199,7 @@ function SearchCommandDialog({ onClose }: { onClose: () => void }) {
               setActiveIndex(0);
             }}
             onKeyDown={handleKeyDown}
-            placeholder="Search movies and series..."
+            placeholder="Search movies, series and anime..."
             className="w-full bg-transparent text-sm sm:text-base text-white placeholder:text-slate-400 focus:outline-none"
           />
 
@@ -242,39 +232,55 @@ function SearchCommandDialog({ onClose }: { onClose: () => void }) {
 
         {/* Live Suggestions Body */}
         <div className="max-h-[65dvh] sm:max-h-[60vh] overflow-y-auto p-1.5 sm:p-2">
-          {query.trim().length < 2 ? (
+          {!isQueryReady ? (
             <div className="px-3 py-8 text-center">
               <p className="text-sm text-slate-300 font-medium">
-                Type at least 2 characters for live suggestions
+                Type at least {SEARCH_SUGGESTIONS_CONFIG.minQueryLength} characters for live suggestions
               </p>
               <p className="text-xs text-slate-500 mt-1">
-                Search across movies and TV series instantly
+                Search across movies, TV series and anime instantly
               </p>
             </div>
           ) : loading && results.length === 0 ? (
-            <div className="space-y-1.5 p-1">
+            <div className="space-y-1.5 p-1" aria-busy="true" aria-label="Loading suggestions">
               {Array.from({ length: 4 }).map((_, i) => (
-                <div
-                  key={i}
-                  className="h-14 rounded-xl arvl-shimmer"
-                />
+                <div key={i} className="h-14 rounded-xl arvl-shimmer" />
               ))}
+            </div>
+          ) : error ? (
+            <div className="px-3 py-8 text-center">
+              <p className="text-sm text-rose-300 font-medium">{error}</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchState({ query: "", items: [], error: null });
+                  setRetryCount((c) => c + 1);
+                }}
+                className="mt-3 inline-flex items-center rounded-lg bg-[#2F6BFF] hover:bg-[#3B76FF] px-3 py-1.5 text-xs font-semibold text-white transition cursor-pointer"
+              >
+                Try again
+              </button>
             </div>
           ) : results.length === 0 ? (
             <div className="px-3 py-8 text-center">
               <p className="text-sm text-slate-300">
-                No matches found for &ldquo;{query.trim()}&rdquo;
+                No results for &ldquo;{trimmedQuery}&rdquo;
               </p>
               <p className="text-xs text-slate-500 mt-1">
                 Try another title or spelling.
               </p>
             </div>
           ) : (
-            <ul role="listbox" className="space-y-1">
+            <ul id="quick-search-listbox" role="listbox" className="space-y-1">
               {results.map((item, idx) => {
                 const isActive = idx === activeIndex;
                 return (
-                  <li key={item.key} role="option" aria-selected={isActive}>
+                  <li
+                    key={`${item.kind}-${item.id}`}
+                    id={`quick-search-opt-${idx}`}
+                    role="option"
+                    aria-selected={isActive}
+                  >
                     <button
                       type="button"
                       onMouseEnter={() => setActiveIndex(idx)}
@@ -306,17 +312,13 @@ function SearchCommandDialog({ onClose }: { onClose: () => void }) {
                         </p>
                         <div className="flex items-center gap-2 mt-0.5 text-[11px] text-slate-400">
                           <span
-                            className={`px-1.5 py-0.2 rounded text-[9px] font-bold uppercase tracking-wide ${
-                              item.kind === "series"
-                                ? "bg-[#2F6BFF]/25 text-[#9AB5FF]"
-                                : "bg-white/[0.08] text-slate-300"
-                            }`}
+                            className={`px-1.5 py-0.2 rounded text-[9px] font-bold uppercase tracking-wide ${KIND_BADGE_CLASS[item.kind]}`}
                           >
-                            {item.kind === "series" ? "Series" : "Movie"}
+                            {item.typeLabel}
                           </span>
-                          {item.genre && <span>{item.genre}</span>}
-                          {item.year && item.year > 0 && (
-                            <span>· {item.year}</span>
+                          {item.year > 0 && <span>{item.year}</span>}
+                          {item.genre && (
+                            <span className="truncate">· {item.genre}</span>
                           )}
                         </div>
                       </div>

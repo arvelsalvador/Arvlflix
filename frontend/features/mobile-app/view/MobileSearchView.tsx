@@ -1,26 +1,27 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import type { AnimeShow } from "@/types/anime";
 import type { HomeFeedResponse, Movie } from "@/types/movie";
 import type { SeriesShow } from "@/types/series";
+import { SEARCH_SUGGESTIONS_CONFIG } from "@/lib/searchSuggestionsConfig";
 import { useMobileLang } from "../model/mobileI18n";
 import {
   animeToMobileItem,
+  getMobileWatchHref,
   movieToMobileItem,
   seriesToMobileItem,
   type MobileCatalogItem,
 } from "../model/mobileTypes";
 import { CloseIcon, SearchIcon } from "./MobileIcons";
-import MobilePagination from "./MobilePagination";
 import MobileShell from "./MobileShell";
 import PosterCard from "./PosterCard";
 
 type SearchScope = "all" | "movie" | "series" | "anime";
 
-const SEARCH_PAGE_SIZE = 15;
-
 const RECENT_SEARCHES_KEY = "arvlflix_mobile_recent_searches";
+const PER_ROW_LIMIT = 12;
 
 function readRecentSearches(): string[] {
   if (typeof window === "undefined") return [];
@@ -52,18 +53,44 @@ function saveRecentSearch(term: string): string[] {
   return next;
 }
 
+function dedupeMobileItems(items: MobileCatalogItem[]): MobileCatalogItem[] {
+  const seenId = new Set<string>();
+  const seenTitleYear = new Set<string>();
+  const out: MobileCatalogItem[] = [];
+  for (const item of items) {
+    if (!item) continue;
+    const idKey = `${item.kind}:${item.id}`;
+    const normTitle = item.title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim();
+    const tyKey = normTitle ? `${item.kind}:${normTitle}:${item.year || 0}` : "";
+    if (seenId.has(idKey)) continue;
+    if (tyKey && seenTitleYear.has(tyKey)) continue;
+    seenId.add(idKey);
+    if (tyKey) seenTitleYear.add(tyKey);
+    out.push(item);
+  }
+  return out;
+}
+
 export default function MobileSearchView() {
   const { t } = useMobileLang();
+  const router = useRouter();
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const requestSeqRef = useRef(0);
 
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState<SearchScope>("all");
-  const [results, setResults] = useState<MobileCatalogItem[]>([]);
+  const [movieResults, setMovieResults] = useState<MobileCatalogItem[]>([]);
+  const [seriesResults, setSeriesResults] = useState<MobileCatalogItem[]>([]);
+  const [animeResults, setAnimeResults] = useState<MobileCatalogItem[]>([]);
   const [trending, setTrending] = useState<MobileCatalogItem[]>([]);
   const [recent, setRecent] = useState<string[]>(() => readRecentSearches());
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [hasSearched, setHasSearched] = useState(false);
-  const [page, setPage] = useState(1);
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -92,84 +119,139 @@ export default function MobileSearchView() {
     };
   }, []);
 
+  // Reuse the main website's exact search endpoints:
+  // Movies -> /api/search?q=...
+  // Series -> /api/series?q=...
+  // Anime  -> /api/anime?q=...
   useEffect(() => {
     const trimmed = query.trim();
-    if (!trimmed) {
+    if (trimmed.length < SEARCH_SUGGESTIONS_CONFIG.minQueryLength) {
+      setMovieResults([]);
+      setSeriesResults([]);
+      setAnimeResults([]);
+      setHasSearched(false);
+      setLoading(false);
+      setError(null);
       return;
     }
 
-    let active = true;
+    const controller = new AbortController();
+    const requestSeq = ++requestSeqRef.current;
+
     const timer = window.setTimeout(async () => {
       setLoading(true);
+      setError(null);
       setHasSearched(true);
+
+      const qEnc = encodeURIComponent(trimmed);
+
+      const fetchMovies = async (): Promise<{ ok: boolean; items: MobileCatalogItem[] }> => {
+        if (scope !== "all" && scope !== "movie") return { ok: true, items: [] };
+        try {
+          const res = await fetch(`/api/search?q=${qEnc}`, {
+            signal: controller.signal,
+          });
+          if (res.status === 404) return { ok: true, items: [] };
+          if (!res.ok) return { ok: false, items: [] };
+          const data: unknown = await res.json();
+          const items = Array.isArray(data)
+            ? dedupeMobileItems((data as Movie[]).map(movieToMobileItem)).slice(0, PER_ROW_LIMIT)
+            : [];
+          return { ok: true, items };
+        } catch (err) {
+          if (err instanceof Error && err.name === "AbortError") throw err;
+          return { ok: false, items: [] };
+        }
+      };
+
+      const fetchSeries = async (): Promise<{ ok: boolean; items: MobileCatalogItem[] }> => {
+        if (scope !== "all" && scope !== "series") return { ok: true, items: [] };
+        try {
+          const res = await fetch(`/api/series?q=${qEnc}&limit=${PER_ROW_LIMIT}`, {
+            signal: controller.signal,
+          });
+          if (!res.ok) return { ok: false, items: [] };
+          const data: unknown = await res.json();
+          const items = Array.isArray(data)
+            ? dedupeMobileItems((data as SeriesShow[]).map(seriesToMobileItem)).slice(0, PER_ROW_LIMIT)
+            : [];
+          return { ok: true, items };
+        } catch (err) {
+          if (err instanceof Error && err.name === "AbortError") throw err;
+          return { ok: false, items: [] };
+        }
+      };
+
+      const fetchAnime = async (): Promise<{ ok: boolean; items: MobileCatalogItem[] }> => {
+        if (scope !== "all" && scope !== "anime") return { ok: true, items: [] };
+        try {
+          const res = await fetch(`/api/anime?q=${qEnc}&limit=${PER_ROW_LIMIT}`, {
+            signal: controller.signal,
+          });
+          if (!res.ok) return { ok: false, items: [] };
+          const data: unknown = await res.json();
+          const items = Array.isArray(data)
+            ? dedupeMobileItems((data as AnimeShow[]).map(animeToMobileItem)).slice(0, PER_ROW_LIMIT)
+            : [];
+          return { ok: true, items };
+        } catch (err) {
+          if (err instanceof Error && err.name === "AbortError") throw err;
+          return { ok: false, items: [] };
+        }
+      };
+
       try {
-        const tasks: Promise<MobileCatalogItem[]>[] = [];
+        const [mRes, sRes, aRes] = await Promise.all([
+          fetchMovies(),
+          fetchSeries(),
+          fetchAnime(),
+        ]);
 
-        if (scope === "all" || scope === "movie") {
-          tasks.push(
-            fetch(`/api/search?q=${encodeURIComponent(trimmed)}`)
-              .then((r) => (r.ok ? r.json() : []))
-              .then((data: unknown) =>
-                Array.isArray(data)
-                  ? (data as Movie[]).slice(0, 15).map(movieToMobileItem)
-                  : []
-              )
-              .catch(() => [])
-          );
+        if (controller.signal.aborted || requestSeq !== requestSeqRef.current) {
+          return;
         }
 
-        if (scope === "all" || scope === "series") {
-          tasks.push(
-            fetch(`/api/series?q=${encodeURIComponent(trimmed)}&limit=15`)
-              .then((r) => (r.ok ? r.json() : []))
-              .then((data: unknown) =>
-                Array.isArray(data)
-                  ? (data as SeriesShow[]).slice(0, 15).map(seriesToMobileItem)
-                  : []
-              )
-              .catch(() => [])
-          );
+        const requestedOk =
+          (scope === "movie" && mRes.ok) ||
+          (scope === "series" && sRes.ok) ||
+          (scope === "anime" && aRes.ok) ||
+          (scope === "all" && (mRes.ok || sRes.ok || aRes.ok));
+
+        if (!requestedOk) {
+          setMovieResults([]);
+          setSeriesResults([]);
+          setAnimeResults([]);
+          setError("Could not load search results. Please try again.");
+          return;
         }
 
-        if (scope === "all" || scope === "anime") {
-          tasks.push(
-            fetch(`/api/anime?q=${encodeURIComponent(trimmed)}&limit=15`)
-              .then((r) => (r.ok ? r.json() : []))
-              .then((data: unknown) =>
-                Array.isArray(data)
-                  ? (data as AnimeShow[]).slice(0, 15).map(animeToMobileItem)
-                  : []
-              )
-              .catch(() => [])
-          );
-        }
+        setMovieResults(mRes.items);
+        setSeriesResults(sRes.items);
+        setAnimeResults(aRes.items);
 
-        const groups = await Promise.all(tasks);
-        if (!active) return;
-
-        // Interleave results cleanly when scope is "all"
-        const combined: MobileCatalogItem[] = [];
-        const maxLen = groups.reduce((m, g) => Math.max(m, g.length), 0);
-        for (let i = 0; i < maxLen; i++) {
-          for (const group of groups) {
-            if (group[i]) combined.push(group[i]);
-          }
-        }
-        setResults(combined);
-        setPage(1);
-        if (combined.length > 0) {
+        if (mRes.items.length + sRes.items.length + aRes.items.length > 0) {
           setRecent(saveRecentSearch(trimmed));
         }
+      } catch (err) {
+        if (err instanceof Error && err.name === "AbortError") return;
+        if (!controller.signal.aborted && requestSeq === requestSeqRef.current) {
+          setMovieResults([]);
+          setSeriesResults([]);
+          setAnimeResults([]);
+          setError("Could not load search results. Please try again.");
+        }
       } finally {
-        if (active) setLoading(false);
+        if (!controller.signal.aborted && requestSeq === requestSeqRef.current) {
+          setLoading(false);
+        }
       }
-    }, 300);
+    }, SEARCH_SUGGESTIONS_CONFIG.debounceMs);
 
     return () => {
-      active = false;
+      controller.abort();
       window.clearTimeout(timer);
     };
-  }, [query, scope]);
+  }, [query, scope, retryCount]);
 
   const clearRecent = () => {
     try {
@@ -180,27 +262,34 @@ export default function MobileSearchView() {
     setRecent([]);
   };
 
-  const scopes: { id: SearchScope; label: string }[] = [
-    { id: "all", label: t("all") },
-    { id: "movie", label: t("movies") },
-    { id: "series", label: t("series") },
-    { id: "anime", label: t("anime") },
-  ];
+  const scopes: { id: SearchScope; label: string }[] = useMemo(
+    () => [
+      { id: "all", label: t("all") },
+      { id: "movie", label: t("movies") },
+      { id: "series", label: t("series") },
+      { id: "anime", label: t("anime") },
+    ],
+    [t]
+  );
 
-  const totalPages = Math.max(1, Math.ceil(results.length / SEARCH_PAGE_SIZE));
-  const safePage = Math.min(page, totalPages);
-  const pagedResults = useMemo(() => {
-    const start = (safePage - 1) * SEARCH_PAGE_SIZE;
-    return results.slice(start, start + SEARCH_PAGE_SIZE);
-  }, [results, safePage]);
-
-  const handlePageChange = (nextPage: number, scrollTop = false) => {
-    const clamped = Math.max(1, Math.min(totalPages, nextPage));
-    setPage(clamped);
-    if (scrollTop && typeof window !== "undefined") {
-      window.scrollTo({ top: 0, behavior: "smooth" });
+  const sections = useMemo(() => {
+    const out: { key: string; label: string; items: MobileCatalogItem[] }[] = [];
+    if ((scope === "all" || scope === "movie") && movieResults.length > 0) {
+      out.push({ key: "movies", label: t("movies"), items: movieResults });
     }
-  };
+    if ((scope === "all" || scope === "series") && seriesResults.length > 0) {
+      out.push({ key: "series", label: t("series"), items: seriesResults });
+    }
+    if ((scope === "all" || scope === "anime") && animeResults.length > 0) {
+      out.push({ key: "anime", label: t("anime"), items: animeResults });
+    }
+    return out;
+  }, [scope, movieResults, seriesResults, animeResults, t]);
+
+  const totalCount = movieResults.length + seriesResults.length + animeResults.length;
+  const trimmedQuery = query.trim();
+  const isQueryReady =
+    trimmedQuery.length >= SEARCH_SUGGESTIONS_CONFIG.minQueryLength;
 
   return (
     <MobileShell activeBottomTab="none">
@@ -208,8 +297,13 @@ export default function MobileSearchView() {
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          if (query.trim()) {
-            setRecent(saveRecentSearch(query.trim()));
+          if (trimmedQuery.length >= SEARCH_SUGGESTIONS_CONFIG.minQueryLength) {
+            setRecent(saveRecentSearch(trimmedQuery));
+            const firstItem = sections[0]?.items[0];
+            if (firstItem && sections.length === 1 && sections[0].items.length === 1) {
+              router.push(getMobileWatchHref(firstItem.kind, firstItem.id));
+              return;
+            }
           }
           inputRef.current?.blur();
         }}
@@ -227,10 +321,28 @@ export default function MobileSearchView() {
           onChange={(e) => {
             const next = e.target.value;
             setQuery(next);
-            if (!next.trim()) {
-              setResults([]);
+            if (next.trim().length < SEARCH_SUGGESTIONS_CONFIG.minQueryLength) {
+              setMovieResults([]);
+              setSeriesResults([]);
+              setAnimeResults([]);
               setHasSearched(false);
               setLoading(false);
+              setError(null);
+            }
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              e.preventDefault();
+              if (query) {
+                setQuery("");
+                setMovieResults([]);
+                setSeriesResults([]);
+                setAnimeResults([]);
+                setHasSearched(false);
+                setError(null);
+              } else {
+                inputRef.current?.blur();
+              }
             }
           }}
           placeholder={t("searchPlaceholder")}
@@ -243,9 +355,12 @@ export default function MobileSearchView() {
             type="button"
             onClick={() => {
               setQuery("");
-              setResults([]);
+              setMovieResults([]);
+              setSeriesResults([]);
+              setAnimeResults([]);
               setHasSearched(false);
               setLoading(false);
+              setError(null);
               inputRef.current?.focus();
             }}
             aria-label={t("clear")}
@@ -279,10 +394,16 @@ export default function MobileSearchView() {
       </div>
 
       {/* Results or Initial Discovery */}
-      {query.trim() ? (
+      {trimmedQuery ? (
         <section className="mt-4">
-          {loading ? (
-            <div className="grid grid-cols-3 gap-3">
+          {!isQueryReady ? (
+            <div className="apk-card mt-2 rounded-[16px] px-4 py-5 text-center">
+              <p className="text-xs font-medium text-[#9EB0DC]">
+                Type at least {SEARCH_SUGGESTIONS_CONFIG.minQueryLength} characters to search
+              </p>
+            </div>
+          ) : loading ? (
+            <div className="grid grid-cols-3 gap-3" aria-busy="true">
               {Array.from({ length: 9 }).map((_, idx) => (
                 <div key={idx}>
                   <div className="aspect-[2/3] w-full rounded-[14px] bg-[#111B42] animate-pulse" />
@@ -290,49 +411,58 @@ export default function MobileSearchView() {
                 </div>
               ))}
             </div>
-          ) : results.length > 0 ? (
-            <>
-              {results.length > SEARCH_PAGE_SIZE && (
-                <div className="mb-3.5">
-                  <MobilePagination
-                    page={safePage}
-                    totalPages={totalPages}
-                    hasMore={safePage < totalPages}
-                    totalCountLabel={`${results.length.toLocaleString()} results`}
-                    onPageChange={(nextPage) => handlePageChange(nextPage, false)}
-                  />
+          ) : error ? (
+            <div className="apk-card mt-4 rounded-[20px] p-6 text-center">
+              <p className="text-sm font-bold text-rose-300">{error}</p>
+              <button
+                type="button"
+                onClick={() => setRetryCount((c) => c + 1)}
+                className="mt-3 rounded-xl bg-[#2E6BFF] px-4 py-2 text-xs font-bold text-white active:opacity-80 cursor-pointer"
+              >
+                Try again
+              </button>
+            </div>
+          ) : totalCount > 0 ? (
+            <div className="space-y-6">
+              {sections.map((sec) => (
+                <div key={sec.key}>
+                  <h2 className="mb-2.5 text-[15px] font-extrabold text-white">
+                    {sec.label}{" "}
+                    <span className="text-xs font-semibold text-[#8D9EC8]">
+                      ({sec.items.length})
+                    </span>
+                  </h2>
+                  {scope === "all" ? (
+                    <div className="apk-no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
+                      {sec.items.map((item) => (
+                        <PosterCard
+                          key={`${item.kind}-${item.id}`}
+                          item={item}
+                          variant="carousel"
+                          showRating
+                        />
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-3 gap-3">
+                      {sec.items.map((item) => (
+                        <PosterCard
+                          key={`${item.kind}-${item.id}`}
+                          item={item}
+                          variant="grid"
+                          showRating
+                        />
+                      ))}
+                    </div>
+                  )}
                 </div>
-              )}
-
-              <div className="grid grid-cols-3 gap-3">
-                {pagedResults.map((item) => (
-                  <PosterCard
-                    key={`${item.kind}-${item.id}`}
-                    item={item}
-                    variant="grid"
-                    showRating
-                    showKindBadge={scope === "all"}
-                  />
-                ))}
-              </div>
-
-              {results.length > SEARCH_PAGE_SIZE && (
-                <div className="mt-5">
-                  <MobilePagination
-                    page={safePage}
-                    totalPages={totalPages}
-                    hasMore={safePage < totalPages}
-                    totalCountLabel={`${results.length.toLocaleString()} results`}
-                    onPageChange={(nextPage) => handlePageChange(nextPage, true)}
-                  />
-                </div>
-              )}
-            </>
+              ))}
+            </div>
           ) : hasSearched ? (
             <div className="apk-card mt-4 rounded-[20px] p-8 text-center">
               <p className="text-sm font-bold text-white">{t("noResults")}</p>
               <p className="mt-1 text-xs text-[#8D9EC8]">
-                &ldquo;{query.trim()}&rdquo;
+                &ldquo;{trimmedQuery}&rdquo;
               </p>
             </div>
           ) : null}

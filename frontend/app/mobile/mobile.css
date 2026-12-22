@@ -194,12 +194,9 @@ body:has(.apk-root) {
 }
 
 .apk-glass-icon-btn {
-  background-color: rgba(11, 18, 44, 0.68);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  color: #f0f4ff;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  box-shadow: 0 6px 18px rgba(2, 5, 18, 0.4);
+  background-color: var(--apk-surface-elevated);
+  border: 1px solid var(--apk-border-strong);
+  color: #e6eeff;
 }
 
 .apk-watch-cta {

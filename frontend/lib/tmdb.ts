@@ -5,6 +5,7 @@ import type {
   SeriesEpisode,
   SeriesShow,
 } from "@/types/series";
+import type { RawSuggestionCandidate } from "@/lib/searchSuggestions";
 
 const TMDB_API_BASE = "https://api.themoviedb.org/3";
 const TMDB_IMAGE_BASE = "https://image.tmdb.org/t/p";
@@ -129,6 +130,8 @@ interface TmdbTvListItem {
   overview?: string;
   first_air_date?: string;
   vote_average?: number;
+  vote_count?: number;
+  popularity?: number;
   poster_path?: string | null;
   backdrop_path?: string | null;
   genre_ids?: number[];
@@ -769,6 +772,73 @@ export async function searchTmdbMovies(
   };
 }
 
+/**
+ * Fast TMDB movie search for live suggestions.
+ * Preserves popularity, vote_count, release_date, and upcoming releases so
+ * the suggestion ranking engine can apply popularity/recency/exact-match rules.
+ */
+export async function searchTmdbMovieSuggestions(
+  query: string,
+  limit = 20
+): Promise<RawSuggestionCandidate[]> {
+  const trimmed = query.trim();
+  if (!trimmed) return [];
+  const data = await fetchTmdbJson<TmdbPagedResponse<TmdbMovieListItem>>(
+    "/search/movie",
+    {
+      query: trimmed,
+      language: "en-US",
+      include_adult: "false",
+      page: "1",
+    },
+    5000
+  );
+  if (!data) {
+    throw new Error("TMDB movie search unavailable");
+  }
+  const rawList = Array.isArray(data.results) ? data.results : [];
+  const candidates: RawSuggestionCandidate[] = [];
+  for (const raw of rawList) {
+    const movieId = tmdbIdToMovieId(raw.id);
+    const title = (raw.title || raw.original_title || "").trim();
+    if (!movieId || !title) continue;
+    const altTitles =
+      raw.original_title && raw.original_title.trim() !== title
+        ? [raw.original_title.trim()]
+        : undefined;
+    const genres = Array.isArray(raw.genre_ids)
+      ? raw.genre_ids
+          .map((id) => TMDB_GENRE_MAP[id])
+          .filter((g): g is string => Boolean(g))
+      : [];
+    const poster = raw.poster_path
+      ? `${TMDB_IMAGE_BASE}/w342${raw.poster_path}`
+      : "";
+    const backdrop = raw.backdrop_path
+      ? `${TMDB_IMAGE_BASE}/w780${raw.backdrop_path}`
+      : poster;
+    candidates.push({
+      id: movieId,
+      kind: "movie",
+      title,
+      altTitles,
+      year: parseReleaseYear(raw.release_date),
+      releaseDate: raw.release_date || undefined,
+      rating:
+        typeof raw.vote_average === "number" && Number.isFinite(raw.vote_average)
+          ? Math.round(raw.vote_average * 10) / 10
+          : 0,
+      poster,
+      backdrop,
+      genre: genres[0],
+      popularity: typeof raw.popularity === "number" ? raw.popularity : 0,
+      voteCount: typeof raw.vote_count === "number" ? raw.vote_count : 0,
+    });
+    if (candidates.length >= limit) break;
+  }
+  return candidates;
+}
+
 const TMDB_ANIMATION_GENRE_ID = 16;
 const TMDB_ANIME_LANGUAGES = new Set(["ja", "zh", "cn", "ko"]);
 const TMDB_ANIME_COUNTRIES = new Set(["JP", "CN", "TW", "HK", "KR"]);
@@ -961,6 +1031,74 @@ export async function searchTmdbSeries(
     page,
     limit
   );
+}
+
+/**
+ * Fast TMDB TV series search for live suggestions.
+ * Excludes anime (handled by AniList) and preserves popularity, vote_count,
+ * and first_air_date for the suggestion ranking engine.
+ */
+export async function searchTmdbSeriesSuggestions(
+  query: string,
+  limit = 20
+): Promise<RawSuggestionCandidate[]> {
+  const trimmed = query.trim();
+  if (!trimmed) return [];
+  const data = await fetchTmdbJson<TmdbPagedResponse<TmdbTvListItem>>(
+    "/search/tv",
+    {
+      query: trimmed,
+      language: "en-US",
+      include_adult: "false",
+      page: "1",
+    },
+    5000
+  );
+  if (!data) {
+    throw new Error("TMDB series search unavailable");
+  }
+  const rawList = Array.isArray(data.results) ? data.results : [];
+  const candidates: RawSuggestionCandidate[] = [];
+  for (const raw of rawList) {
+    if (isTmdbAnimeSeries(raw)) continue;
+    const showId = tmdbIdToMovieId(raw.id);
+    const title = (raw.name || raw.original_name || "").trim();
+    if (!showId || !title) continue;
+    const altTitles =
+      raw.original_name && raw.original_name.trim() !== title
+        ? [raw.original_name.trim()]
+        : undefined;
+    const genres = Array.isArray(raw.genre_ids)
+      ? raw.genre_ids
+          .map((id) => TMDB_TV_GENRE_MAP[id])
+          .filter((g): g is string => Boolean(g))
+      : [];
+    const poster = raw.poster_path
+      ? `${TMDB_IMAGE_BASE}/w342${raw.poster_path}`
+      : "";
+    const backdrop = raw.backdrop_path
+      ? `${TMDB_IMAGE_BASE}/w780${raw.backdrop_path}`
+      : poster;
+    candidates.push({
+      id: showId,
+      kind: "series",
+      title,
+      altTitles,
+      year: parseReleaseYear(raw.first_air_date),
+      releaseDate: raw.first_air_date || undefined,
+      rating:
+        typeof raw.vote_average === "number" && Number.isFinite(raw.vote_average)
+          ? Math.round(raw.vote_average * 10) / 10
+          : 0,
+      poster,
+      backdrop,
+      genre: genres[0],
+      popularity: typeof raw.popularity === "number" ? raw.popularity : 0,
+      voteCount: typeof raw.vote_count === "number" ? raw.vote_count : 0,
+    });
+    if (candidates.length >= limit) break;
+  }
+  return candidates;
 }
 
 export async function fetchTmdbSeriesDetails(

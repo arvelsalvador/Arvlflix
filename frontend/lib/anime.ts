@@ -5,6 +5,7 @@ import type {
   AnimeShow,
   AnimeTorrent,
 } from "@/types/anime";
+import type { RawSuggestionCandidate } from "@/lib/searchSuggestions";
 import { scoreAnimeTorrent, searchNyaaRss } from "@/lib/nyaa";
 
 const ANILIST_API = "https://graphql.anilist.co";
@@ -22,7 +23,7 @@ interface AniListMedia {
   episodes?: number | null;
   status?: string | null;
   seasonYear?: number | null;
-  startDate?: { year?: number | null };
+  startDate?: { year?: number | null; month?: number | null; day?: number | null };
   averageScore?: number | null;
   popularity?: number | null;
   duration?: number | null;
@@ -214,7 +215,7 @@ const MEDIA_CARD_FIELDS = `
   episodes
   status
   seasonYear
-  startDate { year }
+  startDate { year month day }
   averageScore
   popularity
   duration
@@ -407,6 +408,99 @@ export async function searchAnime(
 ): Promise<AnimeShow[]> {
   const result = await searchAnimePage(queryText, limit, page);
   return result.items;
+}
+
+function formatAniListIsoDate(
+  startDate?: { year?: number | null; month?: number | null; day?: number | null }
+): string | undefined {
+  if (!startDate?.year) return undefined;
+  const y = String(startDate.year).padStart(4, "0");
+  const m = String(startDate.month || 1).padStart(2, "0");
+  const d = String(startDate.day || 1).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+/**
+ * Fast AniList search for live suggestions with raw popularity, status,
+ * releaseDate, and alternate (romaji/english/native) titles.
+ */
+export async function searchAnimeSuggestions(
+  queryText: string,
+  limit = 20
+): Promise<RawSuggestionCandidate[]> {
+  const trimmed = queryText.trim();
+  if (!trimmed) return [];
+
+  const perPage = Math.min(Math.max(limit, 1), 30);
+  const query = `
+    query ($search: String, $perPage: Int) {
+      Page(page: 1, perPage: $perPage) {
+        media(type: ANIME, isAdult: false, search: $search, sort: [SEARCH_MATCH, POPULARITY_DESC]) {
+          id
+          title { romaji english native }
+          status
+          seasonYear
+          startDate { year month day }
+          averageScore
+          popularity
+          genres
+          coverImage { extraLarge large }
+          bannerImage
+        }
+      }
+    }
+  `;
+
+  const data = await queryAniList<{
+    Page?: { media?: AniListMedia[] };
+  }>(query, {
+    search: trimmed,
+    perPage,
+  });
+
+  const list = data?.Page?.media ?? [];
+  const candidates: RawSuggestionCandidate[] = [];
+
+  for (const raw of list) {
+    if (!raw?.id) continue;
+    const title = (
+      raw.title?.english ||
+      raw.title?.romaji ||
+      raw.title?.native ||
+      ""
+    ).trim();
+    if (!title) continue;
+
+    const altTitles = [raw.title?.romaji, raw.title?.english, raw.title?.native]
+      .map((t) => (t || "").trim())
+      .filter((t) => Boolean(t) && t !== title);
+
+    const year = raw.seasonYear || raw.startDate?.year || 0;
+    const rating =
+      typeof raw.averageScore === "number" && raw.averageScore > 0
+        ? Number((raw.averageScore / 10).toFixed(1))
+        : 0;
+    const poster = raw.coverImage?.large || raw.coverImage?.extraLarge || "";
+    const backdrop = raw.bannerImage || poster;
+
+    candidates.push({
+      id: raw.id,
+      kind: "anime",
+      title,
+      altTitles: altTitles.length > 0 ? altTitles : undefined,
+      year,
+      releaseDate: formatAniListIsoDate(raw.startDate),
+      rating,
+      poster,
+      backdrop,
+      genre: raw.genres?.[0],
+      popularity: typeof raw.popularity === "number" ? raw.popularity : 0,
+      voteCount: typeof raw.popularity === "number" ? raw.popularity : 0,
+      status: raw.status || undefined,
+    });
+  }
+
+  return candidates;
 }
 
 function buildAnimeSearchQueries(
