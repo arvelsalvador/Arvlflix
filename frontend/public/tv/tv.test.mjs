@@ -467,6 +467,22 @@ test("sports SD-first helpers detect SD mirrors, slow connections, and reorder m
   );
 });
 
+test("formatShortSportsServerLabel drops the provider prefix and caps long names", () => {
+  assert.equal(tv.formatShortSportsServerLabel("DamiTV \u2014 NBA TV USA"), "NBA TV USA");
+  assert.equal(tv.formatShortSportsServerLabel("PPV \u2014 SD Backup"), "SD Backup");
+  assert.equal(tv.formatShortSportsServerLabel("HD 1"), "HD 1");
+  assert.equal(tv.formatShortSportsServerLabel("  Mirror   1  "), "Mirror 1");
+  assert.equal(tv.formatShortSportsServerLabel(""), "");
+  // Still too long after dropping the provider: cut at a word boundary.
+  assert.equal(
+    tv.formatShortSportsServerLabel("StreamEast \u2014 Manchester United vs Liverpool HD"),
+    "Manchester United\u2026"
+  );
+  // No provider prefix, long single label: capped the same way.
+  const longNoDash = tv.formatShortSportsServerLabel("A Very Long Server Name Indeed");
+  assert.ok(longNoDash.length <= 21 && longNoDash.endsWith("\u2026"));
+});
+
 test("TV embed resume helpers format timestamps and parse BingeAPI messages", () => {
   assert.equal(tv.formatTvResumeTime(0), null);
   assert.equal(tv.formatTvResumeTime(4.9), null);

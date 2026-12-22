@@ -2087,6 +2087,24 @@
     return sd.concat(hd);
   }
 
+  // Display-only shortening for the sports server pill: mirror labels are
+  // commonly "Provider — Channel", and the channel part is the useful one.
+  function formatShortSportsServerLabel(label) {
+    var text = String(label || "").replace(/\s+/g, " ").trim();
+    if (!text) return text;
+    var dash = text.indexOf(" \u2014 ");
+    if (dash >= 0) {
+      var suffix = text.slice(dash + 3).trim();
+      if (suffix) text = suffix;
+    }
+    var MAX_LEN = 20;
+    if (text.length <= MAX_LEN) return text;
+    var cut = text.slice(0, MAX_LEN);
+    var lastSpace = cut.lastIndexOf(" ");
+    if (lastSpace >= 10) cut = cut.slice(0, lastSpace);
+    return cut.trim() + "\u2026";
+  }
+
   function getInitialStandardServerIndex(serversList, savedServerIdx, skippedMap) {
     if (!Array.isArray(serversList) || serversList.length === 0) return 0;
     var skipped = skippedMap || {};
@@ -2393,6 +2411,7 @@
       isSdSportsMirror: isSdSportsMirror,
       isSlowNetworkConnection: isSlowNetworkConnection,
       orderSportsMirrors: orderSportsMirrors,
+      formatShortSportsServerLabel: formatShortSportsServerLabel,
       getInitialStandardServerIndex: getInitialStandardServerIndex,
       moveFocusCoords: moveFocusCoords,
       classifyRemoteKey: classifyRemoteKey,
@@ -9222,6 +9241,7 @@
       updateButtonText(btnBack, uiText("back"));
       if (!serversList[currentServerIdx]) {
         updateButtonText(btnServers, uiText("servers"));
+        btnServers.title = uiText("servers");
       }
       if (btnSubtitles) {
         updateButtonText(
@@ -10570,7 +10590,14 @@
       currentServerIdx = idx;
       triedServers[idx] = true;
       var srv = serversList[idx];
-      updateButtonText(btnServers, uiText("serverColon", { label: srv.label }));
+      var isSportsKind = kind === "sports" || kind === "fixture";
+      updateButtonText(
+        btnServers,
+        uiText("serverColon", {
+          label: isSportsKind ? formatShortSportsServerLabel(srv.label) : srv.label,
+        })
+      );
+      btnServers.title = uiText("serverColon", { label: srv.label });
       statusBox.style.display = "block";
       statusBox.textContent = uiText("connectingTo", { label: srv.label });
 
@@ -10605,10 +10632,17 @@
             if (typeof data.serverIndex === "number" && serversList[data.serverIndex]) {
               currentServerIdx = data.serverIndex;
               triedServers[currentServerIdx] = true;
+              var currentSrvLabel = serversList[currentServerIdx].label;
               updateButtonText(
                 btnServers,
-                uiText("serverColon", { label: serversList[currentServerIdx].label })
+                uiText("serverColon", {
+                  label:
+                    kind === "sports" || kind === "fixture"
+                      ? formatShortSportsServerLabel(currentSrvLabel)
+                      : currentSrvLabel,
+                })
               );
+              btnServers.title = uiText("serverColon", { label: currentSrvLabel });
             }
             if (Array.isArray(data.availableServerIndices)) availableServerIdx = data.availableServerIndices;
             if (Array.isArray(data.deadServerIndices)) deadServerIdx = data.deadServerIndices;
