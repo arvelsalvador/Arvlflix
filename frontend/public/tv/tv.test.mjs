@@ -896,3 +896,39 @@ test("shouldAutoEnableLowEndMode enables on low-spec TVs on first open and respe
     false
   );
 });
+
+test("Recently Played helpers parse episodes, format time left, and drop finished titles", () => {
+  assert.deepEqual(
+    tv.parseContinueWatchingEpisode({ kind: "series", href: "/watch/series/42?season=2&episode=5" }),
+    { season: 2, episode: 5 }
+  );
+  assert.deepEqual(
+    tv.parseContinueWatchingEpisode({ kind: "anime", href: "/watch/anime/99?episode=7" }),
+    { season: 0, episode: 7 }
+  );
+  assert.equal(tv.formatContinueTimeLeft(1800, 5400), "1h left");
+  assert.equal(tv.formatContinueTimeLeft(600, 1800), "20m left");
+  assert.equal(tv.formatContinueTimeLeft(125, 0), "Resume at 2:05");
+
+  const inProgress = tv.buildContinueWatchingEntry(null, {
+    key: "movie-10",
+    id: 10,
+    kind: "movie",
+    title: "Inception",
+    currentTime: 1800,
+    duration: 7200,
+    updatedAt: 1000,
+  });
+  assert.equal(inProgress.progress, 25);
+  assert.equal(inProgress.href, "/watch/movie/10");
+
+  // >= 95% watched returns null so it is removed from Recently Played
+  const finished = tv.buildContinueWatchingEntry(inProgress, {
+    key: "movie-10",
+    id: 10,
+    kind: "movie",
+    currentTime: 6900,
+    duration: 7200,
+  });
+  assert.equal(finished, null);
+});

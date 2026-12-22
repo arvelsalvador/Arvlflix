@@ -6,6 +6,8 @@
   var LEGACY_TV_MODE_KEY = "arvlflix_tv_mode";
   var APP_CONTEXT_KEY = "arvlflix_app_context";
   var MY_LIST_KEY = "arvlflix_my_list";
+  var CONTINUE_WATCHING_KEY = "arvlflix_continue_watching";
+  var CONTINUE_WATCHING_MAX = 12;
   var LAST_WATCHED_KEY = "arvlflix_tv_last_watched";
   var SUBTITLE_LANG_KEY = "arvlflix_tv_sub_lang";
   var LOW_END_MODE_STORAGE_KEY = "arvlflix_low_end_mode";
@@ -75,7 +77,6 @@
     { id: "series", label: "Series", path: "/tv/series", sub: "Browse series by genre" },
     { id: "anime", label: "Anime", path: "/tv/anime", sub: "Browse anime by genre" },
     { id: "sports", label: "Sports", path: "/tv/sports", sub: "Live and upcoming matches" },
-    { id: "saved", label: "Saved", path: "/tv/saved", sub: "" },
   ];
 
   // ---------- Interface Language (English / Tagalog) ----------
@@ -305,6 +306,21 @@
       helpLowEndDesc: "Turns off animations, blurs, shadows, and gradients for smoother performance on older TVs.",
       helpFullDesignDesc: "Leave TV Mode and return to the standard ArvlFlix website.",
       helpRemoteHint: "Remote: Arrows to move · OK to select · Back to close or return",
+      settingsMenu: "Settings",
+      settingsMenuSub: "Low-end mode, language, help & more",
+      settingsModalTitle: "Settings",
+      settingsModalSubtitle: "TV Mode",
+      settingsLowEndTitle: "Low-end device mode",
+      settingsLowEndDesc: "Smoother on older TVs: no animations or blur",
+      settingsLangTitle: "Language",
+      settingsLangDesc: "Menus and buttons in TV Mode",
+      settingsHelpDesc: "What each top bar icon does",
+      settingsExitTitle: "Exit TV Mode",
+      settingsExitDesc: "Go back to the full ArvlFlix website",
+      hintMove: "Move",
+      hintSelect: "Select",
+      lowEndOnLabel: "On",
+      lowEndOffLabel: "Off",
       close: "Close",
       update: "Update",
       updateAvailable: "Update Available",
@@ -324,6 +340,16 @@
       updateFallbackHint: "Download started. Open ArvlFlix-TV.apk from your downloads to install.",
       updateMandatoryHint: "Remote: Press OK on Update now to install",
       tryAgain: "Try again",
+      recentlyPlayed: "Recently Played",
+      continueLabel: "Continue",
+      continueWatchingSub: "Continue where you left off",
+      resumeWatching: "Resume",
+      resumeAt: "Resume at {time}",
+      removeFromRecentlyPlayed: "Remove from Recently Played",
+      removeTitle: "Remove {title}",
+      timeLeftHoursMins: "{hours}h {mins}m left",
+      timeLeftHours: "{hours}h left",
+      timeLeftMins: "{mins}m left",
       animeAudioSub: "Sub",
       animeAudioDub: "Dub",
       animeAudioSubHint: "Switch to Subtitled anime servers",
@@ -656,6 +682,21 @@
       helpLowEndDesc: "Pinapatay ang animations, blur, shadow, at gradient para mas mabilis sa lumang TV.",
       helpFullDesignDesc: "Lumabas sa TV Mode at bumalik sa karaniwang ArvlFlix website.",
       helpRemoteHint: "Remote: Arrows upang gumalaw · OK upang pumili · Back upang isara o bumalik",
+      settingsMenu: "Mga Setting",
+      settingsMenuSub: "Low-end mode, wika, tulong at iba pa",
+      settingsModalTitle: "Mga Setting",
+      settingsModalSubtitle: "TV Mode",
+      settingsLowEndTitle: "Low-end device mode",
+      settingsLowEndDesc: "Mas mabilis sa lumang TV: walang animations o blur",
+      settingsLangTitle: "Wika",
+      settingsLangDesc: "Mga menu at button sa TV Mode",
+      settingsHelpDesc: "Ang gamit ng bawat icon sa top bar",
+      settingsExitTitle: "Lumabas sa TV Mode",
+      settingsExitDesc: "Bumalik sa kumpletong ArvlFlix website",
+      hintMove: "Gumalaw",
+      hintSelect: "Pumili",
+      lowEndOnLabel: "On",
+      lowEndOffLabel: "Off",
       close: "Isara",
       update: "Update",
       updateAvailable: "May Bagong Update",
@@ -675,6 +716,16 @@
       updateFallbackHint: "Nagsimula na ang download. Buksan ang ArvlFlix-TV.apk sa downloads para i-install.",
       updateMandatoryHint: "Remote: Pindutin ang OK sa I-update ngayon para mag-install",
       tryAgain: "Subukan muli",
+      recentlyPlayed: "Kamakailang Pinanood",
+      continueLabel: "Ituloy",
+      continueWatchingSub: "Ituloy kung saan ka tumigil",
+      resumeWatching: "Ituloy",
+      resumeAt: "Ituloy sa {time}",
+      removeFromRecentlyPlayed: "Alisin sa Kamakailang Pinanood",
+      removeTitle: "Alisin ang {title}",
+      timeLeftHoursMins: "{hours}h {mins}m pa",
+      timeLeftHours: "{hours}h pa",
+      timeLeftMins: "{mins}m pa",
       animeAudioSub: "Sub",
       animeAudioDub: "Dub",
       animeAudioSubHint: "Lumipat sa mga Subtitled na anime server",
@@ -981,6 +1032,7 @@
   }
 
   function getNavTabIndex(activeTab) {
+    if (activeTab === "saved") return TV_NAV_TABS.length;
     for (var i = 0; i < TV_NAV_TABS.length; i++) {
       if (TV_NAV_TABS[i].id === activeTab) return i;
     }
@@ -2232,11 +2284,105 @@
     return null;
   }
 
+  function parseContinueWatchingEpisode(item) {
+    var season = 0;
+    var episode = 0;
+    if (item && typeof item.season === "number" && item.season > 0) season = Math.floor(item.season);
+    if (item && typeof item.episode === "number" && item.episode > 0) episode = Math.floor(item.episode);
+    if ((!season || !episode) && item && typeof item.href === "string") {
+      var qIdx = item.href.indexOf("?");
+      if (qIdx >= 0) {
+        var qs = item.href.slice(qIdx + 1).split("&");
+        for (var i = 0; i < qs.length; i++) {
+          var pair = qs[i].split("=");
+          var k = decodeURIComponent(pair[0] || "");
+          var v = parseInt(decodeURIComponent(pair[1] || ""), 10);
+          if (k === "season" && !season && v > 0) season = v;
+          if (k === "episode" && !episode && v > 0) episode = v;
+        }
+      }
+    }
+    if (item && item.kind === "series") {
+      if (!season) season = 1;
+      if (!episode) episode = 1;
+    } else if (item && item.kind === "anime") {
+      if (!episode) episode = 1;
+    }
+    return { season: season, episode: episode };
+  }
+
+  function formatContinueTimeLeft(currentTime, duration) {
+    var cur = Number(currentTime) || 0;
+    var dur = Number(duration) || 0;
+    if (dur > 0) {
+      var remainingSec = Math.max(0, Math.round(dur - cur));
+      var mins = Math.ceil(remainingSec / 60);
+      if (mins >= 60) {
+        var hrs = Math.floor(mins / 60);
+        var remMins = mins % 60;
+        return remMins > 0
+          ? uiText("timeLeftHoursMins", { hours: hrs, mins: remMins })
+          : uiText("timeLeftHours", { hours: hrs });
+      }
+      return uiText("timeLeftMins", { mins: Math.max(1, mins) });
+    }
+    if (cur >= 5) {
+      var label = formatTvResumeTime(cur);
+      return label ? uiText("resumeAt", { time: label }) : "";
+    }
+    return "";
+  }
+
+  function buildContinueWatchingEntry(existing, patch) {
+    if (!patch || !patch.key || !patch.kind || !patch.id) return null;
+    var cur = typeof patch.currentTime === "number" && isFinite(patch.currentTime)
+      ? Math.max(0, Math.floor(patch.currentTime))
+      : existing && typeof existing.currentTime === "number"
+        ? Math.max(0, Math.floor(existing.currentTime))
+        : 0;
+    var dur = typeof patch.duration === "number" && isFinite(patch.duration) && patch.duration > 0
+      ? Math.floor(patch.duration)
+      : existing && typeof existing.duration === "number" && existing.duration > 0
+        ? Math.floor(existing.duration)
+        : 0;
+    var computedProgress = dur > 0
+      ? Math.min(100, Math.max(0, (cur / dur) * 100))
+      : typeof patch.progress === "number" && isFinite(patch.progress)
+        ? Math.min(100, Math.max(0, patch.progress))
+        : existing && typeof existing.progress === "number"
+          ? Math.min(100, Math.max(0, existing.progress))
+          : 0;
+    if (computedProgress >= 95) return null;
+
+    return {
+      key: String(patch.key),
+      id: patch.id,
+      kind: patch.kind,
+      title: patch.title || (existing && existing.title) || uiText("untitled"),
+      poster: patch.poster || (existing && existing.poster) || "",
+      backdrop: patch.backdrop || (existing && existing.backdrop) || "",
+      year: patch.year || (existing && existing.year) || undefined,
+      genre: patch.genre || (existing && existing.genre) || undefined,
+      rating: patch.rating || (existing && existing.rating) || undefined,
+      href: patch.href || (existing && existing.href) || ("/watch/" + patch.kind + "/" + patch.id),
+      subtitle: patch.subtitle || (existing && existing.subtitle) || undefined,
+      season: patch.season || (existing && existing.season) || undefined,
+      episode: patch.episode || (existing && existing.episode) || undefined,
+      currentTime: cur,
+      duration: dur,
+      progress: Math.round(computedProgress),
+      updatedAt: typeof patch.updatedAt === "number" ? patch.updatedAt : Date.now(),
+    };
+  }
+
   // Export pure helpers when loaded in Node for testing
   if (typeof module !== "undefined" && module.exports) {
     module.exports = {
       formatTvResumeTime: formatTvResumeTime,
       parseTvEmbedMessage: parseTvEmbedMessage,
+      parseContinueWatchingEpisode: parseContinueWatchingEpisode,
+      formatContinueTimeLeft: formatContinueTimeLeft,
+      buildContinueWatchingEntry: buildContinueWatchingEntry,
       toSmallPoster: toSmallPoster,
       toHeroBackdrop: toHeroBackdrop,
       pickDistinctBackdrop: pickDistinctBackdrop,
@@ -2333,6 +2479,8 @@
       '<svg class="tv-btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>',
     help:
       '<svg class="tv-btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>',
+    menu:
+      '<svg class="tv-btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>',
     download:
       '<svg class="tv-btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
     external:
@@ -2703,8 +2851,11 @@
         } catch (e) {
           window.scrollTo(0, 0);
         }
-      } else if (typeof active.el.scrollIntoView === "function") {
-        active.el.scrollIntoView({ block: "center", inline: "center", behavior: scrollBehavior });
+      } else {
+        var scrollEl = active.scrollEl || active.el;
+        if (scrollEl && typeof scrollEl.scrollIntoView === "function") {
+          scrollEl.scrollIntoView({ block: "center", inline: "center", behavior: scrollBehavior });
+        }
         if (focusCol === 0 && typeof active.el.closest === "function") {
           var rowTrack = active.el.closest(".tv-row-track");
           if (rowTrack) {
@@ -2746,7 +2897,7 @@
       if (info.meta && !info.meta.disabled && info.meta.onActivate) info.meta.onActivate();
     });
     elNode.addEventListener("focus", function () {
-      var activeModal = activeUpdateModal || activeHelpModal;
+      var activeModal = activeUpdateModal || activeHelpModal || activeSettingsModal;
       if (activeModal && activeModal.el && !activeModal.el.contains(elNode)) {
         return;
       }
@@ -2765,7 +2916,7 @@
       return r && r.length > 0;
     });
     // Don't let async background page renders steal remote focus while a modal is open.
-    var activeModal = activeUpdateModal || activeHelpModal;
+    var activeModal = activeUpdateModal || activeHelpModal || activeSettingsModal;
     if (activeModal && activeModal.el && clean.length > 0) {
       var firstEl = clean[0][0] && clean[0][0].el;
       if (firstEl && !activeModal.el.contains(firstEl)) {
@@ -2847,7 +2998,7 @@
   }
 
   function goBack(fromPopstate) {
-    if (closeUpdateModal() || closeHelpModal()) {
+    if (closeUpdateModal() || closeHelpModal() || closeSettingsModal()) {
       if (fromPopstate) {
         try {
           window.history.pushState({ tvRoute: currentRoute }, "", routeToUrl(currentRoute));
@@ -3095,6 +3246,71 @@
       if (!map || typeof map !== "object") map = {};
       map[kind + ":" + id] = { season: season || 1, episode: episode || 1, updatedAt: Date.now() };
       window.localStorage.setItem(LAST_WATCHED_KEY, JSON.stringify(map));
+    } catch (e) {
+      // Ignore
+    }
+  }
+
+  function getContinueWatchingItems() {
+    try {
+      var raw = window.localStorage.getItem(CONTINUE_WATCHING_KEY);
+      if (!raw) return [];
+      var parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter(function (item) {
+        return (
+          item &&
+          item.key &&
+          item.id &&
+          (item.kind === "movie" || item.kind === "series" || item.kind === "anime") &&
+          item.title &&
+          (typeof item.progress !== "number" || item.progress < 95)
+        );
+      });
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function getContinueWatchingEntry(key) {
+    var list = getContinueWatchingItems();
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].key === key) return list[i];
+    }
+    return null;
+  }
+
+  function removeTvContinueWatching(key) {
+    try {
+      var current = getContinueWatchingItems();
+      var next = current.filter(function (item) { return item.key !== key; });
+      if (next.length !== current.length) {
+        window.localStorage.setItem(CONTINUE_WATCHING_KEY, JSON.stringify(next));
+      }
+    } catch (e) {
+      // Ignore
+    }
+  }
+
+  function upsertTvContinueWatching(patch) {
+    try {
+      var current = getContinueWatchingItems();
+      var existing = null;
+      for (var i = 0; i < current.length; i++) {
+        if (current[i].key === patch.key) {
+          existing = current[i];
+          break;
+        }
+      }
+      var entry = buildContinueWatchingEntry(existing, patch);
+      if (!entry) {
+        removeTvContinueWatching(patch.key);
+        return;
+      }
+      var next = [entry].concat(
+        current.filter(function (item) { return item.key !== entry.key; })
+      ).slice(0, CONTINUE_WATCHING_MAX);
+      window.localStorage.setItem(CONTINUE_WATCHING_KEY, JSON.stringify(next));
     } catch (e) {
       // Ignore
     }
@@ -4103,6 +4319,7 @@
             if (hasTvAppUpdate()) {
               if (tvUpdateRemote.versionCode !== tvUpdateDismissedVersion) {
                 if (activeHelpModal) closeHelpModal();
+                if (activeSettingsModal) closeSettingsModal();
                 if (!activeUpdateModal) {
                   openUpdateModal();
                 }
@@ -4111,7 +4328,7 @@
               var inPlayer = Boolean(
                 document.body && document.body.classList.contains("tv-player-mode")
               );
-              if (!inPlayer && !activeHelpModal && !activeUpdateModal) {
+              if (!inPlayer && !activeHelpModal && !activeSettingsModal && !activeUpdateModal) {
                 openTvWhatsNewModal();
               }
             }
@@ -4125,11 +4342,12 @@
   }
 
   var activeHelpModal = null;
+  var activeSettingsModal = null;
 
-  function closeHelpModal() {
-    if (!activeHelpModal) return false;
-    var state = activeHelpModal;
-    activeHelpModal = null;
+  function closeSettingsModal() {
+    if (!activeSettingsModal) return false;
+    var state = activeSettingsModal;
+    activeSettingsModal = null;
     if (state.el && state.el.parentNode) {
       state.el.parentNode.removeChild(state.el);
     }
@@ -4139,7 +4357,258 @@
     return true;
   }
 
-  function openHelpModal() {
+  function openSettingsModal(initialRow, savedPrev) {
+    if (activeSettingsModal) {
+      closeSettingsModal();
+      return;
+    }
+
+    var prevRows = savedPrev && savedPrev.prevRows ? savedPrev.prevRows : focusRows.slice();
+    var prevRow = savedPrev && typeof savedPrev.prevRow === "number" ? savedPrev.prevRow : focusRow;
+    var prevCol = savedPrev && typeof savedPrev.prevCol === "number" ? savedPrev.prevCol : focusCol;
+
+    var overlay = el("div", "tv-help-modal tv-settings-modal");
+    overlay.setAttribute("role", "dialog");
+    overlay.setAttribute("aria-modal", "true");
+    overlay.setAttribute("aria-label", uiText("settingsModalTitle"));
+
+    var panel = el("div", "tv-help-panel tv-settings-panel");
+    var head = el("div", "tv-settings-head");
+    head.appendChild(el("h2", "tv-settings-title", uiText("settingsModalTitle")));
+    head.appendChild(el("p", "tv-settings-subtitle", uiText("settingsModalSubtitle")));
+    panel.appendChild(head);
+
+    var listEl = el("div", "tv-settings-list");
+    var modalRows = [];
+    var chevronSvg =
+      '<svg class="tv-settings-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
+
+    function makeSettingsRow(opts) {
+      var rowBtn = el("button", "tv-settings-item");
+      rowBtn.type = "button";
+      var iconBox = el("span", "tv-settings-icon" + (opts.iconActive ? " tv-settings-icon-active" : ""));
+      iconBox.innerHTML = opts.icon;
+      var textWrap = el("span", "tv-settings-text");
+      textWrap.appendChild(el("span", "tv-settings-row-title", opts.title));
+      textWrap.appendChild(el("span", "tv-settings-row-desc", opts.desc));
+      rowBtn.appendChild(iconBox);
+      rowBtn.appendChild(textWrap);
+      var rightWrap = el("span", "tv-settings-right");
+      if (opts.rightEl) {
+        rightWrap.appendChild(opts.rightEl);
+      } else if (opts.chevron) {
+        rightWrap.innerHTML = chevronSvg;
+      }
+      rowBtn.appendChild(rightWrap);
+      listEl.appendChild(rowBtn);
+      return {
+        btn: rowBtn,
+        iconBox: iconBox,
+        rightWrap: rightWrap,
+      };
+    }
+
+    // 1. Low-end device mode (with On/Off toggle switch)
+    var lowEndOn = getLowEndMode();
+    var toggleWrap = el("span", "tv-settings-toggle-wrap");
+    var toggleLabel = el("span", "tv-settings-toggle-label", lowEndOn ? uiText("lowEndOnLabel") : uiText("lowEndOffLabel"));
+    var toggleTrack = el("span", "tv-toggle-switch" + (lowEndOn ? " tv-toggle-switch-on" : ""));
+    toggleTrack.appendChild(el("span", "tv-toggle-knob"));
+    toggleWrap.appendChild(toggleLabel);
+    toggleWrap.appendChild(toggleTrack);
+
+    var lowEndRow = makeSettingsRow({
+      icon: ICONS.bolt,
+      iconActive: lowEndOn,
+      title: uiText("settingsLowEndTitle"),
+      desc: uiText("settingsLowEndDesc"),
+      rightEl: toggleWrap,
+    });
+    var lowEndFocusItem = {
+      el: lowEndRow.btn,
+      title: uiText("settingsLowEndTitle") + ": " + (lowEndOn ? uiText("lowEndOn") : uiText("lowEndOff")),
+      subtitle: lowEndOn ? uiText("lowEndOnSub") : uiText("lowEndOffSub"),
+      onActivate: function () {
+        var next = !getLowEndMode();
+        saveLowEndMode(next);
+        lowEndRow.iconBox.classList.toggle("tv-settings-icon-active", next);
+        toggleLabel.textContent = next ? uiText("lowEndOnLabel") : uiText("lowEndOffLabel");
+        toggleTrack.classList.toggle("tv-toggle-switch-on", next);
+        lowEndFocusItem.title =
+          uiText("settingsLowEndTitle") + ": " + (next ? uiText("lowEndOn") : uiText("lowEndOff"));
+        lowEndFocusItem.subtitle = next ? uiText("lowEndOnSub") : uiText("lowEndOffSub");
+        if (infoTitleEl) infoTitleEl.textContent = lowEndFocusItem.title;
+        if (infoSubEl) infoSubEl.textContent = lowEndFocusItem.subtitle;
+      },
+    };
+    modalRows.push([lowEndFocusItem]);
+
+    // 2. Language (English / Tagalog segmented pill)
+    var langSeg = el("span", "tv-lang-segment");
+    langSeg.appendChild(
+      el("span", "tv-lang-opt" + (currentUiLang !== "tl" ? " tv-lang-opt-active" : ""), "English")
+    );
+    langSeg.appendChild(
+      el("span", "tv-lang-opt" + (currentUiLang === "tl" ? " tv-lang-opt-active" : ""), "Tagalog")
+    );
+    var langRow = makeSettingsRow({
+      icon: ICONS.language,
+      iconActive: false,
+      title: uiText("settingsLangTitle"),
+      desc: uiText("settingsLangDesc"),
+      rightEl: langSeg,
+    });
+    modalRows.push([
+      {
+        el: langRow.btn,
+        title: uiText("settingsLangTitle"),
+        subtitle: uiText("languageSwitchSub"),
+        onActivate: function () {
+          var restoreState = activeSettingsModal
+            ? {
+                prevRows: activeSettingsModal.prevRows,
+                prevRow: activeSettingsModal.prevRow,
+                prevCol: activeSettingsModal.prevCol,
+              }
+            : null;
+          if (activeSettingsModal && activeSettingsModal.el && activeSettingsModal.el.parentNode) {
+            activeSettingsModal.el.parentNode.removeChild(activeSettingsModal.el);
+          }
+          activeSettingsModal = null;
+          setTvUiLang(currentUiLang === "tl" ? "en" : "tl");
+          if (currentRoute && typeof currentRoute._applyUiLanguage === "function") {
+            currentRoute._applyUiLanguage();
+          } else {
+            renderCurrentRoute(
+              restoreState ? restoreState.prevRow : 0,
+              restoreState ? restoreState.prevCol : 0,
+              null
+            );
+          }
+          openSettingsModal(1, {
+            prevRows: focusRows.slice(),
+            prevRow: restoreState ? restoreState.prevRow : 0,
+            prevCol: restoreState ? restoreState.prevCol : 0,
+          });
+        },
+      },
+    ]);
+
+    // 3. Help
+    var helpRow = makeSettingsRow({
+      icon: ICONS.help,
+      iconActive: false,
+      title: uiText("help"),
+      desc: uiText("settingsHelpDesc"),
+      chevron: true,
+    });
+    modalRows.push([
+      {
+        el: helpRow.btn,
+        title: uiText("help"),
+        subtitle: uiText("settingsHelpDesc"),
+        onActivate: function () {
+          var restoreState = activeSettingsModal
+            ? {
+                prevRows: activeSettingsModal.prevRows,
+                prevRow: activeSettingsModal.prevRow,
+                prevCol: activeSettingsModal.prevCol,
+              }
+            : null;
+          if (activeSettingsModal && activeSettingsModal.el && activeSettingsModal.el.parentNode) {
+            activeSettingsModal.el.parentNode.removeChild(activeSettingsModal.el);
+          }
+          activeSettingsModal = null;
+          openHelpModal(function () {
+            openSettingsModal(2, restoreState);
+          });
+        },
+      },
+    ]);
+
+    // 4. Exit TV Mode (if available)
+    if (shouldShowFullDesignButton(getTvAppContext())) {
+      var fullRow = makeSettingsRow({
+        icon: ICONS.monitor,
+        iconActive: false,
+        title: uiText("settingsExitTitle"),
+        desc: uiText("settingsExitDesc"),
+        chevron: true,
+      });
+      modalRows.push([
+        {
+          el: fullRow.btn,
+          title: uiText("settingsExitTitle"),
+          subtitle: uiText("settingsExitDesc"),
+          onActivate: function () {
+            closeSettingsModal();
+            exitToFullDesign();
+          },
+        },
+      ]);
+    }
+
+    panel.appendChild(listEl);
+
+    var footer = el("div", "tv-settings-footer");
+    var hints = el("div", "tv-settings-hints");
+    hints.innerHTML =
+      '<span class="tv-settings-hint-group"><kbd class="tv-settings-kbd tv-settings-kbd-arrows" aria-hidden="true">' +
+        '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 2.5 12 7H4l4-4.5Zm0 11L4 9h8l-4 4.5Z"/></svg>' +
+      '</kbd><span>' + uiText("hintMove") + '</span></span>' +
+      '<span class="tv-settings-hint-group"><kbd class="tv-settings-kbd">OK</kbd><span>' + uiText("hintSelect") + '</span></span>' +
+      '<span class="tv-settings-hint-group"><kbd class="tv-settings-kbd">Back</kbd><span>' + uiText("close") + '</span></span>';
+    footer.appendChild(hints);
+
+    var btnClose = el("button", "tv-settings-close", uiText("close"));
+    btnClose.type = "button";
+    footer.appendChild(btnClose);
+    panel.appendChild(footer);
+    modalRows.push([
+      {
+        el: btnClose,
+        title: uiText("close"),
+        subtitle: uiText("settingsModalTitle"),
+        onActivate: closeSettingsModal,
+      },
+    ]);
+
+    overlay.appendChild(panel);
+    overlay.addEventListener("click", function (ev) {
+      if (ev.target === overlay) closeSettingsModal();
+    });
+    document.body.appendChild(overlay);
+
+    activeSettingsModal = {
+      el: overlay,
+      prevRows: prevRows,
+      prevRow: prevRow,
+      prevCol: prevCol,
+    };
+
+    var startRow =
+      typeof initialRow === "number" && initialRow >= 0 && initialRow < modalRows.length
+        ? initialRow
+        : 0;
+    registerRows(modalRows, startRow, 0);
+  }
+
+  function closeHelpModal() {
+    if (!activeHelpModal) return false;
+    var state = activeHelpModal;
+    activeHelpModal = null;
+    if (state.el && state.el.parentNode) {
+      state.el.parentNode.removeChild(state.el);
+    }
+    if (typeof state.onClose === "function") {
+      state.onClose();
+    } else if (state.prevRows && state.prevRows.length > 0) {
+      registerRows(state.prevRows, state.prevRow, state.prevCol);
+    }
+    return true;
+  }
+
+  function openHelpModal(onClose) {
     if (activeHelpModal) {
       closeHelpModal();
       return;
@@ -4228,6 +4697,7 @@
       prevRows: prevRows,
       prevRow: prevRow,
       prevCol: prevCol,
+      onClose: typeof onClose === "function" ? onClose : null,
     };
 
     registerRows(
@@ -4313,27 +4783,30 @@
     left.appendChild(navPills);
 
     var actions = el("div", "tv-header-actions");
-    var btnLowEnd = makeLowEndToggleButton();
+    var btnUpdate = getTvApkBridge() ? makeTvUpdateButton() : null;
+    var btnSave = makeIconButton(
+      "dark",
+      activeTab === "saved" ? ICONS.savedFilled : ICONS.saved,
+      formatSavedNavLabel(savedCount)
+    );
+    btnSave.classList.add("tv-btn-nav-saved");
+    if (activeTab === "saved") btnSave.classList.add("tv-btn-saved-active");
+    if (savedCount > 0) {
+      btnSave.appendChild(el("span", "tv-nav-saved-count tv-btn-saved-badge", String(savedCount)));
+    }
     var hideTopSearch =
       activeTab === "movies" ||
       activeTab === "series" ||
       activeTab === "anime" ||
       activeTab === "sports";
     var btnSearch = hideTopSearch ? null : makeIconButton("dark", ICONS.search, uiText("search"));
-    var btnLang = makeIconButton("dark", ICONS.language, getTvUiLanguageToggleLabel());
-    var btnUpdate = getTvApkBridge() ? makeTvUpdateButton() : null;
-    var btnHelp = makeIconButton("dark", ICONS.help, uiText("help"));
-    btnHelp.classList.add("tv-btn-help");
-    var showFullDesign = shouldShowFullDesignButton(getTvAppContext());
-    var btnFull = showFullDesign
-      ? makeIconButton("muted", ICONS.monitor, uiText("fullDesign"))
-      : null;
-    actions.appendChild(btnLowEnd);
-    if (btnSearch) actions.appendChild(btnSearch);
-    actions.appendChild(btnLang);
+    var btnMenu = makeIconButton("dark", ICONS.menu, uiText("settingsMenu"));
+    btnMenu.classList.add("tv-btn-menu");
+
     if (btnUpdate) actions.appendChild(btnUpdate);
-    actions.appendChild(btnHelp);
-    if (btnFull) actions.appendChild(btnFull);
+    actions.appendChild(btnSave);
+    if (btnSearch) actions.appendChild(btnSearch);
+    actions.appendChild(btnMenu);
 
     var scopeLabelKeys = {
       movies: "tabMovies",
@@ -4347,20 +4820,6 @@
         ? uiText(scopeLabelKeys[searchScope])
         : searchScope
       : "";
-    topRow.push(makeLowEndFocusItem(btnLowEnd));
-    if (btnSearch) {
-      topRow.push({
-        el: btnSearch,
-        title: searchScope ? uiText("searchTitleScope", { scope: scopeDisplay }) : uiText("search"),
-        subtitle: searchScope
-          ? uiText("searchWithinSub", { scope: scopeDisplay })
-          : uiText("searchSub"),
-        onActivate: function () {
-          navigate({ path: "/tv/search", page: 1, scope: searchScope || "", query: "" });
-        },
-      });
-    }
-    topRow.push(makeUiLanguageFocusItem(btnLang));
     if (btnUpdate) {
       topRow.push({
         el: btnUpdate,
@@ -4377,19 +4836,32 @@
       });
     }
     topRow.push({
-      el: btnHelp,
-      title: uiText("help"),
-      subtitle: uiText("helpSub"),
-      onActivate: openHelpModal,
+      el: btnSave,
+      title: formatSavedNavLabel(savedCount),
+      subtitle: uiText("yourSavedTitlesCount", { count: savedCount }),
+      onActivate: function () {
+        if (currentRoute && currentRoute.path === "/tv/saved") return;
+        navigate({ path: "/tv/saved", page: 1, scope: "", query: "", genre: "All" });
+      },
     });
-    if (btnFull) {
+    if (btnSearch) {
       topRow.push({
-        el: btnFull,
-        title: uiText("fullDesign"),
-        subtitle: uiText("fullDesignSub"),
-        onActivate: exitToFullDesign,
+        el: btnSearch,
+        title: searchScope ? uiText("searchTitleScope", { scope: scopeDisplay }) : uiText("search"),
+        subtitle: searchScope
+          ? uiText("searchWithinSub", { scope: scopeDisplay })
+          : uiText("searchSub"),
+        onActivate: function () {
+          navigate({ path: "/tv/search", page: 1, scope: searchScope || "", query: "" });
+        },
       });
     }
+    topRow.push({
+      el: btnMenu,
+      title: uiText("settingsMenu"),
+      subtitle: uiText("settingsMenuSub"),
+      onActivate: openSettingsModal,
+    });
 
     header.appendChild(left);
     header.appendChild(actions);
@@ -4548,6 +5020,118 @@
       prefetchId: norm.id,
       onActivate: function () {
         openDetail(norm.kind, norm.raw);
+      },
+    };
+  }
+
+  function makeContinueWatchingCard(entry, onRemoved) {
+    var ep = parseContinueWatchingEpisode(entry);
+    var wrap = el("div", "tv-continue-item");
+    var btn = el("button", "tv-continue-card");
+    btn.type = "button";
+
+    var thumbUrl = entry.backdrop || entry.poster || "";
+    var thumbWrap = el("div", "tv-continue-thumb");
+    if (thumbUrl) {
+      var img = document.createElement("img");
+      img.className = "tv-continue-img";
+      img.src = toSmallBackdrop(thumbUrl);
+      img.alt = entry.title;
+      img.loading = "lazy";
+      img.decoding = "async";
+      img.onerror = function () {
+        if (entry.poster && img.src !== toSmallPoster(entry.poster)) {
+          img.src = toSmallPoster(entry.poster);
+          return;
+        }
+        thumbWrap.innerHTML = "";
+        thumbWrap.appendChild(el("div", "tv-continue-fallback", (entry.title[0] || "A").toUpperCase()));
+      };
+      thumbWrap.appendChild(img);
+    } else {
+      thumbWrap.appendChild(el("div", "tv-continue-fallback", (entry.title[0] || "A").toUpperCase()));
+    }
+    btn.appendChild(thumbWrap);
+
+    var badgeText =
+      entry.kind === "series"
+        ? "S" + ep.season + " E" + ep.episode
+        : entry.kind === "anime"
+          ? "EP " + ep.episode
+          : uiText("kindMovie");
+
+    var timeText = formatContinueTimeLeft(entry.currentTime, entry.duration);
+    var subText = timeText
+      ? badgeText + ", " + timeText
+      : entry.subtitle || (badgeText + ", " + uiText("resumeWatching"));
+
+    var meta = el("div", "tv-continue-meta");
+    meta.appendChild(el("div", "tv-continue-title", entry.title));
+    meta.appendChild(el("div", "tv-continue-sub", subText));
+    btn.appendChild(meta);
+
+    var playCircle = el("span", "tv-continue-play");
+    playCircle.setAttribute("aria-hidden", "true");
+    playCircle.innerHTML = ICONS.play;
+    btn.appendChild(playCircle);
+
+    var pct =
+      typeof entry.progress === "number" && entry.progress > 0
+        ? Math.min(100, Math.max(4, entry.progress))
+        : 10;
+    var bar = el("div", "tv-continue-progress");
+    var fill = el("div", "tv-continue-progress-fill");
+    fill.style.width = pct + "%";
+    bar.appendChild(fill);
+    btn.appendChild(bar);
+
+    var removeBtn = el("button", "tv-continue-remove");
+    removeBtn.type = "button";
+    removeBtn.setAttribute("aria-label", uiText("removeTitle", { title: entry.title }));
+    removeBtn.title = uiText("removeFromRecentlyPlayed");
+    removeBtn.innerHTML =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">' +
+      '<path d="M18 6 6 18M6 6l12 12"/></svg>';
+
+    wrap.appendChild(btn);
+    wrap.appendChild(removeBtn);
+
+    return {
+      itemEl: wrap,
+      cardFocus: {
+        el: btn,
+        scrollEl: wrap,
+        title: entry.title,
+        subtitle: subText,
+        prefetchKind: entry.kind,
+        prefetchId: String(entry.id),
+        onActivate: function () {
+          if (!cache.itemPreview[entry.kind + ":" + entry.id]) {
+            cache.itemPreview[entry.kind + ":" + entry.id] = {
+              id: entry.id,
+              title: entry.title,
+              name: entry.title,
+              poster: entry.poster || "",
+              medium_cover_image: entry.poster || "",
+              large_cover_image: entry.poster || "",
+              backdrop: entry.backdrop || "",
+              background_image: entry.backdrop || "",
+              year: entry.year,
+              rating: entry.rating,
+            };
+          }
+          openPlayer(entry.kind, entry.id, ep.season, ep.episode);
+        },
+      },
+      removeFocus: {
+        el: removeBtn,
+        scrollEl: wrap,
+        title: uiText("removeTitle", { title: entry.title }),
+        subtitle: uiText("removeFromRecentlyPlayed"),
+        onActivate: function () {
+          removeTvContinueWatching(entry.key);
+          if (typeof onRemoved === "function") onRemoved(entry.key);
+        },
       },
     };
   }
@@ -5029,6 +5613,17 @@
     var rowsContainer = el("div", "");
     appEl.appendChild(rowsContainer);
 
+    var continueItems = getContinueWatchingItems();
+    var continueSectionEl = null;
+    var continueTrack = null;
+    if (continueItems.length > 0) {
+      continueSectionEl = el("section", "tv-section tv-section-continue");
+      continueSectionEl.appendChild(el("h2", "tv-continue-label", uiText("continueLabel")));
+      continueTrack = el("div", "tv-row-track tv-continue-track");
+      continueSectionEl.appendChild(continueTrack);
+      rowsContainer.appendChild(continueSectionEl);
+    }
+
     var sections = [
       { key: "movies", label: uiText("tabMovies"), path: "/tv/movies", wide: false },
       { key: "series", label: uiText("tabSeries"), path: "/tv/series", wide: false },
@@ -5333,6 +5928,49 @@
 
       var homeRowLimit = getHomeRowLimit(getLowEndMode());
 
+      // Recently Played / Continue Watching strip (unfinished movies, series, anime)
+      var continueRowIdx = -1;
+      function rebuildContinueRow(keepFocus) {
+        if (!continueTrack || !continueSectionEl) return;
+        var fresh = getContinueWatchingItems().slice(0, homeRowLimit);
+        continueTrack.innerHTML = "";
+        if (fresh.length === 0) {
+          continueSectionEl.remove();
+          continueSectionEl = null;
+          continueTrack = null;
+          if (continueRowIdx >= 0 && allRows[continueRowIdx]) {
+            allRows.splice(continueRowIdx, 1);
+            continueRowIdx = -1;
+          }
+          if (keepFocus) {
+            registerRows(allRows, Math.min(focusRow, allRows.length - 1), 0);
+          }
+          return;
+        }
+        var nextRow = [];
+        fresh.forEach(function (cwItem) {
+          var built = makeContinueWatchingCard(cwItem, function () {
+            rebuildContinueRow(true);
+          });
+          continueTrack.appendChild(built.itemEl);
+          nextRow.push(built.cardFocus);
+          nextRow.push(built.removeFocus);
+        });
+        nextRow._resetColOnEnter = true;
+        if (continueRowIdx >= 0) {
+          allRows[continueRowIdx] = nextRow;
+          if (keepFocus) {
+            registerRows(allRows, continueRowIdx, Math.min(Math.max(0, focusCol - 1), nextRow.length - 1));
+          }
+        } else {
+          continueRowIdx = allRows.length;
+          allRows.push(nextRow);
+        }
+      }
+      if (continueTrack && continueItems.length > 0) {
+        rebuildContinueRow(false);
+      }
+
       // Movies row (vertical poster tiles + caption below + See more > at the end)
       var movieTrack = sectionTracks.movies;
       movieTrack.innerHTML = "";
@@ -5418,27 +6056,10 @@
   };
 
   function getCatalogSortOptions(kind) {
-    if (kind === "anime") {
-      return [
-        { id: "popular", label: "Popular" },
-        { id: "airing", label: "Airing" },
-        { id: "latest", label: "Newest" },
-        { id: "top_rated", label: "Top Rated" },
-      ];
-    }
-    if (kind === "series") {
-      return [
-        { id: "popular", label: "Popular" },
-        { id: "latest", label: "Newest" },
-        { id: "top_rated", label: "Top Rated" },
-        { id: "decent_rated", label: "Decent" },
-      ];
-    }
     return [
       { id: "popular", label: "Popular" },
       { id: "latest", label: "Latest" },
       { id: "top_rated", label: "Top Rated" },
-      { id: "decent_rated", label: "Decent" },
     ];
   }
 
@@ -5507,10 +6128,25 @@
     pager.setAttribute("aria-label", "Pagination");
     var row = [];
 
-    if (page > 1) {
-      var btnPrev = makePillButton("dark", "", uiText("previousBtn"));
-      btnPrev.classList.add("tv-pager-prev");
-      pager.appendChild(btnPrev);
+    var chevronLeftSvg =
+      '<svg class="tv-pager-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>';
+    var chevronRightSvg =
+      '<svg class="tv-pager-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
+
+    var hasPrev = page > 1;
+    var btnPrev = el(
+      "button",
+      "tv-pager-prev tv-pager-icon-btn" + (hasPrev ? "" : " tv-pager-icon-btn-disabled")
+    );
+    btnPrev.type = "button";
+    btnPrev.innerHTML = chevronLeftSvg;
+    btnPrev.setAttribute("aria-label", uiText("previousPage"));
+    if (!hasPrev) {
+      btnPrev.disabled = true;
+      btnPrev.setAttribute("aria-disabled", "true");
+    }
+    pager.appendChild(btnPrev);
+    if (hasPrev) {
       row.push({
         el: btnPrev,
         title: uiText("previousPage"),
@@ -5525,10 +6161,21 @@
       el("span", "tv-pager-label", uiText("pageOf", { page: page, total: effectiveTotal }))
     );
 
-    if (page < effectiveTotal) {
-      var btnNext = makePillButton("primary", "", uiText("nextBtn"));
-      btnNext.classList.add("tv-pager-next");
-      pager.appendChild(btnNext);
+    var hasNext = page < effectiveTotal;
+    var btnNext = el(
+      "button",
+      "tv-pager-next tv-pager-icon-btn" +
+        (hasNext ? " tv-pager-icon-btn-primary" : " tv-pager-icon-btn-disabled")
+    );
+    btnNext.type = "button";
+    btnNext.innerHTML = chevronRightSvg;
+    btnNext.setAttribute("aria-label", uiText("nextPage"));
+    if (!hasNext) {
+      btnNext.disabled = true;
+      btnNext.setAttribute("aria-disabled", "true");
+    }
+    pager.appendChild(btnNext);
+    if (hasNext) {
       row.push({
         el: btnNext,
         title: uiText("nextPage"),
@@ -5709,8 +6356,7 @@
     heading.appendChild(titleStack);
 
     var headerActions = el("div", "tv-cat-header-actions");
-    var searchBtnLabel = uiText("searchTitleScope", { scope: label });
-    var btnPageSearch = makePillButton("dark", ICONS.search, searchBtnLabel);
+    var btnPageSearch = makeIconButton("dark", ICONS.search, uiText("search"));
     btnPageSearch.classList.add("tv-btn-page-search");
     headerActions.appendChild(btnPageSearch);
 
@@ -5724,7 +6370,7 @@
     var headerActionRow = [
       {
         el: btnPageSearch,
-        title: searchBtnLabel,
+        title: uiText("search"),
         subtitle: uiText("searchWithinSub", { scope: label }),
         onActivate: function () {
           navigate({ path: "/tv/search", page: 1, scope: kind, query: "" });
@@ -5733,190 +6379,35 @@
     ].concat(viewToggle.row);
     appEl.appendChild(heading);
 
-    // Controls Row: Emerald Sort Dropdown | Filters + Count | Quick 2026 Year Chip
-    var activeFilterCount =
-      (activeGenre !== "All" ? 1 : 0) +
-      (ui.yearFilter !== "all" ? 1 : 0) +
-      (ui.ratingFilter !== "any" ? 1 : 0);
-
+    // Controls Row: Separate Sort Pills (Popular | Latest | Top Rated)
     var controlsBar = el("div", "tv-controls-bar");
-    var sortWrap = el("div", "tv-sort-dropdown-wrap");
-    var btnSort = el("button", "tv-btn-sort-emerald");
-    btnSort.type = "button";
-    btnSort.setAttribute("aria-expanded", ui.sortMenuOpen ? "true" : "false");
-    btnSort.innerHTML =
-      "<span>" + escapeHtml(activeSortLabel) + "</span>" +
-      '<span class="tv-sort-chevron' + (ui.sortMenuOpen ? " tv-sort-chevron-open" : "") + '">' + ICONS.chevronDown + "</span>";
-    sortWrap.appendChild(btnSort);
-
-    var sortMenuRow = [];
-    if (ui.sortMenuOpen) {
-      var sortMenu = el("div", "tv-sort-menu");
-      sortOptions.forEach(function (opt) {
-        var optBtn = el(
-          "button",
-          "tv-sort-menu-item" + (opt.id === ui.sort ? " tv-sort-menu-item-active" : ""),
-          opt.label
-        );
-        optBtn.type = "button";
-        sortMenu.appendChild(optBtn);
-        sortMenuRow.push({
-          el: optBtn,
-          title: "Sort by " + opt.label,
-          subtitle: "Sort " + label.toLowerCase() + " by " + opt.label.toLowerCase(),
-          onActivate: function () {
-            ui.sortMenuOpen = false;
-            if (ui.sort !== opt.id) {
-              ui.sort = opt.id;
-              navigate({ path: currentRoute.path, page: 1, genre: activeGenre, scope: "", query: "" }, { replace: true, focusRow: 2, focusCol: 0 });
-            } else {
-              rerenderSelf(2, 0);
-            }
-          },
-        });
+    var controlsRow = [];
+    sortOptions.forEach(function (opt, idx) {
+      var isActiveSort = opt.id === ui.sort;
+      var sortBtn = el(
+        "button",
+        "tv-btn-control" + (isActiveSort ? " tv-btn-control-active" : ""),
+        opt.label
+      );
+      sortBtn.type = "button";
+      sortBtn.setAttribute("aria-pressed", isActiveSort ? "true" : "false");
+      controlsBar.appendChild(sortBtn);
+      controlsRow.push({
+        el: sortBtn,
+        title: opt.label,
+        subtitle: "Sort " + label.toLowerCase() + " by " + opt.label.toLowerCase(),
+        onActivate: function () {
+          if (ui.sort === opt.id) return;
+          ui.sort = opt.id;
+          navigate(
+            { path: currentRoute.path, page: 1, genre: activeGenre, scope: "", query: "" },
+            { replace: true, focusRow: 2, focusCol: idx }
+          );
+        },
       });
-      sortWrap.appendChild(sortMenu);
-    }
-    controlsBar.appendChild(sortWrap);
-
-    var btnFilters = el(
-      "button",
-      "tv-btn-control" + (ui.filtersOpen || activeFilterCount > 0 ? " tv-btn-control-active" : "")
-    );
-    btnFilters.type = "button";
-    btnFilters.setAttribute("aria-expanded", ui.filtersOpen ? "true" : "false");
-    btnFilters.innerHTML =
-      ICONS.sliders +
-      "<span>Filters</span>" +
-      (activeFilterCount > 0 ? '<span class="tv-control-badge">' + activeFilterCount + "</span>" : "");
-    controlsBar.appendChild(btnFilters);
-
-    var btnYearQuick = el(
-      "button",
-      "tv-btn-control" + (ui.yearFilter === "2026" ? " tv-btn-control-active" : ""),
-      ui.yearFilter === "all" ? "2026" : ui.yearFilter === "2020s" ? "2020+" : ui.yearFilter
-    );
-    btnYearQuick.type = "button";
-    btnYearQuick.setAttribute("aria-pressed", ui.yearFilter === "2026" ? "true" : "false");
-    controlsBar.appendChild(btnYearQuick);
+    });
 
     appEl.appendChild(controlsBar);
-
-    var controlsRow = [
-      {
-        el: btnSort,
-        title: "Sort: " + activeSortLabel,
-        subtitle: "Choose catalog sort order",
-        onActivate: function () {
-          ui.sortMenuOpen = !ui.sortMenuOpen;
-          ui.filtersOpen = false;
-          rerenderSelf(ui.sortMenuOpen ? 3 : 2, 0);
-        },
-      },
-      {
-        el: btnFilters,
-        title: "Filters",
-        subtitle: "Filter by release year and minimum rating",
-        onActivate: function () {
-          ui.filtersOpen = !ui.filtersOpen;
-          ui.sortMenuOpen = false;
-          rerenderSelf(2, 1);
-        },
-      },
-      {
-        el: btnYearQuick,
-        title: "Year Filter: 2026",
-        subtitle: "Quick toggle 2026 releases",
-        onActivate: function () {
-          ui.yearFilter = ui.yearFilter === "2026" ? "all" : "2026";
-          rerenderSelf(2, 2);
-        },
-      },
-    ];
-
-    // Expandable Filter Panel (Year + Rating + Clear)
-    var filterPanelRows = [];
-    if (ui.filtersOpen) {
-      var panel = el("div", "tv-filter-panel");
-
-      var yearGroup = el("div", "tv-filter-panel-group");
-      yearGroup.appendChild(el("div", "tv-filter-panel-label", "RELEASE YEAR"));
-      var yearChips = el("div", "tv-filter-panel-chips");
-      var yearRow = [];
-      [
-        { id: "all", label: uiText("all") },
-        { id: "2026", label: "2026" },
-        { id: "2025", label: "2025" },
-        { id: "2024", label: "2024" },
-        { id: "2020s", label: "2020+" },
-      ].forEach(function (y, yi) {
-        var chip = el("button", "tv-panel-chip" + (ui.yearFilter === y.id ? " tv-panel-chip-active" : ""), y.label);
-        chip.type = "button";
-        yearChips.appendChild(chip);
-        yearRow.push({
-          el: chip,
-          title: "Release Year: " + y.label,
-          subtitle: "Filter titles by release year",
-          onActivate: function () {
-            ui.yearFilter = y.id;
-            rerenderSelf(3, yi);
-          },
-        });
-      });
-      yearGroup.appendChild(yearChips);
-      panel.appendChild(yearGroup);
-      filterPanelRows.push(yearRow);
-
-      var ratingGroup = el("div", "tv-filter-panel-group tv-filter-panel-group-row");
-      var ratingLeft = el("div", "");
-      ratingLeft.appendChild(el("div", "tv-filter-panel-label", "MIN RATING"));
-      var ratingChips = el("div", "tv-filter-panel-chips");
-      var ratingRow = [];
-      [
-        { id: "any", label: uiText("all") },
-        { id: "7", label: "7.0+" },
-        { id: "8", label: "8.0+" },
-      ].forEach(function (r, ri) {
-        var chip = el("button", "tv-panel-chip" + (ui.ratingFilter === r.id ? " tv-panel-chip-active" : ""), r.label);
-        chip.type = "button";
-        ratingChips.appendChild(chip);
-        ratingRow.push({
-          el: chip,
-          title: "Min Rating: " + r.label,
-          subtitle: "Filter titles by rating",
-          onActivate: function () {
-            ui.ratingFilter = r.id;
-            rerenderSelf(4, ri);
-          },
-        });
-      });
-      ratingLeft.appendChild(ratingChips);
-      ratingGroup.appendChild(ratingLeft);
-
-      if (activeFilterCount > 0) {
-        var btnClear = el("button", "tv-panel-chip tv-panel-clear", "Clear");
-        btnClear.type = "button";
-        ratingGroup.appendChild(btnClear);
-        ratingRow.push({
-          el: btnClear,
-          title: "Clear Filters",
-          subtitle: "Reset year, rating, and genre filters",
-          onActivate: function () {
-            ui.yearFilter = "all";
-            ui.ratingFilter = "any";
-            if (activeGenre !== "All") {
-              navigate({ path: currentRoute.path, page: 1, genre: "All", scope: "", query: "" }, { replace: true, focusRow: 2, focusCol: 1 });
-            } else {
-              rerenderSelf(2, 1);
-            }
-          },
-        });
-      }
-
-      panel.appendChild(ratingGroup);
-      filterPanelRows.push(ratingRow);
-      appEl.appendChild(panel);
-    }
 
     // Genre Strip (matching Mobile Mode pill bar)
     var filterBar = el("div", "tv-filter-row tv-mobile-genre-strip");
@@ -5953,7 +6444,7 @@
             if (activeGenre === fLabel) return;
             navigate(
               { path: currentRoute.path, page: 1, genre: fLabel, scope: "", query: "" },
-              { replace: true, focusRow: 3 + (ui.sortMenuOpen ? 1 : 0) + filterPanelRows.length, focusCol: idx }
+              { replace: true, focusRow: 3, focusCol: idx }
             );
           },
         });
@@ -5966,10 +6457,7 @@
     var baseFilters =
       kind === "movies" ? MOVIE_GENRES : kind === "series" ? SERIES_GENRES : kind === "anime" ? ANIME_GENRES : ["All"];
     var initialFilterRow = buildFilterRow(baseFilters);
-    var initRows = [topRow, headerActionRow, controlsRow];
-    if (sortMenuRow.length > 0) initRows.push(sortMenuRow);
-    filterPanelRows.forEach(function (r) { initRows.push(r); });
-    initRows.push(initialFilterRow);
+    var initRows = [topRow, headerActionRow, controlsRow, initialFilterRow];
     registerRows(initRows, navFocus.row, navFocus.col);
 
     var loader;
@@ -5993,34 +6481,18 @@
         if (token !== renderToken) return;
         gridHost.innerHTML = "";
         topPagerHost.innerHTML = "";
-        var rawItems = result.items || [];
+        var items = result.items || [];
         var totalPages = Math.max(1, result.totalPages || 1);
 
-        // Apply client-side Year & Min Rating filters (exact MobileCatalogView parity)
-        var items = rawItems.filter(function (it) {
-          var yNum = parseInt(it.year || (it.release_date ? String(it.release_date).slice(0, 4) : "0"), 10) || 0;
-          var rNum = Number(it.rating || it.vote_average || 0);
-          if (ui.yearFilter === "2026" && yNum !== 2026) return false;
-          if (ui.yearFilter === "2025" && yNum !== 2025) return false;
-          if (ui.yearFilter === "2024" && yNum !== 2024) return false;
-          if (ui.yearFilter === "2020s" && yNum < 2020) return false;
-          if (ui.ratingFilter === "7" && rNum < 7) return false;
-          if (ui.ratingFilter === "8" && rNum < 8) return false;
-          return true;
-        });
-
         var estimatedTotal =
-          result.totalCount && ui.yearFilter === "all" && ui.ratingFilter === "any"
+          result.totalCount
             ? result.totalCount
-            : totalPages > 1 && ui.yearFilter === "all" && ui.ratingFilter === "any"
+            : totalPages > 1
               ? totalPages * pageSize
               : items.length;
         countSubEl.textContent = Number(estimatedTotal).toLocaleString() + " titles";
 
-        var allRows = [topRow, headerActionRow, controlsRow];
-        if (sortMenuRow.length > 0) allRows.push(sortMenuRow);
-        filterPanelRows.forEach(function (r) { allRows.push(r); });
-        allRows.push(initialFilterRow);
+        var allRows = [topRow, headerActionRow, controlsRow, initialFilterRow];
 
         function goToPage(nextPage, dir) {
           navigate(
@@ -6172,7 +6644,7 @@
     heading.appendChild(titleStack);
 
     var headerActions = el("div", "tv-cat-header-actions");
-    var btnFxSearch = makePillButton("dark", ICONS.search, uiText("search"));
+    var btnFxSearch = makeIconButton("dark", ICONS.search, uiText("search"));
     btnFxSearch.classList.add("tv-btn-page-search");
     headerActions.appendChild(btnFxSearch);
 
@@ -6199,7 +6671,7 @@
     var sportFilterBar = el("div", "tv-filter-row tv-mobile-genre-strip");
     appEl.appendChild(sportFilterBar);
 
-    // Segmented Status Bar: Live [N] | Upcoming [N] | All [N]
+    // Segmented Status Bar: All [N] | Live [N] | Upcoming [N]
     var statusBar = el("div", "tv-sports-status-bar");
     statusBar.setAttribute("role", "tablist");
     statusBar.setAttribute("aria-label", "Match status");
@@ -6220,9 +6692,9 @@
       statusBar.innerHTML = "";
       var row = [];
       [
+        { id: "all", label: uiText("all"), count: counts.all },
         { id: "live", label: "Live", count: counts.live },
         { id: "upcoming", label: uiText("upcoming"), count: counts.upcoming },
-        { id: "all", label: uiText("all"), count: counts.all },
       ].forEach(function (tab, ti) {
         var active = activeStatusTab === tab.id;
         var btn = el("button", "tv-sports-status-tab" + (active ? " tv-sports-status-tab-active" : ""));
@@ -6262,7 +6734,7 @@
       return row;
     }
 
-    function buildSportFilterRow(sportsList, totalMatchesCount) {
+    function buildSportFilterRow(sportsList, totalLiveCount) {
       sportFilterBar.innerHTML = "";
       var row = [];
 
@@ -6270,21 +6742,22 @@
       allBtn.type = "button";
       allBtn.innerHTML =
         "<span>" + escapeHtml(uiText("all")) + "</span>" +
-        (totalMatchesCount > 0 ? '<span class="tv-genre-pill-count">' + totalMatchesCount + "</span>" : "");
+        (totalLiveCount > 0 ? '<span class="tv-genre-pill-count">' + totalLiveCount + "</span>" : "");
       sportFilterBar.appendChild(allBtn);
       row.push({
         el: allBtn,
         title: uiText("tabSports") + " — " + uiText("all"),
         subtitle: uiText("showAllFixturesSub"),
         onActivate: function () {
-          if (!activeSportId && !activeTournamentId) return;
+          if (!activeSportId && !activeTournamentId && spUi.statusTab === "all") return;
+          spUi.statusTab = "all";
           navigate(
             {
               path: "/tv/sports",
               page: 1,
               sport: "",
               tournament: "",
-              live: spUi.statusTab === "live",
+              live: false,
               scope: "",
               query: "",
               genre: "All",
@@ -6297,13 +6770,11 @@
       sportsList.forEach(function (sp, idx) {
         var spIdStr = String(sp.id);
         var spLive = sp.cs && typeof sp.cs.live === "number" ? sp.cs.live : 0;
-        var spUp = sp.cs && typeof sp.cs.not_started === "number" ? sp.cs.not_started : 0;
-        var spCnt = activeStatusTab === "live" ? spLive : activeStatusTab === "upcoming" ? spUp : spLive + spUp;
         var pill = el("button", "tv-genre-pill" + (activeSportId === spIdStr ? " tv-genre-pill-active" : ""));
         pill.type = "button";
         pill.innerHTML =
           "<span>" + escapeHtml(sp.name) + "</span>" +
-          '<span class="tv-genre-pill-count">' + spCnt + "</span>";
+          (spLive > 0 ? '<span class="tv-genre-pill-count">' + spLive + "</span>" : "");
         sportFilterBar.appendChild(pill);
         row.push({
           el: pill,
@@ -6313,14 +6784,15 @@
               ? uiText("sportLiveSub", { count: spLive, sport: sp.name })
               : uiText("sportBrowseSub", { sport: sp.name }),
           onActivate: function () {
-            if (activeSportId === spIdStr && !activeTournamentId) return;
+            if (activeSportId === spIdStr && !activeTournamentId && spUi.statusTab === "all") return;
+            spUi.statusTab = "all";
             navigate(
               {
                 path: "/tv/sports",
                 page: 1,
                 sport: spIdStr,
                 tournament: "",
-                live: spUi.statusTab === "live",
+                live: false,
                 scope: "",
                 query: "",
                 genre: "All",
@@ -6506,8 +6978,7 @@
         }).length;
         var upcomingCount = scopedMatches.length - liveCount;
 
-        sportsCountSubEl.textContent =
-          scopedMatches.length.toLocaleString() + " matches" + (liveCount > 0 ? " · " + liveCount + " live" : "");
+        sportsCountSubEl.textContent = liveCount.toLocaleString() + " live";
 
         if (liveCount > 0) {
           liveSummaryEl.style.display = "inline-flex";
@@ -6532,15 +7003,13 @@
           "fixture"
         );
 
-        var allTabTotal = matchesPool.filter(function (m) {
+        var allTabLiveTotal = matchesPool.filter(function (m) {
           if (!m) return false;
           if (String(m.sport_name || "").toLowerCase() === "iptv live") return false;
-          if (activeStatusTab === "live") return Boolean(m.is_live);
-          if (activeStatusTab === "upcoming") return !m.is_live;
-          return true;
+          return Boolean(m.is_live);
         }).length;
 
-        var sportRow = buildSportFilterRow(sportsList, allTabTotal);
+        var sportRow = buildSportFilterRow(sportsList, allTabLiveTotal);
         var statusRow = buildStatusRow({ live: liveCount, upcoming: upcomingCount, all: scopedMatches.length });
         var activeSportObj = null;
         for (var si = 0; si < sportsList.length; si++) {
@@ -6640,7 +7109,7 @@
       .catch(function () {
         if (token !== renderToken) return;
         gridHost.innerHTML = "";
-        sportsCountSubEl.textContent = "0 matches";
+        sportsCountSubEl.textContent = "0 live";
         gridHost.appendChild(el("div", "tv-status", uiText("failedGlobalFixtures")));
         registerRows([topRow, searchRow, initialSportRow, initialStatusRow], navFocus.row, navFocus.col);
       });
@@ -7196,7 +7665,7 @@
 
     appEl.appendChild(header);
 
-    var bodyHost = el("div", "tv-detail-body");
+    var bodyHost = el("div", "tv-detail-body" + (isFixture ? " tv-detail-body-fixture" : ""));
     appEl.appendChild(bodyHost);
 
     var currentSavePayload = preview;
@@ -7224,40 +7693,49 @@
         var fxPeriods = Array.isArray(fx.score) ? fx.score : [];
 
         bgHost.innerHTML = "";
-        var fxLogo = getSportsBackdropLogo([fxTourney, fxSport, fxTitle].join(" "));
-        if (fxLogo && !getLowEndMode()) {
-          var fxBgImg = document.createElement("img");
-          fxBgImg.className = "tv-detail-bg tv-detail-bg-logo";
-          fxBgImg.src = fxLogo.src;
-          fxBgImg.alt = "";
-          fxBgImg.decoding = "async";
-          fxBgImg.onerror = function () {
-            fxBgImg.style.display = "none";
-          };
-          bgHost.appendChild(fxBgImg);
-          bgHost.appendChild(el("div", "tv-detail-scrim tv-detail-scrim-" + fxLogo.theme));
-        } else {
-          bgHost.appendChild(el("div", "tv-detail-scrim"));
+        bgHost.appendChild(el("div", "tv-detail-scrim"));
+
+        var fxFallbackImg = getFixtureSportImage(fxSport, fxTourney, fxTitle);
+        var fxBackdropImg =
+          fx.poster && /^https?:\/\//i.test(fx.poster) ? fx.poster : fxFallbackImg;
+        if (fxBackdropImg.indexOf("images.unsplash.com/") !== -1) {
+          fxBackdropImg = fxBackdropImg.replace(/([?&])w=\d+/, "$1w=1280");
         }
 
         var fxCard = el("section", "tv-fixture-detail-card");
 
-        var fxTop = el("div", "tv-fixture-detail-top");
-        var fxBadges = el("div", "tv-detail-badges");
-        fxBadges.appendChild(el("span", "tv-badge tv-badge-accent", fxSport.toUpperCase()));
-        if (fxTourney) {
-          fxBadges.appendChild(el("span", "tv-badge", fxTourney));
+        if (fxBackdropImg) {
+          var fxCardBg = document.createElement("img");
+          fxCardBg.className = "tv-fixture-detail-bg";
+          fxCardBg.src = fxBackdropImg;
+          fxCardBg.alt = "";
+          fxCardBg.decoding = "async";
+          fxCardBg.onerror = function () {
+            if (fxCardBg.src !== fxFallbackImg) {
+              fxCardBg.src = fxFallbackImg;
+            } else {
+              fxCardBg.style.display = "none";
+            }
+          };
+          fxCard.appendChild(fxCardBg);
         }
-        fxBadges.appendChild(
+        fxCard.appendChild(el("div", "tv-fixture-detail-scrim"));
+
+        var fxContent = el("div", "tv-fixture-detail-content");
+
+        var fxTop = el("div", "tv-fixture-detail-top");
+        fxTop.appendChild(
           el("span", "tv-badge" + (fx.is_live ? " tv-badge-live" : ""), fxStatusText)
         );
-        fxTop.appendChild(fxBadges);
-        fxCard.appendChild(fxTop);
+        if (fxTourney || fxSport) {
+          fxTop.appendChild(el("span", "tv-fixture-detail-league", fxTourney || fxSport));
+        }
+        fxContent.appendChild(fxTop);
 
         var scoreboard = el("div", "tv-fixture-scoreboard");
 
         var homeSide = el("div", "tv-fixture-detail-side");
-        homeSide.appendChild(makeFixtureAvatar(homeName, true));
+        homeSide.appendChild(el("div", "tv-fixture-avatar-hero", getTeamInitials(homeName)));
         homeSide.appendChild(el("div", "tv-fixture-detail-team", homeName));
 
         var centerCol = el("div", "tv-fixture-detail-center");
@@ -7266,7 +7744,7 @@
             el("div", "tv-fixture-detail-score", fx.home_score + " : " + fx.away_score)
           );
         } else {
-          centerCol.appendChild(el("div", "tv-fixture-detail-vs", "VS"));
+          centerCol.appendChild(el("div", "tv-fixture-detail-vs", "vs"));
         }
 
         if (fxPeriods.length > 0) {
@@ -7282,26 +7760,26 @@
         }
 
         var awaySide = el("div", "tv-fixture-detail-side");
-        awaySide.appendChild(makeFixtureAvatar(awayName, true));
+        awaySide.appendChild(el("div", "tv-fixture-avatar-hero", getTeamInitials(awayName)));
         awaySide.appendChild(el("div", "tv-fixture-detail-team", awayName));
 
         scoreboard.appendChild(homeSide);
         scoreboard.appendChild(centerCol);
         scoreboard.appendChild(awaySide);
-        fxCard.appendChild(scoreboard);
+        fxContent.appendChild(scoreboard);
 
         var fxBottom = el("div", "tv-fixture-detail-bottom");
         var fxActions = el("div", "tv-fixture-detail-actions");
         var fxActionRow = [];
 
         if (fx.is_live && fxStreams.length > 0) {
-          var btnWatch = makePillButton("primary", ICONS.play, uiText("watchLiveStream"));
-          btnWatch.classList.add("tv-btn-play-big");
+          var btnWatch = makePillButton("primary", ICONS.play, uiText("watchLive"));
+          btnWatch.classList.add("tv-fixture-watch-btn");
           fxActions.appendChild(btnWatch);
           fxActions.appendChild(
             el(
               "span",
-              "tv-badge",
+              "tv-fixture-stream-count",
               uiText(fxStreams.length === 1 ? "streamAvailableOne" : "streamAvailableMany", {
                 count: fxStreams.length,
               })
@@ -7317,12 +7795,12 @@
           });
         } else if (!fx.is_live && !fxHasScores) {
           fxActions.appendChild(el("span", "tv-sports-status-upcoming", uiText("upcomingBadge")));
-          fxActions.appendChild(el("span", "tv-badge", uiText("upcomingNotLiveYet")));
+          fxActions.appendChild(el("span", "tv-fixture-stream-count", uiText("upcomingNotLiveYet")));
         } else {
           fxActions.appendChild(
             el(
               "span",
-              "tv-badge",
+              "tv-fixture-stream-count",
               !fx.is_live && fxHasScores ? uiText("matchEndedNoStream") : uiText("liveStreamNotYet")
             )
           );
@@ -7340,7 +7818,8 @@
           fxBottom.appendChild(fxOddsWrap);
         }
 
-        fxCard.appendChild(fxBottom);
+        fxContent.appendChild(fxBottom);
+        fxCard.appendChild(fxContent);
         bodyHost.appendChild(fxCard);
 
         var fxRows = [topRow];
@@ -9290,6 +9769,43 @@
     var savedEmbedDuration = 0;
     var lastSavedUiSeconds = 0;
     var pendingResume = null;
+    var cwKey =
+      kind === "movie" || kind === "series" || kind === "anime"
+        ? kind + "-" + id
+        : "";
+    var cwMeta = null;
+    var cwEnded = false;
+    var lastCwPersistAt = 0;
+
+    function persistContinueProgress(force) {
+      if (!cwKey || !cwMeta || cwEnded) return;
+      var now = Date.now();
+      if (!force && now - lastCwPersistAt < 10000) return;
+      lastCwPersistAt = now;
+      var curSecs = Math.floor(savedEmbedSeconds);
+      var durSecs = Math.floor(savedEmbedDuration);
+      if (durSecs > 0 && curSecs >= durSecs * 0.95) {
+        removeTvContinueWatching(cwKey);
+        return;
+      }
+      upsertTvContinueWatching({
+        key: cwKey,
+        id: cwMeta.id,
+        kind: kind,
+        title: cwMeta.title,
+        poster: cwMeta.poster,
+        backdrop: cwMeta.backdrop,
+        year: cwMeta.year,
+        genre: cwMeta.genre,
+        rating: cwMeta.rating,
+        href: cwMeta.href,
+        subtitle: cwMeta.subtitle,
+        season: cwMeta.season,
+        episode: cwMeta.episode,
+        currentTime: curSecs,
+        duration: durSecs,
+      });
+    }
 
     function syncReloadButtonLabel() {
       var label = formatTvResumeTime(savedEmbedSeconds);
@@ -9345,6 +9861,8 @@
       }
 
       if (parsed.event === "ended") {
+        cwEnded = true;
+        if (cwKey) removeTvContinueWatching(cwKey);
         savedEmbedSeconds = 0;
         lastSavedUiSeconds = 0;
         pendingResume = null;
@@ -9389,18 +9907,22 @@
       ) {
         if (
           savedEmbedDuration > 0 &&
-          parsed.seconds > Math.max(savedEmbedDuration * 0.97, savedEmbedDuration - 30)
+          parsed.seconds > Math.max(savedEmbedDuration * 0.95, savedEmbedDuration - 30)
         ) {
+          cwEnded = true;
+          if (cwKey) removeTvContinueWatching(cwKey);
           savedEmbedSeconds = 0;
           lastSavedUiSeconds = 0;
           syncReloadButtonLabel();
           return;
         }
+        cwEnded = false;
         savedEmbedSeconds = parsed.seconds;
         if (parsed.event === "seek" || Math.abs(parsed.seconds - lastSavedUiSeconds) >= 5) {
           lastSavedUiSeconds = parsed.seconds;
           syncReloadButtonLabel();
         }
+        persistContinueProgress(parsed.event === "seek");
       }
     }
 
@@ -9828,6 +10350,7 @@
     }
 
     activeCleanup = function () {
+      persistContinueProgress(true);
       if (hudTimer) clearTimeout(hudTimer);
       if (cursorActionsTimer) clearTimeout(cursorActionsTimer);
       if (cursorActionsDelayTimer) clearTimeout(cursorActionsDelayTimer);
@@ -10224,13 +10747,80 @@
           var mv = (payload && payload.movie) || cache.itemPreview[kind + ":" + id] || {};
           universalId = mv.imdb_code || String(mv.id || id);
           serversList = MOVIE_TV_SERVERS.map(function (name) { return { label: name }; });
+          cwMeta = {
+            id: mv.id || Number(id) || id,
+            title: mv.title_english || mv.title || uiText("kindMovie"),
+            poster: mv.large_cover_image || mv.medium_cover_image || mv.poster || "",
+            backdrop: mv.background_image_original || mv.background_image || mv.backdrop || "",
+            year: mv.year,
+            genre: Array.isArray(mv.genres) ? mv.genres[0] : undefined,
+            rating: mv.rating,
+            href: "/watch/movie/" + (mv.id || id),
+            subtitle: mv.year ? String(mv.year) : undefined,
+          };
         } else if (kind === "series") {
           var sh = (payload && payload.show) || cache.itemPreview[kind + ":" + id] || {};
           universalId = sh.imdb_id || String(sh.id || id);
           serversList = MOVIE_TV_SERVERS.map(function (name) { return { label: name }; });
+          var sNum = season || 1;
+          var eNum = episode || 1;
+          cwMeta = {
+            id: sh.id || Number(id) || id,
+            title: sh.name || sh.title || uiText("kindSeries"),
+            poster: sh.poster || "",
+            backdrop: sh.backdrop || "",
+            year: sh.year,
+            genre: Array.isArray(sh.genres) ? sh.genres[0] : undefined,
+            rating: sh.rating,
+            href: "/watch/series/" + (sh.id || id) + "?season=" + sNum + "&episode=" + eNum,
+            subtitle: "S" + sNum + " E" + eNum,
+            season: sNum,
+            episode: eNum,
+          };
         } else {
+          var an = (payload && payload.anime) || cache.itemPreview[kind + ":" + id] || {};
           universalId = String(id);
           serversList = ANIME_SERVERS.map(function (name) { return { label: name }; });
+          var aEp = episode || 1;
+          cwMeta = {
+            id: an.id || Number(id) || id,
+            title: an.title_english || an.title || uiText("kindAnime"),
+            poster: an.poster || "",
+            backdrop: an.backdrop || "",
+            year: an.year,
+            genre: Array.isArray(an.genres) ? an.genres[0] : undefined,
+            rating: an.rating,
+            href: "/watch/anime/" + (an.id || id) + "?episode=" + aEp,
+            subtitle: "EP " + aEp,
+            episode: aEp,
+          };
+        }
+
+        // Restore saved playback position for unfinished movies / matching episode
+        var resumeFromSaved = false;
+        if (cwKey) {
+          var existingCw = getContinueWatchingEntry(cwKey);
+          if (existingCw && existingCw.currentTime >= 5) {
+            var existingEp = parseContinueWatchingEpisode(existingCw);
+            var sameTarget =
+              kind === "movie" ||
+              (kind === "series" && existingEp.season === (season || 1) && existingEp.episode === (episode || 1)) ||
+              (kind === "anime" && existingEp.episode === (episode || 1));
+            if (sameTarget) {
+              savedEmbedSeconds = existingCw.currentTime;
+              savedEmbedDuration = existingCw.duration || 0;
+              lastSavedUiSeconds = savedEmbedSeconds;
+              syncReloadButtonLabel();
+              pendingResume = {
+                target: Math.floor(savedEmbedSeconds),
+                attempts: 0,
+                lastAttemptAt: 0,
+                expiresAt: Date.now() + 25000,
+              };
+              resumeFromSaved = true;
+            }
+          }
+          persistContinueProgress(true);
         }
 
         // Resolve the next episode (series/anime) for the bottom-bar button.
@@ -10275,7 +10865,7 @@
           preferredServerIdx > 0;
         triedServers = {};
         startPlaybackWhenReady(function () {
-          loadServer(preferredServerIdx, useExplicitServer);
+          loadServer(preferredServerIdx, useExplicitServer, resumeFromSaved);
         });
       })
       .catch(function () {
