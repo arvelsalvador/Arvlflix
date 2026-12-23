@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
+import logoMark from "@/public/icons/logo-mark.png";
 import {
   getClientDeviceType,
   readStoredDeviceMode,
@@ -191,10 +193,28 @@ export default function DeviceFlowRouter() {
   useEffect(() => {
     if (!promptTarget) return;
 
-    // Auto-focus primary Download button so TV remote OK/D-pad works immediately
-    const focusTimer = window.setTimeout(() => {
-      downloadButtonRef.current?.focus();
-    }, 0);
+    // Lock background page scroll (including mobile touch scroll) while pop-up is open
+    const html = document.documentElement;
+    const body = document.body;
+    const prevHtmlOverflow = html.style.overflow;
+    const prevBodyOverflow = body.style.overflow;
+    const prevHtmlOverscroll = html.style.overscrollBehavior;
+    const prevBodyOverscroll = body.style.overscrollBehavior;
+    const prevBodyTouchAction = body.style.touchAction;
+
+    html.style.overflow = "hidden";
+    body.style.overflow = "hidden";
+    html.style.overscrollBehavior = "none";
+    body.style.overscrollBehavior = "none";
+    body.style.touchAction = "none";
+
+    // Auto-focus primary Download button only on TV so remote OK/D-pad works immediately
+    const focusTimer =
+      promptTarget === "tv"
+        ? window.setTimeout(() => {
+            downloadButtonRef.current?.focus();
+          }, 0)
+        : null;
 
     const onKeyDown = (e: KeyboardEvent) => {
       const key = e.key;
@@ -258,8 +278,15 @@ export default function DeviceFlowRouter() {
 
     window.addEventListener("keydown", onKeyDown, true);
     return () => {
-      window.clearTimeout(focusTimer);
+      if (focusTimer !== null) {
+        window.clearTimeout(focusTimer);
+      }
       window.removeEventListener("keydown", onKeyDown, true);
+      html.style.overflow = prevHtmlOverflow;
+      body.style.overflow = prevBodyOverflow;
+      html.style.overscrollBehavior = prevHtmlOverscroll;
+      body.style.overscrollBehavior = prevBodyOverscroll;
+      body.style.touchAction = prevBodyTouchAction;
     };
   }, [promptTarget, dismissPrompt]);
 
@@ -273,7 +300,7 @@ export default function DeviceFlowRouter() {
         aria-modal="true"
         aria-labelledby="device-app-prompt-title"
         onClick={dismissPrompt}
-        className="animate-arvl-backdrop-in fixed inset-0 z-[150] flex items-end justify-center bg-black/65 backdrop-blur-[2px]"
+        className="animate-arvl-backdrop-in fixed inset-0 z-[150] flex items-end justify-center bg-black/65 backdrop-blur-[2px] touch-none overscroll-none"
       >
         <div
           onClick={(e) => e.stopPropagation()}
@@ -284,14 +311,15 @@ export default function DeviceFlowRouter() {
             aria-hidden="true"
           />
 
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#3478FF] shadow-[0_8px_24px_rgba(52,120,255,0.35)]">
-            <svg
-              className="h-6 w-6 translate-x-0.5 fill-white"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-            >
-              <path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l11.02-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14z" />
-            </svg>
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#4F8BFF]/35 bg-[#122047] shadow-[0_8px_24px_rgba(47,107,255,0.35)]">
+            <Image
+              src={logoMark}
+              alt="ArvlFlix"
+              width={36}
+              height={36}
+              priority
+              className="h-9 w-9 object-contain"
+            />
           </div>
 
           <h2
@@ -325,7 +353,7 @@ export default function DeviceFlowRouter() {
               ref={downloadButtonRef}
               href={PHONE_APK_HREF}
               download={PHONE_APK_FILENAME}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#3478FF] px-5 py-3.5 text-[15px] font-semibold text-white shadow-[0_10px_28px_rgba(52,120,255,0.35)] transition hover:bg-[#4685FF] active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-[#0C1224] cursor-pointer"
+              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#3478FF] px-5 py-3.5 text-[15px] font-semibold text-white shadow-[0_10px_28px_rgba(52,120,255,0.35)] transition hover:bg-[#4685FF] active:scale-[0.99] focus:outline-none cursor-pointer"
             >
               <DownloadArrowIcon />
               <span>Download app</span>
@@ -335,7 +363,7 @@ export default function DeviceFlowRouter() {
               ref={continueButtonRef}
               type="button"
               onClick={dismissPrompt}
-              className="mt-2.5 flex w-full items-center justify-center rounded-2xl px-4 py-2.5 text-sm font-medium text-slate-300 transition hover:text-white focus:outline-none focus:ring-2 focus:ring-white focus:bg-white/[0.08] focus:text-white cursor-pointer"
+              className="mt-2.5 flex w-full items-center justify-center rounded-2xl px-4 py-2.5 text-sm font-medium text-slate-300 transition hover:text-white focus:outline-none cursor-pointer"
             >
               Continue on website
             </button>
@@ -352,7 +380,7 @@ export default function DeviceFlowRouter() {
       aria-modal="true"
       aria-labelledby="device-app-prompt-title"
       onClick={dismissPrompt}
-      className="animate-arvl-backdrop-in fixed inset-0 z-[150] flex items-center justify-center bg-black/70 backdrop-blur-[2px] p-6"
+      className="animate-arvl-backdrop-in fixed inset-0 z-[150] flex items-center justify-center bg-black/70 backdrop-blur-[2px] p-6 touch-none overscroll-none"
     >
       <div
         onClick={(e) => e.stopPropagation()}
