@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import logoMark from "@/public/icons/logo-mark.png";
+import { getLowEndModeSnapshot } from "@/lib/lowEndMode";
 import {
   getClientDeviceType,
   readStoredDeviceMode,
@@ -17,7 +18,9 @@ import {
 } from "@/lib/appContext";
 
 const PROMPT_DELAY_MS = 1250;
+const PROMPT_EXIT_MS = 240;
 const APP_PROMPT_DISMISSED_KEY = "arvlflix_app_prompt_dismissed";
+const APP_PROMPT_HIDDEN_KEY = "arvlflix_app_prompt_hidden";
 
 const PHONE_APK_HREF = "/downloads/ArvlFlix-Phone.apk";
 const PHONE_APK_FILENAME = "ArvlFlix-Phone.apk";
@@ -121,18 +124,32 @@ function DownloadArrowIcon() {
 function readPromptDismissed(): boolean {
   if (typeof window === "undefined") return false;
   try {
+    if (window.localStorage.getItem(APP_PROMPT_HIDDEN_KEY) === "1") {
+      return true;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  try {
     return window.sessionStorage.getItem(APP_PROMPT_DISMISSED_KEY) === "1";
   } catch {
     return false;
   }
 }
 
-function savePromptDismissed(): void {
+function savePromptDismissed(permanent: boolean): void {
   if (typeof window === "undefined") return;
   try {
     window.sessionStorage.setItem(APP_PROMPT_DISMISSED_KEY, "1");
   } catch {
     // Ignore storage errors (private browsing / restricted WebView)
+  }
+  if (permanent) {
+    try {
+      window.localStorage.setItem(APP_PROMPT_HIDDEN_KEY, "1");
+    } catch {
+      // Ignore storage errors
+    }
   }
 }
 
@@ -140,12 +157,42 @@ export default function DeviceFlowRouter() {
   const pathname = usePathname();
   const [promptTarget, setPromptTarget] =
     useState<AppDownloadPromptTarget>(null);
+  const [isClosing, setIsClosing] = useState(false);
+  const isClosingRef = useRef(false);
+  const closeTimerRef = useRef<number | null>(null);
   const downloadButtonRef = useRef<HTMLAnchorElement | null>(null);
   const continueButtonRef = useRef<HTMLButtonElement | null>(null);
+  const dontShowAgainButtonRef = useRef<HTMLButtonElement | null>(null);
 
-  const dismissPrompt = useCallback(() => {
-    savePromptDismissed();
-    setPromptTarget(null);
+  const closePrompt = useCallback((permanent: boolean) => {
+    if (isClosingRef.current) return;
+    isClosingRef.current = true;
+    savePromptDismissed(permanent);
+    setIsClosing(true);
+
+    const exitDelay = getLowEndModeSnapshot() ? 0 : PROMPT_EXIT_MS;
+    closeTimerRef.current = window.setTimeout(() => {
+      closeTimerRef.current = null;
+      isClosingRef.current = false;
+      setPromptTarget(null);
+      setIsClosing(false);
+    }, exitDelay);
+  }, []);
+
+  const dismissForSession = useCallback(() => {
+    closePrompt(false);
+  }, [closePrompt]);
+
+  const dismissPermanently = useCallback(() => {
+    closePrompt(true);
+  }, [closePrompt]);
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+      }
+    };
   }, []);
 
   useEffect(() => {
@@ -184,6 +231,8 @@ export default function DeviceFlowRouter() {
 
     const delay = nextPrompt ? PROMPT_DELAY_MS : 0;
     const timer = window.setTimeout(() => {
+      isClosingRef.current = false;
+      setIsClosing(false);
       setPromptTarget(nextPrompt);
     }, delay);
 
@@ -219,25 +268,36 @@ export default function DeviceFlowRouter() {
     const onKeyDown = (e: KeyboardEvent) => {
       const key = e.key;
       const code = e.keyCode;
-      const buttons = [downloadButtonRef.current, continueButtonRef.current];
+      const buttons = [
+        downloadButtonRef.current,
+        continueButtonRef.current,
+        dontShowAgainButtonRef.current,
+      ].filter((el): el is HTMLAnchorElement | HTMLButtonElement => el !== null);
 
-      // D-pad / Tab navigation between Download and Continue buttons
-      if (
+      // D-pad / Tab navigation across all buttons
+      const isPrev =
         key === "ArrowUp" ||
-        key === "ArrowDown" ||
         key === "ArrowLeft" ||
-        key === "ArrowRight" ||
-        key === "Tab" ||
+        (key === "Tab" && e.shiftKey) ||
         code === 37 ||
-        code === 38 ||
+        code === 38;
+      const isNext =
+        key === "ArrowDown" ||
+        key === "ArrowRight" ||
+        (key === "Tab" && !e.shiftKey) ||
         code === 39 ||
-        code === 40
-      ) {
+        code === 40;
+
+      if ((isPrev || isNext) && buttons.length > 0) {
         e.preventDefault();
         const activeIndex = buttons.findIndex(
-          (el) => el !== null && el === document.activeElement
+          (el) => el === document.activeElement
         );
-        const nextIndex = activeIndex === 0 ? 1 : 0;
+        const delta = isPrev ? -1 : 1;
+        const nextIndex =
+          activeIndex === -1
+            ? 0
+            : (activeIndex + delta + buttons.length) % buttons.length;
         buttons[nextIndex]?.focus();
         return;
       }
@@ -254,7 +314,9 @@ export default function DeviceFlowRouter() {
       ) {
         e.preventDefault();
         if (document.activeElement === continueButtonRef.current) {
-          dismissPrompt();
+          dismissForSession();
+        } else if (document.activeElement === dontShowAgainButtonRef.current) {
+          dismissPermanently();
         } else {
           downloadButtonRef.current?.click();
         }
@@ -272,7 +334,7 @@ export default function DeviceFlowRouter() {
         code === 461
       ) {
         e.preventDefault();
-        dismissPrompt();
+        dismissForSession();
       }
     };
 
@@ -288,43 +350,49 @@ export default function DeviceFlowRouter() {
       body.style.overscrollBehavior = prevBodyOverscroll;
       body.style.touchAction = prevBodyTouchAction;
     };
-  }, [promptTarget, dismissPrompt]);
+  }, [promptTarget, dismissForSession, dismissPermanently]);
 
   if (!promptTarget) return null;
 
+  const backdropAnim = isClosing
+    ? "animate-arvl-backdrop-out"
+    : "animate-arvl-backdrop-in";
+
   // Mobile-only bottom sheet design (Android & iPhone browsers)
   if (promptTarget === "phone") {
+    const sheetAnim = isClosing
+      ? "animate-arvl-sheet-out"
+      : "animate-arvl-sheet-in";
+
     return (
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="device-app-prompt-title"
-        onClick={dismissPrompt}
-        className="animate-arvl-backdrop-in fixed inset-0 z-[150] flex items-end justify-center bg-black/65 backdrop-blur-[2px] touch-none overscroll-none"
+        onClick={dismissForSession}
+        className={`${backdropAnim} fixed inset-0 z-[150] flex items-end justify-center bg-black/65 backdrop-blur-[2px] touch-none overscroll-none`}
       >
         <div
           onClick={(e) => e.stopPropagation()}
-          className="animate-arvl-popover-in w-full max-w-md rounded-t-[28px] border-t border-white/[0.1] bg-[#0C1224] px-6 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-left text-white shadow-[0_-12px_50px_rgba(0,0,0,0.75)]"
+          className={`${sheetAnim} w-full max-w-md rounded-t-[28px] border-t border-white/[0.1] bg-[#0C1224] px-6 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-left text-white shadow-[0_-12px_50px_rgba(0,0,0,0.75)]`}
         >
           <div
             className="mx-auto mb-5 h-1 w-10 rounded-full bg-white/20"
             aria-hidden="true"
           />
 
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#4F8BFF]/35 bg-[#122047] shadow-[0_8px_24px_rgba(47,107,255,0.35)]">
-            <Image
-              src={logoMark}
-              alt="ArvlFlix"
-              width={36}
-              height={36}
-              priority
-              className="h-9 w-9 object-contain"
-            />
-          </div>
+          <Image
+            src={logoMark}
+            alt="ArvlFlix"
+            width={60}
+            height={60}
+            priority
+            className="h-[60px] w-[60px] object-contain"
+          />
 
           <h2
             id="device-app-prompt-title"
-            className="mt-5 font-[family-name:var(--font-poppins)] text-[22px] font-bold tracking-tight text-white"
+            className="mt-4 font-[family-name:var(--font-poppins)] text-[22px] font-bold tracking-tight text-white"
           >
             Get the ArvlFlix app
           </h2>
@@ -362,10 +430,19 @@ export default function DeviceFlowRouter() {
             <button
               ref={continueButtonRef}
               type="button"
-              onClick={dismissPrompt}
+              onClick={dismissForSession}
               className="mt-2.5 flex w-full items-center justify-center rounded-2xl px-4 py-2.5 text-sm font-medium text-slate-300 transition hover:text-white focus:outline-none cursor-pointer"
             >
               Continue on website
+            </button>
+
+            <button
+              ref={dontShowAgainButtonRef}
+              type="button"
+              onClick={dismissPermanently}
+              className="mt-0.5 flex w-full items-center justify-center rounded-xl px-4 py-1.5 text-xs font-medium text-slate-500 transition hover:text-slate-300 focus:outline-none cursor-pointer"
+            >
+              Don&apos;t show this again
             </button>
           </div>
         </div>
@@ -374,17 +451,21 @@ export default function DeviceFlowRouter() {
   }
 
   // Separate landscape centered TV modal (Smart TV browsers)
+  const tvModalAnim = isClosing
+    ? "animate-arvl-popover-out"
+    : "animate-arvl-popover-in";
+
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="device-app-prompt-title"
-      onClick={dismissPrompt}
-      className="animate-arvl-backdrop-in fixed inset-0 z-[150] flex items-center justify-center bg-black/70 backdrop-blur-[2px] p-6 touch-none overscroll-none"
+      onClick={dismissForSession}
+      className={`${backdropAnim} fixed inset-0 z-[150] flex items-center justify-center bg-black/70 backdrop-blur-[2px] p-6 touch-none overscroll-none`}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="animate-arvl-popover-in w-full max-w-[820px] rounded-[28px] border border-white/[0.12] bg-[#0F1528] px-8 py-9 text-left text-white shadow-[0_28px_80px_rgba(0,0,0,0.85)] sm:px-12 sm:py-11"
+        className={`${tvModalAnim} w-full max-w-[820px] rounded-[28px] border border-white/[0.12] bg-[#0F1528] px-8 py-9 text-left text-white shadow-[0_28px_80px_rgba(0,0,0,0.85)] sm:px-12 sm:py-11`}
       >
         <div className="grid grid-cols-1 items-center gap-8 md:grid-cols-[1.15fr_1fr] md:gap-12">
           {/* Left column: Title, subtitle, and 3 feature rows */}
@@ -434,14 +515,23 @@ export default function DeviceFlowRouter() {
               <button
                 ref={continueButtonRef}
                 type="button"
-                onClick={dismissPrompt}
+                onClick={dismissForSession}
                 className="flex w-full items-center justify-center rounded-2xl bg-[#1A233C] px-6 py-4 text-base font-semibold text-slate-200 transition hover:bg-[#232F4F] hover:text-white focus:outline-none focus:ring-[3px] focus:ring-white focus:ring-offset-[4px] focus:ring-offset-[#0F1528] focus:text-white cursor-pointer"
               >
                 Continue on website
               </button>
+
+              <button
+                ref={dontShowAgainButtonRef}
+                type="button"
+                onClick={dismissPermanently}
+                className="flex w-full items-center justify-center rounded-2xl px-6 py-2.5 text-sm font-medium text-slate-400 transition hover:text-slate-200 focus:outline-none focus:ring-[3px] focus:ring-white focus:ring-offset-[4px] focus:ring-offset-[#0F1528] focus:text-white cursor-pointer"
+              >
+                Don&apos;t show this again
+              </button>
             </div>
 
-            <p className="mt-5 text-center text-xs text-slate-400 sm:text-[13px]">
+            <p className="mt-4 text-center text-xs text-slate-400 sm:text-[13px]">
               Use the arrows to move, press OK to select
             </p>
           </div>

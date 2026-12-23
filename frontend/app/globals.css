@@ -682,6 +682,17 @@ html[data-arvl-player-fullscreen="true"] nav {
   }
 }
 
+@keyframes arvl-popover-out {
+  0% {
+    opacity: 1;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.94) translate3d(0, 10px, 0);
+  }
+}
+
 @keyframes arvl-backdrop-in {
   0% {
     opacity: 0;
@@ -691,12 +702,59 @@ html[data-arvl-player-fullscreen="true"] nav {
   }
 }
 
+@keyframes arvl-backdrop-out {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes arvl-sheet-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 100%, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes arvl-sheet-out {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 100%, 0);
+  }
+}
+
 .animate-arvl-popover-in {
   animation: arvl-popover-in 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+.animate-arvl-popover-out {
+  animation: arvl-popover-out 0.22s cubic-bezier(0.4, 0, 1, 1) both;
+}
+
 .animate-arvl-backdrop-in {
   animation: arvl-backdrop-in 0.2s ease-out both;
+}
+
+.animate-arvl-backdrop-out {
+  animation: arvl-backdrop-out 0.22s ease-in both;
+}
+
+.animate-arvl-sheet-in {
+  animation: arvl-sheet-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-arvl-sheet-out {
+  animation: arvl-sheet-out 0.24s cubic-bezier(0.4, 0, 1, 1) both;
 }
 
 /* One-shot reaction entrance animations (pages, tab/filter switches, drawers) */
@@ -750,7 +808,11 @@ html[data-arvl-player-fullscreen="true"] nav {
   .animate-arvl-section-in,
   .animate-arvl-drawer-in,
   .animate-arvl-popover-in,
-  .animate-arvl-backdrop-in {
+  .animate-arvl-popover-out,
+  .animate-arvl-backdrop-in,
+  .animate-arvl-backdrop-out,
+  .animate-arvl-sheet-in,
+  .animate-arvl-sheet-out {
     animation: none !important;
   }
 }
@@ -836,7 +898,11 @@ html[data-low-end-mode="true"] .animate-arvl-page-in,
 html[data-low-end-mode="true"] .animate-arvl-section-in,
 html[data-low-end-mode="true"] .animate-arvl-drawer-in,
 html[data-low-end-mode="true"] .animate-arvl-popover-in,
+html[data-low-end-mode="true"] .animate-arvl-popover-out,
 html[data-low-end-mode="true"] .animate-arvl-backdrop-in,
+html[data-low-end-mode="true"] .animate-arvl-backdrop-out,
+html[data-low-end-mode="true"] .animate-arvl-sheet-in,
+html[data-low-end-mode="true"] .animate-arvl-sheet-out,
 html[data-low-end-mode="true"] .arvl-featured-next,
 html[data-low-end-mode="true"] .arvl-featured-prev {
   animation: none !important;
