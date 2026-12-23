@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { getLowEndModeSnapshot } from "@/lib/lowEndMode";
 import {
   getClientDeviceType,
   readStoredDeviceMode,
@@ -15,29 +14,107 @@ import {
   type AppDownloadPromptTarget,
 } from "@/lib/appContext";
 
-const POST_SPLASH_DELAY_MS = 560;
+const PROMPT_DELAY_MS = 1250;
 const APP_PROMPT_DISMISSED_KEY = "arvlflix_app_prompt_dismissed";
 
-const PROMPT_CONFIG = {
-  phone: {
-    badge: "Phone App · APK",
-    title: "Get the ArvlFlix Phone App",
-    description:
-      "Stream movies, series, anime, and live sports faster with fullscreen playback and built-in ad & popup blocking.",
-    downloadLabel: "Download Phone App",
-    href: "/downloads/ArvlFlix-Phone.apk",
-    filename: "ArvlFlix-Phone.apk",
+const PHONE_APK_HREF = "/downloads/ArvlFlix-Phone.apk";
+const PHONE_APK_FILENAME = "ArvlFlix-Phone.apk";
+const TV_APK_HREF = "/downloads/ArvlFlix-TV.apk";
+const TV_APK_FILENAME = "ArvlFlix-TV.apk";
+
+const PHONE_FEATURES = [
+  {
+    icon: "fullscreen" as const,
+    title: "Fullscreen playback",
+    description: "Watch without browser bars",
   },
-  tv: {
-    badge: "Smart TV App · APK",
-    title: "Get the ArvlFlix TV App",
-    description:
-      "Enjoy fullscreen streaming on your TV with full remote D-pad navigation and built-in ad & popup blocking.",
-    downloadLabel: "Download TV App",
-    href: "/downloads/ArvlFlix-TV.apk",
-    filename: "ArvlFlix-TV.apk",
+  {
+    icon: "shield" as const,
+    title: "Ad and popup blocking",
+    description: "Built in, nothing to set up",
   },
-} as const;
+  {
+    icon: "bolt" as const,
+    title: "Faster streaming",
+    description: "Movies, series, anime and live sports",
+  },
+] as const;
+
+type FeatureIconKind = "fullscreen" | "shield" | "bolt";
+
+function FeatureIcon({ kind }: { kind: FeatureIconKind }) {
+  if (kind === "fullscreen") {
+    return (
+      <svg
+        className="h-5 w-5"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M8 3H5a2 2 0 0 0-2 2v3" />
+        <path d="M21 8V5a2 2 0 0 0-2-2h-3" />
+        <path d="M3 16v3a2 2 0 0 0 2 2h3" />
+        <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
+      </svg>
+    );
+  }
+
+  if (kind === "shield") {
+    return (
+      <svg
+        className="h-5 w-5"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+        <path d="m9 12 2 2 4-4" />
+      </svg>
+    );
+  }
+
+  return (
+    <svg
+      className="h-5 w-5"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z" />
+    </svg>
+  );
+}
+
+function DownloadArrowIcon() {
+  return (
+    <svg
+      className="h-4 w-4 shrink-0"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M12 3v12" />
+      <path d="m7 10 5 5 5-5" />
+      <path d="M5 21h14" />
+    </svg>
+  );
+}
 
 function readPromptDismissed(): boolean {
   if (typeof window === "undefined") return false;
@@ -103,8 +180,7 @@ export default function DeviceFlowRouter() {
       dismissed: readPromptDismissed(),
     });
 
-    const delay =
-      nextPrompt && !getLowEndModeSnapshot() ? POST_SPLASH_DELAY_MS : 0;
+    const delay = nextPrompt ? PROMPT_DELAY_MS : 0;
     const timer = window.setTimeout(() => {
       setPromptTarget(nextPrompt);
     }, delay);
@@ -189,66 +265,158 @@ export default function DeviceFlowRouter() {
 
   if (!promptTarget) return null;
 
-  const config = PROMPT_CONFIG[promptTarget];
+  // Mobile-only bottom sheet design (Android & iPhone browsers)
+  if (promptTarget === "phone") {
+    return (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="device-app-prompt-title"
+        onClick={dismissPrompt}
+        className="animate-arvl-backdrop-in fixed inset-0 z-[150] flex items-end justify-center bg-black/65 backdrop-blur-[2px]"
+      >
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="animate-arvl-popover-in w-full max-w-md rounded-t-[28px] border-t border-white/[0.1] bg-[#0C1224] px-6 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-left text-white shadow-[0_-12px_50px_rgba(0,0,0,0.75)]"
+        >
+          <div
+            className="mx-auto mb-5 h-1 w-10 rounded-full bg-white/20"
+            aria-hidden="true"
+          />
 
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#3478FF] shadow-[0_8px_24px_rgba(52,120,255,0.35)]">
+            <svg
+              className="h-6 w-6 translate-x-0.5 fill-white"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              <path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l11.02-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14z" />
+            </svg>
+          </div>
+
+          <h2
+            id="device-app-prompt-title"
+            className="mt-5 font-[family-name:var(--font-poppins)] text-[22px] font-bold tracking-tight text-white"
+          >
+            Get the ArvlFlix app
+          </h2>
+          <p className="mt-1 text-sm text-slate-400">Free Android APK</p>
+
+          <ul className="mt-6 space-y-4">
+            {PHONE_FEATURES.map((feature) => (
+              <li key={feature.title} className="flex items-center gap-3.5">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#19223A] text-[#7BA8FF]">
+                  <FeatureIcon kind={feature.icon} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[14px] font-semibold leading-snug text-white">
+                    {feature.title}
+                  </p>
+                  <p className="mt-0.5 text-[12.5px] leading-snug text-slate-400">
+                    {feature.description}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ul>
+
+          <div className="mt-7">
+            <a
+              ref={downloadButtonRef}
+              href={PHONE_APK_HREF}
+              download={PHONE_APK_FILENAME}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#3478FF] px-5 py-3.5 text-[15px] font-semibold text-white shadow-[0_10px_28px_rgba(52,120,255,0.35)] transition hover:bg-[#4685FF] active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-[#0C1224] cursor-pointer"
+            >
+              <DownloadArrowIcon />
+              <span>Download app</span>
+            </a>
+
+            <button
+              ref={continueButtonRef}
+              type="button"
+              onClick={dismissPrompt}
+              className="mt-2.5 flex w-full items-center justify-center rounded-2xl px-4 py-2.5 text-sm font-medium text-slate-300 transition hover:text-white focus:outline-none focus:ring-2 focus:ring-white focus:bg-white/[0.08] focus:text-white cursor-pointer"
+            >
+              Continue on website
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Separate landscape centered TV modal (Smart TV browsers)
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="device-app-prompt-title"
       onClick={dismissPrompt}
-      className="animate-arvl-backdrop-in fixed inset-0 z-[150] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+      className="animate-arvl-backdrop-in fixed inset-0 z-[150] flex items-center justify-center bg-black/70 backdrop-blur-[2px] p-6"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="animate-arvl-popover-in w-full max-w-sm rounded-2xl border border-white/[0.12] bg-[#0D1326] p-6 text-left text-white shadow-[0_24px_70px_rgba(0,0,0,0.8)]"
+        className="animate-arvl-popover-in w-full max-w-[820px] rounded-[28px] border border-white/[0.12] bg-[#0F1528] px-8 py-9 text-left text-white shadow-[0_28px_80px_rgba(0,0,0,0.85)] sm:px-12 sm:py-11"
       >
-        <span className="inline-flex items-center rounded-full border border-[#4F8BFF]/35 bg-[#2F6BFF]/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#93B8FF]">
-          {config.badge}
-        </span>
-
-        <h2
-          id="device-app-prompt-title"
-          className="mt-2.5 font-[family-name:var(--font-poppins)] text-lg font-bold text-white"
-        >
-          {config.title}
-        </h2>
-        <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
-          {config.description}
-        </p>
-
-        <div className="mt-5 grid grid-cols-1 gap-2.5">
-          <a
-            ref={downloadButtonRef}
-            href={config.href}
-            download={config.filename}
-            className="flex items-center justify-center gap-2 rounded-xl bg-[#2F6BFF] px-4 py-3 text-sm font-semibold text-white shadow-[0_0_24px_rgba(47,107,255,0.4)] transition hover:bg-[#3B7BFF] focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-[#0D1326] focus:scale-[1.02] cursor-pointer"
-          >
-            <svg
-              className="h-4 w-4 shrink-0"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
+        <div className="grid grid-cols-1 items-center gap-8 md:grid-cols-[1.15fr_1fr] md:gap-12">
+          {/* Left column: Title, subtitle, and 3 feature rows */}
+          <div>
+            <h2
+              id="device-app-prompt-title"
+              className="font-[family-name:var(--font-poppins)] text-3xl font-bold leading-[1.15] tracking-tight text-white sm:text-[34px]"
             >
-              <path d="M12 3v12" />
-              <path d="m7 10 5 5 5-5" />
-              <path d="M5 21h14" />
-            </svg>
-            <span>{config.downloadLabel}</span>
-          </a>
+              Get the ArvlFlix TV app
+            </h2>
+            <p className="mt-2.5 text-sm text-slate-400 sm:text-[15px]">
+              Free APK for Android TV
+            </p>
 
-          <button
-            ref={continueButtonRef}
-            type="button"
-            onClick={dismissPrompt}
-            className="flex items-center justify-center rounded-xl border border-white/15 bg-white/[0.05] px-4 py-3 text-sm font-semibold text-slate-200 transition hover:bg-white/[0.12] hover:text-white focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-[#0D1326] focus:scale-[1.02] cursor-pointer"
-          >
-            Continue on website
-          </button>
+            <ul className="mt-7 space-y-4">
+              {PHONE_FEATURES.map((feature) => (
+                <li key={feature.title} className="flex items-center gap-4">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#1A233D] text-[#7BA8FF]">
+                    <FeatureIcon kind={feature.icon} />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[15px] font-semibold leading-snug text-white">
+                      {feature.title}
+                    </p>
+                    <p className="mt-0.5 text-[13px] leading-snug text-slate-400">
+                      {feature.description}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Right column: Stacked TV remote-focusable buttons + helper text */}
+          <div className="flex flex-col justify-center">
+            <div className="space-y-4">
+              <a
+                ref={downloadButtonRef}
+                href={TV_APK_HREF}
+                download={TV_APK_FILENAME}
+                className="flex w-full items-center justify-center gap-2.5 rounded-2xl bg-[#3478FF] px-6 py-4 text-base font-semibold text-white transition hover:bg-[#4685FF] focus:outline-none focus:ring-[3px] focus:ring-white focus:ring-offset-[4px] focus:ring-offset-[#0F1528] cursor-pointer"
+              >
+                <DownloadArrowIcon />
+                <span>Download TV app</span>
+              </a>
+
+              <button
+                ref={continueButtonRef}
+                type="button"
+                onClick={dismissPrompt}
+                className="flex w-full items-center justify-center rounded-2xl bg-[#1A233C] px-6 py-4 text-base font-semibold text-slate-200 transition hover:bg-[#232F4F] hover:text-white focus:outline-none focus:ring-[3px] focus:ring-white focus:ring-offset-[4px] focus:ring-offset-[#0F1528] focus:text-white cursor-pointer"
+              >
+                Continue on website
+              </button>
+            </div>
+
+            <p className="mt-5 text-center text-xs text-slate-400 sm:text-[13px]">
+              Use the arrows to move, press OK to select
+            </p>
+          </div>
         </div>
       </div>
     </div>
