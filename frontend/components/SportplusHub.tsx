@@ -309,6 +309,13 @@ export default function SportplusHub({
   const [selectedFixture, setSelectedFixture] =
     useState<SportplusFixture | null>(null);
 
+  // Keep the open player modal synced with polled match updates so upcoming
+  // matches automatically unlock when they transition to live.
+  const activeSelectedFixture = useMemo(() => {
+    if (!selectedFixture) return null;
+    return matches.find((m) => m.id === selectedFixture.id) ?? selectedFixture;
+  }, [matches, selectedFixture]);
+
   const [sdPref, setSdPref] = useState<"auto" | "sd" | "hd">(() => {
     if (typeof window === "undefined") return "auto";
     try {
@@ -763,9 +770,9 @@ export default function SportplusHub({
       </section>
 
       {/* Live / Upcoming Broadcast Player Modal */}
-      {selectedFixture && (
+      {activeSelectedFixture && (
         <FixturePlayerModal
-          fixture={selectedFixture}
+          fixture={activeSelectedFixture}
           otherLiveFixtures={allNonIptvLive}
           preferSd={preferSd}
           nowMs={nowMs}

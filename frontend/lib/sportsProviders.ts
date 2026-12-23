@@ -1,13 +1,46 @@
-import { probeStreamUrl } from "./sportsStreamHealth";
-
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
+export const PPV_ST_API_URL = "https://api.ppv.st/api/streams";
 export const DAMITV_API_URL = "https://ondemand.st/papi/api/streams";
 export const IPTV_ORG_SPORTS_M3U_URL =
   "https://iptv-org.github.io/iptv/categories/sports.m3u";
 
 const IPTV_CACHE_TTL_MS = 30 * 60_000;
+
+export interface PpvSubstream {
+  id?: number | string;
+  name?: string;
+  tag?: string;
+  source_tag?: string;
+  locale?: string;
+  iframe?: string;
+}
+
+export interface PpvStream {
+  id?: number | string;
+  name?: string;
+  tag?: string;
+  source_tag?: string;
+  poster?: string;
+  blurhash?: string;
+  colors?: string[];
+  uri_name?: string;
+  starts_at?: number | string;
+  ends_at?: number | string;
+  always_live?: number | boolean;
+  locale?: string;
+  category_name?: string;
+  iframe?: string;
+  substreams?: PpvSubstream[];
+}
+
+export interface PpvCategory {
+  category?: string;
+  id?: number;
+  always_live?: boolean;
+  streams?: PpvStream[];
+}
 
 export interface DamiTvSource {
   source?: string;
@@ -55,7 +88,7 @@ export interface IptvSportsChannel {
 }
 
 export interface ProviderEmbed {
-  provider: "damitv" | "iptv";
+  provider: "ppv" | "damitv" | "iptv";
   label: string;
   url: string;
   quality: "HD" | "SD";
@@ -75,6 +108,79 @@ export function validHttpUrl(value: unknown): string | null {
   } catch {
     return null;
   }
+}
+
+export async function fetchPpvStCategories(): Promise<{
+  categories: PpvCategory[];
+  ok: boolean;
+}> {
+  const res = await fetch(PPV_ST_API_URL, {
+    headers: { Accept: "application/json", "User-Agent": UA },
+    cache: "no-store",
+    signal: AbortSignal.timeout(6_000),
+  }).catch(() => null);
+
+  if (!res?.ok) return { categories: [], ok: false };
+
+  try {
+    const payload = (await res.json()) as {
+      success?: boolean;
+      streams?: PpvCategory[];
+    };
+    if (payload?.success !== true || !Array.isArray(payload.streams)) {
+      return { categories: [], ok: false };
+    }
+    return { categories: payload.streams, ok: true };
+  } catch {
+    return { categories: [], ok: false };
+  }
+}
+
+function detectPpvQuality(sourceTag?: string, url?: string): "HD" | "SD" {
+  const combined = `${sourceTag ?? ""} ${url ?? ""}`;
+  if (/\bSD\b|540p|480p|360p/i.test(combined)) return "SD";
+  return "HD";
+}
+
+function formatPpvLabel(sourceTag?: string, fallback = "Main"): string {
+  const raw = (sourceTag ?? "").trim();
+  if (!raw) return `PPV — ${fallback}`;
+  const cleaned = raw.replace(/^(?:HD|SD)\s*\|\s*/i, "").trim();
+  return `PPV — ${cleaned || fallback}`;
+}
+
+export function extractPpvStEmbeds(stream: PpvStream): ProviderEmbed[] {
+  const embeds: ProviderEmbed[] = [];
+  const seen = new Set<string>();
+
+  const mainUrl = validHttpUrl(stream.iframe);
+  if (mainUrl && !seen.has(mainUrl)) {
+    seen.add(mainUrl);
+    embeds.push({
+      provider: "ppv",
+      label: formatPpvLabel(stream.source_tag, "Server 1"),
+      url: mainUrl,
+      quality: detectPpvQuality(stream.source_tag, mainUrl),
+      language: (stream.locale || "EN").toUpperCase(),
+      is_hls: false,
+    });
+  }
+
+  for (const [idx, sub] of (stream.substreams ?? []).entries()) {
+    const url = validHttpUrl(sub.iframe);
+    if (!url || seen.has(url)) continue;
+    seen.add(url);
+    embeds.push({
+      provider: "ppv",
+      label: formatPpvLabel(sub.source_tag, `Server ${idx + 2}`),
+      url,
+      quality: detectPpvQuality(sub.source_tag, url),
+      language: (sub.locale || stream.locale || "EN").toUpperCase(),
+      is_hls: false,
+    });
+  }
+
+  return embeds;
 }
 
 export async function fetchDamiTvCategories(): Promise<{
@@ -247,18 +353,13 @@ export async function fetchIptvSportsChannels(
   }
 
   parsed.sort((a, b) => b.priority - a.priority || a.name.localeCompare(b.name));
-  const candidates: IptvSportsChannel[] = parsed
-    .slice(0, 50)
+  // Avoid probing 50+ HLS endpoints during SSR/snapshot builds (which blows
+  // Cloudflare Workers subrequest limits and slows cold starts). Dead HLS feeds
+  // are probed on-demand when a viewer actually opens a stream.
+  const channels: IptvSportsChannel[] = parsed
+    .slice(0, Math.max(limit, 50))
     .map(({ priority: _p, ...rest }) => rest);
 
-  // Verify IPTV playlists actually respond with #EXTM3U so dead channels aren't listed as live.
-  const probes = await Promise.all(
-    candidates.map((ch) => probeStreamUrl(ch.url, "hls", 2_500))
-  );
-  const liveChannels = candidates.filter((_, idx) => probes[idx]?.ok);
-  const channels = liveChannels.length > 0 ? liveChannels : candidates;
-  const ttlMs = liveChannels.length > 0 ? IPTV_CACHE_TTL_MS : 2 * 60_000;
-
-  iptvCache = { expiresAt: Date.now() + ttlMs, channels };
+  iptvCache = { expiresAt: Date.now() + IPTV_CACHE_TTL_MS, channels };
   return channels.slice(0, limit);
 }

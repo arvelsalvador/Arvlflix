@@ -27,8 +27,8 @@ import {
 } from "./sportsUtils";
 import { useSportsStreamFailover } from "./useSportsStreamFailover";
 
-const HLS_START_TIMEOUT_MS = 10_000;
-const EMBED_LOAD_TIMEOUT_MS = 10_000;
+const HLS_START_TIMEOUT_MS = 15_000;
+const EMBED_OVERLAY_HIDE_MS = 8_000;
 
 function toProxiedHlsUrl(url: string): string {
   if (url.startsWith("/api/sports/hls")) return url;
@@ -53,6 +53,7 @@ export function HlsVideoPlayer({
   }, [onFailure]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [mutedAutoplay, setMutedAutoplay] = useState(false);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -61,6 +62,18 @@ export function HlsVideoPlayer({
     let hls: Hls | null = null;
     let cancelled = false;
     let failed = false;
+
+    const attemptPlay = () => {
+      video.play().catch((err: unknown) => {
+        if (cancelled || failed) return;
+        const name = err instanceof Error ? err.name : "";
+        if (name === "NotAllowedError" && !video.muted) {
+          video.muted = true;
+          setMutedAutoplay(true);
+          video.play().catch(() => {});
+        }
+      });
+    };
 
     const clearWatchdog = () => {
       if (watchdog) {
@@ -102,24 +115,24 @@ export function HlsVideoPlayer({
 
     if (video.canPlayType("application/vnd.apple.mpegurl")) {
       video.src = proxiedSrc;
-      video.play().catch(() => {});
+      attemptPlay();
     } else if (Hls.isSupported()) {
       hls = new Hls({
         enableWorker: true,
         lowLatencyMode: true,
         backBufferLength: 30,
-        manifestLoadingTimeOut: 7_000,
+        manifestLoadingTimeOut: 10_000,
         manifestLoadingMaxRetry: 1,
-        levelLoadingTimeOut: 7_000,
+        levelLoadingTimeOut: 10_000,
         levelLoadingMaxRetry: 1,
-        fragLoadingTimeOut: 8_000,
+        fragLoadingTimeOut: 10_000,
         fragLoadingMaxRetry: 1,
       });
       hls.loadSource(proxiedSrc);
       hls.attachMedia(video);
       hls.on(Hls.Events.MANIFEST_PARSED, () => {
         if (!cancelled && !failed) {
-          video.play().catch(() => {});
+          attemptPlay();
         }
       });
       hls.on(Hls.Events.ERROR, (_evt, data) => {
@@ -157,8 +170,28 @@ export function HlsVideoPlayer({
         playsInline
         autoPlay
         aria-label={title}
+        onVolumeChange={() => {
+          if (videoRef.current && !videoRef.current.muted) {
+            setMutedAutoplay(false);
+          }
+        }}
         className="size-full bg-black object-contain"
       />
+      {mutedAutoplay && !errorMsg && (
+        <button
+          type="button"
+          onClick={() => {
+            const v = videoRef.current;
+            if (!v) return;
+            v.muted = false;
+            setMutedAutoplay(false);
+            v.play().catch(() => {});
+          }}
+          className="absolute right-4 bottom-16 z-20 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/25 bg-black/75 px-3.5 py-1.5 text-xs font-bold text-white shadow-lg backdrop-blur-md transition hover:bg-black/90"
+        >
+          Tap to Unmute
+        </button>
+      )}
       {loading && !errorMsg && (
         <div
           role="status"
@@ -210,20 +243,19 @@ export function EmbedIframePlayer({
     onFailureRef.current = onFailure;
   }, [onFailure]);
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
+  const [overlayDismissedSrc, setOverlayDismissedSrc] = useState<string | null>(null);
   const loaded = loadedSrc === src;
+  const showLoadingOverlay = !loaded && overlayDismissedSrc !== src;
 
+  // Dismiss the "Connecting..." pill after a few seconds so slow third-party
+  // embeds aren't aborted mid-load and users can interact with the iframe.
   useEffect(() => {
     if (loaded) return;
-    let settled = false;
     const timer = setTimeout(() => {
-      if (!settled) {
-        settled = true;
-        onFailureRef.current?.("Embed player timed out loading.");
-      }
-    }, EMBED_LOAD_TIMEOUT_MS);
+      setOverlayDismissedSrc(src);
+    }, EMBED_OVERLAY_HIDE_MS);
 
     return () => {
-      settled = true;
       clearTimeout(timer);
     };
   }, [src, loaded]);
@@ -240,7 +272,7 @@ export function EmbedIframePlayer({
         onLoad={() => setLoadedSrc(src)}
         onError={() => onFailureRef.current?.("Embed player failed to load.")}
       />
-      {!loaded && (
+      {showLoadingOverlay && (
         <div
           role="status"
           aria-live="polite"
@@ -526,14 +558,16 @@ export function FixturePlayerModal({
                     >
                       Retry All Mirrors
                     </button>
-                    <a
-                      href={iframeSrc}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex min-h-[40px] items-center rounded-[12px] border border-white/15 bg-white/[0.06] px-4 py-2 text-xs font-semibold text-slate-200 transition hover:border-white/30 hover:bg-white/10"
-                    >
-                      Open in New Tab &#8599;
-                    </a>
+                    {!currentIsHls && (
+                      <a
+                        href={iframeSrc}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex min-h-[40px] items-center rounded-[12px] border border-white/15 bg-white/[0.06] px-4 py-2 text-xs font-semibold text-slate-200 transition hover:border-white/30 hover:bg-white/10"
+                      >
+                        Open in New Tab &#8599;
+                      </a>
+                    )}
                   </div>
                 </div>
               ) : currentIsHls ? (
@@ -669,14 +703,16 @@ export function FixturePlayerModal({
                       Reload
                     </button>
 
-                    <a
-                      href={iframeSrc}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex min-h-[34px] items-center rounded-[12px] border border-white/12 bg-white/[0.04] px-3 py-1 text-[11px] font-semibold text-slate-200 transition hover:border-white/25 hover:bg-white/10 hover:text-white"
-                    >
-                      Pop-out &#8599;
-                    </a>
+                    {!currentIsHls && (
+                      <a
+                        href={iframeSrc}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex min-h-[34px] items-center rounded-[12px] border border-white/12 bg-white/[0.04] px-3 py-1 text-[11px] font-semibold text-slate-200 transition hover:border-white/25 hover:bg-white/10 hover:text-white"
+                      >
+                        Pop-out &#8599;
+                      </a>
+                    )}
                   </div>
                 </div>
               </div>

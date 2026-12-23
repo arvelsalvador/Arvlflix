@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
-const UPSTREAM_TIMEOUT_MS = 8_000;
+const UPSTREAM_TIMEOUT_MS = 12_000;
 
 const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
@@ -31,12 +31,18 @@ export async function GET(request: NextRequest) {
   }
 
   try {
+    const reqHeaders: Record<string, string> = {
+      "User-Agent": UA,
+      Accept: "*/*",
+    };
+    const rangeHeader = request.headers.get("range");
+    if (rangeHeader) {
+      reqHeaders.Range = rangeHeader;
+    }
+
     const upstream = await fetch(target.toString(), {
       method: "GET",
-      headers: {
-        "User-Agent": UA,
-        Accept: "*/*",
-      },
+      headers: reqHeaders,
       redirect: "follow",
       cache: "no-store",
       signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
@@ -73,12 +79,18 @@ export async function GET(request: NextRequest) {
       });
     }
 
+    const responseHeaders: Record<string, string> = {
+      ...CORS_HEADERS,
+      "Content-Type": contentType || "video/mp2t",
+    };
+    const contentRange = upstream.headers.get("content-range");
+    if (contentRange) responseHeaders["Content-Range"] = contentRange;
+    const acceptRanges = upstream.headers.get("accept-ranges");
+    if (acceptRanges) responseHeaders["Accept-Ranges"] = acceptRanges;
+
     return new NextResponse(upstream.body, {
-      status: 200,
-      headers: {
-        ...CORS_HEADERS,
-        "Content-Type": contentType || "video/mp2t",
-      },
+      status: upstream.status === 206 ? 206 : 200,
+      headers: responseHeaders,
     });
   } catch (err) {
     const isTimeout =

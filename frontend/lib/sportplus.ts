@@ -106,7 +106,7 @@ export interface SportplusEmbedStream {
   language?: string;
   is_hls?: boolean;
   /** Server provider chain order is preserved in array order. */
-  provider?: "damitv" | "iptv";
+  provider?: "ppv" | "damitv" | "iptv";
   /** "parent"/"failover" are playable candidates; "variant" = substream of a parent. */
   kind?: "parent" | "variant" | "failover";
   groupId?: string;

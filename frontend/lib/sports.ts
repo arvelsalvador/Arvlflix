@@ -43,7 +43,7 @@ function fixtureToSportsEvent(
     name: s.label,
     label: s.label,
     url: s.url,
-    is_hls: false,
+    is_hls: Boolean(s.is_hls),
     quality: s.quality,
     language: s.language || "EN",
   }));

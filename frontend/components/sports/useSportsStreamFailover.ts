@@ -60,17 +60,23 @@ export function useSportsStreamFailover(
     [mirrors]
   );
 
-  // Pre-flight server probe so dead or X-Frame-Options-blocked mirrors are skipped immediately
+  // Pre-flight probe HLS streams only so dead .m3u8 feeds are skipped immediately.
+  // Third-party iframe embeds are skipped here because server-side fetches lack
+  // browser cookies/Referer and often get 403/503 from WAFs even when the iframe plays fine.
   useEffect(() => {
     if (!enabled || mirrors.length === 0) return;
 
+    const hlsList = mirrors
+      .filter((m) => isHlsStream(m))
+      .map((m) => ({ url: m.url, is_hls: true }));
+    if (hlsList.length === 0) return;
+
     const controller = new AbortController();
-    const list = mirrors.map((m) => ({ url: m.url, is_hls: isHlsStream(m) }));
 
     fetch("/api/sports/probe", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ streams: list }),
+      body: JSON.stringify({ streams: hlsList }),
       signal: controller.signal,
     })
       .then((res) => (res.ok ? res.json() : null))
