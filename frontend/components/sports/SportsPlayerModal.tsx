@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import Hls from "hls.js";
 import EmbedServerHint from "@/components/EmbedServerHint";
@@ -25,70 +25,124 @@ import {
   isHlsStream,
   isSdStream,
 } from "./sportsUtils";
+import { useSportsStreamFailover } from "./useSportsStreamFailover";
 
-function HlsVideoPlayer({
+const HLS_START_TIMEOUT_MS = 10_000;
+const EMBED_LOAD_TIMEOUT_MS = 10_000;
+
+function toProxiedHlsUrl(url: string): string {
+  if (url.startsWith("/api/sports/hls")) return url;
+  return `/api/sports/hls?url=${encodeURIComponent(url)}`;
+}
+
+export function HlsVideoPlayer({
   src,
   title,
   onRetry,
+  onFailure,
 }: {
   src: string;
   title: string;
   onRetry: () => void;
+  onFailure?: (reason: string) => void;
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const onFailureRef = useRef(onFailure);
+  useEffect(() => {
+    onFailureRef.current = onFailure;
+  }, [onFailure]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
+    const proxiedSrc = toProxiedHlsUrl(src);
     let hls: Hls | null = null;
     let cancelled = false;
+    let failed = false;
 
-    const onCanPlay = () => {
-      if (!cancelled) setLoading(false);
+    const clearWatchdog = () => {
+      if (watchdog) {
+        clearTimeout(watchdog);
+        watchdog = null;
+      }
     };
 
-    video.addEventListener("canplay", onCanPlay);
+    const fail = (reason: string) => {
+      if (cancelled || failed) return;
+      failed = true;
+      clearWatchdog();
+      if (hls) {
+        hls.destroy();
+        hls = null;
+      }
+      setLoading(false);
+      setErrorMsg(reason);
+      onFailureRef.current?.(reason);
+    };
+
+    const onReady = () => {
+      if (cancelled || failed) return;
+      clearWatchdog();
+      setLoading(false);
+    };
+
+    const onVideoError = () => {
+      fail("HLS stream failed to load or is offline.");
+    };
+
+    let watchdog: ReturnType<typeof setTimeout> | null = setTimeout(() => {
+      fail("HLS stream timed out waiting for playback.");
+    }, HLS_START_TIMEOUT_MS);
+
+    video.addEventListener("canplay", onReady);
+    video.addEventListener("playing", onReady);
+    video.addEventListener("error", onVideoError);
 
     if (video.canPlayType("application/vnd.apple.mpegurl")) {
-      video.src = src;
+      video.src = proxiedSrc;
       video.play().catch(() => {});
     } else if (Hls.isSupported()) {
       hls = new Hls({
         enableWorker: true,
         lowLatencyMode: true,
         backBufferLength: 30,
+        manifestLoadingTimeOut: 7_000,
+        manifestLoadingMaxRetry: 1,
+        levelLoadingTimeOut: 7_000,
+        levelLoadingMaxRetry: 1,
+        fragLoadingTimeOut: 8_000,
+        fragLoadingMaxRetry: 1,
       });
-      hls.loadSource(src);
+      hls.loadSource(proxiedSrc);
       hls.attachMedia(video);
       hls.on(Hls.Events.MANIFEST_PARSED, () => {
-        if (!cancelled) {
-          setLoading(false);
+        if (!cancelled && !failed) {
           video.play().catch(() => {});
         }
       });
       hls.on(Hls.Events.ERROR, (_evt, data) => {
-        if (data.fatal && !cancelled) {
-          setLoading(false);
-          setErrorMsg(
-            "This public IPTV stream is currently offline or geo-restricted. Try another mirror or channel."
+        if (data.fatal) {
+          fail(
+            data.response?.code
+              ? `Stream returned HTTP ${data.response.code}.`
+              : "This public IPTV stream is offline or geo-restricted."
           );
-          hls?.destroy();
         }
       });
     } else {
       queueMicrotask(() => {
-        if (!cancelled) {
-          setLoading(false);
-          setErrorMsg("Your browser does not support HLS (.m3u8) playback.");
-        }
+        fail("Your browser does not support HLS (.m3u8) playback.");
       });
     }
 
     return () => {
       cancelled = true;
-      video.removeEventListener("canplay", onCanPlay);
+      clearWatchdog();
+      video.removeEventListener("canplay", onReady);
+      video.removeEventListener("playing", onReady);
+      video.removeEventListener("error", onVideoError);
       if (hls) hls.destroy();
       video.removeAttribute("src");
       video.load();
@@ -140,6 +194,69 @@ function HlsVideoPlayer({
   );
 }
 
+export function EmbedIframePlayer({
+  src,
+  title,
+  onFailure,
+  children,
+}: {
+  src: string;
+  title: string;
+  onFailure?: (reason: string) => void;
+  children?: ReactNode;
+}) {
+  const onFailureRef = useRef(onFailure);
+  useEffect(() => {
+    onFailureRef.current = onFailure;
+  }, [onFailure]);
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
+  const loaded = loadedSrc === src;
+
+  useEffect(() => {
+    if (loaded) return;
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        onFailureRef.current?.("Embed player timed out loading.");
+      }
+    }, EMBED_LOAD_TIMEOUT_MS);
+
+    return () => {
+      settled = true;
+      clearTimeout(timer);
+    };
+  }, [src, loaded]);
+
+  return (
+    <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-white/10 bg-black">
+      <iframe
+        src={src}
+        title={title}
+        className="size-full border-0"
+        allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+        allowFullScreen
+        referrerPolicy="origin"
+        onLoad={() => setLoadedSrc(src)}
+        onError={() => onFailureRef.current?.("Embed player failed to load.")}
+      />
+      {!loaded && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/70"
+        >
+          <span className="inline-flex items-center gap-2 rounded-full border border-[#4F8BFF]/40 bg-[#2F6BFF]/20 px-4 py-2 text-xs font-semibold text-[#C6DCFF] backdrop-blur-sm">
+            <span className="size-2 animate-pulse rounded-full bg-[#4F8BFF]" />
+            Connecting to broadcast server...
+          </span>
+        </div>
+      )}
+      {children}
+    </div>
+  );
+}
+
 interface FixturePlayerModalProps {
   fixture: SportplusFixture;
   otherLiveFixtures: SportplusFixture[];
@@ -160,18 +277,8 @@ export function FixturePlayerModal({
   onClose,
 }: FixturePlayerModalProps) {
   const selectionKey = `${fixture.id}:${preferSd ? "sd" : "hd"}`;
-  const [mirrorSelection, setMirrorSelection] = useState<{
-    key: string;
-    index: number;
-  }>({ key: selectionKey, index: 0 });
-  const [reloadNonce, setReloadNonce] = useState(0);
   const [playerEngine, setPlayerEngine] = useState<"jw" | "clappr">("jw");
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
-
-  const activeMirrorIndex =
-    mirrorSelection.key === selectionKey ? mirrorSelection.index : 0;
-  const setActiveMirrorIndex = (index: number) =>
-    setMirrorSelection({ key: selectionKey, index });
 
   // Dialog focus management + Escape handler + scroll lock
   useEffect(() => {
@@ -202,6 +309,20 @@ export function FixturePlayerModal({
     }
     return [...sd, ...hd];
   }, [fixture, preferSd]);
+
+  const {
+    activeIndex: activeMirrorIndex,
+    failedIndices,
+    notice: failoverNotice,
+    reloadNonce,
+    allFailed,
+    reportFailure,
+    selectMirror: setActiveMirrorIndex,
+    reloadCurrent,
+    retryAll,
+  } = useSportsStreamFailover(sortedMirrors, selectionKey, fixture.is_live);
+
+  const failedSet = useMemo(() => new Set(failedIndices), [failedIndices]);
 
   const hasSdMirror = useMemo(
     () => (fixture.embed_streams ?? []).some(isSdStream),
@@ -385,32 +506,71 @@ export function FixturePlayerModal({
             </div>
           ) : iframeSrc ? (
             <>
-              {currentIsHls ? (
+              {allFailed ? (
+                <div
+                  role="alert"
+                  className="flex aspect-video w-full flex-col items-center justify-center rounded-2xl border border-rose-500/25 bg-[#08132b]/95 p-6 text-center"
+                >
+                  <BroadcastSignalIcon className="size-9 text-rose-400" />
+                  <p className="mt-3 text-base font-bold text-white">
+                    All Broadcast Mirrors Unavailable
+                  </p>
+                  <p className="mt-1.5 max-w-md text-xs text-slate-300 sm:text-sm">
+                    Every stream source for this match timed out, is offline, or blocked embedding. Try retrying or opening the feed in a new tab.
+                  </p>
+                  <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={retryAll}
+                      className="min-h-[40px] cursor-pointer rounded-[12px] bg-[#2F6BFF] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#3d78ff]"
+                    >
+                      Retry All Mirrors
+                    </button>
+                    <a
+                      href={iframeSrc}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-[40px] items-center rounded-[12px] border border-white/15 bg-white/[0.06] px-4 py-2 text-xs font-semibold text-slate-200 transition hover:border-white/30 hover:bg-white/10"
+                    >
+                      Open in New Tab &#8599;
+                    </a>
+                  </div>
+                </div>
+              ) : currentIsHls ? (
                 <HlsVideoPlayer
                   key={`${iframeSrc}::${reloadNonce}`}
                   src={iframeSrc}
                   title={`${displayTitle} — ${currentMirror?.label || "IPTV HLS"}`}
-                  onRetry={() => setReloadNonce((n) => n + 1)}
+                  onRetry={reloadCurrent}
+                  onFailure={(reason) => reportFailure(activeMirrorIndex, reason)}
                 />
               ) : (
-                <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-white/10 bg-black">
-                  <iframe
-                    key={`${iframeSrc}::${reloadNonce}`}
-                    src={iframeSrc}
-                    title={`${displayTitle} — ${currentMirror?.label || "DamiTV"}`}
-                    className="size-full border-0"
-                    allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-                    allowFullScreen
-                    referrerPolicy="origin"
-                  />
+                <EmbedIframePlayer
+                  key={`${iframeSrc}::${reloadNonce}`}
+                  src={iframeSrc}
+                  title={`${displayTitle} — ${currentMirror?.label || "DamiTV"}`}
+                  onFailure={(reason) => reportFailure(activeMirrorIndex, reason)}
+                >
                   <EmbedServerHint
                     servers={sortedMirrors.map(
                       (m, idx) => m.label || `DamiTV — Server ${idx + 1}`
                     )}
                     selectedServer={activeMirrorIndex}
+                    deadServerIndices={failedIndices}
                     onSelectServer={setActiveMirrorIndex}
-                    onReload={() => setReloadNonce((n) => n + 1)}
+                    onReload={reloadCurrent}
                   />
+                </EmbedIframePlayer>
+              )}
+
+              {failoverNotice && !allFailed && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="flex items-center gap-2 rounded-xl border border-amber-400/30 bg-amber-500/10 px-3.5 py-2 text-xs font-medium text-amber-200"
+                >
+                  <span className="size-1.5 shrink-0 rounded-full bg-amber-400" />
+                  <span>{failoverNotice}</span>
                 </div>
               )}
 
@@ -423,6 +583,7 @@ export function FixturePlayerModal({
                     </span>
                     {sortedMirrors.map((mirror, idx) => {
                       const isActive = idx === activeMirrorIndex;
+                      const isFailed = failedSet.has(idx);
                       const isSd = isSdStream(mirror);
                       const isHls = isHlsStream(mirror);
                       const lang = mirror.language?.toUpperCase() || "EN";
@@ -434,10 +595,19 @@ export function FixturePlayerModal({
                           className={`inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-[12px] border px-3 py-1.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6BA0FF] ${
                             isActive
                               ? "border-[#4F8BFF] bg-[#2F6BFF]/25 text-white shadow-[0_0_18px_rgba(47,107,255,0.28)]"
-                              : "border-white/10 bg-white/[0.04] text-slate-200 hover:border-white/25 hover:bg-white/[0.09]"
+                              : isFailed
+                                ? "border-rose-500/25 bg-rose-950/20 text-slate-400 hover:border-rose-400/40 hover:text-slate-200"
+                                : "border-white/10 bg-white/[0.04] text-slate-200 hover:border-white/25 hover:bg-white/[0.09]"
                           }`}
                         >
-                          <span>{mirror.label}</span>
+                          <span className={isFailed && !isActive ? "line-through" : ""}>
+                            {mirror.label}
+                          </span>
+                          {isFailed && (
+                            <span className="rounded bg-rose-500/25 px-1.5 py-0.5 text-[10px] font-bold text-rose-300 uppercase">
+                              Offline
+                            </span>
+                          )}
                           {isHls && (
                             <span className="rounded bg-emerald-500/25 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300 uppercase">
                               HLS
@@ -493,7 +663,7 @@ export function FixturePlayerModal({
 
                     <button
                       type="button"
-                      onClick={() => setReloadNonce((n) => n + 1)}
+                      onClick={reloadCurrent}
                       className="min-h-[34px] cursor-pointer rounded-[12px] border border-white/12 bg-white/[0.04] px-3 py-1 text-[11px] font-semibold text-slate-200 transition hover:border-white/25 hover:bg-white/10"
                     >
                       Reload

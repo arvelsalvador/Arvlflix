@@ -2,7 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import Hls from "hls.js";
+import {
+  EmbedIframePlayer,
+  HlsVideoPlayer,
+} from "@/components/sports/SportsPlayerModal";
+import { useSportsStreamFailover } from "@/components/sports/useSportsStreamFailover";
 import { useLowEndMode } from "@/lib/lowEndMode";
 import {
   fetchSportplusMatchDetailClient,
@@ -157,22 +161,32 @@ function SportsStreamModal({
 }) {
   const { t } = useMobileLang();
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const videoRef = useRef<HTMLVideoElement | null>(null);
   const [streams, setStreams] = useState<SportplusEmbedStream[]>(
     match.embed_streams ?? []
   );
   const [loadingStreams, setLoadingStreams] = useState(
     (match.embed_streams?.length ?? 0) === 0
   );
-  const [activeIdx, setActiveIdx] = useState(0);
   const [showServers, setShowServers] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [reloadNonce, setReloadNonce] = useState(0);
+
+  const {
+    activeIndex: activeIdx,
+    failedIndices,
+    notice: failoverNotice,
+    reloadNonce,
+    allFailed,
+    reportFailure,
+    selectMirror: setActiveIdx,
+    reloadCurrent,
+    retryAll,
+  } = useSportsStreamFailover(streams, String(match.id), isPlaying);
+
+  const failedSet = useMemo(() => new Set(failedIndices), [failedIndices]);
 
   useEffect(() => {
     setStreams(match.embed_streams ?? []);
     setLoadingStreams((match.embed_streams?.length ?? 0) === 0);
-    setActiveIdx(0);
     setShowServers(false);
     setIsPlaying(false);
     scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
@@ -204,28 +218,6 @@ function SportsStreamModal({
     currentStream &&
       (currentStream.is_hls || /\.m3u8(\?|$)/i.test(currentStream.url))
   );
-
-  useEffect(() => {
-    if (!isPlaying || !isHls || !currentStream?.url || !videoRef.current) return;
-    const video = videoRef.current;
-    let hls: Hls | null = null;
-
-    if (Hls.isSupported()) {
-      hls = new Hls({ enableWorker: true });
-      hls.loadSource(currentStream.url);
-      hls.attachMedia(video);
-      hls.on(Hls.Events.MANIFEST_PARSED, () => {
-        video.play().catch(() => {});
-      });
-    } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
-      video.src = currentStream.url;
-      video.play().catch(() => {});
-    }
-
-    return () => {
-      if (hls) hls.destroy();
-    };
-  }, [isPlaying, isHls, currentStream?.url, reloadNonce]);
 
   const relatedMatches = useMemo(() => {
     return allMatches
@@ -325,27 +317,53 @@ function SportsStreamModal({
               <TrophyIcon className="h-8 w-8 text-[#4B82FF]" />
               <p className="text-sm font-bold text-white">{t("noMatches")}</p>
             </div>
+          ) : allFailed ? (
+            <div
+              role="alert"
+              className="flex h-full w-full flex-col items-center justify-center gap-2.5 bg-[#08132b] px-5 text-center"
+            >
+              <p className="text-sm font-bold text-white">
+                All Mirrors Unavailable
+              </p>
+              <p className="max-w-xs text-xs text-[#9EB0DC]">
+                Stream sources timed out or are offline.
+              </p>
+              <button
+                type="button"
+                onClick={retryAll}
+                className="mt-1 rounded-[12px] bg-[#2F6BFF] px-4 py-2 text-xs font-bold text-white cursor-pointer"
+              >
+                Retry All
+              </button>
+            </div>
           ) : isHls ? (
-            <video
-              key={`${currentStream.url}-${reloadNonce}`}
-              ref={videoRef}
-              controls
-              playsInline
-              autoPlay
-              className="h-full w-full bg-black"
-            />
-          ) : (
-            <iframe
+            <HlsVideoPlayer
               key={`${currentStream.url}-${reloadNonce}`}
               src={currentStream.url}
               title={matchTitle}
-              allowFullScreen
-              allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-              referrerPolicy="origin"
-              className="h-full w-full border-0"
+              onRetry={reloadCurrent}
+              onFailure={(reason) => reportFailure(activeIdx, reason)}
+            />
+          ) : (
+            <EmbedIframePlayer
+              key={`${currentStream.url}-${reloadNonce}`}
+              src={currentStream.url}
+              title={matchTitle}
+              onFailure={(reason) => reportFailure(activeIdx, reason)}
             />
           )}
         </div>
+
+        {failoverNotice && isPlaying && !allFailed && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="mt-2.5 flex items-center gap-2 rounded-[14px] border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-200"
+          >
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400" />
+            <span className="truncate">{failoverNotice}</span>
+          </div>
+        )}
 
         {/* Server Selector Card */}
         <div className="mt-4 rounded-[20px] border border-white/[0.12] bg-[#0B122B]/95 p-2.5 shadow-[0_12px_32px_rgba(2,6,22,0.5)]">
@@ -406,7 +424,7 @@ function SportsStreamModal({
               type="button"
               onClick={() => {
                 setIsPlaying(true);
-                setReloadNonce((n) => n + 1);
+                reloadCurrent();
               }}
               aria-label={t("reloadPlayer")}
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] border border-white/[0.12] bg-[#101836] text-white transition-all active:scale-95 cursor-pointer"
@@ -421,6 +439,7 @@ function SportsStreamModal({
                 <div className="grid grid-cols-2 gap-2">
                   {streams.map((st, idx) => {
                     const active = idx === activeIdx;
+                    const failed = failedSet.has(idx);
                     return (
                       <button
                         key={`${st.url}-${idx}`}
@@ -431,13 +450,15 @@ function SportsStreamModal({
                           setShowServers(false);
                         }}
                         aria-pressed={active}
-                        className={`flex min-h-[38px] items-center justify-center rounded-[11px] border px-2.5 text-[12.5px] font-bold transition-colors cursor-pointer ${
+                        className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-[11px] border px-2.5 text-[12.5px] font-bold transition-colors cursor-pointer ${
                           active
                             ? "border-[#4B82FF] bg-[#172B66] text-white"
-                            : "border-white/[0.12] bg-[#151E3E] text-[#E6EEFF] active:bg-[#1E2B57]"
+                            : failed
+                              ? "border-rose-500/25 bg-rose-950/25 text-slate-400"
+                              : "border-white/[0.12] bg-[#151E3E] text-[#E6EEFF] active:bg-[#1E2B57]"
                         }`}
                       >
-                        <span className="truncate">
+                        <span className={`truncate ${failed && !active ? "line-through" : ""}`}>
                           {st.label || `Stream ${idx + 1}`}
                           {st.quality ? ` · ${st.quality}` : ""}
                         </span>

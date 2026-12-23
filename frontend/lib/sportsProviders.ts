@@ -1,3 +1,5 @@
+import { probeStreamUrl } from "./sportsStreamHealth";
+
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
@@ -245,10 +247,18 @@ export async function fetchIptvSportsChannels(
   }
 
   parsed.sort((a, b) => b.priority - a.priority || a.name.localeCompare(b.name));
-  const channels: IptvSportsChannel[] = parsed
-    .slice(0, 100)
+  const candidates: IptvSportsChannel[] = parsed
+    .slice(0, 50)
     .map(({ priority: _p, ...rest }) => rest);
 
-  iptvCache = { expiresAt: Date.now() + IPTV_CACHE_TTL_MS, channels };
+  // Verify IPTV playlists actually respond with #EXTM3U so dead channels aren't listed as live.
+  const probes = await Promise.all(
+    candidates.map((ch) => probeStreamUrl(ch.url, "hls", 2_500))
+  );
+  const liveChannels = candidates.filter((_, idx) => probes[idx]?.ok);
+  const channels = liveChannels.length > 0 ? liveChannels : candidates;
+  const ttlMs = liveChannels.length > 0 ? IPTV_CACHE_TTL_MS : 2 * 60_000;
+
+  iptvCache = { expiresAt: Date.now() + ttlMs, channels };
   return channels.slice(0, limit);
 }
