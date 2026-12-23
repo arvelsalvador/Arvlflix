@@ -194,12 +194,18 @@ export interface AppRouteDecisionInput {
   deviceType: DeviceType;
 }
 
+export type AppDownloadPromptTarget = "phone" | "tv" | null;
+
+export interface AppDownloadPromptInput {
+  appContext: AppContext;
+  pathname: string;
+  deviceType: DeviceType;
+  dismissed?: boolean;
+}
+
 export function getAppRouteRedirect({
   appContext,
   pathname,
-  search = "",
-  storedMode,
-  deviceType,
 }: AppRouteDecisionInput): "/tv" | "/mobile" | "/" | null {
   const path = pathname || "/";
 
@@ -217,7 +223,18 @@ export function getAppRouteRedirect({
     return "/mobile";
   }
 
-  // Normal browser behavior
+  // Normal browser visitors stay on the main website (no auto-redirect)
+  return null;
+}
+
+export function getBrowserAppDownloadPrompt({
+  appContext,
+  pathname,
+  deviceType,
+  dismissed = false,
+}: AppDownloadPromptInput): AppDownloadPromptTarget {
+  if (dismissed || appContext !== "browser") return null;
+  const path = pathname || "/";
   if (
     isTvModePath(path) ||
     isTvAppDownloadPath(path) ||
@@ -226,9 +243,8 @@ export function getAppRouteRedirect({
   ) {
     return null;
   }
-  if (hasTvQueryParam(search)) return "/tv";
-  if (storedMode === "standard") return null;
-  if (storedMode === "tv" || deviceType === "tv") return "/tv";
+  if (deviceType === "tv") return "tv";
+  if (deviceType === "android" || deviceType === "ios") return "phone";
   return null;
 }
 

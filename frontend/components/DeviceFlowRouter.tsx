@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { getLowEndModeSnapshot } from "@/lib/lowEndMode";
 import {
@@ -11,14 +11,63 @@ import {
 import {
   getAppContext,
   getAppRouteRedirect,
-  shouldShowBrowserDeviceFallback,
+  getBrowserAppDownloadPrompt,
+  type AppDownloadPromptTarget,
 } from "@/lib/appContext";
 
 const POST_SPLASH_DELAY_MS = 560;
+const APP_PROMPT_DISMISSED_KEY = "arvlflix_app_prompt_dismissed";
+
+const PROMPT_CONFIG = {
+  phone: {
+    badge: "Phone App · APK",
+    title: "Get the ArvlFlix Phone App",
+    description:
+      "Stream movies, series, anime, and live sports faster with fullscreen playback and built-in ad & popup blocking.",
+    downloadLabel: "Download Phone App",
+    href: "/downloads/ArvlFlix-Phone.apk",
+    filename: "ArvlFlix-Phone.apk",
+  },
+  tv: {
+    badge: "Smart TV App · APK",
+    title: "Get the ArvlFlix TV App",
+    description:
+      "Enjoy fullscreen streaming on your TV with full remote D-pad navigation and built-in ad & popup blocking.",
+    downloadLabel: "Download TV App",
+    href: "/downloads/ArvlFlix-TV.apk",
+    filename: "ArvlFlix-TV.apk",
+  },
+} as const;
+
+function readPromptDismissed(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.sessionStorage.getItem(APP_PROMPT_DISMISSED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function savePromptDismissed(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(APP_PROMPT_DISMISSED_KEY, "1");
+  } catch {
+    // Ignore storage errors (private browsing / restricted WebView)
+  }
+}
 
 export default function DeviceFlowRouter() {
   const pathname = usePathname();
-  const [showFallback, setShowFallback] = useState(false);
+  const [promptTarget, setPromptTarget] =
+    useState<AppDownloadPromptTarget>(null);
+  const downloadButtonRef = useRef<HTMLAnchorElement | null>(null);
+  const continueButtonRef = useRef<HTMLButtonElement | null>(null);
+
+  const dismissPrompt = useCallback(() => {
+    savePromptDismissed();
+    setPromptTarget(null);
+  }, []);
 
   useEffect(() => {
     const currentPath =
@@ -47,114 +96,158 @@ export default function DeviceFlowRouter() {
       return;
     }
 
-    const needsFallback =
-      !redirectTarget &&
-      shouldShowBrowserDeviceFallback({
-        appContext,
-        pathname: currentPath,
-        search,
-        storedMode,
-        deviceType,
-      });
+    const nextPrompt = getBrowserAppDownloadPrompt({
+      appContext,
+      pathname: currentPath,
+      deviceType,
+      dismissed: readPromptDismissed(),
+    });
 
-    if (!redirectTarget && !needsFallback) return;
-
-    const delay = getLowEndModeSnapshot() ? 0 : POST_SPLASH_DELAY_MS;
+    const delay =
+      nextPrompt && !getLowEndModeSnapshot() ? POST_SPLASH_DELAY_MS : 0;
     const timer = window.setTimeout(() => {
-      if (redirectTarget) {
-        if (redirectTarget === "/tv") {
-          saveStoredDeviceMode("tv");
-        }
-        window.location.replace(redirectTarget);
-        return;
-      }
-      setShowFallback(true);
+      setPromptTarget(nextPrompt);
     }, delay);
 
     return () => window.clearTimeout(timer);
   }, [pathname]);
 
   useEffect(() => {
-    if (!showFallback) return;
+    if (!promptTarget) return;
+
+    // Auto-focus primary Download button so TV remote OK/D-pad works immediately
+    const focusTimer = window.setTimeout(() => {
+      downloadButtonRef.current?.focus();
+    }, 0);
+
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        saveStoredDeviceMode("standard");
-        setShowFallback(false);
+      const key = e.key;
+      const code = e.keyCode;
+      const buttons = [downloadButtonRef.current, continueButtonRef.current];
+
+      // D-pad / Tab navigation between Download and Continue buttons
+      if (
+        key === "ArrowUp" ||
+        key === "ArrowDown" ||
+        key === "ArrowLeft" ||
+        key === "ArrowRight" ||
+        key === "Tab" ||
+        code === 37 ||
+        code === 38 ||
+        code === 39 ||
+        code === 40
+      ) {
+        e.preventDefault();
+        const activeIndex = buttons.findIndex(
+          (el) => el !== null && el === document.activeElement
+        );
+        const nextIndex = activeIndex === 0 ? 1 : 0;
+        buttons[nextIndex]?.focus();
+        return;
+      }
+
+      // OK / Select / Enter / Space activates the currently focused button
+      if (
+        key === "Enter" ||
+        key === " " ||
+        key === "NumpadEnter" ||
+        key === "Select" ||
+        key === "Accept" ||
+        code === 13 ||
+        code === 23
+      ) {
+        e.preventDefault();
+        if (document.activeElement === continueButtonRef.current) {
+          dismissPrompt();
+        } else {
+          downloadButtonRef.current?.click();
+        }
+        return;
+      }
+
+      // Escape / TV Back button closes the pop-up
+      if (
+        key === "Escape" ||
+        key === "Backspace" ||
+        key === "GoBack" ||
+        key === "BrowserBack" ||
+        code === 4 ||
+        code === 10009 ||
+        code === 461
+      ) {
+        e.preventDefault();
+        dismissPrompt();
       }
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [showFallback]);
 
-  if (!showFallback) return null;
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      window.clearTimeout(focusTimer);
+      window.removeEventListener("keydown", onKeyDown, true);
+    };
+  }, [promptTarget, dismissPrompt]);
 
-  const chooseStandard = () => {
-    saveStoredDeviceMode("standard");
-    setShowFallback(false);
-  };
+  if (!promptTarget) return null;
 
-  const chooseTv = () => {
-    saveStoredDeviceMode("tv");
-    setShowFallback(false);
-    window.location.replace("/tv");
-  };
+  const config = PROMPT_CONFIG[promptTarget];
 
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-labelledby="device-fallback-title"
-      onClick={chooseStandard}
+      aria-labelledby="device-app-prompt-title"
+      onClick={dismissPrompt}
       className="animate-arvl-backdrop-in fixed inset-0 z-[150] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}
         className="animate-arvl-popover-in w-full max-w-sm rounded-2xl border border-white/[0.12] bg-[#0D1326] p-6 text-left text-white shadow-[0_24px_70px_rgba(0,0,0,0.8)]"
       >
+        <span className="inline-flex items-center rounded-full border border-[#4F8BFF]/35 bg-[#2F6BFF]/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#93B8FF]">
+          {config.badge}
+        </span>
+
         <h2
-          id="device-fallback-title"
-          className="font-[family-name:var(--font-poppins)] text-lg font-bold text-white"
+          id="device-app-prompt-title"
+          className="mt-2.5 font-[family-name:var(--font-poppins)] text-lg font-bold text-white"
         >
-          What are you watching on?
+          {config.title}
         </h2>
-        <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
-          We couldn&apos;t tell your device automatically. Pick one and
-          we&apos;ll remember it next time.
+        <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
+          {config.description}
         </p>
 
         <div className="mt-5 grid grid-cols-1 gap-2.5">
-          <button
-            type="button"
-            onClick={chooseStandard}
-            className="flex items-center justify-between rounded-xl border border-[#4F8BFF]/40 bg-[#2F6BFF]/20 px-4 py-3 text-left transition hover:bg-[#2F6BFF]/30 cursor-pointer"
+          <a
+            ref={downloadButtonRef}
+            href={config.href}
+            download={config.filename}
+            className="flex items-center justify-center gap-2 rounded-xl bg-[#2F6BFF] px-4 py-3 text-sm font-semibold text-white shadow-[0_0_24px_rgba(47,107,255,0.4)] transition hover:bg-[#3B7BFF] focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-[#0D1326] focus:scale-[1.02] cursor-pointer"
           >
-            <div>
-              <p className="text-sm font-semibold text-white">
-                Phone, Tablet, or Computer
-              </p>
-              <p className="text-[11px] text-slate-300">
-                Continue to the main ArvlFlix site
-              </p>
-            </div>
-            <span className="text-sm text-[#8AB4FF]" aria-hidden="true">
-              &rarr;
-            </span>
-          </button>
+            <svg
+              className="h-4 w-4 shrink-0"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 3v12" />
+              <path d="m7 10 5 5 5-5" />
+              <path d="M5 21h14" />
+            </svg>
+            <span>{config.downloadLabel}</span>
+          </a>
 
           <button
+            ref={continueButtonRef}
             type="button"
-            onClick={chooseTv}
-            className="flex items-center justify-between rounded-xl border border-white/15 bg-white/[0.04] px-4 py-3 text-left transition hover:bg-white/[0.1] cursor-pointer"
+            onClick={dismissPrompt}
+            className="flex items-center justify-center rounded-xl border border-white/15 bg-white/[0.05] px-4 py-3 text-sm font-semibold text-slate-200 transition hover:bg-white/[0.12] hover:text-white focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-[#0D1326] focus:scale-[1.02] cursor-pointer"
           >
-            <div>
-              <p className="text-sm font-semibold text-white">Smart TV</p>
-              <p className="text-[11px] text-slate-300">
-                Open the remote-friendly TV layout
-              </p>
-            </div>
-            <span className="text-sm text-slate-300" aria-hidden="true">
-              &rarr;
-            </span>
+            Continue on website
           </button>
         </div>
       </div>

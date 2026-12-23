@@ -4,6 +4,7 @@ import {
   APP_CONTEXT_STORAGE_KEY,
   getAppContext,
   getAppRouteRedirect,
+  getBrowserAppDownloadPrompt,
   getUiVisibility,
   resolveAppContext,
   shouldShowBrowserDeviceFallback,
@@ -243,7 +244,7 @@ test("getAppRouteRedirect enforces route locking per app context", () => {
     null
   );
 
-  // browser keeps auto-detect and leaves /tv-app and /mobile accessible
+  // browser visitors are never auto-redirected regardless of device or stored mode
   assert.equal(
     getAppRouteRedirect({
       appContext: "browser",
@@ -251,7 +252,34 @@ test("getAppRouteRedirect enforces route locking per app context", () => {
       storedMode: null,
       deviceType: "tv",
     }),
-    "/tv"
+    null
+  );
+  assert.equal(
+    getAppRouteRedirect({
+      appContext: "browser",
+      pathname: "/",
+      storedMode: "tv",
+      deviceType: "tv",
+    }),
+    null
+  );
+  assert.equal(
+    getAppRouteRedirect({
+      appContext: "browser",
+      pathname: "/",
+      storedMode: null,
+      deviceType: "android",
+    }),
+    null
+  );
+  assert.equal(
+    getAppRouteRedirect({
+      appContext: "browser",
+      pathname: "/",
+      storedMode: null,
+      deviceType: "ios",
+    }),
+    null
   );
   assert.equal(
     getAppRouteRedirect({
@@ -268,6 +296,107 @@ test("getAppRouteRedirect enforces route locking per app context", () => {
       pathname: "/mobile",
       storedMode: null,
       deviceType: "tv",
+    }),
+    null
+  );
+});
+
+test("getBrowserAppDownloadPrompt shows phone or TV APK prompt only in browser on matching devices", () => {
+  // Phone (Android & iPhone) in browser -> phone prompt
+  assert.equal(
+    getBrowserAppDownloadPrompt({
+      appContext: "browser",
+      pathname: "/",
+      deviceType: "android",
+    }),
+    "phone"
+  );
+  assert.equal(
+    getBrowserAppDownloadPrompt({
+      appContext: "browser",
+      pathname: "/movies",
+      deviceType: "ios",
+    }),
+    "phone"
+  );
+
+  // Smart TV in browser -> tv prompt
+  assert.equal(
+    getBrowserAppDownloadPrompt({
+      appContext: "browser",
+      pathname: "/",
+      deviceType: "tv",
+    }),
+    "tv"
+  );
+
+  // Desktop / laptop / unknown -> no prompt
+  assert.equal(
+    getBrowserAppDownloadPrompt({
+      appContext: "browser",
+      pathname: "/",
+      deviceType: "desktop",
+    }),
+    null
+  );
+  assert.equal(
+    getBrowserAppDownloadPrompt({
+      appContext: "browser",
+      pathname: "/",
+      deviceType: "unknown",
+    }),
+    null
+  );
+
+  // Never show inside installed phone-app or tv-app
+  assert.equal(
+    getBrowserAppDownloadPrompt({
+      appContext: "phone-app",
+      pathname: "/",
+      deviceType: "android",
+    }),
+    null
+  );
+  assert.equal(
+    getBrowserAppDownloadPrompt({
+      appContext: "tv-app",
+      pathname: "/",
+      deviceType: "tv",
+    }),
+    null
+  );
+
+  // Dismissed or non-main-site routes -> no prompt
+  assert.equal(
+    getBrowserAppDownloadPrompt({
+      appContext: "browser",
+      pathname: "/",
+      deviceType: "android",
+      dismissed: true,
+    }),
+    null
+  );
+  assert.equal(
+    getBrowserAppDownloadPrompt({
+      appContext: "browser",
+      pathname: "/tv-app",
+      deviceType: "tv",
+    }),
+    null
+  );
+  assert.equal(
+    getBrowserAppDownloadPrompt({
+      appContext: "browser",
+      pathname: "/tv",
+      deviceType: "tv",
+    }),
+    null
+  );
+  assert.equal(
+    getBrowserAppDownloadPrompt({
+      appContext: "browser",
+      pathname: "/mobile",
+      deviceType: "android",
     }),
     null
   );
