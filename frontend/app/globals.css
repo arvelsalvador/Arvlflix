@@ -757,6 +757,23 @@ html[data-arvl-player-fullscreen="true"] nav {
   animation: arvl-sheet-out 0.24s cubic-bezier(0.4, 0, 1, 1) both;
 }
 
+/* Device app prompt modal animations (always enabled regardless of low-end mode) */
+.animate-arvl-prompt-in {
+  animation: arvl-popover-in 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-arvl-prompt-out {
+  animation: arvl-popover-out 0.22s cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+.animate-arvl-prompt-backdrop-in {
+  animation: arvl-backdrop-in 0.22s ease-out both;
+}
+
+.animate-arvl-prompt-backdrop-out {
+  animation: arvl-backdrop-out 0.22s ease-in both;
+}
+
 /* One-shot reaction entrance animations (pages, tab/filter switches, drawers) */
 @keyframes arvl-page-in {
   0% {

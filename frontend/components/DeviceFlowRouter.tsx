@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import logoMark from "@/public/icons/logo-mark.png";
-import { getLowEndModeSnapshot } from "@/lib/lowEndMode";
 import {
   getClientDeviceType,
   readStoredDeviceMode,
@@ -27,7 +26,7 @@ const PHONE_APK_FILENAME = "ArvlFlix-Phone.apk";
 const TV_APK_HREF = "/downloads/ArvlFlix-TV.apk";
 const TV_APK_FILENAME = "ArvlFlix-TV.apk";
 
-const PHONE_FEATURES = [
+const FEATURES = [
   {
     icon: "fullscreen" as const,
     title: "Fullscreen playback",
@@ -158,6 +157,7 @@ export default function DeviceFlowRouter() {
   const [promptTarget, setPromptTarget] =
     useState<AppDownloadPromptTarget>(null);
   const [isClosing, setIsClosing] = useState(false);
+  const [dontShowAgain, setDontShowAgain] = useState(false);
   const isClosingRef = useRef(false);
   const closeTimerRef = useRef<number | null>(null);
   const downloadButtonRef = useRef<HTMLAnchorElement | null>(null);
@@ -170,14 +170,18 @@ export default function DeviceFlowRouter() {
     savePromptDismissed(permanent);
     setIsClosing(true);
 
-    const exitDelay = getLowEndModeSnapshot() ? 0 : PROMPT_EXIT_MS;
     closeTimerRef.current = window.setTimeout(() => {
       closeTimerRef.current = null;
       isClosingRef.current = false;
       setPromptTarget(null);
       setIsClosing(false);
-    }, exitDelay);
+      setDontShowAgain(false);
+    }, PROMPT_EXIT_MS);
   }, []);
+
+  const closeMobilePrompt = useCallback(() => {
+    closePrompt(dontShowAgain);
+  }, [closePrompt, dontShowAgain]);
 
   const dismissForSession = useCallback(() => {
     closePrompt(false);
@@ -233,6 +237,7 @@ export default function DeviceFlowRouter() {
     const timer = window.setTimeout(() => {
       isClosingRef.current = false;
       setIsClosing(false);
+      setDontShowAgain(false);
       setPromptTarget(nextPrompt);
     }, delay);
 
@@ -257,93 +262,99 @@ export default function DeviceFlowRouter() {
     body.style.overscrollBehavior = "none";
     body.style.touchAction = "none";
 
-    // Auto-focus primary Download button only on TV so remote OK/D-pad works immediately
-    const focusTimer =
-      promptTarget === "tv"
-        ? window.setTimeout(() => {
-            downloadButtonRef.current?.focus();
-          }, 0)
-        : null;
+    // TV remote D-pad / OK / Back handling
+    let focusTimer: number | null = null;
+    let onKeyDown: ((e: KeyboardEvent) => void) | null = null;
 
-    const onKeyDown = (e: KeyboardEvent) => {
-      const key = e.key;
-      const code = e.keyCode;
-      const buttons = [
-        downloadButtonRef.current,
-        continueButtonRef.current,
-        dontShowAgainButtonRef.current,
-      ].filter((el): el is HTMLAnchorElement | HTMLButtonElement => el !== null);
+    if (promptTarget === "tv") {
+      focusTimer = window.setTimeout(() => {
+        downloadButtonRef.current?.focus();
+      }, 0);
 
-      // D-pad / Tab navigation across all buttons
-      const isPrev =
-        key === "ArrowUp" ||
-        key === "ArrowLeft" ||
-        (key === "Tab" && e.shiftKey) ||
-        code === 37 ||
-        code === 38;
-      const isNext =
-        key === "ArrowDown" ||
-        key === "ArrowRight" ||
-        (key === "Tab" && !e.shiftKey) ||
-        code === 39 ||
-        code === 40;
-
-      if ((isPrev || isNext) && buttons.length > 0) {
-        e.preventDefault();
-        const activeIndex = buttons.findIndex(
-          (el) => el === document.activeElement
+      onKeyDown = (e: KeyboardEvent) => {
+        const key = e.key;
+        const code = e.keyCode;
+        const buttons = [
+          downloadButtonRef.current,
+          continueButtonRef.current,
+          dontShowAgainButtonRef.current,
+        ].filter(
+          (el): el is HTMLAnchorElement | HTMLButtonElement => el !== null
         );
-        const delta = isPrev ? -1 : 1;
-        const nextIndex =
-          activeIndex === -1
-            ? 0
-            : (activeIndex + delta + buttons.length) % buttons.length;
-        buttons[nextIndex]?.focus();
-        return;
-      }
 
-      // OK / Select / Enter / Space activates the currently focused button
-      if (
-        key === "Enter" ||
-        key === " " ||
-        key === "NumpadEnter" ||
-        key === "Select" ||
-        key === "Accept" ||
-        code === 13 ||
-        code === 23
-      ) {
-        e.preventDefault();
-        if (document.activeElement === continueButtonRef.current) {
-          dismissForSession();
-        } else if (document.activeElement === dontShowAgainButtonRef.current) {
-          dismissPermanently();
-        } else {
-          downloadButtonRef.current?.click();
+        const isPrev =
+          key === "ArrowUp" ||
+          key === "ArrowLeft" ||
+          (key === "Tab" && e.shiftKey) ||
+          code === 37 ||
+          code === 38;
+        const isNext =
+          key === "ArrowDown" ||
+          key === "ArrowRight" ||
+          (key === "Tab" && !e.shiftKey) ||
+          code === 39 ||
+          code === 40;
+
+        if ((isPrev || isNext) && buttons.length > 0) {
+          e.preventDefault();
+          const activeIndex = buttons.findIndex(
+            (el) => el === document.activeElement
+          );
+          const delta = isPrev ? -1 : 1;
+          const nextIndex =
+            activeIndex === -1
+              ? 0
+              : (activeIndex + delta + buttons.length) % buttons.length;
+          buttons[nextIndex]?.focus();
+          return;
         }
-        return;
-      }
 
-      // Escape / TV Back button closes the pop-up
-      if (
-        key === "Escape" ||
-        key === "Backspace" ||
-        key === "GoBack" ||
-        key === "BrowserBack" ||
-        code === 4 ||
-        code === 10009 ||
-        code === 461
-      ) {
-        e.preventDefault();
-        dismissForSession();
-      }
-    };
+        if (
+          key === "Enter" ||
+          key === " " ||
+          key === "NumpadEnter" ||
+          key === "Select" ||
+          key === "Accept" ||
+          code === 13 ||
+          code === 23
+        ) {
+          e.preventDefault();
+          if (document.activeElement === continueButtonRef.current) {
+            dismissForSession();
+          } else if (
+            document.activeElement === dontShowAgainButtonRef.current
+          ) {
+            dismissPermanently();
+          } else {
+            downloadButtonRef.current?.click();
+          }
+          return;
+        }
 
-    window.addEventListener("keydown", onKeyDown, true);
+        if (
+          key === "Escape" ||
+          key === "Backspace" ||
+          key === "GoBack" ||
+          key === "BrowserBack" ||
+          code === 4 ||
+          code === 10009 ||
+          code === 461
+        ) {
+          e.preventDefault();
+          dismissForSession();
+        }
+      };
+
+      window.addEventListener("keydown", onKeyDown, true);
+    }
+
     return () => {
       if (focusTimer !== null) {
         window.clearTimeout(focusTimer);
       }
-      window.removeEventListener("keydown", onKeyDown, true);
+      if (onKeyDown) {
+        window.removeEventListener("keydown", onKeyDown, true);
+      }
       html.style.overflow = prevHtmlOverflow;
       body.style.overflow = prevBodyOverflow;
       html.style.overscrollBehavior = prevHtmlOverscroll;
@@ -355,40 +366,54 @@ export default function DeviceFlowRouter() {
   if (!promptTarget) return null;
 
   const backdropAnim = isClosing
-    ? "animate-arvl-backdrop-out"
-    : "animate-arvl-backdrop-in";
+    ? "animate-arvl-prompt-backdrop-out"
+    : "animate-arvl-prompt-backdrop-in";
+  const modalAnim = isClosing
+    ? "animate-arvl-prompt-out"
+    : "animate-arvl-prompt-in";
 
-  // Mobile-only bottom sheet design (Android & iPhone browsers)
+  // Mobile-only centered card pop-up (Android & iPhone browsers)
   if (promptTarget === "phone") {
-    const sheetAnim = isClosing
-      ? "animate-arvl-sheet-out"
-      : "animate-arvl-sheet-in";
-
     return (
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="device-app-prompt-title"
-        onClick={dismissForSession}
-        className={`${backdropAnim} fixed inset-0 z-[150] flex items-end justify-center bg-black/65 backdrop-blur-[2px] touch-none overscroll-none`}
+        className={`${backdropAnim} fixed inset-0 z-[150] flex items-center justify-center bg-black/70 backdrop-blur-[2px] p-4 touch-none overscroll-none`}
       >
         <div
-          onClick={(e) => e.stopPropagation()}
-          className={`${sheetAnim} w-full max-w-md rounded-t-[28px] border-t border-white/[0.1] bg-[#0C1224] px-6 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-left text-white shadow-[0_-12px_50px_rgba(0,0,0,0.75)]`}
+          className={`${modalAnim} relative w-full max-w-[360px] rounded-[28px] border border-white/[0.12] bg-[#0C1224] p-6 text-left text-white shadow-[0_24px_70px_rgba(0,0,0,0.85)]`}
         >
-          <div
-            className="mx-auto mb-5 h-1 w-10 rounded-full bg-white/20"
-            aria-hidden="true"
-          />
-
-          <Image
-            src={logoMark}
-            alt="ArvlFlix"
-            width={60}
-            height={60}
-            priority
-            className="h-[60px] w-[60px] object-contain"
-          />
+          <div className="flex items-start justify-between gap-3">
+            <Image
+              src={logoMark}
+              alt="ArvlFlix"
+              width={64}
+              height={64}
+              priority
+              className="h-16 w-16 object-contain"
+            />
+            <button
+              type="button"
+              onClick={closeMobilePrompt}
+              aria-label="Close app download pop-up"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/[0.08] text-slate-300 transition hover:bg-white/[0.15] hover:text-white focus:outline-none cursor-pointer"
+            >
+              <svg
+                className="h-4 w-4"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M18 6 6 18" />
+                <path d="m6 6 12 12" />
+              </svg>
+            </button>
+          </div>
 
           <h2
             id="device-app-prompt-title"
@@ -399,7 +424,7 @@ export default function DeviceFlowRouter() {
           <p className="mt-1 text-sm text-slate-400">Free Android APK</p>
 
           <ul className="mt-6 space-y-4">
-            {PHONE_FEATURES.map((feature) => (
+            {FEATURES.map((feature) => (
               <li key={feature.title} className="flex items-center gap-3.5">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#19223A] text-[#7BA8FF]">
                   <FeatureIcon kind={feature.icon} />
@@ -421,7 +446,8 @@ export default function DeviceFlowRouter() {
               ref={downloadButtonRef}
               href={PHONE_APK_HREF}
               download={PHONE_APK_FILENAME}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#3478FF] px-5 py-3.5 text-[15px] font-semibold text-white shadow-[0_10px_28px_rgba(52,120,255,0.35)] transition hover:bg-[#4685FF] active:scale-[0.99] focus:outline-none cursor-pointer"
+              onClick={closeMobilePrompt}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#3478FF] px-5 py-3.5 text-[15px] font-semibold text-white transition hover:bg-[#4685FF] active:scale-[0.99] focus:outline-none cursor-pointer"
             >
               <DownloadArrowIcon />
               <span>Download app</span>
@@ -430,20 +456,43 @@ export default function DeviceFlowRouter() {
             <button
               ref={continueButtonRef}
               type="button"
-              onClick={dismissForSession}
+              onClick={closeMobilePrompt}
               className="mt-2.5 flex w-full items-center justify-center rounded-2xl px-4 py-2.5 text-sm font-medium text-slate-300 transition hover:text-white focus:outline-none cursor-pointer"
             >
               Continue on website
             </button>
+          </div>
 
-            <button
-              ref={dontShowAgainButtonRef}
-              type="button"
-              onClick={dismissPermanently}
-              className="mt-0.5 flex w-full items-center justify-center rounded-xl px-4 py-1.5 text-xs font-medium text-slate-500 transition hover:text-slate-300 focus:outline-none cursor-pointer"
-            >
-              Don&apos;t show this again
-            </button>
+          <div className="mt-3 border-t border-white/[0.08] pt-4 flex items-center justify-center">
+            <label className="inline-flex items-center gap-2.5 text-sm text-slate-400 select-none cursor-pointer">
+              <input
+                type="checkbox"
+                checked={dontShowAgain}
+                onChange={(e) => setDontShowAgain(e.target.checked)}
+                className="sr-only"
+              />
+              <span
+                aria-hidden="true"
+                className={`flex h-5 w-5 items-center justify-center rounded-[6px] border transition ${
+                  dontShowAgain
+                    ? "border-[#3478FF] bg-[#3478FF] text-white"
+                    : "border-slate-500/70 bg-transparent text-transparent"
+                }`}
+              >
+                <svg
+                  className="h-3.5 w-3.5"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M20 6 9 17l-5-5" />
+                </svg>
+              </span>
+              <span>Don&apos;t show this again</span>
+            </label>
           </div>
         </div>
       </div>
@@ -451,21 +500,15 @@ export default function DeviceFlowRouter() {
   }
 
   // Separate landscape centered TV modal (Smart TV browsers)
-  const tvModalAnim = isClosing
-    ? "animate-arvl-popover-out"
-    : "animate-arvl-popover-in";
-
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="device-app-prompt-title"
-      onClick={dismissForSession}
       className={`${backdropAnim} fixed inset-0 z-[150] flex items-center justify-center bg-black/70 backdrop-blur-[2px] p-6 touch-none overscroll-none`}
     >
       <div
-        onClick={(e) => e.stopPropagation()}
-        className={`${tvModalAnim} w-full max-w-[820px] rounded-[28px] border border-white/[0.12] bg-[#0F1528] px-8 py-9 text-left text-white shadow-[0_28px_80px_rgba(0,0,0,0.85)] sm:px-12 sm:py-11`}
+        className={`${modalAnim} w-full max-w-[820px] rounded-[28px] border border-white/[0.12] bg-[#0F1528] px-8 py-9 text-left text-white shadow-[0_28px_80px_rgba(0,0,0,0.85)] sm:px-12 sm:py-11`}
       >
         <div className="grid grid-cols-1 items-center gap-8 md:grid-cols-[1.15fr_1fr] md:gap-12">
           {/* Left column: Title, subtitle, and 3 feature rows */}
@@ -481,7 +524,7 @@ export default function DeviceFlowRouter() {
             </p>
 
             <ul className="mt-7 space-y-4">
-              {PHONE_FEATURES.map((feature) => (
+              {FEATURES.map((feature) => (
                 <li key={feature.title} className="flex items-center gap-4">
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#1A233D] text-[#7BA8FF]">
                     <FeatureIcon kind={feature.icon} />
@@ -506,6 +549,7 @@ export default function DeviceFlowRouter() {
                 ref={downloadButtonRef}
                 href={TV_APK_HREF}
                 download={TV_APK_FILENAME}
+                onClick={dismissForSession}
                 className="flex w-full items-center justify-center gap-2.5 rounded-2xl bg-[#3478FF] px-6 py-4 text-base font-semibold text-white transition hover:bg-[#4685FF] focus:outline-none focus:ring-[3px] focus:ring-white focus:ring-offset-[4px] focus:ring-offset-[#0F1528] cursor-pointer"
               >
                 <DownloadArrowIcon />
