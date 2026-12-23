@@ -6,6 +6,25 @@ import { formatRuntime, pickBestTorrent } from "@/lib/torrent";
 import RatingBadge from "@/components/RatingBadge";
 import PosterImage from "@/components/PosterImage";
 
+const YTS_BLURRED_BG_RE = /yts\.[a-z]+\/.*background\.jpg/i;
+const IMDB_ID_RE = /^tt\d+$/i;
+
+function getBackdropSources(movie: Movie): { primary: string; fallback: string } {
+  const fallback = movie.large_cover_image || movie.medium_cover_image || "";
+  const rawBg = movie.background_image_original || movie.background_image || "";
+  if (rawBg && !YTS_BLURRED_BG_RE.test(rawBg)) {
+    return { primary: rawBg, fallback };
+  }
+  const imdb = movie.imdb_code?.trim();
+  if (imdb && IMDB_ID_RE.test(imdb)) {
+    return {
+      primary: `https://images.metahub.space/background/large/${imdb}/img`,
+      fallback,
+    };
+  }
+  return { primary: fallback, fallback: "" };
+}
+
 interface TrendingBentoProps {
   movies: Movie[];
   loading: boolean;
@@ -201,17 +220,22 @@ function TrendingBento({
                 >
                   {/* Wide cinematic backdrop */}
                   <div className="absolute inset-0">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={
-                        slideMovie.background_image_original ||
-                        slideMovie.background_image ||
-                        slideMovie.large_cover_image ||
-                        slideMovie.medium_cover_image
-                      }
-                      alt={slideMovie.title_english}
-                      className="absolute inset-0 h-full w-full object-cover object-[center_35%] scale-110 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.15]"
-                    />
+                    {(() => {
+                      const bg = getBackdropSources(slideMovie);
+                      return (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img
+                          src={bg.primary}
+                          alt={slideMovie.title_english}
+                          onError={(e) => {
+                            if (bg.fallback && e.currentTarget.src !== bg.fallback) {
+                              e.currentTarget.src = bg.fallback;
+                            }
+                          }}
+                          className="absolute inset-0 h-full w-full object-cover object-[center_35%] transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.04]"
+                        />
+                      );
+                    })()}
                   </div>
 
                   <span
@@ -232,7 +256,7 @@ function TrendingBento({
                   </span>
 
                   {/* Blue tinted scrims keep the copy clear over changing artwork. */}
-                  <div className="absolute inset-0 bg-gradient-to-r from-[#050b1f]/95 via-[#050b1f]/65 to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-r from-[#050b1f]/90 via-[#050b1f]/40 to-transparent" />
                   <div className="absolute inset-0 bg-gradient-to-t from-[#050b1f]/70 via-transparent to-[#050b1f]/15" />
 
                   {/* Bottom info + Play CTA */}
@@ -265,7 +289,7 @@ function TrendingBento({
                               e.stopPropagation();
                               onPlay(slideMovie);
                             }}
-                            className="inline-flex items-center gap-1.5 sm:gap-2 rounded-full bg-white px-4 py-2 sm:px-5 sm:py-2.5 text-xs sm:text-sm font-bold text-[#07122d] shadow-lg shadow-black/25 transition hover:bg-blue-50 disabled:opacity-60"
+                            className="inline-flex items-center gap-1.5 sm:gap-2 rounded-[12px] bg-white px-4 py-2 sm:px-5 sm:py-2.5 text-xs sm:text-sm font-bold text-[#07122d] shadow-lg shadow-black/25 transition hover:bg-blue-50 disabled:opacity-60"
                           >
                             {slideLoading ? (
                               <span className="h-3.5 w-3.5 sm:h-4 sm:w-4 animate-spin rounded-full border-2 border-[#173c91] border-t-transparent" />
@@ -284,7 +308,7 @@ function TrendingBento({
                             e.stopPropagation();
                             onToggleMyList(slideMovie);
                           }}
-                          className="inline-flex items-center gap-1.5 sm:gap-2 rounded-full border border-white/20 bg-[#0b1530]/75 px-4 py-2 sm:px-5 sm:py-2.5 text-xs sm:text-sm font-semibold text-white backdrop-blur-md transition hover:bg-[#172b55]/90"
+                          className="inline-flex items-center gap-1.5 sm:gap-2 rounded-[12px] border border-white/20 bg-[#0b1530]/75 px-4 py-2 sm:px-5 sm:py-2.5 text-xs sm:text-sm font-semibold text-white transition hover:bg-[#172b55]/90"
                         >
                           <svg
                             className="h-3.5 w-3.5 sm:h-4 sm:w-4"
@@ -339,7 +363,7 @@ function TrendingBento({
                 }}
                 disabled={!canGoPrev}
                 aria-label="Previous featured film"
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-[#0a1024]/70 text-white/90 backdrop-blur-md transition-all duration-200 hover:bg-[#0a1024]/90 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                className="flex h-10 w-10 items-center justify-center rounded-[12px] border border-white/15 bg-[#0a1024]/70 text-white/90 transition-all duration-200 hover:bg-[#0a1024]/90 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <svg
                   className="h-[18px] w-[18px]"
@@ -362,7 +386,7 @@ function TrendingBento({
                 }}
                 disabled={!canGoNext}
                 aria-label="Next featured film"
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-blue-300/30 bg-[#2f6bff] text-white shadow-[0_5px_18px_rgba(47,107,255,0.45)] transition-all duration-200 hover:bg-[#4b7eff] disabled:cursor-not-allowed disabled:opacity-40"
+                className="flex h-10 w-10 items-center justify-center rounded-[12px] border border-blue-300/30 bg-[#2f6bff] text-white shadow-[0_5px_18px_rgba(47,107,255,0.45)] transition-all duration-200 hover:bg-[#4b7eff] disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <svg
                   className="h-[18px] w-[18px]"
@@ -405,11 +429,17 @@ function TrendingBento({
                     className="tv-trending-card arvl-poster-hover relative shrink-0 snap-start w-[196px] sm:w-[280px] lg:w-auto h-[122px] sm:h-[176px] rounded-xl overflow-hidden border border-white/[0.08] bg-[#0B0F1E] group cursor-pointer shadow-[0_14px_35px_rgba(0,0,0,0.45)]"
                   >
                 {/* Sharp movie poster artwork */}
-                <PosterImage
-                  src={movie.background_image_original || movie.background_image || movie.large_cover_image || movie.medium_cover_image || ""}
-                  alt={movie.title_english}
-                  className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110"
-                />
+                {(() => {
+                  const bg = getBackdropSources(movie);
+                  return (
+                    <PosterImage
+                      src={bg.primary}
+                      fallbackSrc={bg.fallback}
+                      alt={movie.title_english}
+                      className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110"
+                    />
+                  );
+                })()}
 
                 {/* Subtle specular sheen sweep on hover */}
 
@@ -433,7 +463,7 @@ function TrendingBento({
                     aria-label={
                       saved ? "Remove from My List" : "Add to My List"
                     }
-                    className={`h-8 w-8 rounded-full backdrop-blur-md border flex items-center justify-center transition-all duration-200 cursor-pointer ${
+                    className={`h-8 w-8 rounded-[12px] border flex items-center justify-center transition-all duration-200 cursor-pointer ${
                       saved
                         ? "bg-[#2F6BFF] border-[#5B8EFF] text-white"
                         : "bg-black/40 border-white/15 text-white/85 hover:bg-black/70 hover:text-white"

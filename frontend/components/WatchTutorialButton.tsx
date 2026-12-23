@@ -411,14 +411,14 @@ export default function WatchTutorialButton({
         onClick={handleOpen}
         title="How to use ArvlFlix tutorial"
         aria-label="Open ArvlFlix tutorial"
-        className={`group relative inline-flex items-center gap-1.5 border border-[#60A5FA]/80 bg-gradient-to-r from-[#2563EB]/35 via-[#2F6BFF]/30 to-[#38BDF8]/25 hover:from-[#2563EB]/55 hover:to-[#38BDF8]/40 text-white shadow-[0_0_20px_rgba(47,107,255,0.55),inset_0_1px_0_rgba(255,255,255,0.22)] hover:shadow-[0_0_28px_rgba(79,139,255,0.85)] ring-1 ring-[#60A5FA]/40 transition-all duration-200 cursor-pointer ${className}`}
+        className={`group relative inline-flex items-center gap-1.5 rounded-[12px] border border-[#1E2D52] bg-[#0A1330] text-slate-100 hover:border-[#6D9BFF] hover:bg-[#2459DB] hover:text-white hover:ring-4 hover:ring-[#2459DB]/30 transition-all duration-200 cursor-pointer ${className}`}
       >
         <span className="relative flex size-2 shrink-0" aria-hidden="true">
           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#60A5FA] opacity-85" />
           <span className="relative inline-flex size-2 rounded-full bg-[#93C5FD] shadow-[0_0_8px_#60A5FA]" />
         </span>
         <span>{t.trigger}</span>
-        <span className="ml-0.5 rounded-full bg-[#2F6BFF] px-1.5 py-0.5 text-[9.5px] font-bold tracking-wide text-white shadow-[0_0_12px_rgba(47,107,255,0.85)] animate-pulse">
+        <span className="ml-0.5 rounded-[6px] bg-[#2F6BFF] px-1.5 py-0.5 text-[9.5px] font-bold tracking-wide text-white">
           {lang === "tl" ? "Pindutin" : "Click me"}
         </span>
       </button>
@@ -456,13 +456,13 @@ export default function WatchTutorialButton({
                   <div
                     role="group"
                     aria-label="Tutorial language"
-                    className="inline-flex items-center rounded-full border border-white/15 bg-white/[0.04] p-0.5 text-[10.5px] font-semibold"
+                    className="inline-flex items-center rounded-[10px] border border-white/15 bg-white/[0.04] p-1 text-[10.5px] font-semibold"
                   >
                     <button
                       type="button"
                       onClick={() => handleSetLang("en")}
                       aria-pressed={lang === "en"}
-                      className={`rounded-full px-2 py-0.5 transition cursor-pointer ${
+                      className={`rounded-[7px] px-2.5 py-0.5 transition cursor-pointer ${
                         lang === "en"
                           ? "bg-[#2F6BFF] text-white shadow-[0_0_12px_rgba(47,107,255,0.45)]"
                           : "text-slate-300 hover:text-white"
@@ -474,7 +474,7 @@ export default function WatchTutorialButton({
                       type="button"
                       onClick={() => handleSetLang("tl")}
                       aria-pressed={lang === "tl"}
-                      className={`rounded-full px-2 py-0.5 transition cursor-pointer ${
+                      className={`rounded-[7px] px-2.5 py-0.5 transition cursor-pointer ${
                         lang === "tl"
                           ? "bg-[#2F6BFF] text-white shadow-[0_0_12px_rgba(47,107,255,0.45)]"
                           : "text-slate-300 hover:text-white"
@@ -488,7 +488,7 @@ export default function WatchTutorialButton({
                     type="button"
                     onClick={handleClose}
                     aria-label="Close tutorial"
-                    className="shrink-0 flex size-7 sm:size-8 items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-slate-300 transition hover:bg-white/[0.12] hover:text-white cursor-pointer"
+                    className="shrink-0 flex size-7 sm:size-8 items-center justify-center rounded-[10px] border border-white/15 bg-white/[0.04] text-slate-300 transition hover:bg-white/[0.12] hover:text-white cursor-pointer"
                   >
                     <svg
                       className="h-3.5 w-3.5"
@@ -528,7 +528,7 @@ export default function WatchTutorialButton({
                             setDownloadSubStep(-1);
                           }
                         }}
-                        className={`rounded-full px-3 py-1 sm:px-3.5 sm:py-1.5 text-[11px] sm:text-xs font-semibold transition cursor-pointer ${
+                        className={`rounded-[10px] px-3 py-1.5 sm:px-3.5 text-[11px] sm:text-xs font-semibold transition cursor-pointer ${
                           active
                             ? "bg-[#2F6BFF] text-white shadow-[0_0_18px_rgba(47,107,255,0.5)]"
                             : "border border-white/12 bg-white/[0.03] text-slate-300 hover:border-white/25 hover:bg-white/[0.07] hover:text-white"
@@ -1042,7 +1042,7 @@ export default function WatchTutorialButton({
                 <button
                   type="button"
                   onClick={handleBack}
-                  className="rounded-full border border-white/15 bg-white/[0.03] hover:bg-white/[0.09] px-4 py-1.5 text-xs font-semibold text-slate-200 transition cursor-pointer"
+                  className="rounded-[10px] border border-white/15 bg-white/[0.03] hover:bg-white/[0.09] px-4 py-1.5 text-xs font-semibold text-slate-200 transition cursor-pointer"
                 >
                   {isFirst ? t.skip : t.back}
                 </button>
@@ -1070,7 +1070,7 @@ export default function WatchTutorialButton({
                 <button
                   type="button"
                   onClick={handleNext}
-                  className="rounded-full bg-[#2F6BFF] hover:bg-[#3B7BFF] px-5 py-1.5 text-xs font-semibold text-white shadow-[0_0_18px_rgba(47,107,255,0.5)] transition cursor-pointer"
+                  className="rounded-[10px] bg-[#2F6BFF] hover:bg-[#3B7BFF] px-5 py-1.5 text-xs font-semibold text-white shadow-[0_0_18px_rgba(47,107,255,0.5)] transition cursor-pointer"
                 >
                   {isLast ? t.done : t.next}
                 </button>

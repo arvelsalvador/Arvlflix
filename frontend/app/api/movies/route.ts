@@ -432,11 +432,18 @@ export async function GET(request: Request) {
       primaryTrending.map((m) => {
         const code = (m.imdb_code || "").trim().toLowerCase();
         const ty = normalizeTitleYear(m);
-        return (
+        const ytsMatch =
           (code && ytsByImdb.get(code)) ||
-          (ty && ytsByTitleYear.get(ty)) ||
-          m
-        );
+          (ty && ytsByTitleYear.get(ty));
+        if (!ytsMatch) return m;
+        return {
+          ...ytsMatch,
+          background_image: m.background_image || ytsMatch.background_image,
+          background_image_original:
+            m.background_image_original ||
+            m.background_image ||
+            ytsMatch.background_image_original,
+        };
       })
     );
 

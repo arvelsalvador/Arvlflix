@@ -25,11 +25,10 @@ function SportsSkeleton() {
     <div className="mx-auto w-full max-w-[1280px] space-y-4 px-3.5 py-3 sm:px-6 lg:px-8">
       {/* Header */}
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="size-10 rounded-xl bg-[#121c38]" />
-          <div className="h-7 w-28 rounded-lg bg-white/10" />
+        <div className="flex items-center gap-3 sm:gap-4">
+          <div className="h-8 w-32 rounded-lg bg-white/10 sm:h-12 sm:w-48 md:h-14 md:w-56" />
         </div>
-        <div className="h-9 w-28 rounded-full bg-rose-950/60" />
+        <div className="h-9 w-28 rounded-lg bg-rose-950/60" />
       </div>
 
       {/* Sport Pills */}
@@ -43,20 +42,15 @@ function SportsSkeleton() {
       </div>
 
       {/* Segmented Status Bar */}
-      <div className="h-13 w-full rounded-2xl border border-white/[0.08] bg-[#0b1223]" />
+      <div className="h-12 w-full rounded-2xl border border-white/[0.08] bg-[#080e1d]/90 sm:w-80" />
 
-      {/* Featured Carousel Skeleton */}
-      <div className="flex gap-3.5 overflow-hidden">
-        <div className="arvl-shimmer h-60 w-[86%] shrink-0 rounded-[24px] border border-white/[0.08] bg-[#0e172c] sm:w-[70%] md:w-[54%] lg:w-[46%]" />
-        <div className="arvl-shimmer h-60 w-[86%] shrink-0 rounded-[24px] border border-white/[0.08] bg-[#0e172c]/70 sm:w-[70%] md:w-[54%] lg:w-[46%]" />
-      </div>
-
-      {/* Collapsible League Cards Skeleton */}
-      <div className="grid grid-cols-1 gap-3.5 pt-2 lg:grid-cols-2 lg:gap-4">
-        {Array.from({ length: 4 }).map((_, idx) => (
+      {/* Bento Grid Skeleton: 3-col Hero + 1-col Card + 4-col Row */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="arvl-shimmer h-[222px] rounded-[18px] border border-white/[0.08] bg-[#141b36] sm:col-span-2 lg:col-span-3" />
+        {Array.from({ length: 5 }).map((_, idx) => (
           <div
             key={idx}
-            className="arvl-shimmer h-44 rounded-2xl border border-white/[0.08] bg-[#0c1326]"
+            className="arvl-shimmer h-[222px] rounded-[16px] border border-white/[0.08] bg-[#0c1326]"
           />
         ))}
       </div>

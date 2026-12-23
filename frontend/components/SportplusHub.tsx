@@ -12,23 +12,16 @@ import {
   type SportplusHighlightItem,
   type SportplusSidebarSport,
 } from "@/lib/sportplus";
-import {
-  HighlightLeagueAccordion,
-  LeagueMatchAccordion,
-  type HighlightLeagueGroup,
-  type LeagueGroup,
-} from "./sports/MatchupCards";
+import { SportsCardBackdrop } from "@/features/mobile-app/view/SportsMatchCardVisuals";
 import { SportCategoryIcon, TrophyIcon } from "./sports/SportIcons";
-import SportsHeroStage from "./sports/SportsHeroStage";
+import { FixturePlayerModal } from "./sports/SportsPlayerModal";
 import {
-  FixturePlayerModal,
-  HighlightDetailModal,
-} from "./sports/SportsPlayerModal";
-import {
+  formatCompactCountdown,
+  formatTimeShort,
+  getFixtureDisplayTitle,
   isSlowConnection,
   LEAGUE_PRIORITY,
   POLL_INTERVAL_MS,
-  rankSpotlightFixtures,
   sortSportsList,
   SPORT_PRIORITY,
   SPORTS_QUALITY_PREF_KEY,
@@ -40,72 +33,260 @@ interface SportplusHubProps {
   initialHighlights?: SportplusHighlightItem[];
 }
 
-function groupFixturesByLeague(
-  fixtures: SportplusFixture[],
-  sectionPrefix: string
-): LeagueGroup[] {
-  const map = new Map<string, LeagueGroup>();
-
-  for (const f of fixtures) {
-    const sportName = (f.sport_name || "Sports").trim();
-    const leagueName = (f.tournament_name || sportName).trim();
-    const key = `${sectionPrefix}:${sportName.toLowerCase()}::${leagueName.toLowerCase()}`;
-    let group = map.get(key);
-    if (!group) {
-      group = {
-        key,
-        leagueName,
-        sportName,
-        liveCount: 0,
-        upcomingCount: 0,
-        items: [],
-      };
-      map.set(key, group);
-    }
-    group.items.push(f);
-    if (f.is_live) group.liveCount += 1;
-    else group.upcomingCount += 1;
-  }
-
-  return [...map.values()].sort((a, b) => {
-    const lpA = LEAGUE_PRIORITY[a.leagueName.toLowerCase()] ?? 50;
-    const lpB = LEAGUE_PRIORITY[b.leagueName.toLowerCase()] ?? 50;
+function prioritizeFixtures(fixtures: SportplusFixture[]): SportplusFixture[] {
+  return [...fixtures].sort((a, b) => {
+    if (a.is_live !== b.is_live) return a.is_live ? -1 : 1;
+    const leagueA = (a.tournament_name || a.sport_name || "").trim().toLowerCase();
+    const leagueB = (b.tournament_name || b.sport_name || "").trim().toLowerCase();
+    const lpA = LEAGUE_PRIORITY[leagueA] ?? 50;
+    const lpB = LEAGUE_PRIORITY[leagueB] ?? 50;
     if (lpA !== lpB) return lpA - lpB;
-    if (b.liveCount !== a.liveCount) return b.liveCount - a.liveCount;
-    const spA = SPORT_PRIORITY[a.sportName.toLowerCase()] ?? 50;
-    const spB = SPORT_PRIORITY[b.sportName.toLowerCase()] ?? 50;
+    const sportA = (a.sport_name || "").trim().toLowerCase();
+    const sportB = (b.sport_name || "").trim().toLowerCase();
+    const spA = SPORT_PRIORITY[sportA] ?? 50;
+    const spB = SPORT_PRIORITY[sportB] ?? 50;
     if (spA !== spB) return spA - spB;
-    return b.items.length - a.items.length;
+    if (!a.is_live && !b.is_live) {
+      return Date.parse(a.start) - Date.parse(b.start);
+    }
+    return a.id - b.id;
   });
 }
 
-function groupHighlightsByLeague(
-  items: SportplusHighlightItem[]
-): HighlightLeagueGroup[] {
-  const map = new Map<string, HighlightLeagueGroup>();
-  for (const item of items) {
-    const sportName = (item.sport_name || "Sports").trim();
-    const leagueName = (item.tournament_name || sportName).trim();
-    const key = `finals:${sportName.toLowerCase()}::${leagueName.toLowerCase()}`;
-    let group = map.get(key);
-    if (!group) {
-      group = { key, leagueName, sportName, items: [] };
-      map.set(key, group);
-    }
-    group.items.push(item);
+function formatLiveMinute(match: SportplusFixture): string {
+  if (typeof match.time_sec === "number" && match.time_sec > 0) {
+    return `${Math.max(1, Math.floor(match.time_sec / 60))}'`;
   }
-  return [...map.values()].sort((a, b) => {
-    const lpA = LEAGUE_PRIORITY[a.leagueName.toLowerCase()] ?? 50;
-    const lpB = LEAGUE_PRIORITY[b.leagueName.toLowerCase()] ?? 50;
-    if (lpA !== lpB) return lpA - lpB;
-    return b.items.length - a.items.length;
-  });
+  const st = (match.status || "").trim();
+  if (st && st.length <= 6 && !/^live$/i.test(st)) return st;
+  return "Live";
+}
+
+function FeaturedSportsHeroCard({
+  fixture,
+  nowMs,
+  fullWidth,
+  onSelect,
+}: {
+  fixture: SportplusFixture;
+  nowMs: number;
+  fullWidth: boolean;
+  onSelect: (fixture: SportplusFixture) => void;
+}) {
+  const isLive = fixture.is_live;
+  const displayTitle = getFixtureDisplayTitle(fixture);
+  const leagueLabel = (fixture.tournament_name || "").trim();
+  const sportLabel = (fixture.sport_name || "Sports").trim();
+  const hasScores =
+    isLive &&
+    fixture.home_score !== null &&
+    fixture.home_score !== undefined &&
+    fixture.away_score !== null &&
+    fixture.away_score !== undefined;
+
+  const startMs = Date.parse(fixture.start);
+  const msRemaining = Number.isNaN(startMs) ? 0 : startMs - nowMs;
+
+  const metaParts: string[] = [];
+  if (leagueLabel && leagueLabel.toLowerCase() !== sportLabel.toLowerCase()) {
+    metaParts.push(leagueLabel);
+  }
+  metaParts.push(sportLabel);
+  if (isLive) {
+    const minute = formatLiveMinute(fixture);
+    if (minute && minute !== "Live") metaParts.push(minute);
+    if (hasScores) metaParts.push(`${fixture.home_score} - ${fixture.away_score}`);
+  } else {
+    const timeStr = formatTimeShort(fixture.start);
+    if (timeStr) {
+      metaParts.push(
+        msRemaining > 0
+          ? `${timeStr} · ${formatCompactCountdown(msRemaining)}`
+          : timeStr
+      );
+    }
+  }
+
+  return (
+    <button
+      type="button"
+      data-tv-focusable="true"
+      onClick={() => onSelect(fixture)}
+      aria-label={`${isLive ? "Watch live" : "View match"} ${displayTitle}`}
+      className={`group relative flex min-h-[212px] w-full cursor-pointer flex-col justify-between overflow-hidden rounded-[18px] border border-white/[0.09] bg-[#0b1224] p-6 text-left shadow-[0_14px_34px_rgba(0,0,0,0.42)] transition duration-200 hover:-translate-y-0.5 hover:border-white/20 hover:shadow-[0_18px_40px_rgba(0,0,0,0.5)] active:scale-[0.995] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#537cff] sm:min-h-[222px] sm:p-7 ${
+        fullWidth
+          ? "sm:col-span-2 lg:col-span-4"
+          : "sm:col-span-2 lg:col-span-3"
+      }`}
+    >
+      {/* Match poster backdrop */}
+      <div className="pointer-events-none absolute inset-0 transition-transform duration-500 group-hover:scale-[1.03]">
+        <SportsCardBackdrop match={fixture} variant="hero" />
+      </div>
+
+      <div className="relative z-10 max-w-[78%]">
+        {isLive ? (
+          <span className="inline-flex items-center gap-1.5 rounded-[7px] bg-[#f43f5e] px-2.5 py-1 text-[11px] font-bold leading-none text-white shadow-[0_4px_14px_rgba(244,63,94,0.45)]">
+            <span className="size-1.5 rounded-full bg-white animate-pulse motion-reduce:animate-none" />
+            Live
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1.5 rounded-[7px] border border-white/15 bg-black/45 px-2.5 py-1 text-[11px] font-bold leading-none text-slate-200 backdrop-blur-sm">
+            Upcoming
+          </span>
+        )}
+
+        <h3 className="mt-3.5 line-clamp-2 text-[22px] font-extrabold leading-[1.18] tracking-tight text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)] sm:text-[26px]">
+          {displayTitle}
+        </h3>
+
+        <p className="mt-1.5 truncate text-[13px] font-medium text-slate-200/90 drop-shadow-[0_1px_6px_rgba(0,0,0,0.5)] tabular-nums">
+          {metaParts.join(" · ")}
+        </p>
+      </div>
+
+      <div className="relative z-10 mt-5">
+        <span className="inline-flex min-h-[40px] items-center justify-center rounded-[10px] bg-[#557cff] px-5 py-2 text-[13px] font-bold text-white shadow-[0_6px_20px_rgba(85,124,255,0.4)] transition duration-200 group-hover:bg-[#668aff]">
+          {isLive ? "Watch live" : "View match"}
+        </span>
+      </div>
+    </button>
+  );
+}
+
+function SportsBentoCard({
+  fixture,
+  nowMs,
+  onSelect,
+}: {
+  fixture: SportplusFixture;
+  nowMs: number;
+  onSelect: (fixture: SportplusFixture) => void;
+}) {
+  const isLive = fixture.is_live;
+  const displayTitle = getFixtureDisplayTitle(fixture);
+  const sportLabel = (
+    fixture.tournament_name ||
+    fixture.sport_name ||
+    "Sports"
+  ).trim();
+  const hasScores =
+    isLive &&
+    fixture.home_score !== null &&
+    fixture.home_score !== undefined &&
+    fixture.away_score !== null &&
+    fixture.away_score !== undefined;
+
+  const startMs = Date.parse(fixture.start);
+  const msRemaining = Number.isNaN(startMs) ? 0 : startMs - nowMs;
+
+  const subtitleParts: string[] = [sportLabel];
+  if (isLive) {
+    const minute = formatLiveMinute(fixture);
+    if (minute && minute !== "Live") subtitleParts.push(minute);
+    if (hasScores) subtitleParts.push(`${fixture.home_score} - ${fixture.away_score}`);
+  } else {
+    const timeStr = formatTimeShort(fixture.start);
+    if (timeStr) {
+      subtitleParts.push(
+        msRemaining > 0
+          ? `${timeStr} · ${formatCompactCountdown(msRemaining)}`
+          : timeStr
+      );
+    }
+  }
+
+  return (
+    <button
+      type="button"
+      data-tv-focusable="true"
+      onClick={() => onSelect(fixture)}
+      aria-label={`${isLive ? "Watch live" : "View match"} ${displayTitle}`}
+      className="group flex min-h-[212px] w-full cursor-pointer flex-col overflow-hidden rounded-[16px] border border-white/[0.08] bg-[#0c1326] text-left shadow-[0_10px_26px_rgba(0,0,0,0.36)] transition duration-200 hover:-translate-y-0.5 hover:border-white/20 hover:shadow-[0_16px_34px_rgba(0,0,0,0.48)] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#537cff] sm:min-h-[222px]"
+    >
+      {/* Match Poster Banner */}
+      <div className="relative h-[136px] w-full shrink-0 overflow-hidden bg-[#0a1124]">
+        <div className="pointer-events-none absolute inset-0 transition-transform duration-500 group-hover:scale-[1.04]">
+          <SportsCardBackdrop match={fixture} variant="banner" />
+        </div>
+
+        {/* Top-left floating status pill */}
+        <div className="absolute top-3 left-3 z-10">
+          {isLive ? (
+            <span className="inline-flex items-center gap-1.5 rounded-[7px] bg-[#f43f5e] px-2.5 py-1 text-[11px] font-bold leading-none text-white shadow-[0_4px_14px_rgba(244,63,94,0.45)]">
+              <span className="size-1.5 rounded-full bg-white animate-pulse motion-reduce:animate-none" />
+              Live
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 rounded-[7px] bg-black/55 px-2.5 py-1 text-[11px] font-semibold leading-none text-slate-200 backdrop-blur-sm tabular-nums">
+              {formatTimeShort(fixture.start) || "Upcoming"}
+            </span>
+          )}
+        </div>
+
+        {/* Bottom-right live score badge when available */}
+        {hasScores && (
+          <div className="absolute right-3 bottom-2.5 z-10">
+            <span className="inline-flex items-center rounded-[7px] border border-white/15 bg-black/60 px-2 py-0.5 text-[11px] font-extrabold text-white backdrop-blur-sm tabular-nums">
+              {fixture.home_score} - {fixture.away_score}
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* Bottom Info Bar */}
+      <div className="flex flex-1 items-center justify-between gap-3 bg-[#0d1428] px-4 py-3.5">
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[14.5px] font-bold leading-snug text-white">
+            {displayTitle}
+          </p>
+          <p className="mt-0.5 truncate text-[12px] font-medium text-slate-400 tabular-nums">
+            {subtitleParts.join(" · ")}
+          </p>
+        </div>
+
+        {isLive ? (
+          <span
+            aria-hidden="true"
+            className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#4f7cff] text-white shadow-[0_4px_14px_rgba(79,124,255,0.4)] transition duration-200 group-hover:scale-105 group-hover:bg-[#628bff]"
+          >
+            <svg
+              className="ml-0.5 size-4"
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <path d="M8 5.14v13.72a1 1 0 0 0 1.53.85l10.8-6.86a1 1 0 0 0 0-1.7L9.53 4.29A1 1 0 0 0 8 5.14Z" />
+            </svg>
+          </span>
+        ) : (
+          <span
+            aria-hidden="true"
+            className="flex size-9 shrink-0 items-center justify-center rounded-full border border-white/[0.12] bg-[#141f3d] text-[#8ea4d6] transition duration-200 group-hover:border-[#4f7cff]/40 group-hover:text-white"
+          >
+            <svg
+              className="size-4"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 7v5l3 2" />
+            </svg>
+          </span>
+        )}
+      </div>
+    </button>
+  );
 }
 
 export default function SportplusHub({
   initialSidebar,
   initialMatches,
-  initialHighlights = [],
 }: SportplusHubProps) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -114,8 +295,6 @@ export default function SportplusHub({
   const [sidebar, setSidebar] =
     useState<SportplusSidebarSport[]>(initialSidebar);
   const [matches, setMatches] = useState<SportplusFixture[]>(initialMatches);
-  const [highlights, setHighlights] =
-    useState<SportplusHighlightItem[]>(initialHighlights);
 
   const initialHasLive = initialMatches.some(
     (f) => f.is_live && (f.sport_name || "").toLowerCase() !== "iptv live"
@@ -123,18 +302,12 @@ export default function SportplusHub({
 
   const [activeSport, setActiveSport] = useState<string>("all");
   const [activeSection, setActiveSection] = useState<
-    "live" | "upcoming" | "all" | "finished"
+    "live" | "upcoming" | "all"
   >(initialHasLive ? "live" : "all");
-  const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [collapsedKeys, setCollapsedKeys] = useState<Record<string, boolean>>(
-    {}
-  );
 
   const [selectedFixture, setSelectedFixture] =
     useState<SportplusFixture | null>(null);
-  const [selectedHighlight, setSelectedHighlight] =
-    useState<SportplusHighlightItem | null>(null);
 
   const [sdPref, setSdPref] = useState<"auto" | "sd" | "hd">(() => {
     if (typeof window === "undefined") return "auto";
@@ -160,7 +333,6 @@ export default function SportplusHub({
       if (nextSidebar.length > 0) setSidebar(nextSidebar);
       if (nextMatches.items.length > 0) {
         setMatches(nextMatches.items);
-        if (nextMatches.highlights) setHighlights(nextMatches.highlights);
       }
       setNowMs(Date.now());
     } catch {
@@ -219,20 +391,6 @@ export default function SportplusHub({
     });
   }, [matches, activeSport, trimmedSearch]);
 
-  const filteredHighlights = useMemo(() => {
-    return highlights.filter((h) => {
-      if (activeSport !== "all") {
-        if (h.sport_name.toLowerCase() !== activeSport) return false;
-      }
-      if (trimmedSearch) {
-        const hay =
-          `${h.title} ${h.home.name} ${h.away.name} ${h.sport_name} ${h.tournament_name}`.toLowerCase();
-        if (!hay.includes(trimmedSearch)) return false;
-      }
-      return true;
-    });
-  }, [highlights, activeSport, trimmedSearch]);
-
   const liveFixtures = useMemo(
     () => filteredFixtures.filter((f) => f.is_live),
     [filteredFixtures]
@@ -246,88 +404,28 @@ export default function SportplusHub({
     [filteredFixtures]
   );
 
-  const liveLeagueGroups = useMemo(
-    () => groupFixturesByLeague(liveFixtures, "live"),
+  const prioritizedLiveFixtures = useMemo(
+    () => prioritizeFixtures(liveFixtures),
     [liveFixtures]
   );
 
-  const upcomingLeagueGroups = useMemo(
-    () => groupFixturesByLeague(upcomingFixtures, "upcoming"),
+  const prioritizedUpcomingFixtures = useMemo(
+    () => prioritizeFixtures(upcomingFixtures),
     [upcomingFixtures]
   );
 
-  const allLeagueGroups = useMemo(
-    () =>
-      groupFixturesByLeague(
-        [...liveFixtures, ...upcomingFixtures],
-        "all"
-      ),
-    [liveFixtures, upcomingFixtures]
+  const prioritizedAllFixtures = useMemo(
+    () => [...prioritizedLiveFixtures, ...prioritizedUpcomingFixtures],
+    [prioritizedLiveFixtures, prioritizedUpcomingFixtures]
   );
-
-  const highlightLeagueGroups = useMemo(
-    () => groupHighlightsByLeague(filteredHighlights),
-    [filteredHighlights]
-  );
-
-  const spotlightFixtures = useMemo(() => {
-    const pool =
-      activeSection === "upcoming"
-        ? upcomingFixtures
-        : liveFixtures.length > 0
-          ? liveFixtures
-          : filteredFixtures;
-    return rankSpotlightFixtures(pool.length > 0 ? pool : matches, 5);
-  }, [activeSection, liveFixtures, upcomingFixtures, filteredFixtures, matches]);
 
   const liveCount = liveFixtures.length;
   const upcomingCount = upcomingFixtures.length;
   const allMatchCount = liveCount + upcomingCount;
-  const endedCount = filteredHighlights.length;
   const globalLiveCount = allNonIptvLive.length;
 
-  const visibleGroupKeys = useMemo(() => {
-    if (activeSection === "live") return liveLeagueGroups.map((g) => g.key);
-    if (activeSection === "upcoming")
-      return upcomingLeagueGroups.map((g) => g.key);
-    if (activeSection === "finished")
-      return highlightLeagueGroups.map((g) => g.key);
-    return allLeagueGroups.map((g) => g.key);
-  }, [
-    activeSection,
-    liveLeagueGroups,
-    upcomingLeagueGroups,
-    allLeagueGroups,
-    highlightLeagueGroups,
-  ]);
-
-  const allCollapsed =
-    visibleGroupKeys.length > 0 &&
-    visibleGroupKeys.every((k) => Boolean(collapsedKeys[k]));
-
-  const toggleGroupCollapse = useCallback((groupKey: string) => {
-    setCollapsedKeys((prev) => ({ ...prev, [groupKey]: !prev[groupKey] }));
-  }, []);
-
-  const toggleCollapseAll = useCallback(() => {
-    const nextState = !allCollapsed;
-    setCollapsedKeys((prev) => {
-      const updated = { ...prev };
-      for (const k of visibleGroupKeys) {
-        updated[k] = nextState;
-      }
-      return updated;
-    });
-  }, [allCollapsed, visibleGroupKeys]);
-
   const handleOpenFixture = useCallback((fixture: SportplusFixture) => {
-    setSelectedHighlight(null);
     setSelectedFixture(fixture);
-  }, []);
-
-  const handleOpenHighlight = useCallback((item: SportplusHighlightItem) => {
-    setSelectedFixture(null);
-    setSelectedHighlight(item);
   }, []);
 
   const toggleSdFirst = useCallback(() => {
@@ -340,33 +438,22 @@ export default function SportplusHub({
     }
   }, [preferSd]);
 
-  const handleToggleSearch = () => {
-    setSearchOpen((prev) => {
-      const next = !prev;
-      if (next) {
-        window.setTimeout(() => searchInputRef.current?.focus(), 40);
-      } else {
-        setSearchQuery("");
-      }
-      return next;
-    });
-  };
-
   const sectionHeading =
     activeSection === "live"
       ? "Live matches"
       : activeSection === "upcoming"
         ? "Upcoming matches"
-        : activeSection === "finished"
-          ? "Recent finals"
-          : "All matches";
+        : "All matches";
 
-  const activeGroups =
+  const activeFixtures =
     activeSection === "live"
-      ? liveLeagueGroups
+      ? prioritizedLiveFixtures
       : activeSection === "upcoming"
-        ? upcomingLeagueGroups
-        : allLeagueGroups;
+        ? prioritizedUpcomingFixtures
+        : prioritizedAllFixtures;
+
+  const featuredFixture = activeFixtures[0] ?? null;
+  const remainingFixtures = activeFixtures.slice(1);
 
   return (
     <div
@@ -377,127 +464,88 @@ export default function SportplusHub({
 
       {/* Screen-reader live summary */}
       <span role="status" aria-atomic="true" className="sr-only">
-        {`${liveCount} live matches, ${upcomingCount} upcoming matches, and ${endedCount} highlights available.`}
+        {`${liveCount} live matches and ${upcomingCount} upcoming matches available.`}
       </span>
 
-      {/* Top Header Row: Trophy Badge + "Sports" + "89 live now" pill */}
-      <header className="mb-4 flex items-center justify-between gap-3 sm:mb-5">
-        <div className="flex items-center gap-3">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-[#4f7cff]/25 bg-[#121c38] text-[#7ea6ff] shadow-[0_6px_18px_rgba(0,0,0,0.35)] sm:size-11">
-            <TrophyIcon className="size-5" />
-          </span>
-          <h1 className="text-[26px] font-extrabold leading-none tracking-tight text-white sm:text-3xl">
-            Sports
-          </h1>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setActiveSport("all");
-              setActiveSection("live");
-            }}
-            className="inline-flex min-h-[38px] cursor-pointer items-center gap-2 rounded-full border border-rose-500/35 bg-[#2e1221]/90 px-3.5 py-1.5 text-xs font-semibold text-rose-200 shadow-[0_4px_16px_rgba(225,29,72,0.18)] transition hover:border-rose-400/60 hover:bg-[#3c162b] sm:text-sm"
-          >
-            <span
-              className={`size-2 rounded-full bg-[#f43f5e] shadow-[0_0_8px_#f43f5e] ${
-                globalLiveCount > 0 ? "animate-pulse" : ""
-              }`}
-            />
-            <span className="tabular-nums">{globalLiveCount} live now</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleToggleSearch}
-            aria-expanded={searchOpen}
-            aria-label={searchOpen ? "Close sports search" : "Search sports"}
-            title="Search teams or leagues"
-            className={`flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#537cff] ${
-              searchOpen || searchQuery
-                ? "border-[#537cff] bg-[#16244b] text-white"
-                : "border-white/[0.09] bg-[#0e1529] text-slate-300 hover:border-white/25 hover:text-white"
-            }`}
-          >
-            <svg
-              className="size-4"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.1"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
+      {/* Top Header Row: "Sports" + "live now" pill + Search + Help */}
+      <header className="mb-4 flex flex-col justify-between gap-3 sm:mb-6 sm:gap-4 md:flex-row md:items-center">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-3 sm:gap-4">
+            <h1 className="font-[family-name:var(--font-poppins)] text-[28px] font-black leading-none tracking-tight text-white sm:text-5xl md:text-6xl">
+              Sports
+            </h1>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveSport("all");
+                setActiveSection("live");
+              }}
+              className="inline-flex min-h-[34px] shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-[9px] bg-[#f43f5e] px-3 py-1.5 text-xs font-bold leading-none text-white shadow-[0_4px_16px_rgba(244,63,94,0.45)] transition hover:bg-[#fb4d6b] sm:text-[13px]"
             >
-              <circle cx="11" cy="11" r="8" />
-              <path d="m21 21-4.3-4.3" />
-            </svg>
-          </button>
+              <span
+                className={`size-2 rounded-full bg-white ${
+                  globalLiveCount > 0
+                    ? "animate-pulse motion-reduce:animate-none"
+                    : ""
+                }`}
+              />
+              <span className="tabular-nums">{globalLiveCount} live now</span>
+            </button>
+          </div>
 
-          <div className="hidden sm:block">
+          <div className="shrink-0 pt-0.5 md:hidden">
             <WatchHelpButton
               variant="sports-hub"
-              className="h-10 rounded-full border-white/[0.09] bg-[#0e1529] px-3.5 text-xs font-semibold"
+              className="rounded-[12px] px-3 py-1.5 text-xs font-semibold"
+            />
+          </div>
+        </div>
+
+        <div className="flex w-full items-center gap-2 md:w-auto">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              searchInputRef.current?.focus();
+            }}
+            className="flex flex-1 items-center gap-2 md:w-[380px] lg:w-[420px]"
+          >
+            <label htmlFor="sports-inline-search" className="sr-only">
+              Search teams, leagues, or sports
+            </label>
+            <input
+              ref={searchInputRef}
+              id="sports-inline-search"
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search teams, leagues, or sports..."
+              className="min-w-0 w-full h-10 sm:h-[42px] rounded-[12px] bg-white/[0.06] border border-white/[0.08] px-3 sm:px-4 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-[#2F6BFF]/70"
+            />
+            <button
+              type="submit"
+              className="h-10 sm:h-[42px] px-3.5 sm:px-4 rounded-[12px] bg-[#2F6BFF] hover:bg-[#2558DB] text-sm font-semibold text-white transition cursor-pointer shrink-0"
+            >
+              Search
+            </button>
+            {searchQuery.trim() && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                className="h-10 sm:h-[42px] px-2.5 sm:px-3 rounded-[12px] bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs sm:text-sm text-slate-300 transition cursor-pointer shrink-0"
+              >
+                Clear
+              </button>
+            )}
+          </form>
+
+          <div className="hidden shrink-0 md:flex">
+            <WatchHelpButton
+              variant="sports-hub"
+              className="h-[42px] rounded-[12px] px-3.5 text-xs font-semibold"
             />
           </div>
         </div>
       </header>
-
-      {/* Expandable Inline Search Bar */}
-      {searchOpen && (
-        <div className="mb-3.5">
-          <label htmlFor="sports-inline-search" className="sr-only">
-            Search teams, leagues, or sports
-          </label>
-          <div className="relative">
-            <svg
-              className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-slate-400"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <circle cx="11" cy="11" r="8" />
-              <path d="m21 21-4.3-4.3" />
-            </svg>
-            <input
-              ref={searchInputRef}
-              id="sports-inline-search"
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search teams, leagues, or sports..."
-              className="min-h-[44px] w-full rounded-2xl border border-[#4f7cff]/40 bg-[#0d152a] pr-10 pl-10 text-base text-white placeholder:text-slate-500 focus:border-[#537cff] focus:outline-none sm:text-sm"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery("")}
-                aria-label="Clear search"
-                className="absolute top-1/2 right-2.5 flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-slate-400 hover:bg-white/10 hover:text-white"
-              >
-                <svg
-                  className="size-4"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M18 6 6 18" />
-                  <path d="m6 6 12 12" />
-                </svg>
-              </button>
-            )}
-          </div>
-        </div>
-      )}
 
       {/* Sport Category Pills Row */}
       <nav aria-label="Filter by sport" className="mb-3">
@@ -507,7 +555,7 @@ export default function SportplusHub({
             data-tv-focusable="true"
             onClick={() => setActiveSport("all")}
             aria-pressed={activeSport === "all"}
-            className={`inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-2xl border px-3.5 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#537cff] sm:text-sm ${
+            className={`inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-[12px] border px-3.5 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#537cff] sm:text-sm ${
               activeSport === "all"
                 ? "border-[#537cff] bg-[#142046] text-white shadow-[0_0_0_1px_rgba(83,124,255,0.25)]"
                 : "border-white/[0.08] bg-[#0e1529] text-slate-300 hover:border-white/20 hover:bg-[#131d38] hover:text-white"
@@ -522,19 +570,14 @@ export default function SportplusHub({
                   : "bg-white/[0.08] text-slate-300"
               }`}
             >
-              {globalLiveCount > 0 ? globalLiveCount : matches.length}
+              {globalLiveCount}
             </span>
           </button>
 
           {sortedSidebar.map((sport) => {
             const key = sport.name.toLowerCase();
             const isSelected = activeSport === key;
-            const counts = sportCounts.get(key);
-            const badgeNum =
-              counts && counts.live > 0
-                ? counts.live
-                : counts?.total ??
-                  ((sport.cs?.live ?? 0) + (sport.cs?.not_started ?? 0));
+            const liveBadgeCount = sportCounts.get(key)?.live ?? 0;
 
             return (
               <button
@@ -543,7 +586,7 @@ export default function SportplusHub({
                 data-tv-focusable="true"
                 onClick={() => setActiveSport(key)}
                 aria-pressed={isSelected}
-                className={`inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-2xl border px-3.5 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#537cff] sm:text-sm ${
+                className={`inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-[12px] border px-3.5 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#537cff] sm:text-sm ${
                   isSelected
                     ? "border-[#537cff] bg-[#142046] text-white shadow-[0_0_0_1px_rgba(83,124,255,0.25)]"
                     : "border-white/[0.08] bg-[#0e1529] text-slate-300 hover:border-white/20 hover:bg-[#131d38] hover:text-white"
@@ -554,188 +597,143 @@ export default function SportplusHub({
                   className="size-4 shrink-0"
                 />
                 <span>{sport.name}</span>
-                {badgeNum > 0 && (
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[11px] font-bold leading-none tabular-nums ${
-                      isSelected
-                        ? "bg-[#4f7cff] text-white"
-                        : "bg-white/[0.08] text-slate-300"
-                    }`}
-                  >
-                    {badgeNum}
-                  </span>
-                )}
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[11px] font-bold leading-none tabular-nums ${
+                    isSelected
+                      ? "bg-[#4f7cff] text-white"
+                      : "bg-white/[0.08] text-slate-300"
+                  }`}
+                >
+                  {liveBadgeCount}
+                </span>
               </button>
             );
           })}
         </ScrollableFilterRow>
       </nav>
 
-      {/* Segmented Status Bar: Live | Upcoming | All (+ Finals) */}
+      {/* Segmented Status Bar: Live | All | Upcoming */}
       <div
         role="tablist"
         aria-label="Match status filter"
-        className="mb-4 flex items-center gap-1 rounded-2xl border border-white/[0.08] bg-[#0b1223] p-1.5 sm:mb-5"
+        className="mb-4 flex w-full items-center gap-1 rounded-2xl border border-white/[0.08] bg-[#080e1d]/90 p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_8px_24px_rgba(0,0,0,0.32)] backdrop-blur-md sm:mb-5 sm:inline-flex sm:w-auto"
       >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeSection === "live"}
-          onClick={() => setActiveSection("live")}
-          className={`flex min-h-[40px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#537cff] sm:text-sm ${
-            activeSection === "live"
-              ? "border-[#4f7cff]/40 bg-[#172347] text-white shadow-sm"
-              : "border-transparent text-slate-400 hover:text-slate-200"
-          }`}
-        >
-          <span
-            className={`size-2 shrink-0 rounded-full bg-[#f43f5e] ${
-              liveCount > 0 ? "animate-pulse" : ""
-            }`}
-          />
-          <span>Live</span>
-          <span
-            className={`rounded-full px-2 py-0.5 text-[11px] font-bold leading-none tabular-nums ${
-              activeSection === "live"
-                ? "bg-[#3d1728] text-rose-200"
-                : "bg-white/[0.06] text-slate-400"
-            }`}
-          >
-            {liveCount}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeSection === "upcoming"}
-          onClick={() => setActiveSection("upcoming")}
-          className={`flex min-h-[40px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#537cff] sm:text-sm ${
-            activeSection === "upcoming"
-              ? "border-[#4f7cff]/40 bg-[#172347] text-white shadow-sm"
-              : "border-transparent text-slate-400 hover:text-slate-200"
-          }`}
-        >
-          <span>Upcoming</span>
-          <span className="text-[11px] font-semibold text-slate-400 tabular-nums">
-            {upcomingCount}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeSection === "all"}
-          onClick={() => setActiveSection("all")}
-          className={`flex min-h-[40px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#537cff] sm:text-sm ${
-            activeSection === "all"
-              ? "border-[#4f7cff]/40 bg-[#172347] text-white shadow-sm"
-              : "border-transparent text-slate-400 hover:text-slate-200"
-          }`}
-        >
-          <span>All</span>
-          <span className="text-[11px] font-semibold text-slate-400 tabular-nums">
-            {allMatchCount}
-          </span>
-        </button>
-
-        {endedCount > 0 && (
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeSection === "finished"}
-            onClick={() => setActiveSection("finished")}
-            className={`flex min-h-[40px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#537cff] sm:text-sm ${
-              activeSection === "finished"
-                ? "border-amber-400/40 bg-[#251f16] text-amber-200 shadow-sm"
-                : "border-transparent text-slate-400 hover:text-slate-200"
-            }`}
-          >
-            <span>Finals</span>
-            <span className="text-[11px] font-semibold text-slate-400 tabular-nums">
-              {endedCount}
-            </span>
-          </button>
-        )}
+        {(
+          [
+            {
+              id: "live" as const,
+              label: "Live",
+              count: liveCount,
+              isLiveTab: true,
+            },
+            {
+              id: "all" as const,
+              label: "All",
+              count: allMatchCount,
+              isLiveTab: false,
+            },
+            {
+              id: "upcoming" as const,
+              label: "Upcoming",
+              count: upcomingCount,
+              isLiveTab: false,
+            },
+          ] as const
+        ).map((tab, index, tabs) => {
+          const isActive = activeSection === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              data-tv-focusable="true"
+              aria-selected={isActive}
+              aria-controls="sports-matches-panel"
+              onClick={() => setActiveSection(tab.id)}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowRight") {
+                  e.preventDefault();
+                  const next = tabs[(index + 1) % tabs.length];
+                  setActiveSection(next.id);
+                } else if (e.key === "ArrowLeft") {
+                  e.preventDefault();
+                  const prev = tabs[(index - 1 + tabs.length) % tabs.length];
+                  setActiveSection(prev.id);
+                }
+              }}
+              className={`group relative flex min-h-[40px] flex-1 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-[12px] border px-3 text-xs font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#537cff] sm:flex-initial sm:px-4 sm:text-[13.5px] ${
+                isActive
+                  ? tab.isLiveTab
+                    ? "border-rose-500/40 bg-gradient-to-b from-[#2b1526] to-[#1d1020] text-white shadow-[0_2px_14px_rgba(244,63,94,0.22),inset_0_1px_0_rgba(255,255,255,0.1)]"
+                    : "border-[#537cff]/50 bg-gradient-to-b from-[#1e3163] to-[#15234a] text-white shadow-[0_2px_14px_rgba(63,108,248,0.28),inset_0_1px_0_rgba(255,255,255,0.12)]"
+                  : "border-transparent text-slate-400 hover:bg-white/[0.05] hover:text-slate-100"
+              }`}
+            >
+              {tab.isLiveTab && (
+                <span className="relative flex size-2 shrink-0 items-center justify-center">
+                  {liveCount > 0 && (
+                    <span
+                      aria-hidden="true"
+                      className={`absolute inline-flex size-full rounded-full bg-[#f43f5e] opacity-75 ${
+                        isActive
+                          ? "animate-ping motion-reduce:animate-none"
+                          : "animate-pulse motion-reduce:animate-none"
+                      }`}
+                    />
+                  )}
+                  <span
+                    aria-hidden="true"
+                    className={`relative inline-flex size-2 rounded-full ${
+                      liveCount > 0
+                        ? "bg-[#f43f5e] shadow-[0_0_8px_rgba(244,63,94,0.85)]"
+                        : "bg-slate-500"
+                    }`}
+                  />
+                </span>
+              )}
+              <span>{tab.label}</span>
+              <span
+                className={`rounded-full px-2 py-0.5 text-[11px] font-bold leading-none tabular-nums transition-colors duration-200 ${
+                  isActive
+                    ? tab.isLiveTab
+                      ? "bg-rose-500/20 text-rose-200 ring-1 ring-inset ring-rose-400/25"
+                      : "bg-[#4f7cff]/25 text-[#c7d8ff] ring-1 ring-inset ring-[#6b93ff]/30"
+                    : "bg-white/[0.06] text-slate-400 group-hover:bg-white/[0.1] group-hover:text-slate-200"
+                }`}
+              >
+                {tab.count}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
-      {/* Swipable Featured Spotlight Carousel */}
-      {!trimmedSearch && activeSection !== "finished" && (
-        <SportsHeroStage
-          spotlightFixtures={spotlightFixtures}
-          nowMs={nowMs}
-          lowEndMode={lowEndMode}
-          onSelectFixture={handleOpenFixture}
-        />
-      )}
+      {/* Bento Grid: 3-col Featured Hero + 1-col Card on Row 1, then 4-col Cards */}
+      <section
+        id="sports-matches-panel"
+        aria-labelledby="sports-matches-section-heading"
+      >
+        <h2
+          id="sports-matches-section-heading"
+          className="sr-only"
+        >
+          {sectionHeading}
+        </h2>
 
-      {/* Section Header: "Live matches" + "Collapse all" */}
-      <section aria-labelledby="sports-matches-section-heading">
-        <div className="mb-3.5 flex items-center justify-between gap-3">
-          <h2
-            id="sports-matches-section-heading"
-            className="text-lg font-bold tracking-tight text-white sm:text-xl"
-          >
-            {sectionHeading}
-          </h2>
-
-          {visibleGroupKeys.length > 0 && (
-            <button
-              type="button"
-              onClick={toggleCollapseAll}
-              className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-slate-400 transition hover:bg-white/[0.05] hover:text-white sm:text-sm"
-            >
-              <svg
-                className="size-3.5"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="m7 15 5 5 5-5" />
-                <path d="m7 9 5-5 5 5" />
-              </svg>
-              <span>{allCollapsed ? "Expand all" : "Collapse all"}</span>
-            </button>
-          )}
-        </div>
-
-        {/* League Accordion List */}
-        {activeSection === "finished" ? (
-          highlightLeagueGroups.length > 0 ? (
-            <div className="grid grid-cols-1 items-start gap-3.5 lg:grid-cols-2 lg:gap-4">
-              {highlightLeagueGroups.map((group) => (
-                <HighlightLeagueAccordion
-                  key={group.key}
-                  group={group}
-                  collapsed={Boolean(collapsedKeys[group.key])}
-                  onToggleCollapse={toggleGroupCollapse}
-                  onSelectHighlight={handleOpenHighlight}
-                />
-              ))}
-            </div>
-          ) : (
-            <EmptySportsState
-              onReset={() => {
-                setSearchQuery("");
-                setActiveSport("all");
-                setActiveSection("all");
-              }}
+        {featuredFixture ? (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <FeaturedSportsHeroCard
+              fixture={featuredFixture}
+              nowMs={nowMs}
+              fullWidth={remainingFixtures.length === 0}
+              onSelect={handleOpenFixture}
             />
-          )
-        ) : activeGroups.length > 0 ? (
-          <div className="grid grid-cols-1 items-start gap-3.5 lg:grid-cols-2 lg:gap-4">
-            {activeGroups.map((group) => (
-              <LeagueMatchAccordion
-                key={group.key}
-                group={group}
-                collapsed={Boolean(collapsedKeys[group.key])}
+            {remainingFixtures.map((fixture) => (
+              <SportsBentoCard
+                key={fixture.id}
+                fixture={fixture}
                 nowMs={nowMs}
-                onToggleCollapse={toggleGroupCollapse}
-                onSelectFixture={handleOpenFixture}
+                onSelect={handleOpenFixture}
               />
             ))}
           </div>
@@ -774,14 +772,6 @@ export default function SportplusHub({
           onToggleSdFirst={toggleSdFirst}
           onSwitchFixture={handleOpenFixture}
           onClose={() => setSelectedFixture(null)}
-        />
-      )}
-
-      {/* Post-Game Highlights Modal */}
-      {selectedHighlight && (
-        <HighlightDetailModal
-          item={selectedHighlight}
-          onClose={() => setSelectedHighlight(null)}
         />
       )}
     </div>

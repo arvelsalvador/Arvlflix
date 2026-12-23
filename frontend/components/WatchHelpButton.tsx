@@ -25,6 +25,7 @@ export const HELP_LANG_CHANGE_EVENT = "arvlflix-help-lang-change";
 interface WatchHelpButtonProps {
   variant: WatchHelpVariant;
   className?: string;
+  nav?: boolean;
 }
 
 type HelpCategory =
@@ -1451,6 +1452,7 @@ export function writeStoredHelpLang(next: HelpLang): void {
 export default function WatchHelpButton({
   variant,
   className = "",
+  nav = false,
 }: WatchHelpButtonProps) {
   const [open, setOpen] = useState(false);
   const [category, setCategory] = useState<HelpCategory>("all");
@@ -1566,7 +1568,11 @@ export default function WatchHelpButton({
         }}
         title={buttonMeta.title}
         aria-label={buttonMeta.ariaLabel}
-        className={`group relative inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold backdrop-blur-md transition-all duration-200 ${className} border border-[#60A5FA]/80 bg-gradient-to-r from-[#2563EB]/35 via-[#2F6BFF]/30 to-[#38BDF8]/25 hover:from-[#2563EB]/55 hover:to-[#38BDF8]/40 text-white shadow-[0_0_18px_rgba(47,107,255,0.5),inset_0_1px_0_rgba(255,255,255,0.22)] hover:shadow-[0_0_26px_rgba(79,139,255,0.8)] ring-1 ring-[#60A5FA]/40`}
+        className={
+          nav
+            ? `inline-flex h-9 cursor-pointer items-center gap-2 rounded-[12px] border border-[#1E2D52] bg-[#0A1330] px-4 text-sm font-semibold text-slate-100 transition-all duration-200 hover:border-[#6D9BFF] hover:bg-[#2459DB] hover:text-white hover:ring-4 hover:ring-[#2459DB]/30 ${className}`
+            : `group relative inline-flex cursor-pointer items-center gap-1.5 rounded-[12px] border border-[#1E2D52] bg-[#0A1330] px-3 py-1.5 text-xs font-semibold text-slate-100 transition-all duration-200 hover:border-[#6D9BFF] hover:bg-[#2459DB] hover:text-white hover:ring-4 hover:ring-[#2459DB]/30 ${className}`
+        }
       >
         <span className="relative flex size-1.5 shrink-0" aria-hidden="true">
           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-85" />
@@ -1592,7 +1598,7 @@ export default function WatchHelpButton({
               {/* Header */}
               <div className="flex items-center justify-between gap-2.5 border-b border-white/[0.08] px-4 py-3.5 sm:px-5">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-xl border border-[#4F8BFF]/35 bg-[#4F8BFF]/15 text-[#7BA8FF]">
+                  <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-[10px] border border-[#4F8BFF]/35 bg-[#4F8BFF]/15 text-[#7BA8FF]">
                     <svg
                       className="size-4"
                       viewBox="0 0 24 24"
@@ -1627,13 +1633,13 @@ export default function WatchHelpButton({
                   <div
                     role="group"
                     aria-label="Guide language"
-                    className="inline-flex items-center rounded-lg border border-white/12 bg-white/[0.05] p-0.5 text-[11px] font-semibold"
+                    className="inline-flex items-center rounded-[10px] border border-white/12 bg-white/[0.05] p-1 text-[11px] font-semibold"
                   >
                     <button
                       type="button"
                       onClick={() => handleSelectLang("en")}
                       aria-pressed={lang === "en"}
-                      className={`cursor-pointer rounded-md px-2 py-1 transition ${
+                      className={`cursor-pointer rounded-[7px] px-2.5 py-1 transition ${
                         lang === "en"
                           ? "bg-[#4F8BFF] text-white shadow-[0_0_10px_rgba(79,139,255,0.4)]"
                           : "text-slate-300 hover:text-white"
@@ -1645,7 +1651,7 @@ export default function WatchHelpButton({
                       type="button"
                       onClick={() => handleSelectLang("tl")}
                       aria-pressed={lang === "tl"}
-                      className={`cursor-pointer rounded-md px-2 py-1 transition ${
+                      className={`cursor-pointer rounded-[7px] px-2.5 py-1 transition ${
                         lang === "tl"
                           ? "bg-[#4F8BFF] text-white shadow-[0_0_10px_rgba(79,139,255,0.4)]"
                           : "text-slate-300 hover:text-white"
@@ -1659,7 +1665,7 @@ export default function WatchHelpButton({
                     type="button"
                     onClick={() => setOpen(false)}
                     aria-label="Close help"
-                    className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-white/10 bg-white/[0.05] text-slate-300 transition hover:border-white/25 hover:bg-white/10 hover:text-white"
+                    className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-[10px] border border-white/10 bg-white/[0.05] text-slate-300 transition hover:border-white/25 hover:bg-white/10 hover:text-white"
                   >
                     <svg
                       className="size-4"
@@ -1692,7 +1698,7 @@ export default function WatchHelpButton({
                       role="tab"
                       aria-selected={isActive}
                       onClick={() => setCategory(tab.id)}
-                      className={`cursor-pointer rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+                      className={`cursor-pointer rounded-[10px] px-3.5 py-1.5 text-xs font-semibold transition ${
                         isActive
                           ? "bg-[#4F8BFF] text-white shadow-[0_0_12px_rgba(79,139,255,0.4)]"
                           : "border border-white/10 bg-white/[0.04] text-slate-300 hover:border-white/25 hover:text-white"
@@ -1724,7 +1730,7 @@ export default function WatchHelpButton({
                           </h3>
                           {item.badge && (
                             <span
-                              className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                              className={`rounded-[8px] border px-2 py-0.5 text-[10px] font-semibold ${
                                 BADGE_TONE_CLASSES[item.badgeTone ?? "slate"]
                               }`}
                             >

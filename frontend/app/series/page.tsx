@@ -10,7 +10,9 @@ import {
 } from "@/features/series/model/constants";
 import SeriesGridView from "@/features/series/view/SeriesGrid";
 import CatalogGenreBar from "@/features/shared/catalog/view/CatalogGenreBar";
-import CatalogHeader from "@/features/shared/catalog/view/CatalogHeader";
+import CatalogHeader, {
+  CatalogSearchControls,
+} from "@/features/shared/catalog/view/CatalogHeader";
 
 export default function SeriesPage() {
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -30,12 +32,13 @@ export default function SeriesPage() {
 
       <main className="animate-arvl-page-in relative z-20 flex-1 pt-2.5 sm:pt-5">
         <div className="w-full max-w-[1460px] mx-auto px-3.5 sm:px-8 lg:px-14 xl:px-20">
-          {/* Catalog heading, search, and genre filter */}
-          <section className="w-full pb-3 sm:pb-5">
+          {/* Catalog heading and search */}
+          <section className="w-full pb-1 sm:pb-2">
             <CatalogHeader
               title="Series"
               searchTitle="Search Series"
               subtitle="Top shows ready to stream"
+              hideSearch
               searchKind="series"
               helpVariant="series-catalog"
               searchPlaceholder="Search series..."
@@ -47,17 +50,32 @@ export default function SeriesPage() {
               onClearSearch={controller.handleClearSearch}
               onSelectSuggestion={controller.handleOpenSeries}
             />
-
-            <CatalogGenreBar
-              genres={SERIES_GENRES}
-              activeGenre={controller.activeGenre}
-              isSearchActive={Boolean(controller.submittedQuery)}
-              ariaLabel="Series genres"
-              onSelectGenre={controller.handleSelectGenre}
-            />
           </section>
 
           <SeriesGridView
+            toolbarRight={
+              <CatalogSearchControls
+                searchKind="series"
+                helpVariant="series-catalog"
+                searchPlaceholder="Search series..."
+                searchInput={controller.searchInput}
+                submittedQuery={controller.submittedQuery}
+                onSearchInputChange={controller.setSearchInput}
+                onSearchSubmit={controller.handleSearchSubmit}
+                onSearchExecute={controller.submitSearch}
+                onClearSearch={controller.handleClearSearch}
+                onSelectSuggestion={controller.handleOpenSeries}
+              />
+            }
+            genreBar={
+              <CatalogGenreBar
+                genres={SERIES_GENRES}
+                activeGenre={controller.activeGenre}
+                isSearchActive={Boolean(controller.submittedQuery)}
+                ariaLabel="Series genres"
+                onSelectGenre={controller.handleSelectGenre}
+              />
+            }
             visibleShows={controller.visibleShows}
             totalCount={controller.showsCount}
             activeSort={controller.activeSort}

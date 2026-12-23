@@ -58,6 +58,23 @@ export function useHomeController() {
   const [topTenSeriesLoading, setTopTenSeriesLoading] = useState(
     () => !cachedHomeSeries
   );
+  const [topTenAnime, setTopTenAnime] = useState<AnimeShow[]>([]);
+  const [topTenAnimeLoading, setTopTenAnimeLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    fetchAnimeCatalog("", "popular")
+      .then((shows) => {
+        if (active) setTopTenAnime(shows.slice(0, 10));
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setTopTenAnimeLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
   const [trending, setTrending] = useState<Movie[]>(
     () => cachedHomeFeed?.trending ?? []
   );
@@ -357,6 +374,8 @@ export function useHomeController() {
     topTen,
     topTenSeries,
     topTenSeriesLoading,
+    topTenAnime,
+    topTenAnimeLoading,
     trending,
     newReleases,
     homeLoading,

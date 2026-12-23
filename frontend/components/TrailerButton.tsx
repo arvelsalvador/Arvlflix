@@ -68,7 +68,7 @@ export function TrailerModal({
             type="button"
             onClick={onClose}
             aria-label="Close trailer"
-            className="shrink-0 h-8 w-8 rounded-full bg-white/[0.08] hover:bg-white/[0.16] border border-white/[0.1] text-slate-200 hover:text-white flex items-center justify-center transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2F6BFF]"
+            className="shrink-0 h-8 w-8 rounded-[12px] bg-white/[0.08] hover:bg-white/[0.16] border border-white/[0.1] text-slate-200 hover:text-white flex items-center justify-center transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2F6BFF]"
           >
             <svg
               className="h-4 w-4"
@@ -125,14 +125,14 @@ export default function TrailerButton({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="shrink-0 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-bold bg-[#2F6BFF]/20 hover:bg-[#2F6BFF]/30 border border-[#2F6BFF]/45 text-[#9AB5FF] hover:text-white shadow-[0_0_20px_rgba(47,107,255,0.2)] transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2F6BFF]"
+        className="shrink-0 inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-[10px] text-xs font-bold bg-[#E51A2E] hover:bg-[#F5273B] active:scale-[0.98] border border-red-400/35 text-white shadow-[0_4px_16px_rgba(229,26,46,0.4)] hover:shadow-[0_6px_20px_rgba(245,39,59,0.52)] transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
       >
         <svg
-          className="h-4 w-4 fill-current"
+          className="h-4 w-4 shrink-0 fill-current"
           viewBox="0 0 24 24"
           aria-hidden="true"
         >
-          <path d="M8 5v14l11-7z" />
+          <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
         </svg>
         <span>Watch Trailer</span>
       </button>

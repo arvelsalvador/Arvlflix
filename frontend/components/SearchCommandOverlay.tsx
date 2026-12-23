@@ -256,7 +256,7 @@ function SearchCommandDialog({ onClose }: { onClose: () => void }) {
                   setSearchState({ query: "", items: [], error: null });
                   setRetryCount((c) => c + 1);
                 }}
-                className="mt-3 inline-flex items-center rounded-lg bg-[#2F6BFF] hover:bg-[#3B76FF] px-3 py-1.5 text-xs font-semibold text-white transition cursor-pointer"
+                className="mt-3 inline-flex items-center rounded-[12px] bg-[#2F6BFF] hover:bg-[#3B76FF] px-3 py-1.5 text-xs font-semibold text-white transition cursor-pointer"
               >
                 Try again
               </button>

@@ -34,7 +34,7 @@ function BookmarkButton({
       }}
       aria-label={saved ? "Remove from My List" : "Add to My List"}
       className={clsx(
-        "h-8 w-8 rounded-full backdrop-blur-md border flex items-center justify-center transition cursor-pointer",
+        "h-8 w-8 rounded-[12px] backdrop-blur-md border flex items-center justify-center transition cursor-pointer",
         saved
           ? "bg-[#2F6BFF] border-[#5B8EFF] text-white shadow-[0_4px_14px_rgba(47,107,255,0.45)]"
           : "bg-black/55 border-white/12 text-white/90 hover:bg-black/80 hover:border-white/25 hover:text-white"

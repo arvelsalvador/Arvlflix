@@ -189,7 +189,7 @@ export default function SearchAutosuggest({
         placeholder={placeholder}
         className={
           inputClassName ??
-          "min-w-0 w-full h-10 sm:h-[46px] rounded-[10px] bg-white/[0.06] border border-white/[0.08] px-3 sm:px-4 text-sm sm:text-base text-white placeholder:text-slate-500 focus:outline-none focus:border-[#2F6BFF]/70"
+          "min-w-0 w-full h-10 sm:h-[42px] rounded-[12px] bg-white/[0.06] border border-white/[0.08] px-3 sm:px-4 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-[#2F6BFF]/70"
         }
       />
       {expanded && (

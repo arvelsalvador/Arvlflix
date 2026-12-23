@@ -59,10 +59,28 @@ interface YtsApiResponse {
   };
 }
 
+const YTS_BLURRED_BG_RE = /yts\.[a-z]+\/.*background\.jpg/i;
+const IMDB_ID_RE = /^tt\d+$/i;
+
+function getSharpBackground(raw: Movie): string | undefined {
+  const candidate = raw.background_image_original || raw.background_image;
+  if (candidate && !YTS_BLURRED_BG_RE.test(candidate)) {
+    return candidate;
+  }
+  const imdb = raw.imdb_code?.trim();
+  if (imdb && IMDB_ID_RE.test(imdb)) {
+    return `https://images.metahub.space/background/large/${imdb}/img`;
+  }
+  return raw.large_cover_image || raw.medium_cover_image || candidate;
+}
+
 function normalizeMovie(raw: Movie): Movie {
+  const sharpBg = getSharpBackground(raw);
   return {
     ...raw,
     title_english: raw.title_english || raw.title || "Untitled",
+    background_image: sharpBg,
+    background_image_original: sharpBg,
   };
 }
 

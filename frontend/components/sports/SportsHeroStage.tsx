@@ -146,9 +146,9 @@ export default function SportsHeroStage({
               {/* Top Pills: LIVE + Sport */}
               <div className="relative z-10 flex items-center gap-2">
                 {isLive ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-400/35 bg-[#3b1523]/85 px-3 py-1 text-[11px] font-bold tracking-wider text-rose-200 uppercase">
-                    <span className="size-1.5 animate-pulse rounded-full bg-[#f43f5e]" />
-                    LIVE
+                  <span className="inline-flex items-center gap-1.5 rounded-[7px] bg-[#f43f5e] px-2.5 py-1 text-[11px] font-bold leading-none text-white shadow-[0_4px_14px_rgba(244,63,94,0.45)]">
+                    <span className="size-1.5 animate-pulse motion-reduce:animate-none rounded-full bg-white" />
+                    Live
                   </span>
                 ) : (
                   <span className="inline-flex items-center rounded-full border border-white/15 bg-black/35 px-3 py-1 font-mono text-[11px] font-semibold text-slate-200 uppercase tabular-nums">

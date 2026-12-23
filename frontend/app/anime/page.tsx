@@ -10,7 +10,9 @@ import {
 } from "@/features/anime/model/constants";
 import AnimeGridView from "@/features/anime/view/AnimeGrid";
 import CatalogGenreBar from "@/features/shared/catalog/view/CatalogGenreBar";
-import CatalogHeader from "@/features/shared/catalog/view/CatalogHeader";
+import CatalogHeader, {
+  CatalogSearchControls,
+} from "@/features/shared/catalog/view/CatalogHeader";
 
 export default function AnimePage() {
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -30,12 +32,13 @@ export default function AnimePage() {
 
       <main className="animate-arvl-page-in relative z-20 flex-1 pt-2.5 sm:pt-5">
         <div className="w-full max-w-[1460px] mx-auto px-3.5 sm:px-8 lg:px-14 xl:px-20">
-          {/* Catalog heading, search, and genre filter */}
-          <section className="w-full pb-3 sm:pb-5">
+          {/* Catalog heading and search */}
+          <section className="w-full pb-1 sm:pb-2">
             <CatalogHeader
               title="Anime"
               searchTitle="Search Anime"
               subtitle="Top anime ready to stream"
+              hideSearch
               searchKind="anime"
               helpVariant="anime-catalog"
               searchPlaceholder="Search anime..."
@@ -47,17 +50,32 @@ export default function AnimePage() {
               onClearSearch={controller.handleClearSearch}
               onSelectSuggestion={controller.handleOpenAnime}
             />
-
-            <CatalogGenreBar
-              genres={ANIME_GENRES}
-              activeGenre={controller.activeGenre}
-              isSearchActive={Boolean(controller.submittedQuery)}
-              ariaLabel="Anime genres"
-              onSelectGenre={controller.handleSelectGenre}
-            />
           </section>
 
           <AnimeGridView
+            toolbarRight={
+              <CatalogSearchControls
+                searchKind="anime"
+                helpVariant="anime-catalog"
+                searchPlaceholder="Search anime..."
+                searchInput={controller.searchInput}
+                submittedQuery={controller.submittedQuery}
+                onSearchInputChange={controller.setSearchInput}
+                onSearchSubmit={controller.handleSearchSubmit}
+                onSearchExecute={controller.submitSearch}
+                onClearSearch={controller.handleClearSearch}
+                onSelectSuggestion={controller.handleOpenAnime}
+              />
+            }
+            genreBar={
+              <CatalogGenreBar
+                genres={ANIME_GENRES}
+                activeGenre={controller.activeGenre}
+                isSearchActive={Boolean(controller.submittedQuery)}
+                ariaLabel="Anime genres"
+                onSelectGenre={controller.handleSelectGenre}
+              />
+            }
             visibleShows={controller.visibleShows}
             totalCount={controller.showsCount}
             loading={controller.loading}

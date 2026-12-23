@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import type { Movie } from "@/types/movie";
 import Pagination from "@/components/Pagination";
 import { MOVIE_SORT } from "@/features/movies/model/constants";
@@ -11,11 +12,14 @@ import CatalogGrid from "@/features/shared/catalog/view/CatalogGrid";
 import CatalogGridSkeleton from "@/features/shared/catalog/view/CatalogGridSkeleton";
 import CatalogPageHeader from "@/features/shared/catalog/view/CatalogPageHeader";
 import CatalogSortBar from "@/features/shared/catalog/view/CatalogSortBar";
+import { useCatalogRefine } from "@/features/shared/catalog/model/useCatalogRefine";
 import MovieCard from "./MovieCard";
 
 export interface MovieGridViewProps {
   title: string;
   subtitle?: string;
+  genreBar?: ReactNode;
+  toolbarRight?: ReactNode;
   visibleMovies: Movie[];
   totalCount: number;
   activeSort: MovieSort;
@@ -43,7 +47,9 @@ export interface MovieGridViewProps {
 export default function MovieGridView({
   title,
   subtitle,
-  visibleMovies,
+  genreBar,
+  toolbarRight,
+  visibleMovies: baseVisibleMovies,
   totalCount,
   activeSort,
   loading,
@@ -66,6 +72,8 @@ export default function MovieGridView({
   onPrefetch,
   onBackHome,
 }: MovieGridViewProps) {
+  const { refine, apply } = useCatalogRefine();
+  const visibleMovies = apply(baseVisibleMovies);
   const showPagination =
     catalogLayout &&
     activeSort !== MOVIE_SORT.FAVORITES &&
@@ -142,17 +150,21 @@ export default function MovieGridView({
       )}
 
       {/* Filter chips */}
-      {!loading && totalCount > 0 && (
+      {(catalogLayout || (!loading && totalCount > 0)) && (
         <CatalogSortBar
+          refine={refine}
           activeSort={activeSort}
           ariaLabel="Filter movies"
-          countText={countText}
+          countText={!loading && totalCount > 0 ? countText : undefined}
+          rightSlot={toolbarRight}
           catalogLayout={catalogLayout}
           canClear={canClearFilters ?? activeSort !== MOVIE_SORT.ALL}
           onSortChange={onSortChange}
           onClearFilters={onClearFilters ?? (() => onSortChange(MOVIE_SORT.ALL))}
         />
       )}
+
+      {genreBar && <div className="mb-3 sm:mb-4">{genreBar}</div>}
 
       {/* Top pagination */}
       {showPagination && currentPage && onPageChange && (
@@ -162,7 +174,7 @@ export default function MovieGridView({
           totalPages={totalPages}
           loading={loading}
           onPageChange={onPageChange}
-          className="my-5"
+          className="my-4"
         />
       )}
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { OPEN_DOWNLOAD_TUTORIAL_EVENT } from "@/components/WatchTutorialButton";
 
 export interface DownloadableOption {
@@ -75,21 +75,10 @@ export default function DownloadPromptModal({
   mediaLabel,
   posterUrl,
   options,
-  ready = true,
-  delayMs = 2000,
-  autoDismissMs = 8000,
-  suppressPrompt = false,
   modalOpen,
   onModalOpenChange,
 }: DownloadPromptModalProps) {
-  const [delayElapsed, setDelayElapsed] = useState(false);
-  const [dismissed, setDismissed] = useState(false);
-  const [exiting, setExiting] = useState(false);
   const [internalModalOpen, setInternalModalOpen] = useState(false);
-  const [isPaused, setIsPaused] = useState(false);
-  const [progressPct, setProgressPct] = useState(100);
-  const remainingMsRef = useRef(autoDismissMs);
-  const exitTimerRef = useRef<number | null>(null);
 
   const isControlled = typeof modalOpen === "boolean";
   const isModalOpen = isControlled ? modalOpen : internalModalOpen;
@@ -104,70 +93,7 @@ export default function DownloadPromptModal({
     [isControlled, onModalOpenChange],
   );
 
-  const finishExit = useCallback(() => {
-    if (exitTimerRef.current !== null) {
-      window.clearTimeout(exitTimerRef.current);
-      exitTimerRef.current = null;
-    }
-    setDismissed(true);
-    setExiting(false);
-  }, []);
-
-  const triggerDismiss = useCallback(() => {
-    if (exiting || dismissed) return;
-    setExiting(true);
-    exitTimerRef.current = window.setTimeout(finishExit, 360);
-  }, [dismissed, exiting, finishExit]);
-
-  useEffect(() => {
-    return () => {
-      if (exitTimerRef.current !== null) {
-        window.clearTimeout(exitTimerRef.current);
-      }
-    };
-  }, []);
-
   const sortedOptions = useMemo(() => sortDownloadOptions(options), [options]);
-
-  const canShowPrompt =
-    sortedOptions.length > 0 &&
-    ready &&
-    !dismissed &&
-    !suppressPrompt &&
-    !isModalOpen;
-
-  useEffect(() => {
-    if (!canShowPrompt || delayElapsed) return;
-    const timer = window.setTimeout(() => {
-      setDelayElapsed(true);
-    }, Math.max(0, delayMs));
-    return () => window.clearTimeout(timer);
-  }, [canShowPrompt, delayElapsed, delayMs]);
-
-  const showPrompt = canShowPrompt && delayElapsed;
-
-  useEffect(() => {
-    if (!showPrompt || exiting || isPaused || autoDismissMs <= 0) return;
-
-    let lastTick = performance.now();
-    let frameId = 0;
-
-    const tick = (now: number) => {
-      const elapsed = now - lastTick;
-      lastTick = now;
-      remainingMsRef.current = Math.max(0, remainingMsRef.current - elapsed);
-      setProgressPct((remainingMsRef.current / autoDismissMs) * 100);
-
-      if (remainingMsRef.current <= 0) {
-        triggerDismiss();
-        return;
-      }
-      frameId = window.requestAnimationFrame(tick);
-    };
-
-    frameId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(frameId);
-  }, [showPrompt, exiting, isPaused, autoDismissMs, triggerDismiss]);
 
   useEffect(() => {
     if (!isModalOpen) return;
@@ -181,128 +107,10 @@ export default function DownloadPromptModal({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [isModalOpen, setModalOpen]);
 
-  if (sortedOptions.length === 0) return null;
+  if (sortedOptions.length === 0 || !isModalOpen) return null;
 
   return (
     <>
-      {/* Top-right floating download reminder (no resolution shown here) */}
-      {showPrompt && (
-        <div
-          role="region"
-          aria-label={`Download ${mediaLabel} reminder`}
-          onMouseEnter={() => setIsPaused(true)}
-          onMouseLeave={() => setIsPaused(false)}
-          onFocus={() => setIsPaused(true)}
-          onBlur={() => setIsPaused(false)}
-          onAnimationEnd={() => {
-            if (exiting) finishExit();
-          }}
-          className={`fixed top-2 right-2 sm:top-3 sm:right-4 z-50 w-[min(calc(100vw-1rem),320px)] overflow-hidden rounded-2xl bg-[#10172B]/95 backdrop-blur-md border border-[#3B6BFF]/40 shadow-[0_18px_50px_rgba(0,0,0,0.65)] p-3.5 pb-4 ${
-            exiting
-              ? "animate-arvl-download-out pointer-events-none"
-              : "animate-arvl-download-in"
-          }`}
-        >
-          <div className="flex items-start gap-3">
-            {posterUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={posterUrl}
-                alt=""
-                className="h-12 w-9 rounded-lg object-cover shrink-0 bg-white/[0.06] border border-white/10"
-              />
-            ) : (
-              <div className="h-12 w-9 rounded-lg shrink-0 bg-[#2F6BFF]/20 border border-[#2F6BFF]/35 flex items-center justify-center text-[#8AA5FF]">
-                <svg
-                  className="h-4 w-4"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M12 3v12" />
-                  <path d="m7 10 5 5 5-5" />
-                  <path d="M5 20h14" />
-                </svg>
-              </div>
-            )}
-
-            <div className="min-w-0 flex-1 pt-0.5">
-              <p className="text-sm font-bold text-white leading-tight">
-                Download {mediaLabel}?
-              </p>
-              <p className="mt-1 text-xs text-slate-300 truncate">{title}</p>
-            </div>
-
-            <button
-              type="button"
-              onClick={triggerDismiss}
-              aria-label="Dismiss download reminder"
-              className="shrink-0 -mt-0.5 -mr-0.5 h-7 w-7 rounded-full text-slate-400 hover:text-white hover:bg-white/10 flex items-center justify-center transition cursor-pointer"
-            >
-              <svg
-                className="h-4 w-4"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M18 6 6 18" />
-                <path d="m6 6 12 12" />
-              </svg>
-            </button>
-          </div>
-
-          <div className="mt-3 flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setDismissed(true);
-                setModalOpen(true);
-              }}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-xl bg-[#2F6BFF] hover:bg-[#3D77FF] text-white text-xs font-semibold shadow-[0_6px_18px_rgba(47,107,255,0.35)] transition cursor-pointer"
-            >
-              <svg
-                className="h-3.5 w-3.5"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M12 3v12" />
-                <path d="m7 10 5 5 5-5" />
-                <path d="M5 20h14" />
-              </svg>
-              <span>Download</span>
-            </button>
-            <button
-              type="button"
-              onClick={triggerDismiss}
-              className="h-9 px-3.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] text-slate-200 hover:text-white text-xs font-semibold transition cursor-pointer"
-            >
-              Not now
-            </button>
-          </div>
-
-          {/* Auto-close timer progress bar */}
-          <div
-            aria-hidden="true"
-            className="absolute inset-x-0 bottom-0 h-[3px] bg-white/[0.08]"
-          >
-            <div
-              className="h-full bg-[#2F6BFF]"
-              style={{ width: `${progressPct}%` }}
-            />
-          </div>
-        </div>
-      )}
-
       {/* Resolution picker modal */}
       {isModalOpen && (
         <div

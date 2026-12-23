@@ -210,6 +210,8 @@
       matchEndedNoStream: "Match ended · No live stream",
       liveStreamNotYet: "Live stream not available yet",
       moreGlobalFixtures: "More Global Fixtures",
+      relatedMatches: "Related matches",
+      serverLabel: "Server",
       watchLive: "Watch live",
       playSE: "Play S{season} E{episode}",
       playEpLabel: "Play Ep {episode}",
@@ -586,6 +588,8 @@
       matchEndedNoStream: "Tapos na ang laban · Walang live stream",
       liveStreamNotYet: "Hindi pa available ang live stream",
       moreGlobalFixtures: "Dagdag pang Global na mga Labanan",
+      relatedMatches: "Mga Kaugnay na Laban",
+      serverLabel: "Server",
       watchLive: "Panoorin nang live",
       playSE: "Panoorin ang S{season} E{episode}",
       playEpLabel: "Panoorin ang Ep {episode}",
@@ -7667,20 +7671,36 @@
     var bgHost = el("div", "");
     appEl.appendChild(bgHost);
 
-    var header = el("header", "tv-header");
-    var left = el("div", "tv-header-left");
-    var btnBack = makePillButton("dark", ICONS.back, uiText("back"));
-    left.appendChild(btnBack);
-    header.appendChild(left);
+    var header = el("header", "tv-header" + (isFixture ? " tv-header-fixture-preview" : ""));
+    var btnBack = isFixture
+      ? el("button", "tv-fx-back-btn")
+      : makePillButton("dark", ICONS.back, uiText("back"));
+    if (isFixture) {
+      btnBack.type = "button";
+      btnBack.innerHTML = ICONS.back + "<span>" + escapeHtml(uiText("back")) + "</span>";
+      header.appendChild(btnBack);
+    } else {
+      var left = el("div", "tv-header-left");
+      left.appendChild(btnBack);
+      header.appendChild(left);
+    }
+
+    var fixtureHeaderMeta = isFixture ? el("div", "tv-fx-header-meta") : null;
+    if (fixtureHeaderMeta) {
+      header.appendChild(fixtureHeaderMeta);
+    }
 
     var topRow = [
       { el: btnBack, title: uiText("back"), subtitle: uiText("returnPrev"), onActivate: goBack },
     ];
 
-    var btnLang = makeUiLanguageButton();
-    var actions = el("div", "tv-header-actions");
-    actions.appendChild(btnLang);
-    header.appendChild(actions);
+    if (!isFixture) {
+      var btnLang = makeUiLanguageButton();
+      var actions = el("div", "tv-header-actions");
+      actions.appendChild(btnLang);
+      header.appendChild(actions);
+      topRow.push(makeUiLanguageFocusItem(btnLang));
+    }
 
     appEl.appendChild(header);
 
@@ -7688,191 +7708,380 @@
     appEl.appendChild(bodyHost);
 
     var currentSavePayload = preview;
-    topRow.push(makeUiLanguageFocusItem(btnLang));
+    var activeFixtureHls = null;
+
+    function destroyInlineFixtureHls() {
+      if (activeFixtureHls) {
+        try {
+          activeFixtureHls.destroy();
+        } catch (e) {}
+        activeFixtureHls = null;
+      }
+    }
+
+    function resolveTvTeamHex(team, fallbackColor, seedOffset) {
+      var palette = [
+        "#0E6AA7",
+        "#9B1B30",
+        "#B8860B",
+        "#147A53",
+        "#5B21B6",
+        "#0E7490",
+        "#C2410C",
+        "#2E54C8",
+      ];
+      var raw = String((team && team.color) || fallbackColor || "").replace(/^#/, "").trim();
+      if (/^[0-9a-fA-F]{6}$/.test(raw)) return "#" + raw;
+      var name = String((team && team.name) || "").trim();
+      var hash = 0;
+      for (var ci = 0; ci < name.length; ci++) {
+        hash = (hash * 31 + name.charCodeAt(ci)) | 0;
+      }
+      return palette[(Math.abs(hash) + (seedOffset || 0)) % palette.length];
+    }
+
+    function getTvTeamCode(team) {
+      var code = team && team.code ? String(team.code).trim() : "";
+      if (code && code.length <= 5) return code.toUpperCase();
+      return getTeamInitials((team && team.name) || "");
+    }
 
     function drawDetail(payload) {
       if (token !== renderToken) return;
+      destroyInlineFixtureHls();
       bodyHost.innerHTML = "";
 
       if (isFixture) {
         var fx = payload || preview || { id: id, home: { name: "Home" }, away: { name: "Away" }, is_live: false };
         var homeName = (fx.home && fx.home.name) || "Home";
         var awayName = (fx.away && fx.away.name) || "Away";
-        var fxTitle = fx.name || (homeName + " vs " + awayName);
+        var fxTitle =
+          homeName && awayName && homeName !== "Home" && awayName !== "Away"
+            ? homeName + " vs " + awayName
+            : fx.name || (homeName + " vs " + awayName);
         var fxSport = fx.sport_name || cache.fixtureSportNames[String(fx.sport_id)] || "Global Sports";
         var fxTourney = fx.tournament_name || cache.fixtureTournamentNames[String(fx.tournament_id)] || "";
-        var fxStatusText = fx.is_live ? uiText("liveBadge") : formatFixtureStart(fx.start);
-        var fxStreams = Array.isArray(fx.embed_streams) ? fx.embed_streams : [];
-        var fxHasScores =
-          fx.home_score !== null &&
-          fx.home_score !== undefined &&
-          fx.away_score !== null &&
-          fx.away_score !== undefined;
-        var fxOdds = extractFixtureOdds(fx);
-        var fxPeriods = Array.isArray(fx.score) ? fx.score : [];
+        var fxLeagueLabel = fxTourney || fxSport;
+        var rawStreams = Array.isArray(fx.embed_streams) ? fx.embed_streams : [];
+        var seenStreamUrls = {};
+        var fxStreams = [];
+        rawStreams.forEach(function (st, idx) {
+          if (st && st.url && !seenStreamUrls[st.url]) {
+            seenStreamUrls[st.url] = true;
+            var baseLbl = st.label || ("DamiTV " + (idx + 1));
+            fxStreams.push({
+              label: baseLbl,
+              url: st.url,
+              quality: st.quality,
+              is_hls: Boolean(st.is_hls || /\.m3u8(\?|$)/i.test(st.url)),
+            });
+          }
+        });
+        fxStreams = orderSportsMirrors(fxStreams, shouldPreferSdSports());
 
+        // Header inline match title + LIVE/UPCOMING badge + league
+        if (fixtureHeaderMeta) {
+          fixtureHeaderMeta.innerHTML = "";
+          fixtureHeaderMeta.appendChild(el("h1", "tv-fx-header-title", fxTitle));
+          if (fx.is_live) {
+            fixtureHeaderMeta.appendChild(el("span", "tv-fx-live-pill", uiText("liveBadge")));
+          } else {
+            fixtureHeaderMeta.appendChild(el("span", "tv-fx-upcoming-pill", uiText("upcomingBadge")));
+          }
+          if (fxLeagueLabel) {
+            fixtureHeaderMeta.appendChild(el("span", "tv-fx-league-label", fxLeagueLabel));
+          }
+        }
+
+        // Match-specific hero background image
         bgHost.innerHTML = "";
-        bgHost.appendChild(el("div", "tv-detail-scrim"));
-
+        var bgWrap = el("div", "tv-fx-preview-bg-wrap");
         var fxFallbackImg = getFixtureSportImage(fxSport, fxTourney, fxTitle);
         var fxBackdropImg =
           fx.poster && /^https?:\/\//i.test(fx.poster) ? fx.poster : fxFallbackImg;
         if (fxBackdropImg.indexOf("images.unsplash.com/") !== -1) {
           fxBackdropImg = fxBackdropImg.replace(/([?&])w=\d+/, "$1w=1280");
         }
-
-        var fxCard = el("section", "tv-fixture-detail-card");
-
         if (fxBackdropImg) {
-          var fxCardBg = document.createElement("img");
-          fxCardBg.className = "tv-fixture-detail-bg";
-          fxCardBg.src = fxBackdropImg;
-          fxCardBg.alt = "";
-          fxCardBg.decoding = "async";
-          fxCardBg.onerror = function () {
-            if (fxCardBg.src !== fxFallbackImg) {
-              fxCardBg.src = fxFallbackImg;
+          var bgImg = document.createElement("img");
+          bgImg.className = "tv-fx-preview-bg-img";
+          bgImg.src = fxBackdropImg;
+          bgImg.alt = "";
+          bgImg.decoding = "async";
+          bgImg.onerror = function () {
+            if (bgImg.src !== fxFallbackImg) {
+              bgImg.src = fxFallbackImg;
             } else {
-              fxCardBg.style.display = "none";
+              bgImg.style.display = "none";
             }
           };
-          fxCard.appendChild(fxCardBg);
+          bgWrap.appendChild(bgImg);
         }
-        fxCard.appendChild(el("div", "tv-fixture-detail-scrim"));
+        bgWrap.appendChild(el("div", "tv-fx-preview-bg-scrim"));
+        bgHost.appendChild(bgWrap);
 
-        var fxContent = el("div", "tv-fixture-detail-content");
-
-        var fxTop = el("div", "tv-fixture-detail-top");
-        fxTop.appendChild(
-          el("span", "tv-badge" + (fx.is_live ? " tv-badge-live" : ""), fxStatusText)
-        );
-        if (fxTourney || fxSport) {
-          fxTop.appendChild(el("span", "tv-fixture-detail-league", fxTourney || fxSport));
-        }
-        fxContent.appendChild(fxTop);
-
-        var scoreboard = el("div", "tv-fixture-scoreboard");
-
-        var homeSide = el("div", "tv-fixture-detail-side");
-        homeSide.appendChild(el("div", "tv-fixture-avatar-hero", getTeamInitials(homeName)));
-        homeSide.appendChild(el("div", "tv-fixture-detail-team", homeName));
-
-        var centerCol = el("div", "tv-fixture-detail-center");
-        if (fxHasScores) {
-          centerCol.appendChild(
-            el("div", "tv-fixture-detail-score", fx.home_score + " : " + fx.away_score)
+        // Inline player preview stage
+        var activeStreamIdx = 0;
+        var playerBox = el("div", "tv-fx-player-box");
+        var playBtn = el("button", "tv-fx-player-preview-btn");
+        playBtn.type = "button";
+        playBtn.setAttribute("aria-label", uiText("watchLive") + " " + fxTitle);
+        var playCircle = el("span", "tv-fx-play-circle");
+        playCircle.innerHTML = ICONS.play;
+        playBtn.appendChild(playCircle);
+        if (!fx.is_live) {
+          playBtn.appendChild(
+            el("span", "tv-fx-player-status", formatFixtureStart(fx.start) || uiText("upcomingNotLiveYet"))
           );
-        } else {
-          centerCol.appendChild(el("div", "tv-fixture-detail-vs", "vs"));
+        }
+        playerBox.appendChild(playBtn);
+        bodyHost.appendChild(playerBox);
+
+        var serverBtnEls = [];
+
+        function updateActiveServerStyles() {
+          serverBtnEls.forEach(function (btnEl, idx) {
+            if (idx === activeStreamIdx) {
+              btnEl.classList.add("tv-fx-server-pill-active");
+              btnEl.setAttribute("aria-pressed", "true");
+            } else {
+              btnEl.classList.remove("tv-fx-server-pill-active");
+              btnEl.setAttribute("aria-pressed", "false");
+            }
+          });
         }
 
-        if (fxPeriods.length > 0) {
-          var periodsEl = el("div", "tv-fixture-periods");
-          fxPeriods.slice(0, 6).forEach(function (p) {
-            var pHome = p.home !== null && p.home !== undefined ? p.home : "-";
-            var pAway = p.away !== null && p.away !== undefined ? p.away : "-";
-            periodsEl.appendChild(
-              el("span", "tv-fixture-period-chip", "P" + p.period + " " + pHome + "-" + pAway)
+        function mountInlineStream(streamIndex) {
+          destroyInlineFixtureHls();
+          if (!fx.is_live) {
+            playerBox.innerHTML = "";
+            playerBox.appendChild(
+              el("div", "tv-fx-player-status", uiText("upcomingNotLiveYet"))
             );
-          });
-          centerCol.appendChild(periodsEl);
+            return;
+          }
+          var stream = fxStreams[streamIndex] || fxStreams[0];
+          if (!stream || !stream.url) {
+            playerBox.innerHTML = "";
+            playerBox.appendChild(
+              el("div", "tv-fx-player-status", uiText("liveStreamNotYet"))
+            );
+            return;
+          }
+          activeStreamIdx = streamIndex;
+          updateActiveServerStyles();
+          playerBox.innerHTML = "";
+
+          var isDirectVideo = /\.(mp4|m3u8)(\?|$)/i.test(stream.url) || stream.is_hls;
+          if (isDirectVideo) {
+            var video = document.createElement("video");
+            video.className = "tv-fx-player-media";
+            video.controls = true;
+            video.autoplay = true;
+            video.playsInline = true;
+            playerBox.appendChild(video);
+
+            var isHlsUrl = /\.m3u8(\?|$)/i.test(stream.url) || stream.is_hls;
+            if (isHlsUrl && window.Hls && typeof window.Hls.isSupported === "function" && window.Hls.isSupported()) {
+              var hls = new window.Hls({ enableWorker: true });
+              hls.loadSource(stream.url);
+              hls.attachMedia(video);
+              hls.on(window.Hls.Events.MANIFEST_PARSED, function () {
+                video.play().catch(function () {});
+              });
+              activeFixtureHls = hls;
+            } else {
+              video.src = stream.url;
+              video.play().catch(function () {});
+            }
+          } else {
+            var iframe = document.createElement("iframe");
+            iframe.className = "tv-fx-player-media";
+            iframe.src = stream.url;
+            iframe.title = fxTitle + " — " + stream.label;
+            iframe.allow = "autoplay; fullscreen; encrypted-media; picture-in-picture";
+            iframe.allowFullscreen = true;
+            iframe.referrerPolicy = "origin";
+            playerBox.appendChild(iframe);
+          }
         }
 
-        var awaySide = el("div", "tv-fixture-detail-side");
-        awaySide.appendChild(el("div", "tv-fixture-avatar-hero", getTeamInitials(awayName)));
-        awaySide.appendChild(el("div", "tv-fixture-detail-team", awayName));
+        // Server & Reload control row
+        var controlsRow = el("div", "tv-fx-controls-row");
+        var serversGroup = el("div", "tv-fx-servers-group");
+        serversGroup.appendChild(el("span", "tv-fx-server-label", uiText("serverLabel")));
 
-        scoreboard.appendChild(homeSide);
-        scoreboard.appendChild(centerCol);
-        scoreboard.appendChild(awaySide);
-        fxContent.appendChild(scoreboard);
-
-        var fxBottom = el("div", "tv-fixture-detail-bottom");
-        var fxActions = el("div", "tv-fixture-detail-actions");
-        var fxActionRow = [];
-
-        if (fx.is_live && fxStreams.length > 0) {
-          var btnWatch = makePillButton("primary", ICONS.play, uiText("watchLive"));
-          btnWatch.classList.add("tv-fixture-watch-btn");
-          fxActions.appendChild(btnWatch);
-          fxActions.appendChild(
-            el(
-              "span",
-              "tv-fixture-stream-count",
-              uiText(fxStreams.length === 1 ? "streamAvailableOne" : "streamAvailableMany", {
-                count: fxStreams.length,
-              })
-            )
-          );
-          fxActionRow.push({
-            el: btnWatch,
-            title: fxTitle,
-            subtitle: uiText("startLiveStreamCountSub", { count: fxStreams.length }),
-            onActivate: function () {
-              openPlayer("fixture", id, 0, 0);
-            },
+        var controlFocusRow = [];
+        var visibleStreams = fxStreams.slice(0, 6);
+        if (visibleStreams.length > 0) {
+          visibleStreams.forEach(function (st, idx) {
+            var shortLbl = formatShortSportsServerLabel(st.label || ("DamiTV " + (idx + 1)));
+            var sBtn = el(
+              "button",
+              "tv-fx-server-pill" + (idx === activeStreamIdx ? " tv-fx-server-pill-active" : ""),
+              shortLbl
+            );
+            sBtn.type = "button";
+            sBtn.setAttribute("aria-pressed", idx === activeStreamIdx ? "true" : "false");
+            serversGroup.appendChild(sBtn);
+            serverBtnEls.push(sBtn);
+            controlFocusRow.push({
+              el: sBtn,
+              title: shortLbl,
+              subtitle: fxTitle,
+              onActivate: function () {
+                mountInlineStream(idx);
+              },
+            });
           });
-        } else if (!fx.is_live && !fxHasScores) {
-          fxActions.appendChild(el("span", "tv-sports-status-upcoming", uiText("upcomingBadge")));
-          fxActions.appendChild(el("span", "tv-fixture-stream-count", uiText("upcomingNotLiveYet")));
         } else {
-          fxActions.appendChild(
-            el(
-              "span",
-              "tv-fixture-stream-count",
-              !fx.is_live && fxHasScores ? uiText("matchEndedNoStream") : uiText("liveStreamNotYet")
-            )
-          );
-        }
-        fxBottom.appendChild(fxActions);
-
-        if (fxOdds.length > 0) {
-          var fxOddsWrap = el("div", "tv-fixture-detail-odds");
-          fxOdds.forEach(function (o) {
-            var chip = el("div", "tv-fixture-odd-chip");
-            chip.appendChild(el("span", "tv-fixture-odd-label", o.label));
-            chip.appendChild(el("span", "tv-fixture-odd-val", o.value));
-            fxOddsWrap.appendChild(chip);
-          });
-          fxBottom.appendChild(fxOddsWrap);
+          var noStreamBtn = el("button", "tv-fx-server-pill", uiText("liveStreamNotYet"));
+          noStreamBtn.type = "button";
+          noStreamBtn.disabled = true;
+          serversGroup.appendChild(noStreamBtn);
         }
 
-        fxContent.appendChild(fxBottom);
-        fxCard.appendChild(fxContent);
-        bodyHost.appendChild(fxCard);
+        var reloadBtn = el("button", "tv-fx-reload-btn");
+        reloadBtn.type = "button";
+        reloadBtn.innerHTML = ICONS.reload + "<span>" + escapeHtml(uiText("reload")) + "</span>";
 
-        var fxRows = [topRow];
-        if (fxActionRow.length > 0) {
-          fxRows.push(fxActionRow);
-        }
+        controlsRow.appendChild(serversGroup);
+        controlsRow.appendChild(reloadBtn);
+        bodyHost.appendChild(controlsRow);
 
+        controlFocusRow.push({
+          el: reloadBtn,
+          title: uiText("reload"),
+          subtitle: fxTitle,
+          onActivate: function () {
+            mountInlineStream(activeStreamIdx);
+          },
+        });
+
+        // Related Matches horizontal split cards
         var moreFixtures = (cache.fixturesLastList || [])
           .filter(function (itemFx) {
             return itemFx && String(itemFx.id) !== String(id);
           })
-          .slice(0, 6);
+          .sort(function (a, b) {
+            if (Boolean(a.is_live) !== Boolean(b.is_live)) return a.is_live ? -1 : 1;
+            var aSame = String(a.sport_id) === String(fx.sport_id) ? 1 : 0;
+            var bSame = String(b.sport_id) === String(fx.sport_id) ? 1 : 0;
+            if (aSame !== bSame) return bSame - aSame;
+            return String(a.start || "").localeCompare(String(b.start || ""));
+          })
+          .slice(0, 8);
 
+        var relatedFocusRow = [];
         if (moreFixtures.length > 0) {
-          var fxStripsHost = el("div", "tv-detail-strips");
-          fxStripsHost.appendChild(el("div", "tv-strip-label", uiText("moreGlobalFixtures")));
-          var fxTrack = el("div", "tv-strip-track");
-          var moreFxRow = [];
+          var relSection = el("section", "tv-fx-related-section");
+          relSection.appendChild(el("div", "tv-fx-related-heading", uiText("relatedMatches")));
+          var relTrack = el("div", "tv-fx-related-track");
+
           moreFixtures.forEach(function (otherFx) {
-            var otherCard = makeFixtureCard(otherFx);
-            fxTrack.appendChild(otherCard.el);
-            moreFxRow.push(otherCard);
+            var relHome = (otherFx.home && otherFx.home.name) || "";
+            var relAway = (otherFx.away && otherFx.away.name) || "";
+            var relTitle =
+              relHome && relAway
+                ? relHome + " vs " + relAway
+                : otherFx.name || relHome || relAway || "Match";
+            var relLeague =
+              otherFx.tournament_name ||
+              cache.fixtureTournamentNames[String(otherFx.tournament_id)] ||
+              otherFx.sport_name ||
+              cache.fixtureSportNames[String(otherFx.sport_id)] ||
+              "";
+            var homeCode = getTvTeamCode(otherFx.home);
+            var awayCode = relAway ? getTvTeamCode(otherFx.away) : "";
+            var homeHex = resolveTvTeamHex(otherFx.home, otherFx.home_color, Number(otherFx.id) || 0);
+            var awayHex = resolveTvTeamHex(otherFx.away, otherFx.away_color, (Number(otherFx.id) || 0) + 3);
+            var isRelUpcoming = isFixtureUpcoming(otherFx);
+
+            var cardBtn = el("button", "tv-fx-related-card" + (isRelUpcoming ? " tv-card-disabled" : ""));
+            cardBtn.type = "button";
+            if (isRelUpcoming) {
+              cardBtn.setAttribute("aria-disabled", "true");
+            }
+
+            var visual = el("div", "tv-fx-related-visual");
+            visual.style.background =
+              "linear-gradient(108deg, " +
+              homeHex +
+              " 0%, " +
+              homeHex +
+              " 49.5%, " +
+              awayHex +
+              " 50.5%, " +
+              awayHex +
+              " 100%)";
+            visual.appendChild(el("div", "tv-fx-related-visual-scrim"));
+
+            if (otherFx.is_live) {
+              var liveTag = el("span", "tv-fx-related-live");
+              liveTag.appendChild(el("span", "tv-fx-related-live-dot"));
+              liveTag.appendChild(document.createTextNode(uiText("liveBadge")));
+              visual.appendChild(liveTag);
+            } else {
+              visual.appendChild(el("span", "tv-fx-related-upcoming", uiText("upcomingBadge")));
+            }
+
+            var codes = el("div", "tv-fx-related-codes");
+            codes.appendChild(el("span", "tv-fx-related-code", homeCode));
+            if (awayCode) {
+              codes.appendChild(el("span", "tv-fx-related-vs", "vs"));
+              codes.appendChild(el("span", "tv-fx-related-code", awayCode));
+            }
+            visual.appendChild(codes);
+
+            var meta = el("div", "tv-fx-related-meta");
+            meta.appendChild(el("div", "tv-fx-related-title", relTitle));
+            if (relLeague) {
+              meta.appendChild(el("div", "tv-fx-related-league", relLeague));
+            }
+
+            cardBtn.appendChild(visual);
+            cardBtn.appendChild(meta);
+            relTrack.appendChild(cardBtn);
+
+            relatedFocusRow.push({
+              el: cardBtn,
+              title: relTitle,
+              subtitle: relLeague,
+              onActivate: function () {
+                if (isRelUpcoming) return;
+                openDetail("fixture", otherFx);
+              },
+            });
           });
-          fxStripsHost.appendChild(fxTrack);
-          bodyHost.appendChild(fxStripsHost);
-          if (moreFxRow.length > 0) {
-            fxRows.push(moreFxRow);
-          }
+
+          relSection.appendChild(relTrack);
+          bodyHost.appendChild(relSection);
         }
 
-        var fxDefaultRow = fxActionRow.length > 0 ? 1 : 0;
+        var playRow = [
+          {
+            el: playBtn,
+            title: fxTitle,
+            subtitle: fx.is_live
+              ? uiText("startLiveStreamCountSub", { count: fxStreams.length })
+              : uiText("upcomingNotLiveYet"),
+            onActivate: function () {
+              mountInlineStream(activeStreamIdx);
+            },
+          },
+        ];
+
+        var fxRows = [topRow, playRow];
+        if (controlFocusRow.length > 0) {
+          fxRows.push(controlFocusRow);
+        }
+        if (relatedFocusRow.length > 0) {
+          fxRows.push(relatedFocusRow);
+        }
+
         registerRows(
           fxRows,
-          typeof restoreRow === "number" ? restoreRow : fxDefaultRow,
+          typeof restoreRow === "number" ? restoreRow : 1,
           typeof restoreCol === "number" ? restoreCol : 0
         );
         return;

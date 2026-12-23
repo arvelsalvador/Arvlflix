@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import type { SeriesShow } from "@/types/series";
 import Pagination from "@/components/Pagination";
 import { SERIES_SORT } from "@/features/series/model/constants";
@@ -12,9 +13,12 @@ import CatalogGridSkeleton from "@/features/shared/catalog/view/CatalogGridSkele
 import CatalogPageHeader from "@/features/shared/catalog/view/CatalogPageHeader";
 import CatalogSearchForm from "@/features/shared/catalog/view/CatalogSearchForm";
 import CatalogSortBar from "@/features/shared/catalog/view/CatalogSortBar";
+import { useCatalogRefine } from "@/features/shared/catalog/model/useCatalogRefine";
 import SeriesCard from "./SeriesCard";
 
 export interface SeriesGridViewProps {
+  genreBar?: ReactNode;
+  toolbarRight?: ReactNode;
   visibleShows: SeriesShow[];
   totalCount: number;
   activeSort: SeriesSort;
@@ -36,7 +40,9 @@ export interface SeriesGridViewProps {
 }
 
 export default function SeriesGridView({
-  visibleShows,
+  genreBar,
+  toolbarRight,
+  visibleShows: baseVisibleShows,
   totalCount,
   activeSort,
   loading,
@@ -55,6 +61,8 @@ export default function SeriesGridView({
   onOpenSeries,
   onBackHome,
 }: SeriesGridViewProps) {
+  const { refine, apply } = useCatalogRefine();
+  const visibleShows = apply(baseVisibleShows);
   const showPagination =
     catalogLayout &&
     Boolean(currentPage) &&
@@ -139,17 +147,21 @@ export default function SeriesGridView({
       )}
 
       {/* Sort / Filter bar */}
-      {!loading && totalCount > 0 && (
+      {(catalogLayout || (!loading && totalCount > 0)) && (
         <CatalogSortBar
+          refine={refine}
           activeSort={activeSort}
           ariaLabel="Filter series"
-          countText={countText}
+          countText={!loading && totalCount > 0 ? countText : undefined}
+          rightSlot={toolbarRight}
           catalogLayout={catalogLayout}
           canClear={canClearFilters ?? activeSort !== SERIES_SORT.ALL}
           onSortChange={onSortChange}
           onClearFilters={onClearFilters ?? (() => onSortChange(SERIES_SORT.ALL))}
         />
       )}
+
+      {genreBar && <div className="mb-3 sm:mb-4">{genreBar}</div>}
 
       {/* Top pagination */}
       {showPagination && currentPage && onPageChange && (
@@ -159,7 +171,7 @@ export default function SeriesGridView({
           totalPages={totalPages}
           loading={loading}
           onPageChange={onPageChange}
-          className="my-5"
+          className="my-4"
         />
       )}
 

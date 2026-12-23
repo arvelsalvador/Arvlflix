@@ -24,7 +24,12 @@ import {
 } from "./MobileIcons";
 import MobilePagination from "./MobilePagination";
 import MobileShell from "./MobileShell";
-import { SportsCardBackdrop, TeamCircleLogo } from "./SportsMatchCardVisuals";
+import {
+  getTeamInitials,
+  resolveTeamHex,
+  SportsCardBackdrop,
+  TeamCircleLogo,
+} from "./SportsMatchCardVisuals";
 
 const SPORTS_PAGE_SIZE = 7;
 
@@ -133,14 +138,25 @@ function formatStartTime(iso: string): string {
   });
 }
 
+function getTeamCode(team?: SportplusFixture["home"]): string {
+  const code = team?.code?.trim();
+  if (code && code.length <= 5) return code.toUpperCase();
+  return getTeamInitials(team?.name || "");
+}
+
 function SportsStreamModal({
   match,
+  allMatches,
+  onSelectMatch,
   onClose,
 }: {
   match: SportplusFixture;
+  allMatches: SportplusFixture[];
+  onSelectMatch: (next: SportplusFixture) => void;
   onClose: () => void;
 }) {
   const { t } = useMobileLang();
+  const scrollRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [streams, setStreams] = useState<SportplusEmbedStream[]>(
     match.embed_streams ?? []
@@ -150,9 +166,17 @@ function SportsStreamModal({
   );
   const [activeIdx, setActiveIdx] = useState(0);
   const [showServers, setShowServers] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(false);
   const [reloadNonce, setReloadNonce] = useState(0);
 
   useEffect(() => {
+    setStreams(match.embed_streams ?? []);
+    setLoadingStreams((match.embed_streams?.length ?? 0) === 0);
+    setActiveIdx(0);
+    setShowServers(false);
+    setIsPlaying(false);
+    scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+
     let active = true;
     fetchSportplusMatchDetailClient({
       id: match.id,
@@ -182,7 +206,7 @@ function SportsStreamModal({
   );
 
   useEffect(() => {
-    if (!isHls || !currentStream?.url || !videoRef.current) return;
+    if (!isPlaying || !isHls || !currentStream?.url || !videoRef.current) return;
     const video = videoRef.current;
     let hls: Hls | null = null;
 
@@ -201,91 +225,140 @@ function SportsStreamModal({
     return () => {
       if (hls) hls.destroy();
     };
-  }, [isHls, currentStream?.url, reloadNonce]);
+  }, [isPlaying, isHls, currentStream?.url, reloadNonce]);
+
+  const relatedMatches = useMemo(() => {
+    return allMatches
+      .filter((m) => m.id !== match.id)
+      .sort((a, b) => {
+        const aSameSport = String(a.sport_id) === String(match.sport_id) ? 1 : 0;
+        const bSameSport = String(b.sport_id) === String(match.sport_id) ? 1 : 0;
+        if (a.is_live !== b.is_live) return a.is_live ? -1 : 1;
+        if (aSameSport !== bSameSport) return bSameSport - aSameSport;
+        return (a.start || "").localeCompare(b.start || "");
+      })
+      .slice(0, 10);
+  }, [allMatches, match.id, match.sport_id]);
+
+  const homeName = match.home?.name?.trim() || "";
+  const awayName = match.away?.name?.trim() || "";
+  const matchTitle =
+    homeName && awayName
+      ? `${homeName} vs ${awayName}`
+      : match.name?.trim() || homeName || awayName || "Live Match";
+  const leagueLabel =
+    match.tournament_name?.trim() || match.sport_name?.trim() || t("sports");
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col bg-[#05091E]"
+      ref={scrollRef}
+      className="fixed inset-0 z-50 overflow-y-auto bg-[#05091E]"
       role="dialog"
       aria-modal="true"
-      aria-label={match.name}
+      aria-label={matchTitle}
     >
-      {/* Top Bar */}
-      <div className="flex items-center justify-between gap-2 border-b border-[#192655] bg-[#070E2E] px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3">
+      {/* Match-specific Hero Background Image */}
+      <div className="pointer-events-none relative">
+        <div className="absolute inset-x-0 top-0 h-[300px] overflow-hidden">
+          <SportsCardBackdrop match={match} variant="hero" />
+        </div>
+      </div>
+
+      <div className="relative z-10 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))]">
+        {/* Back Button */}
         <button
           type="button"
           onClick={onClose}
-          className="apk-icon-btn flex h-11 items-center gap-1.5 rounded-[12px] px-3 text-sm font-bold cursor-pointer"
+          aria-label={t("back")}
+          className="flex h-11 w-11 items-center justify-center rounded-[14px] border border-white/[0.15] bg-[#0F193B]/75 text-white backdrop-blur-md transition-transform active:scale-95 cursor-pointer"
         >
-          <BackIcon className="h-4 w-4" />
-          <span>{t("back")}</span>
+          <BackIcon className="h-5 w-5" />
         </button>
 
-        <div className="min-w-0 flex-1 text-center">
-          <p className="truncate text-sm font-extrabold text-white">
-            {match.home?.name} vs {match.away?.name}
-          </p>
-          <p className="truncate text-[11px] font-medium text-[#8E9FC9]">
-            {match.tournament_name || match.sport_name}
-          </p>
+        {/* Match Title & Live / League Badges */}
+        <div className="mt-5">
+          <h1 className="font-[family-name:var(--font-poppins)] text-[25px] font-extrabold leading-[1.18] tracking-[-0.02em] text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)]">
+            {matchTitle}
+          </h1>
+          <div className="mt-3 flex items-center gap-2.5">
+            {match.is_live ? (
+              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[7px] bg-[#f43f5e] px-2.5 py-1 text-[11px] font-bold leading-none text-white shadow-[0_4px_14px_rgba(244,63,94,0.45)]">
+                <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse motion-reduce:animate-none" />
+                {t("live")}
+              </span>
+            ) : (
+              <span className="inline-flex shrink-0 items-center rounded-[7px] border border-white/15 bg-[#121D42] px-2.5 py-1 text-[11px] font-extrabold uppercase leading-none tracking-[0.04em] text-[#B8C7EA]">
+                {t("upcoming")}
+              </span>
+            )}
+            <span className="truncate text-[14px] font-bold text-[#9BAAD0]">
+              {leagueLabel}
+            </span>
+          </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setReloadNonce((n) => n + 1)}
-          aria-label={t("reloadPlayer")}
-          className="apk-icon-btn flex h-11 w-11 items-center justify-center rounded-[15px] cursor-pointer"
-        >
-          <RefreshIcon className="h-4 w-4" />
-        </button>
-      </div>
+        {/* Rounded Player / Preview Box */}
+        <div className="relative mt-4 aspect-video w-full overflow-hidden rounded-[20px] border border-white/[0.14] bg-black shadow-[0_14px_36px_rgba(0,0,0,0.65)]">
+          {!isPlaying ? (
+            <button
+              type="button"
+              onClick={() => setIsPlaying(true)}
+              aria-label={`${t("watchLive")} ${matchTitle}`}
+              className="group flex h-full w-full items-center justify-center bg-black cursor-pointer"
+            >
+              <span className="flex h-[74px] w-[74px] items-center justify-center rounded-full bg-[#3568FF]/22 transition-transform duration-150 group-active:scale-95">
+                <span className="flex h-[56px] w-[56px] items-center justify-center rounded-full bg-[#3568FF] text-white shadow-[0_6px_24px_rgba(53,104,255,0.55)]">
+                  <PlayIcon className="ml-0.5 h-6 w-6" />
+                </span>
+              </span>
+            </button>
+          ) : loadingStreams ? (
+            <div className="flex h-full w-full flex-col items-center justify-center gap-2.5 text-sm font-semibold text-[#9EB0DC]">
+              <span
+                aria-hidden="true"
+                className="h-7 w-7 animate-spin rounded-full border-2 border-[#3568FF] border-t-transparent"
+              />
+              <span>{t("loading")}</span>
+            </div>
+          ) : !currentStream ? (
+            <div className="flex h-full w-full flex-col items-center justify-center gap-2 px-6 text-center">
+              <TrophyIcon className="h-8 w-8 text-[#4B82FF]" />
+              <p className="text-sm font-bold text-white">{t("noMatches")}</p>
+            </div>
+          ) : isHls ? (
+            <video
+              key={`${currentStream.url}-${reloadNonce}`}
+              ref={videoRef}
+              controls
+              playsInline
+              autoPlay
+              className="h-full w-full bg-black"
+            />
+          ) : (
+            <iframe
+              key={`${currentStream.url}-${reloadNonce}`}
+              src={currentStream.url}
+              title={matchTitle}
+              allowFullScreen
+              allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+              referrerPolicy="origin"
+              className="h-full w-full border-0"
+            />
+          )}
+        </div>
 
-      {/* Player Area */}
-      <div className="relative aspect-video w-full bg-black">
-        {loadingStreams ? (
-          <div className="flex h-full w-full items-center justify-center text-sm font-semibold text-[#9EB0DC]">
-            {t("loading")}
-          </div>
-        ) : !currentStream ? (
-          <div className="flex h-full w-full flex-col items-center justify-center gap-2 px-6 text-center">
-            <TrophyIcon className="h-8 w-8 text-[#4B82FF]" />
-            <p className="text-sm font-bold text-white">{t("noMatches")}</p>
-          </div>
-        ) : isHls ? (
-          <video
-            key={`${currentStream.url}-${reloadNonce}`}
-            ref={videoRef}
-            controls
-            playsInline
-            autoPlay
-            className="h-full w-full bg-black"
-          />
-        ) : (
-          <iframe
-            key={`${currentStream.url}-${reloadNonce}`}
-            src={currentStream.url}
-            title={match.name}
-            allowFullScreen
-            allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-            referrerPolicy="origin"
-            className="h-full w-full border-0"
-          />
-        )}
-      </div>
-
-      {/* Stream Switcher */}
-      <div className="flex-1 overflow-y-auto px-4 py-4">
-        <div className="rounded-[22px] border border-white/[0.12] bg-[#0B122C]/92 p-2 shadow-[0_12px_32px_rgba(2,6,22,0.55)]">
+        {/* Server Selector Card */}
+        <div className="mt-4 rounded-[20px] border border-white/[0.12] bg-[#0B122B]/95 p-2.5 shadow-[0_12px_32px_rgba(2,6,22,0.5)]">
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setShowServers((v) => !v)}
               aria-expanded={showServers}
               aria-label={`Server: ${currentStream?.label || `Stream ${activeIdx + 1}`}`}
-              className="flex min-w-0 flex-1 items-center gap-3 rounded-[15px] px-2.5 py-1.5 text-left transition-colors active:bg-white/[0.04] cursor-pointer"
+              className="flex min-w-0 flex-1 items-center gap-3.5 rounded-[14px] px-2 py-1 text-left transition-colors active:bg-white/[0.04] cursor-pointer"
             >
               {loadingStreams ? (
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#F5B724]/15">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#F5B724]/15">
                   <span
                     aria-hidden="true"
                     className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-[#F5B724] border-t-transparent"
@@ -294,24 +367,17 @@ function SportsStreamModal({
               ) : (
                 <span
                   aria-hidden="true"
-                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#19CC88]/18"
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#19CC88]/16"
                 >
-                  <span className="h-2.5 w-2.5 rounded-full bg-[#19CC88]" />
+                  <span className="h-3 w-3 rounded-full bg-[#19CC88]" />
                 </span>
               )}
 
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <p className="text-[11.5px] font-semibold leading-tight text-[#8E9FC9]">
-                    Server
-                  </p>
-                  {match.is_live && (
-                    <span className="rounded-full border border-red-400/40 bg-red-500/20 px-1.5 py-0.5 text-[9px] font-extrabold leading-none text-red-300">
-                      {t("live")}
-                    </span>
-                  )}
-                </div>
-                <p className="truncate font-[family-name:var(--font-poppins)] text-[16px] font-extrabold leading-tight tracking-[-0.01em] text-white">
+                <p className="text-[12px] font-medium leading-tight text-[#8E9FC9]">
+                  Server
+                </p>
+                <p className="mt-0.5 truncate font-[family-name:var(--font-poppins)] text-[16px] font-extrabold leading-tight tracking-[-0.01em] text-white">
                   {currentStream
                     ? `${currentStream.label || `Stream ${activeIdx + 1}`}${currentStream.quality ? ` · ${currentStream.quality}` : ""}`
                     : loadingStreams
@@ -319,12 +385,6 @@ function SportsStreamModal({
                       : t("noMatches")}
                 </p>
               </div>
-
-              {!showServers && (
-                <span className="shrink-0 rounded-full border border-[#4B82FF]/35 bg-[#15255C]/75 px-2.5 py-1 text-[10.5px] font-bold tracking-tight text-[#A9C4FF]">
-                  Click here
-                </span>
-              )}
 
               <svg
                 viewBox="0 0 24 24"
@@ -334,7 +394,7 @@ function SportsStreamModal({
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 aria-hidden="true"
-                className={`h-5 w-5 shrink-0 text-[#9DB0DB] transition-transform duration-200 ${
+                className={`h-5 w-5 shrink-0 text-[#C6D4F4] transition-transform duration-200 ${
                   showServers ? "rotate-180" : ""
                 }`}
               >
@@ -344,9 +404,12 @@ function SportsStreamModal({
 
             <button
               type="button"
-              onClick={() => setReloadNonce((n) => n + 1)}
+              onClick={() => {
+                setIsPlaying(true);
+                setReloadNonce((n) => n + 1);
+              }}
               aria-label={t("reloadPlayer")}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] apk-icon-btn transition-all active:scale-95 cursor-pointer"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] border border-white/[0.12] bg-[#101836] text-white transition-all active:scale-95 cursor-pointer"
             >
               <RefreshIcon className="h-[19px] w-[19px]" />
             </button>
@@ -364,6 +427,7 @@ function SportsStreamModal({
                         type="button"
                         onClick={() => {
                           setActiveIdx(idx);
+                          setIsPlaying(true);
                           setShowServers(false);
                         }}
                         aria-pressed={active}
@@ -389,6 +453,132 @@ function SportsStreamModal({
             </div>
           )}
         </div>
+
+        {/* Related Matches Carousel */}
+        {relatedMatches.length > 0 && (
+          <section className="mt-7">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="font-[family-name:var(--font-poppins)] text-[18px] font-extrabold tracking-[-0.01em] text-white">
+                {t("relatedMatches")}
+              </h2>
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-[12px] border border-white/[0.14] bg-[#101938] px-3.5 py-2 text-[12.5px] font-bold text-[#DCE6FF] transition-opacity active:opacity-75 cursor-pointer"
+              >
+                {t("seeAll")}
+              </button>
+            </div>
+
+            <div className="apk-no-scrollbar -mx-4 mt-3.5 flex gap-3 overflow-x-auto px-4 pb-2">
+              {relatedMatches.map((rel) => {
+                const relHome = rel.home?.name?.trim() || "";
+                const relAway = rel.away?.name?.trim() || "";
+                const relTitle =
+                  relHome && relAway
+                    ? `${relHome} vs ${relAway}`
+                    : rel.name?.trim() || relHome || relAway || "Match";
+                const homeCode = getTeamCode(rel.home);
+                const awayCode = relAway ? getTeamCode(rel.away) : "";
+                const homeHex = resolveTeamHex(rel.home, rel.home_color, rel.id);
+                const awayHex = resolveTeamHex(
+                  rel.away,
+                  rel.away_color,
+                  rel.id + 3
+                );
+                const sportLabel =
+                  rel.sport_name?.trim() ||
+                  rel.tournament_name?.trim() ||
+                  t("sports");
+                const relLeague =
+                  rel.tournament_name?.trim() || rel.sport_name?.trim() || "";
+
+                const cardInner = (
+                  <>
+                    <div
+                      className="relative flex h-[112px] w-full flex-col justify-between overflow-hidden p-3"
+                      style={{
+                        background: `linear-gradient(108deg, ${homeHex} 0%, ${homeHex} 49.5%, ${awayHex} 50.5%, ${awayHex} 100%)`,
+                      }}
+                    >
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0"
+                        style={{
+                          background:
+                            "linear-gradient(180deg, rgba(6,10,26,0.22) 0%, rgba(6,10,26,0.16) 55%, rgba(6,10,26,0.42) 100%)",
+                        }}
+                      />
+
+                      <div className="relative z-10 flex items-center justify-between">
+                        {rel.is_live ? (
+                          <span className="inline-flex items-center gap-1.5 rounded-[7px] bg-[#f43f5e] px-2.5 py-1 text-[10.5px] font-bold leading-none text-white shadow-[0_4px_14px_rgba(244,63,94,0.45)]">
+                            <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse motion-reduce:animate-none" />
+                            {t("live")}
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center rounded-[6px] bg-[#0B122C]/85 px-2 py-0.5 text-[10px] font-extrabold uppercase leading-none text-[#CBD8F5]">
+                            {t("upcoming")}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="relative z-10 flex items-center justify-center gap-2.5 text-center">
+                        <span className="font-[family-name:var(--font-poppins)] text-[23px] font-black leading-none tracking-tight text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.45)]">
+                          {homeCode}
+                        </span>
+                        {awayCode && (
+                          <>
+                            <span className="text-[12px] font-semibold text-white/85">
+                              vs
+                            </span>
+                            <span className="font-[family-name:var(--font-poppins)] text-[23px] font-black leading-none tracking-tight text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.45)]">
+                              {awayCode}
+                            </span>
+                          </>
+                        )}
+                      </div>
+
+                      <div className="relative z-10 flex items-center">
+                        <span className="inline-flex max-w-full truncate rounded-[6px] border border-white/10 bg-[#0A1024]/82 px-2 py-0.5 text-[10.5px] font-bold text-white backdrop-blur-sm">
+                          {sportLabel}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="p-3.5">
+                      <p className="line-clamp-2 min-h-[36px] font-[family-name:var(--font-poppins)] text-[14px] font-extrabold leading-[1.3] text-white">
+                        {relTitle}
+                      </p>
+                      <p className="mt-1.5 truncate text-[12px] font-medium text-[#8B9BC2]">
+                        {relLeague}
+                      </p>
+                    </div>
+                  </>
+                );
+
+                return rel.is_live ? (
+                  <button
+                    key={rel.id}
+                    type="button"
+                    onClick={() => onSelectMatch(rel)}
+                    aria-label={`${t("watchLive")} ${relTitle}`}
+                    className="flex w-[238px] shrink-0 flex-col overflow-hidden rounded-[18px] border border-white/[0.12] bg-[#0B122B] text-left shadow-[0_10px_24px_rgba(0,0,0,0.45)] transition-transform active:scale-[0.98] cursor-pointer"
+                  >
+                    {cardInner}
+                  </button>
+                ) : (
+                  <div
+                    key={rel.id}
+                    className="flex w-[238px] shrink-0 flex-col overflow-hidden rounded-[18px] border border-white/[0.12] bg-[#0B122B] text-left opacity-80 shadow-[0_10px_24px_rgba(0,0,0,0.45)]"
+                  >
+                    {cardInner}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
       </div>
     </div>
   );
@@ -815,8 +1005,8 @@ export default function MobileSportsView() {
 
                         <div className="relative z-10 flex items-center gap-2">
                           {match.is_live ? (
-                            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#EF4444]/40 bg-[#4A1221]/85 px-2.5 py-1 text-[10.5px] font-extrabold uppercase leading-none text-[#FF9EA8]">
-                              <span className="h-1.5 w-1.5 rounded-full bg-[#EF4444]" />
+                            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[7px] bg-[#f43f5e] px-2.5 py-1 text-[11px] font-bold leading-none text-white shadow-[0_4px_14px_rgba(244,63,94,0.45)]">
+                              <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse motion-reduce:animate-none" />
                               {t("live")}
                             </span>
                           ) : (
@@ -909,9 +1099,9 @@ export default function MobileSportsView() {
                         <div className="flex w-[54px] shrink-0 flex-col items-start justify-center border-r border-[#18244A] pr-2.5">
                           {match.is_live ? (
                             <>
-                              <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wide text-[#FF6B7B]">
-                                <span className="h-1.5 w-1.5 rounded-full bg-[#FF4D5E]" />
-                                LIVE
+                              <span className="inline-flex items-center gap-1 rounded-[6px] bg-[#f43f5e] px-1.5 py-0.5 text-[10px] font-bold leading-none text-white shadow-[0_3px_10px_rgba(244,63,94,0.4)]">
+                                <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse motion-reduce:animate-none" />
+                                Live
                               </span>
                               <span className="mt-1 text-[12px] font-semibold text-[#2AD696] tabular-nums">
                                 {formatLiveMinute(match)}
@@ -1031,6 +1221,8 @@ export default function MobileSportsView() {
       {activeMatch && (
         <SportsStreamModal
           match={activeMatch}
+          allMatches={matches}
+          onSelectMatch={(nextMatch) => setActiveMatch(nextMatch)}
           onClose={() => setActiveMatch(null)}
         />
       )}

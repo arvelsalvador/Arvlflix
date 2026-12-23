@@ -90,7 +90,7 @@ const MATCH_ACCENT_HEX = [
   "#4F46E5",
 ];
 
-function resolveTeamHex(
+export function resolveTeamHex(
   team?: SportplusTeam,
   fallbackColor?: string | null,
   seedOffset = 0
@@ -347,10 +347,18 @@ function SportMotifSvg({ theme }: { theme: SportThemeKey }) {
   );
 }
 
-export function SportsCardBackdrop({ match }: { match: SportplusFixture }) {
+export function SportsCardBackdrop({
+  match,
+  variant = "card",
+}: {
+  match: SportplusFixture;
+  variant?: "card" | "hero" | "banner";
+}) {
   const [failedSrcs, setFailedSrcs] = useState<string[]>([]);
   const spec = resolveSportBackdrop(match);
   const seed = hashTeamName(`${match.id}-${match.name || ""}`);
+  const isHero = variant === "hero";
+  const isBanner = variant === "banner";
 
   const posterSrc =
     match.poster && /^https?:\/\//i.test(match.poster) ? match.poster : "";
@@ -382,7 +390,7 @@ export function SportsCardBackdrop({ match }: { match: SportplusFixture }) {
     <div
       aria-hidden="true"
       className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
-      style={{ background: spec.gradient }}
+      style={{ background: isHero ? "#05091E" : spec.gradient }}
     >
       {/* Sport / match photograph */}
       {activeSrc && (
@@ -390,61 +398,76 @@ export function SportsCardBackdrop({ match }: { match: SportplusFixture }) {
         <img
           src={activeSrc}
           alt=""
-          loading="lazy"
+          loading={isHero ? "eager" : "lazy"}
           decoding="async"
           onError={() => markFailed(activeSrc)}
-          className={`h-full w-full object-cover ${cropClass} ${
-            usingCustomPoster
-              ? "opacity-65"
-              : "opacity-40 mix-blend-luminosity scale-[1.06]"
+          className={`h-full w-full object-cover ${
+            isHero || isBanner || usingCustomPoster ? "object-center" : cropClass
+          } ${
+            isBanner
+              ? "opacity-100"
+              : isHero
+                ? usingCustomPoster
+                  ? "opacity-95"
+                  : "opacity-80 scale-[1.02]"
+                : usingCustomPoster
+                  ? "opacity-65"
+                  : "opacity-40 mix-blend-luminosity scale-[1.06]"
           }`}
         />
       )}
 
       {/* Per-match home vs away team color lighting */}
-      {!usingCustomPoster && (
+      {!usingCustomPoster && !isBanner && (
         <div
           className="absolute inset-0"
           style={{
-            background: `radial-gradient(ellipse 75% 95% at 14% 12%, ${homeHex}66 0%, transparent 64%), radial-gradient(ellipse 75% 95% at 88% 18%, ${awayHex}5C 0%, transparent 64%)`,
+            background: isHero
+              ? `radial-gradient(ellipse 70% 80% at 84% 16%, ${homeHex}44 0%, transparent 66%), radial-gradient(ellipse 65% 75% at 18% 12%, ${awayHex}30 0%, transparent 62%)`
+              : `radial-gradient(ellipse 75% 95% at 14% 12%, ${homeHex}66 0%, transparent 64%), radial-gradient(ellipse 75% 95% at 88% 18%, ${awayHex}5C 0%, transparent 64%)`,
           }}
         />
       )}
 
       {/* Matchup team crest watermarks (or sport motif when no team crests) */}
-      {hasTeamWatermarks ? (
-        <div className="pointer-events-none absolute -right-2 top-1/2 flex -translate-y-1/2 items-center -space-x-5 opacity-[0.22]">
-          {showHomeWatermark && homeLogo && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={homeLogo}
-              alt=""
-              loading="lazy"
-              onError={() => markFailed(homeLogo)}
-              className="h-24 w-24 -rotate-6 object-contain drop-shadow-[0_4px_14px_rgba(0,0,0,0.65)]"
-            />
-          )}
-          {showAwayWatermark && awayLogo && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={awayLogo}
-              alt=""
-              loading="lazy"
-              onError={() => markFailed(awayLogo)}
-              className="h-24 w-24 rotate-6 object-contain drop-shadow-[0_4px_14px_rgba(0,0,0,0.65)]"
-            />
-          )}
-        </div>
-      ) : (
-        !usingCustomPoster && <SportMotifSvg theme={spec.theme} />
-      )}
+      {!isHero &&
+        !isBanner &&
+        (hasTeamWatermarks ? (
+          <div className="pointer-events-none absolute -right-2 top-1/2 flex -translate-y-1/2 items-center -space-x-5 opacity-[0.22]">
+            {showHomeWatermark && homeLogo && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={homeLogo}
+                alt=""
+                loading="lazy"
+                onError={() => markFailed(homeLogo)}
+                className="h-24 w-24 -rotate-6 object-contain drop-shadow-[0_4px_14px_rgba(0,0,0,0.65)]"
+              />
+            )}
+            {showAwayWatermark && awayLogo && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={awayLogo}
+                alt=""
+                loading="lazy"
+                onError={() => markFailed(awayLogo)}
+                className="h-24 w-24 rotate-6 object-contain drop-shadow-[0_4px_14px_rgba(0,0,0,0.65)]"
+              />
+            )}
+          </div>
+        ) : (
+          !usingCustomPoster && <SportMotifSvg theme={spec.theme} />
+        ))}
 
-      {/* Dark readability scrim */}
+      {/* Readability scrim */}
       <div
         className="absolute inset-0"
         style={{
-          background:
-            "linear-gradient(180deg, rgba(6,11,30,0.34) 0%, rgba(6,11,30,0.56) 54%, rgba(5,9,26,0.9) 100%)",
+          background: isBanner
+            ? "linear-gradient(180deg, rgba(5,9,24,0.12) 0%, rgba(5,9,24,0) 35%, rgba(5,9,24,0.22) 100%)"
+            : isHero
+              ? "linear-gradient(90deg, rgba(7,12,32,0.86) 0%, rgba(7,12,32,0.56) 44%, rgba(7,12,32,0.12) 78%, rgba(7,12,32,0.02) 100%)"
+              : "linear-gradient(180deg, rgba(6,11,30,0.34) 0%, rgba(6,11,30,0.56) 54%, rgba(5,9,26,0.9) 100%)",
         }}
       />
     </div>

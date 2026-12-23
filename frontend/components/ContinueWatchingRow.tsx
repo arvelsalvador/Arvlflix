@@ -93,7 +93,7 @@ function ContinueWatchingRow({
                   }}
                   aria-label={`Remove ${item.title} from Continue Watching`}
                   title="Remove from Continue Watching"
-                  className="h-6 w-6 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-slate-200 hover:bg-black/85 hover:text-white flex items-center justify-center opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 transition cursor-pointer"
+                  className="h-6 w-6 rounded-[8px] bg-black/55 backdrop-blur-md border border-white/15 text-slate-200 hover:bg-black/85 hover:text-white flex items-center justify-center opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 transition cursor-pointer"
                 >
                   <svg
                     className="h-3 w-3"

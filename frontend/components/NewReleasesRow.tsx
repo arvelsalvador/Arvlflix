@@ -65,8 +65,8 @@ function NewReleasesRow({
             Freshly added titles ready to stream in HD.
           </p>
         </div>
-        <Link href="/movies?sort=latest" className="shrink-0 rounded-full border border-white/15 px-3 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-sm font-semibold text-white/80 transition hover:border-white/30 hover:bg-white/10 hover:text-white">
-          View more <span aria-hidden="true">→</span>
+        <Link href="/movies?sort=latest" className="shrink-0 rounded-[12px] border border-white/15 px-3 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-sm font-semibold text-white/80 transition hover:border-white/30 hover:bg-white/10 hover:text-white">
+          View more
         </Link>
       </div>
 

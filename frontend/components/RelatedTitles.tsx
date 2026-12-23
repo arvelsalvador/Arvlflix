@@ -23,6 +23,7 @@ interface RelatedTitlesProps {
   currentId: number;
   currentImdbCode?: string | null;
   genres?: string[];
+  className?: string;
 }
 
 const ROW_SIZE = 6;
@@ -135,6 +136,7 @@ export default function RelatedTitles({
   currentId,
   currentImdbCode,
   genres,
+  className = "mt-7 sm:mt-8",
 }: RelatedTitlesProps) {
   const config = TYPE_CONFIG[type];
   const primaryGenre =
@@ -222,15 +224,15 @@ export default function RelatedTitles({
   }
 
   return (
-    <section className="mt-12 space-y-8">
-      <h3 className="text-lg sm:text-xl font-bold tracking-tight text-white">
+    <section className={className}>
+      <h3 className="mb-3 text-lg sm:text-xl font-bold tracking-tight text-white">
         You may also like
       </h3>
 
       {loading ? (
-        <div className="space-y-8">
+        <div className="space-y-6">
           {["Most Popular", "Latest Releases"].map((label) => (
-            <div key={label} className="space-y-4">
+            <div key={label} className="space-y-2.5 sm:space-y-3">
               <h4 className="text-sm font-semibold text-slate-300">{label}</h4>
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-x-5 gap-y-8">
                 {Array.from({ length: ROW_SIZE }).map((_, i) => (
@@ -250,9 +252,9 @@ export default function RelatedTitles({
           ))}
         </div>
       ) : (
-        <>
+        <div className="space-y-6">
           {popularRow.length > 0 && (
-            <div className="space-y-3 sm:space-y-4">
+            <div className="space-y-2.5 sm:space-y-3">
               <h4 className="text-xs sm:text-sm font-semibold text-slate-300">
                 Most Popular
               </h4>
@@ -270,7 +272,7 @@ export default function RelatedTitles({
           )}
 
           {latestRow.length > 0 && (
-            <div className="space-y-3 sm:space-y-4">
+            <div className="space-y-2.5 sm:space-y-3">
               <h4 className="text-xs sm:text-sm font-semibold text-slate-300">
                 Latest Releases
               </h4>
@@ -287,16 +289,16 @@ export default function RelatedTitles({
             </div>
           )}
 
-          <div className="pt-2 flex justify-center">
+          <div className="pt-1 flex justify-center">
             <Link
               href={config.moreHref}
-              className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.05] px-6 py-2.5 text-sm font-semibold text-white/90 transition hover:border-white/30 hover:bg-white/12 hover:text-white"
+              className="inline-flex items-center gap-2 rounded-[12px] border border-white/15 bg-white/[0.05] px-6 py-2.5 text-sm font-semibold text-white/90 transition hover:border-white/30 hover:bg-white/12 hover:text-white"
             >
               <span>{config.moreLabel}</span>
               <span aria-hidden="true">→</span>
             </Link>
           </div>
-        </>
+        </div>
       )}
     </section>
   );

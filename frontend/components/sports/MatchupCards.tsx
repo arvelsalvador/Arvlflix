@@ -233,9 +233,9 @@ function LeagueMatchRow({
       <div className="flex w-[62px] shrink-0 flex-col justify-center border-r border-white/[0.08] pr-2.5 sm:w-[70px]">
         {isLive ? (
           <>
-            <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold tracking-wider text-rose-200 uppercase">
-              <span className="size-1.5 animate-pulse rounded-full bg-[#f43f5e]" />
-              LIVE
+            <span className="inline-flex w-fit items-center gap-1.5 rounded-[6px] bg-[#f43f5e] px-2 py-0.5 text-[10px] font-bold leading-none text-white shadow-[0_3px_10px_rgba(244,63,94,0.4)]">
+              <span className="size-1.5 animate-pulse motion-reduce:animate-none rounded-full bg-white" />
+              Live
             </span>
             <span className="mt-1 text-xs font-semibold text-emerald-400">
               Now

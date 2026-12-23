@@ -97,7 +97,7 @@ function QrCodeSvg({ value, label }: { value: string; label: string }) {
 }
 
 const BUTTON_CLASS =
-  "group inline-flex items-center gap-1.5 rounded-full border border-[#4F8BFF]/35 bg-[#2F6BFF]/15 px-3.5 py-1.5 text-xs font-semibold text-[#C5D9FF] backdrop-blur-md shadow-[0_6px_20px_rgba(47,107,255,0.2)] transition-all duration-200 hover:border-[#6B9EFF]/60 hover:bg-[#2F6BFF]/25 hover:text-white active:scale-[0.98] cursor-pointer";
+  "group inline-flex items-center gap-1.5 rounded-[12px] border border-[#4F8BFF]/35 bg-[#2F6BFF]/15 px-3.5 py-1.5 text-xs font-semibold text-[#C5D9FF] backdrop-blur-md shadow-[0_6px_20px_rgba(47,107,255,0.2)] transition-all duration-200 hover:border-[#6B9EFF]/60 hover:bg-[#2F6BFF]/25 hover:text-white active:scale-[0.98] cursor-pointer";
 
 function DownloadIcon() {
   return (
@@ -234,7 +234,7 @@ export default function InstallAppButton() {
                   type="button"
                   onClick={() => setShowModal(false)}
                   aria-label="Close Add to Home Screen instructions"
-                  className="shrink-0 flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-slate-300 transition hover:bg-white/[0.12] hover:text-white cursor-pointer"
+                  className="shrink-0 flex h-8 w-8 items-center justify-center rounded-[12px] border border-white/10 bg-white/[0.06] text-slate-300 transition hover:bg-white/[0.12] hover:text-white cursor-pointer"
                 >
                   <svg
                     className="h-4 w-4"
@@ -276,7 +276,7 @@ export default function InstallAppButton() {
               <button
                 type="button"
                 onClick={() => setShowModal(false)}
-                className="mt-4 w-full rounded-xl bg-[#2F6BFF] py-2 text-xs font-semibold text-white transition hover:bg-[#3B76FF] cursor-pointer"
+                className="mt-4 w-full rounded-[12px] bg-[#2F6BFF] py-2 text-xs font-semibold text-white transition hover:bg-[#3B76FF] cursor-pointer"
               >
                 Got it
               </button>
@@ -375,7 +375,7 @@ export default function InstallAppButton() {
                 <Link
                   href={TV_APP_PATH}
                   onClick={() => setShowModal(false)}
-                  className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-emerald-400/35 bg-emerald-500/20 py-2 text-xs font-semibold text-emerald-100 transition hover:bg-emerald-500/30 hover:text-white"
+                  className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-[12px] border border-emerald-400/35 bg-emerald-500/20 py-2 text-xs font-semibold text-emerald-100 transition hover:bg-emerald-500/30 hover:text-white"
                 >
                   <span>Get the TV app</span>
                   <span aria-hidden="true">&rarr;</span>
@@ -405,7 +405,7 @@ export default function InstallAppButton() {
                 <a
                   href={PHONE_APK_DOWNLOAD_PATH}
                   download={PHONE_APK_FILENAME}
-                  className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#2F6BFF] py-2 text-xs font-semibold text-white transition hover:bg-[#3B76FF]"
+                  className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-[12px] bg-[#2F6BFF] py-2 text-xs font-semibold text-white transition hover:bg-[#3B76FF]"
                 >
                   <span>Download APK</span>
                 </a>

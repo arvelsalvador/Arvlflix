@@ -4,7 +4,6 @@ import { useRef, ViewTransition } from "react";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import HeroSection from "@/components/HeroSection";
-import BraveBrowserPrompt from "@/components/BraveBrowserPrompt";
 import LiveSportsIndicator from "@/components/LiveSportsIndicator";
 import TvRemoteNavigation from "@/components/TvRemoteNavigation";
 import ContinueWatchingRow from "@/components/ContinueWatchingRow";
@@ -35,6 +34,8 @@ export default function HomeView({ controller }: HomeViewProps) {
     topTen,
     topTenSeries,
     topTenSeriesLoading,
+    topTenAnime,
+    topTenAnimeLoading,
     trending,
     newReleases,
     homeLoading,
@@ -187,6 +188,9 @@ export default function HomeView({ controller }: HomeViewProps) {
                 series={topTenSeries}
                 moviesLoading={homeLoading}
                 seriesLoading={topTenSeriesLoading}
+                anime={topTenAnime}
+                animeLoading={topTenAnimeLoading}
+                onOpenAnime={handleOpenAnime}
                 playingMovieId={null}
                 streamLoading={false}
                 isInMyList={isInMyList}
@@ -217,7 +221,6 @@ export default function HomeView({ controller }: HomeViewProps) {
         </main>
       </ViewTransition>
 
-      <BraveBrowserPrompt />
       <footer className="relative z-20 border-t border-white/[0.06] mt-4">
         <div className="w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20 py-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-3">

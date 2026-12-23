@@ -3,16 +3,20 @@
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import type { Movie } from "@/types/movie";
 import type { SeriesShow } from "@/types/series";
+import type { AnimeShow } from "@/types/anime";
 import { pickBestTorrent } from "@/lib/torrent";
 import PosterImage from "@/components/PosterImage";
 
-type TopTenCategory = "movies" | "series";
+type TopTenCategory = "movies" | "series" | "anime";
 
 interface TopTenRowProps {
   movies: Movie[];
   series: SeriesShow[];
   moviesLoading: boolean;
   seriesLoading: boolean;
+  anime?: AnimeShow[];
+  animeLoading?: boolean;
+  onOpenAnime?: (show: AnimeShow) => void;
   playingMovieId: number | null;
   streamLoading: boolean;
   isInMyList: (movieId: number) => boolean;
@@ -41,16 +45,20 @@ function PlayIcon() {
   );
 }
 
-function RankNumber({ rank }: { rank: number }) {
+function RankNumber({ rank, compact = false }: { rank: number; compact?: boolean }) {
   const isDoubleDigit = rank >= 10;
 
   return (
     <span
       aria-hidden="true"
       className={`pointer-events-none select-none font-[family-name:var(--font-rank)] font-extrabold leading-[0.76] tabular-nums bg-gradient-to-b from-[#b8ceff] via-[#6d9bff] to-[#2f6bff] bg-clip-text text-transparent drop-shadow-[0_10px_22px_rgba(4,10,32,0.85)] transition-all duration-300 ease-out group-hover:-translate-y-1 group-hover:brightness-110 ${
-        isDoubleDigit
-          ? "text-[58px] tracking-[-0.06em] sm:text-[106px]"
-          : "text-[68px] tracking-[-0.04em] sm:text-[128px]"
+        compact
+          ? isDoubleDigit
+            ? "relative z-20 -mt-8 shrink-0 !leading-[1.05] pb-1 text-[64px] tracking-[-0.06em] sm:-mt-16 sm:text-[116px]"
+            : "relative z-20 -mt-10 shrink-0 !leading-[1.05] pb-1 text-[76px] tracking-[-0.04em] sm:-mt-20 sm:text-[140px]"
+          : isDoubleDigit
+            ? "text-[58px] tracking-[-0.06em] sm:text-[106px]"
+            : "text-[68px] tracking-[-0.04em] sm:text-[128px]"
       }`}
     >
       {rank}
@@ -84,7 +92,9 @@ function TopTenRow({
   isInMyList,
   onPlayMovie,
   onOpenSeries,
-  onToggleMyList,
+  anime = [],
+  animeLoading = false,
+  onOpenAnime,  onToggleMyList,
 }: TopTenRowProps) {
   const [activeCategory, setActiveCategory] = useState<TopTenCategory>("movies");
   const [canScrollLeft, setCanScrollLeft] = useState(false);
@@ -111,7 +121,7 @@ function TopTenRow({
     updateScrollState();
     window.addEventListener("resize", updateScrollState);
     return () => window.removeEventListener("resize", updateScrollState);
-  }, [updateScrollState, activeCategory, movies.length, series.length, moviesLoading, seriesLoading]);
+  }, [updateScrollState, activeCategory, movies.length, series.length, moviesLoading, seriesLoading, anime.length, animeLoading]);
 
   const handleSwitchCategory = (category: TopTenCategory) => {
     setActiveCategory(category);
@@ -127,8 +137,38 @@ function TopTenRow({
     });
   };
 
-  const isLoading = activeCategory === "movies" ? moviesLoading : seriesLoading;
-  const hasItems = activeCategory === "movies" ? movies.length > 0 : series.length > 0;
+  const isLoading =
+    activeCategory === "movies"
+      ? moviesLoading
+      : activeCategory === "series"
+        ? seriesLoading
+        : animeLoading;
+  const hasItems =
+    activeCategory === "movies"
+      ? movies.length > 0
+      : activeCategory === "series"
+        ? series.length > 0
+        : anime.length > 0;
+  const isAnime = activeCategory === "anime";
+  const cardShows = isAnime
+    ? anime.map((a) => ({
+        id: a.id,
+        name: a.title_english || a.title,
+        poster: a.poster,
+        year: a.year,
+        rating: a.rating,
+        genres: a.genres,
+      }))
+    : series;
+  const openShow = (id: number) => {
+    if (isAnime) {
+      const found = anime.find((a) => a.id === id);
+      if (found) onOpenAnime?.(found);
+    } else {
+      const found = series.find((s) => s.id === id);
+      if (found) onOpenSeries(found);
+    }
+  };
 
   const edgeMask = !showEdgeMask
     ? undefined
@@ -156,16 +196,16 @@ function TopTenRow({
           <div
             role="tablist"
             aria-label="Top 10 category"
-            className="inline-flex items-center rounded-full border border-blue-300/15 bg-[#111c43]/75 p-0.5 sm:p-1 backdrop-blur-md"
+            className="inline-flex items-center rounded-[16px] border border-blue-300/15 bg-[#111c43]/75 p-1 backdrop-blur-md"
           >
-            {(["movies", "series"] as const).map((category) => (
+            {(["movies", "series", "anime"] as const).map((category) => (
               <button
                 key={category}
                 type="button"
                 role="tab"
                 aria-selected={activeCategory === category}
                 onClick={() => handleSwitchCategory(category)}
-                className={`rounded-full px-3 py-1.5 text-[11px] font-semibold capitalize transition-all duration-200 sm:px-5 sm:py-2 sm:text-[13px] ${
+                className={`rounded-[12px] px-3 py-1.5 text-[11px] font-semibold capitalize transition-all duration-200 sm:px-5 sm:py-2 sm:text-[13px] ${
                   activeCategory === category
                     ? "bg-[#2f6bff] text-white shadow-[0_4px_18px_rgba(47,107,255,0.45)]"
                     : "text-slate-400 hover:text-white"
@@ -182,7 +222,7 @@ function TopTenRow({
               onClick={() => scrollByAmount("left")}
               aria-label="Scroll Top 10 left"
               disabled={!canScrollLeft}
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-blue-300/15 bg-[#111c43]/65 text-slate-300 transition-all duration-200 hover:bg-blue-500/20 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+              className="flex h-10 w-10 items-center justify-center rounded-[12px] border border-blue-300/15 bg-[#111c43]/65 text-slate-300 transition-all duration-200 hover:bg-blue-500/20 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
             >
               <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="m15 18-6-6 6-6" />
@@ -193,7 +233,7 @@ function TopTenRow({
               onClick={() => scrollByAmount("right")}
               aria-label="Scroll Top 10 right"
               disabled={!canScrollRight}
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-blue-300/20 bg-[#2f6bff] text-white shadow-[0_5px_18px_rgba(47,107,255,0.35)] transition-all duration-200 hover:bg-[#4b7eff] disabled:cursor-not-allowed disabled:opacity-40"
+              className="flex h-10 w-10 items-center justify-center rounded-[12px] border border-blue-300/20 bg-[#2f6bff] text-white shadow-[0_5px_18px_rgba(47,107,255,0.35)] transition-all duration-200 hover:bg-[#4b7eff] disabled:cursor-not-allowed disabled:opacity-40"
             >
               <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="m9 18 6-6-6-6" />
@@ -225,7 +265,9 @@ function TopTenRow({
         <div className="rounded-2xl border border-white/[0.08] bg-[#101424]/80 px-6 py-10 text-center text-sm text-slate-400">
           {activeCategory === "movies"
             ? "No top movies available right now."
-            : "No top TV series available right now."}
+            : activeCategory === "series"
+              ? "No top TV series available right now."
+              : "No top anime available right now."}
         </div>
       ) : (
         <div
@@ -283,7 +325,7 @@ function TopTenRow({
                           type="button"
                           onClick={() => onToggleMyList(movie)}
                           aria-label={saved ? "Remove from My List" : "Add to My List"}
-                          className={`absolute right-2 top-2 sm:right-3 sm:top-3 z-20 flex h-7 w-7 sm:h-9 sm:w-9 cursor-pointer items-center justify-center rounded-full border backdrop-blur-md transition-all duration-200 hover:scale-105 ${
+                          className={`absolute right-2 top-2 sm:right-3 sm:top-3 z-20 flex h-7 w-7 sm:h-9 sm:w-9 cursor-pointer items-center justify-center rounded-[12px] border backdrop-blur-md transition-all duration-200 hover:scale-105 ${
                             saved
                               ? "border-blue-300/60 bg-[#2f6bff] text-white shadow-[0_4px_14px_rgba(47,107,255,0.5)]"
                               : "border-white/15 bg-[#0a1024]/65 text-white/90 hover:border-white/30 hover:bg-[#0a1024]/90"
@@ -309,44 +351,35 @@ function TopTenRow({
                       </div>
 
                       {/* Rank + Metadata Row */}
-                      <div className="relative mt-2.5 sm:mt-3.5 min-h-[48px] sm:min-h-[64px]">
-                        <div className="absolute -left-1 -top-[24px] z-20 sm:-left-1.5 sm:-top-[46px]">
-                          <RankNumber rank={rank} />
-                        </div>
-
-                        <div
-                          className={
-                            rank >= 10
-                              ? "pl-[48px] sm:pl-[86px]"
-                              : "pl-[38px] sm:pl-[68px]"
-                          }
-                        >
-                          <div className="flex items-start justify-between gap-1.5 sm:gap-2">
-                            <h3
-                              title={movie.title_english}
-                              className="min-w-0 flex-1 line-clamp-2 font-[family-name:var(--font-poppins)] text-[12.5px] font-bold leading-[1.25] tracking-[-0.015em] text-white transition-colors duration-200 group-hover:text-blue-200 sm:text-[16px]"
-                            >
-                              {movie.title_english}
-                            </h3>
-                            {movie.year > 0 && (
-                              <span className="hidden sm:inline shrink-0 pt-[3px] text-[12px] font-medium leading-[1.28] tabular-nums text-slate-400/90">
-                                {movie.year}
-                              </span>
+                      <div className="mt-2.5 sm:mt-3.5 flex items-center gap-2 sm:gap-3">
+                        <RankNumber rank={rank} compact />
+                        <div className="min-w-0 flex-1">
+                          <h3
+                            title={movie.title_english}
+                            className="line-clamp-2 font-[family-name:var(--font-poppins)] text-[12.5px] font-bold leading-[1.25] tracking-[-0.015em] text-white transition-colors duration-200 group-hover:text-blue-200 sm:text-[15px]"
+                          >
+                            {movie.title_english}
+                          </h3>
+                          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[10px] text-slate-400 sm:text-[12px]">
+                            {movie.year > 0 && <span>{movie.year}</span>}
+                            {movie.year > 0 && <span aria-hidden="true">&bull;</span>}
+                            <span className="truncate">{movie.genres?.[0] || "Movie"}</span>
+                            {movie.rating > 0 && (
+                              <>
+                                <span aria-hidden="true">&bull;</span>
+                                <span className="inline-flex items-center gap-1 font-bold text-white">
+                                  <span className="text-amber-400" aria-hidden="true">&#9733;</span>
+                                  {movie.rating.toFixed(1)}
+                                </span>
+                              </>
                             )}
-                          </div>
-
-                          <div className="mt-1 sm:mt-2 flex items-center justify-between gap-1.5 sm:gap-2">
-                            <span className="min-w-0 truncate rounded-full border border-[#3b6cff]/35 bg-[#13224d]/85 px-2 py-0.5 text-[10px] sm:px-2.5 sm:text-[11px] font-medium text-blue-100/95">
-                              {movie.genres?.[0] || "Movie"}
-                            </span>
-                            <Rating rating={movie.rating} />
-                          </div>
+                          </p>
                         </div>
                       </div>
                     </article>
                   );
                 })
-              : series.slice(0, 10).map((show, index) => {
+              : cardShows.slice(0, 10).map((show, index) => {
                   const rank = index + 1;
 
                   return (
@@ -372,7 +405,7 @@ function TopTenRow({
 
                         <button
                           type="button"
-                          onClick={() => onOpenSeries(show)}
+                          onClick={() => openShow(show.id)}
                           aria-label={`Open ${show.name}`}
                           className="absolute inset-0 z-10 cursor-pointer rounded-xl sm:rounded-2xl focus-visible:outline-none"
                         >
@@ -380,8 +413,7 @@ function TopTenRow({
                         </button>
 
                         <span className="pointer-events-none absolute right-2 top-2 sm:right-3 sm:top-3 z-20 rounded-full border border-white/15 bg-[#0a1024]/65 px-2 py-0.5 sm:px-2.5 sm:py-1 text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider text-white/95 backdrop-blur-md">
-                          TV
-                        </span>
+                          {isAnime ? "Anime" : "TV"}                        </span>
 
                         {/* Hover Play Button */}
                         <span className="arvl-play-disc pointer-events-none absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 scale-90 opacity-0 transition-all duration-300 ease-out group-hover:scale-100 group-hover:opacity-100">
@@ -390,38 +422,29 @@ function TopTenRow({
                       </div>
 
                       {/* Rank + Metadata Row */}
-                      <div className="relative mt-2.5 sm:mt-3.5 min-h-[48px] sm:min-h-[64px]">
-                        <div className="absolute -left-1 -top-[24px] z-20 sm:-left-1.5 sm:-top-[46px]">
-                          <RankNumber rank={rank} />
-                        </div>
-
-                        <div
-                          className={
-                            rank >= 10
-                              ? "pl-[48px] sm:pl-[86px]"
-                              : "pl-[38px] sm:pl-[68px]"
-                          }
-                        >
-                          <div className="flex items-start justify-between gap-1.5 sm:gap-2">
-                            <h3
-                              title={show.name}
-                              className="min-w-0 flex-1 line-clamp-2 font-[family-name:var(--font-poppins)] text-[12.5px] font-bold leading-[1.25] tracking-[-0.015em] text-white transition-colors duration-200 group-hover:text-blue-200 sm:text-[16px]"
-                            >
-                              {show.name}
-                            </h3>
-                            {show.year > 0 && (
-                              <span className="hidden sm:inline shrink-0 pt-[3px] text-[12px] font-medium leading-[1.28] tabular-nums text-slate-400/90">
-                                {show.year}
-                              </span>
+                      <div className="mt-2.5 sm:mt-3.5 flex items-center gap-2 sm:gap-3">
+                        <RankNumber rank={rank} compact />
+                        <div className="min-w-0 flex-1">
+                          <h3
+                            title={show.name}
+                            className="line-clamp-2 font-[family-name:var(--font-poppins)] text-[12.5px] font-bold leading-[1.25] tracking-[-0.015em] text-white transition-colors duration-200 group-hover:text-blue-200 sm:text-[15px]"
+                          >
+                            {show.name}
+                          </h3>
+                          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[10px] text-slate-400 sm:text-[12px]">
+                            {show.year > 0 && <span>{show.year}</span>}
+                            {show.year > 0 && <span aria-hidden="true">&bull;</span>}
+                            <span className="truncate">{show.genres?.[0] || (isAnime ? "Anime" : "Series")}</span>
+                            {show.rating > 0 && (
+                              <>
+                                <span aria-hidden="true">&bull;</span>
+                                <span className="inline-flex items-center gap-1 font-bold text-white">
+                                  <span className="text-amber-400" aria-hidden="true">&#9733;</span>
+                                  {show.rating.toFixed(1)}
+                                </span>
+                              </>
                             )}
-                          </div>
-
-                          <div className="mt-1 sm:mt-2 flex items-center justify-between gap-1.5 sm:gap-2">
-                            <span className="min-w-0 truncate rounded-full border border-[#3b6cff]/35 bg-[#13224d]/85 px-2 py-0.5 text-[10px] sm:px-2.5 sm:text-[11px] font-medium text-blue-100/95">
-                              {show.genres?.[0] || "Series"}
-                            </span>
-                            <Rating rating={show.rating} />
-                          </div>
+                          </p>
                         </div>
                       </div>
                     </article>

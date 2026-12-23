@@ -9,20 +9,8 @@ export default function CatalogBackHomeButton({
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-medium bg-white/[0.03] border border-white/15 text-slate-200 hover:bg-white/[0.09] hover:border-white/25 hover:text-white transition cursor-pointer"
+      className="inline-flex items-center justify-center h-10 sm:h-[42px] px-5 sm:px-6 rounded-[12px] text-sm sm:text-[15px] font-semibold bg-[#0A1330] border border-[#1E2D52] text-slate-100 hover:bg-[#2459DB] hover:border-[#6D9BFF] hover:text-white transition cursor-pointer"
     >
-      <svg
-        className="h-3.5 w-3.5"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.25"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        <path d="m15 18-6-6 6-6" />
-      </svg>
       Back to Home
     </button>
   );

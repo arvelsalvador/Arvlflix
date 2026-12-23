@@ -8,6 +8,7 @@ import logoMark from "@/public/icons/logo-mark.png";
 import NavLinks from "@/components/nav-links";
 import SavedListOverlay from "@/components/SavedListOverlay";
 import SearchCommandOverlay from "@/components/SearchCommandOverlay";
+import WatchHelpButton from "@/components/WatchHelpButton";
 import { useLowEndMode } from "@/lib/lowEndMode";
 import { saveStoredDeviceMode, useDeviceType } from "@/lib/deviceDetection";
 import { getUiVisibility, useAppContext } from "@/lib/appContext";
@@ -106,7 +107,7 @@ export default function Navbar({
               onClick={() => saveStoredDeviceMode("tv")}
               aria-label="Open TV Mode"
               title="Switch to fast, remote-friendly TV Mode"
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#4F8BFF]/40 bg-[#2F6BFF]/15 px-2.5 py-1 text-[11px] font-semibold text-[#C7DAFF] hover:bg-[#2F6BFF]/30 hover:text-white transition-colors duration-200 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-[12px] border border-[#4F8BFF]/40 bg-[#2F6BFF]/15 px-2.5 py-1 text-[11px] font-semibold text-[#C7DAFF] hover:bg-[#2F6BFF]/30 hover:text-white transition-colors duration-200 cursor-pointer"
             >
               <svg
                 className="h-3.5 w-3.5 shrink-0"
@@ -126,6 +127,13 @@ export default function Navbar({
             </a>
           )}
 
+          {activeTab === "home" && (
+            <WatchHelpButton
+              variant="home"
+              nav
+            />
+          )}
+
           <button
             type="button"
             onClick={toggleLowEndMode}
@@ -136,14 +144,14 @@ export default function Navbar({
                 ? "Low end devices mode: ON (animations, blur, and polling reduced)"
                 : "Low end devices mode: OFF (click to reduce animations, blur, and polling)"
             }
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors duration-200 cursor-pointer ${
+            className={`inline-flex h-9 w-9 items-center justify-center rounded-[12px] border transition-all duration-200 cursor-pointer ${
               lowEndMode
-                ? "border-[#4F8BFF]/70 bg-[#2F6BFF]/30 text-white"
-                : "border-white/15 bg-white/[0.05] text-slate-300 hover:bg-white/[0.12] hover:text-white"
+                ? "border-[#6D9BFF] bg-[#2459DB] text-white ring-4 ring-[#2459DB]/30"
+                : "border-[#1E2D52] bg-[#0A1330] text-slate-100 hover:border-[#6D9BFF] hover:bg-[#2459DB] hover:text-white hover:ring-4 hover:ring-[#2459DB]/30"
             }`}
           >
             <svg
-              className="h-3.5 w-3.5 shrink-0"
+              className="h-4 w-4 shrink-0"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -154,8 +162,6 @@ export default function Navbar({
             >
               <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" />
             </svg>
-            <span className="hidden sm:inline">Low end devices</span>
-            <span className="sm:hidden">Low end</span>
           </button>
 
           <button
@@ -163,7 +169,7 @@ export default function Navbar({
             onClick={() => setSearchOpen(true)}
             aria-label="Open quick search (Ctrl+K)"
             title="Quick search (Ctrl+K)"
-            className="p-1.5 text-slate-200 hover:text-white transition-colors duration-200 cursor-pointer"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-[12px] border transition-all duration-200 cursor-pointer border-[#1E2D52] bg-[#0A1330] text-slate-100 hover:border-[#6D9BFF] hover:bg-[#2459DB] hover:text-white hover:ring-4 hover:ring-[#2459DB]/30"
           >
             <svg
               className="h-5 w-5"
@@ -184,7 +190,7 @@ export default function Navbar({
             onClick={() => setSavedListOpen(true)}
             aria-label="Saved Movies"
             title="Saved Movies"
-            className="relative p-1.5 text-slate-200 hover:text-white transition-colors duration-200 cursor-pointer"
+            className="relative inline-flex h-9 w-9 items-center justify-center rounded-[12px] border transition-all duration-200 cursor-pointer border-[#1E2D52] bg-[#0A1330] text-slate-100 hover:border-[#6D9BFF] hover:bg-[#2459DB] hover:text-white hover:ring-4 hover:ring-[#2459DB]/30"
           >
             <svg
               className="h-5 w-5"

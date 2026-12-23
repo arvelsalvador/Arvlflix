@@ -64,9 +64,9 @@ export default function LiveSportsIndicator() {
         className="group flex w-full lg:w-[54%] lg:max-w-[600px] flex-wrap items-center justify-between gap-2.5 sm:gap-3 rounded-xl sm:rounded-2xl border border-red-500/30 bg-gradient-to-r from-[#190c1c]/95 via-[#0c1631]/95 to-[#0a152e]/95 sm:from-[#190c1c]/80 sm:via-[#0c1631]/80 sm:to-[#0a152e]/80 px-3.5 py-2.5 sm:px-5 sm:py-3 sm:backdrop-blur-md transition duration-200 hover:border-red-400/55 hover:shadow-[0_10px_32px_rgba(239,68,68,0.18)]"
       >
         <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 min-w-0">
-          <span className="relative flex size-2.5 sm:size-3 shrink-0">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-75" />
-            <span className="relative inline-flex size-2.5 sm:size-3 rounded-full bg-red-500 shadow-[0_0_10px_rgba(239,68,68,0.9)]" />
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[7px] bg-[#f43f5e] px-2.5 py-1 text-[11px] font-bold leading-none text-white shadow-[0_4px_14px_rgba(244,63,94,0.45)]">
+            <span className="size-1.5 rounded-full bg-white animate-pulse motion-reduce:animate-none" />
+            Live
           </span>
 
           <span className="text-xs font-bold text-white sm:text-base">
@@ -85,7 +85,7 @@ export default function LiveSportsIndicator() {
           </div>
         </div>
 
-        <span className="inline-flex shrink-0 items-center gap-1 sm:gap-1.5 rounded-full bg-[#4F8BFF] px-3.5 py-1.5 sm:px-4 sm:py-1.5 text-[11px] sm:text-xs font-semibold text-white shadow-[0_0_16px_rgba(79,139,255,0.4)] transition group-hover:bg-[#3B7BFF]">
+        <span className="inline-flex shrink-0 items-center gap-1 sm:gap-1.5 rounded-[12px] bg-[#4F8BFF] px-3.5 py-1.5 sm:px-4 sm:py-1.5 text-[11px] sm:text-xs font-semibold text-white shadow-[0_0_16px_rgba(79,139,255,0.4)] transition group-hover:bg-[#3B7BFF]">
           <span>Watch live</span>
           <span aria-hidden="true">&rarr;</span>
         </span>

@@ -118,7 +118,7 @@ function normalizeCinemetaMeta(raw: CinemetaRawMeta): Movie | null {
   const posters = upgradePosterUrl(raw.poster, imdbCode);
   const background =
     raw.background ||
-    `https://images.metahub.space/background/medium/${imdbCode}/img`;
+    `https://images.metahub.space/background/large/${imdbCode}/img`;
 
   const cast: CastMember[] | undefined = Array.isArray(raw.cast)
     ? raw.cast
@@ -240,8 +240,8 @@ async function searchImdbSuggestions(
         year,
         rating: 0,
         genres: [],
-        background_image: `https://images.metahub.space/background/medium/${item.id}/img`,
-        background_image_original: `https://images.metahub.space/background/medium/${item.id}/img`,
+        background_image: `https://images.metahub.space/background/large/${item.id}/img`,
+        background_image_original: `https://images.metahub.space/background/large/${item.id}/img`,
         medium_cover_image: poster,
         large_cover_image: poster,
         torrents: [],

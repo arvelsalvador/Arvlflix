@@ -7,7 +7,6 @@ import type { SearchSuggestion } from "@/lib/searchSuggestions";
 import { SEARCH_SUGGESTIONS_CONFIG } from "@/lib/searchSuggestionsConfig";
 import RatingBadge from "@/components/RatingBadge";
 import InstallAppButton from "@/components/InstallAppButton";
-import WatchHelpButton from "@/components/WatchHelpButton";
 
 export const TRUST_POINTS = [
   {
@@ -38,7 +37,7 @@ export const TRUST_POINTS = [
   },
 ];
 
-const HERO_IMAGE_SRC = "/Images/background/bg2-no-bg.webp";
+const HERO_IMAGE_SRC = "/Images/background/bg2-no-bg.png";
 
 interface HeroSectionProps {
   query: string;
@@ -176,19 +175,12 @@ function HeroSection({
 
   return (
     <section className="tv-hero relative w-full max-w-[1540px] mx-auto px-4 sm:px-8 lg:px-14 xl:px-20 pt-5 pb-3 sm:pt-5 lg:pt-3 lg:pb-4 overflow-x-clip">
-      <div className="absolute right-3 top-2 sm:right-6 sm:top-3 lg:right-14 xl:right-20 z-40">
-        <WatchHelpButton
-          variant="home"
-          className="rounded-full px-3 py-1.5 text-xs font-semibold backdrop-blur-md"
-        />
-      </div>
       <div className="relative flex flex-col lg:flex-row lg:items-center min-h-0 lg:min-h-[340px]">
         {/* Left copy + search + value strip (left-aligned beside portrait on mobile & desktop) */}
         <div className="relative z-30 w-full lg:w-[54%] max-w-2xl mx-auto lg:mx-0 flex flex-col items-start text-left py-1 sm:py-4 lg:pt-6 lg:pb-4">
           <div className="w-full min-h-[136px] sm:min-h-[176px] lg:min-h-0 flex flex-col justify-center items-start pr-[30vw] sm:pr-[28vw] lg:pr-0">
-            <div className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 rounded-full bg-white/[0.05] border border-white/[0.09] backdrop-blur-md mb-2.5 sm:mb-3">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#4F8BFF] shadow-[0_0_8px_#4F8BFF]" />
-              <span className="text-[10px] sm:text-xs font-semibold uppercase tracking-[0.18em] sm:tracking-[0.2em] text-[#A8C5FF]">
+            <div className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 rounded-full border border-[#2A3F7A] bg-[#0F1B4A]/40 mb-2.5 sm:mb-3">
+              <span className="text-[10px] sm:text-xs font-bold uppercase tracking-[0.2em] text-[#B7C7F5]">
                 Welcome to
               </span>
             </div>
@@ -201,14 +193,22 @@ function HeroSection({
             </h1>
           </div>
 
+          {/* Tagline + Download App */}
+          <div className="mt-3 sm:mt-4 w-full max-w-[600px] flex flex-wrap items-center justify-between gap-2.5">
+            <p className="text-xs sm:text-base font-normal text-[#B7C7F5]">
+              Sit back, relax — the movies are on us.
+            </p>
+            <InstallAppButton />
+          </div>
+
           {/* Integrated Glass Pill Search Bar + Live Suggestions Dropdown */}
-          <div ref={searchBoxRef} className="relative mt-5 sm:mt-7 w-full max-w-[196px] sm:max-w-[285px] md:max-w-[340px] lg:max-w-[600px]">
+          <div ref={searchBoxRef} className="relative mt-4 sm:mt-5 w-full max-w-[196px] sm:max-w-[285px] md:max-w-[340px] lg:max-w-[600px]">
             <form
               onSubmit={(e) => {
                 setDropdownOpen(false);
                 onSearchSubmit(e);
               }}
-              className="flex items-center w-full rounded-full bg-[#0A0F20]/95 sm:bg-[#0A0F20]/80 sm:backdrop-blur-2xl border border-white/[0.12] p-1 sm:p-1.5 pl-2.5 sm:pl-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_18px_45px_rgba(0,0,0,0.5)] focus-within:border-[#4F8BFF]/70 focus-within:ring-2 focus-within:ring-[#2F6BFF]/25 transition-all duration-200"
+              className="flex items-center w-full rounded-[16px] bg-[#0A0F20]/95 sm:bg-[#0A0F20]/80 sm:backdrop-blur-2xl border border-[#2A4A9A]/70 p-1 sm:p-1.5 pl-2.5 sm:pl-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_18px_45px_rgba(0,0,0,0.5)] focus-within:border-[#4F8BFF]/70 focus-within:ring-2 focus-within:ring-[#2F6BFF]/25 transition-all duration-200"
             >
               <svg
                 className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-slate-400 shrink-0 mr-1.5 sm:mr-2.5"
@@ -248,7 +248,7 @@ function HeroSection({
               <button
                 type="submit"
                 disabled={loading}
-                className="px-2.5 sm:px-5 py-1.5 sm:py-2 rounded-full bg-[#2F6BFF] hover:bg-[#3B76FF] active:scale-[0.97] text-white text-[11px] sm:text-sm font-semibold shadow-[0_6px_22px_rgba(47,107,255,0.45)] transition-all duration-200 disabled:opacity-60 cursor-pointer shrink-0"
+                className="px-2.5 sm:px-5 py-1.5 sm:py-2 rounded-[12px] bg-[#2F6BFF] hover:bg-[#3B76FF] active:scale-[0.97] text-white text-[11px] sm:text-sm font-semibold shadow-[0_6px_22px_rgba(47,107,255,0.45)] transition-all duration-200 disabled:opacity-60 cursor-pointer shrink-0"
               >
                 {loading ? "Searching..." : "Search"}
               </button>
@@ -345,13 +345,11 @@ function HeroSection({
 
           {/* Value strip: free, free download, no account */}
           <div className="mt-3.5 sm:mt-4 w-full max-w-[600px]">
-            <div className="grid grid-cols-3 items-stretch rounded-full border border-white/[0.08] bg-[#0B1226]/90 sm:bg-white/[0.03] px-1 py-1.5 sm:backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
-              {TRUST_POINTS.map((point, index) => (
+            <div className="grid grid-cols-3 items-stretch gap-2 sm:gap-3">
+              {TRUST_POINTS.map((point) => (
                 <div
                   key={point.label}
-                  className={`flex items-center justify-center gap-1.5 sm:gap-2 px-1.5 sm:px-3 py-1 sm:py-1.5 ${
-                    index > 0 ? "border-l border-white/[0.08]" : ""
-                  }`}
+                  className="flex items-center justify-start gap-1.5 sm:gap-2.5 rounded-2xl border border-[#22346B] bg-[#0F1A45]/70 px-2 sm:px-3.5 py-2 sm:py-3"
                 >
                   <span className="grid h-5 w-5 sm:h-6 sm:w-6 shrink-0 place-items-center rounded-full bg-[#2F6BFF]/15 text-[#9AB8FF] ring-1 ring-inset ring-[#4F8BFF]/20">
                     <svg
@@ -378,14 +376,6 @@ function HeroSection({
                 </div>
               ))}
             </div>
-            <div className="mt-3 sm:mt-3 flex flex-wrap items-center justify-center lg:justify-between gap-2.5">
-              <p className="text-center lg:text-left text-[11px] sm:text-[11.5px] font-medium tracking-wide text-slate-500">
-                Sit back, relax — the movies are on us.
-              </p>
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                <InstallAppButton />
-              </div>
-            </div>
           </div>
         </div>
 
@@ -394,7 +384,7 @@ function HeroSection({
           {/* Vibrant blue halo behind portrait */}
           <div
             aria-hidden="true"
-            className="absolute right-[6%] sm:right-[18%] lg:right-[38%] top-[4%] lg:top-[12%] w-[210px] h-[210px] sm:w-[290px] sm:h-[290px] lg:w-[330px] lg:h-[330px] rounded-full bg-[#2563EB]/55 blur-[75px] sm:blur-[100px]"
+            className="absolute right-[6%] sm:right-[18%] lg:right-[38%] top-[4%] lg:top-[12%] w-[210px] h-[210px] sm:w-[290px] sm:h-[290px] lg:w-[330px] lg:h-[330px] rounded-full bg-[#2563EB]/55 blur-[75px] sm:blur-[100px] [html[data-low-end-mode=true]_&]:hidden"
           />
 
           <div className="relative z-10 w-[clamp(225px,62vw,310px)] sm:w-[clamp(300px,48vw,400px)] md:w-[440px] lg:w-[520px] xl:w-[560px] pointer-events-none">

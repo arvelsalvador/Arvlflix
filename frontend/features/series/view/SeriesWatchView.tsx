@@ -486,19 +486,8 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
                 router.push("/series");
               }
             }}
-            className="inline-flex items-center gap-1.5 sm:gap-2 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] text-xs sm:text-sm font-semibold text-slate-200 hover:text-white backdrop-blur-md transition cursor-pointer"
+            className="inline-flex items-center justify-center h-10 sm:h-[42px] px-5 sm:px-6 rounded-[12px] bg-[#0A1330] hover:bg-[#2459DB] border border-[#1E2D52] hover:border-[#6D9BFF] text-sm sm:text-[15px] font-semibold text-slate-100 hover:text-white transition cursor-pointer"
           >
-            <svg
-              className="h-4 w-4"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="m15 18-6-6 6-6" />
-            </svg>
             <span>Back</span>
           </button>
           <div className="flex items-center gap-2">
@@ -531,7 +520,7 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
             </p>
             <Link
               href="/?tab=series"
-              className="mt-6 inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#2F6BFF] hover:bg-[#2558DB] text-sm font-semibold text-white transition"
+              className="mt-6 inline-flex items-center gap-2 px-5 py-2.5 rounded-[12px] bg-[#2F6BFF] hover:bg-[#2558DB] text-sm font-semibold text-white transition"
             >
               ← Back to Series
             </Link>
@@ -633,7 +622,7 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
                           <button
                             type="button"
                             onClick={() => window.location.reload()}
-                            className="mt-3 px-5 py-2 rounded-full bg-[#2F6BFF] hover:bg-[#2558DB] text-xs font-semibold text-white transition cursor-pointer"
+                            className="mt-3 px-5 py-2 rounded-[12px] bg-[#2F6BFF] hover:bg-[#2558DB] text-xs font-semibold text-white transition cursor-pointer"
                           >
                             Retry
                           </button>
@@ -651,7 +640,7 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
                               <button
                                 type="button"
                                 onClick={() => handlePlayEpisode(selectedEpisode)}
-                                className="px-5 py-2 rounded-full bg-[#2F6BFF] hover:bg-[#2558DB] text-xs font-semibold text-white transition cursor-pointer"
+                                className="px-5 py-2 rounded-[12px] bg-[#2F6BFF] hover:bg-[#2558DB] text-xs font-semibold text-white transition cursor-pointer"
                               >
                                 Try Again
                               </button>
@@ -1130,7 +1119,7 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
                     </div>
                   </div>
 
-                  <p className="text-[13px] sm:text-sm leading-6 text-slate-300/90 line-clamp-6">
+                  <p className="text-[13px] sm:text-sm leading-6 text-slate-300/90 text-justify line-clamp-6">
                     {show.summary}
                   </p>
 
@@ -1142,7 +1131,7 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
                           {show.genres.map((g) => (
                             <span
                               key={g}
-                              className="px-2.5 py-0.5 rounded-full bg-white/[0.06] border border-white/10 text-[11px] font-medium text-slate-200"
+                              className="px-2.5 py-0.5 rounded-[8px] bg-white/[0.06] border border-white/10 text-[11px] font-medium text-slate-200"
                             >
                               {g}
                             </span>

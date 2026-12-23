@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import type { AnimeShow } from "@/types/anime";
 import Pagination from "@/components/Pagination";
 import { ANIME_FILTER } from "@/features/anime/model/constants";
@@ -12,9 +13,12 @@ import CatalogGridSkeleton from "@/features/shared/catalog/view/CatalogGridSkele
 import CatalogPageHeader from "@/features/shared/catalog/view/CatalogPageHeader";
 import CatalogSearchForm from "@/features/shared/catalog/view/CatalogSearchForm";
 import CatalogSortBar from "@/features/shared/catalog/view/CatalogSortBar";
+import { useCatalogRefine } from "@/features/shared/catalog/model/useCatalogRefine";
 import AnimeCard from "./AnimeCard";
 
 export interface AnimeGridViewProps {
+  genreBar?: ReactNode;
+  toolbarRight?: ReactNode;
   visibleShows: AnimeShow[];
   totalCount: number;
   loading: boolean;
@@ -36,7 +40,9 @@ export interface AnimeGridViewProps {
 }
 
 export default function AnimeGridView({
-  visibleShows,
+  genreBar,
+  toolbarRight,
+  visibleShows: baseVisibleShows,
   totalCount,
   loading,
   error,
@@ -55,6 +61,8 @@ export default function AnimeGridView({
   onOpenAnime,
   onBackHome,
 }: AnimeGridViewProps) {
+  const { refine, apply } = useCatalogRefine();
+  const visibleShows = apply(baseVisibleShows);
   const showPagination =
     catalogLayout &&
     Boolean(currentPage) &&
@@ -141,12 +149,14 @@ export default function AnimeGridView({
         </CatalogPageHeader>
       )}
 
-      {/* Filter pills */}
-      {!searchQuery && (
+      {/* Filter pills (above genre pills) */}
+      {(catalogLayout || !searchQuery) && (
         <CatalogSortBar
+          refine={refine}
           activeSort={activeFilter}
           ariaLabel="Filter anime"
           countText={countText}
+          rightSlot={toolbarRight}
           catalogLayout={catalogLayout}
           canClear={canClearFilters ?? activeFilter !== ANIME_FILTER.ALL}
           onSortChange={onSelectFilter}
@@ -156,6 +166,8 @@ export default function AnimeGridView({
         />
       )}
 
+      {genreBar && <div className="mb-3 sm:mb-4">{genreBar}</div>}
+
       {/* Top pagination */}
       {showPagination && currentPage && onPageChange && (
         <Pagination
@@ -164,7 +176,7 @@ export default function AnimeGridView({
           totalPages={totalPages}
           loading={loading}
           onPageChange={onPageChange}
-          className="my-5"
+          className="my-4"
         />
       )}
 
