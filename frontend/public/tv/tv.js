@@ -3143,7 +3143,46 @@
     });
   }
 
+  function requestTvBrowserFullscreen() {
+    if (getTvApkBridge()) return;
+    try {
+      if (document.fullscreenElement || document.webkitFullscreenElement) return;
+      var target = document.documentElement;
+      if (!target) return;
+      var req =
+        target.requestFullscreen ||
+        target.webkitRequestFullscreen ||
+        target.mozRequestFullScreen ||
+        target.msRequestFullscreen;
+      if (typeof req === "function") {
+        var res = req.call(target);
+        if (res && typeof res.catch === "function") res.catch(function () {});
+      }
+    } catch (e) {
+      // Ignore fullscreen rejections (unsupported browser or non-gesture)
+    }
+  }
+
+  function exitTvBrowserFullscreen() {
+    if (getTvApkBridge()) return;
+    try {
+      if (!document.fullscreenElement && !document.webkitFullscreenElement) return;
+      var exit =
+        document.exitFullscreen ||
+        document.webkitExitFullscreen ||
+        document.mozCancelFullScreen ||
+        document.msExitFullscreen;
+      if (typeof exit === "function") {
+        var res = exit.call(document);
+        if (res && typeof res.catch === "function") res.catch(function () {});
+      }
+    } catch (e) {
+      // Ignore
+    }
+  }
+
   function openPlayer(kind, id, season, episode) {
+    requestTvBrowserFullscreen();
     navigate({
       path: "/tv/play/" + kind + "/" + encodeURIComponent(id),
       mediaType: kind,
@@ -7873,7 +7912,7 @@
           updateActiveServerStyles();
           playerBox.innerHTML = "";
 
-          var isDirectVideo = /\.(mp4|m3u8)(\?|$)/i.test(stream.url) || stream.is_hls;
+          var isDirectVideo = /^[^?#]+\.(mp4|m3u8)(?:[?#]|$)/i.test(stream.url) || Boolean(stream.is_hls);
           if (isDirectVideo) {
             var video = document.createElement("video");
             video.className = "tv-fx-player-media";
@@ -7931,7 +7970,15 @@
               title: shortLbl,
               subtitle: fxTitle,
               onActivate: function () {
-                mountInlineStream(idx);
+                activeStreamIdx = idx;
+                updateActiveServerStyles();
+                if (!cache.fixturePreferredServer) cache.fixturePreferredServer = {};
+                cache.fixturePreferredServer[String(id)] = idx;
+                if (fx.is_live || fxStreams.length > 0) {
+                  openPlayer("fixture", id, 0, 0);
+                } else {
+                  mountInlineStream(idx);
+                }
               },
             });
           });
@@ -8067,7 +8114,13 @@
               ? uiText("startLiveStreamCountSub", { count: fxStreams.length })
               : uiText("upcomingNotLiveYet"),
             onActivate: function () {
-              mountInlineStream(activeStreamIdx);
+              if (!fx.is_live && fxStreams.length === 0) {
+                mountInlineStream(activeStreamIdx);
+                return;
+              }
+              if (!cache.fixturePreferredServer) cache.fixturePreferredServer = {};
+              cache.fixturePreferredServer[String(id)] = activeStreamIdx;
+              openPlayer("fixture", id, 0, 0);
             },
           },
         ];
@@ -10631,7 +10684,7 @@
       mediaSlot.innerHTML = "";
       statusBox.style.display = "none";
 
-      var isDirectVideo = /\.(mp4|m3u8)(\?|$)/i.test(url);
+      var isDirectVideo = /^[^?#]+\.(mp4|m3u8)(?:[?#]|$)/i.test(url);
       if (isDirectVideo) {
         var video = document.createElement("video");
         video.className = "tv-player-video";
@@ -10655,7 +10708,7 @@
             }
           }, { once: true });
         }
-        var isHlsStream = /\.m3u8(\?|$)/i.test(url);
+        var isHlsStream = /^[^?#]+\.m3u8(?:[?#]|$)/i.test(url);
         if (isHlsStream && window.Hls && typeof window.Hls.isSupported === "function" && window.Hls.isSupported()) {
           var hls = new window.Hls({
             capLevelToPlayerSize: true,
@@ -10702,6 +10755,9 @@
       iframe.title = "ArvlFlix TV Player";
       iframe.allowFullscreen = true;
       iframe.setAttribute("allow", "autoplay; fullscreen; encrypted-media; picture-in-picture");
+      if (kind === "sports" || kind === "fixture") {
+        iframe.referrerPolicy = "origin";
+      }
       iframe.setAttribute("scrolling", "no");
       iframe.setAttribute("tabindex", "0");
       clearEmbedLoadTimer();
@@ -10909,17 +10965,17 @@
         if (kind === "fixture") {
           var fxPreview = cache.itemPreview["fixture:" + id] || {};
           var fxIsLive = Boolean((payload && payload.is_live) || fxPreview.is_live);
-          if (!fxIsLive) {
-            statusBox.textContent = uiText("upcomingNotLiveYet");
-            showHud(true);
-            return;
-          }
           var fxStreams =
             payload && Array.isArray(payload.embed_streams) && payload.embed_streams.length > 0
               ? payload.embed_streams
               : Array.isArray(fxPreview.embed_streams)
                 ? fxPreview.embed_streams
                 : [];
+          if (!fxIsLive && fxStreams.length === 0) {
+            statusBox.textContent = uiText("upcomingNotLiveYet");
+            showHud(true);
+            return;
+          }
           var seenFxUrl = {};
           rawSportsMirrors = [];
           fxStreams.forEach(function (st, i) {
@@ -10943,8 +10999,12 @@
             showHud(true);
             return;
           }
+          var preferredFxIdx =
+            cache.fixturePreferredServer && typeof cache.fixturePreferredServer[String(id)] === "number"
+              ? clamp(cache.fixturePreferredServer[String(id)], 0, serversList.length - 1)
+              : 0;
           startPlaybackWhenReady(function () {
-            loadServer(0, false);
+            loadServer(preferredFxIdx, false);
           });
           return;
         }
@@ -11136,6 +11196,9 @@
 
     document.body.classList.remove("tv-detail-mode");
     document.body.classList.remove("tv-player-mode");
+    if (!currentRoute || currentRoute.path.indexOf("/tv/play/") !== 0) {
+      exitTvBrowserFullscreen();
+    }
 
     if (shouldScrollToTopOnRender(restoreRow, keepPagerId)) {
       var scrollBehavior = "instant";
