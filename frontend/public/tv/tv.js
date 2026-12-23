@@ -4003,7 +4003,8 @@
       refreshActiveUpdateModal();
       var a = document.createElement("a");
       a.href = versionedUrl;
-      a.download = "ArvlFlix-TV.apk";
+      var versionLabel = tvUpdateRemote.versionName || String(tvUpdateRemote.versionCode || "");
+      a.download = versionLabel ? "ArvlFlix-TV-v" + versionLabel + ".apk" : "ArvlFlix-TV.apk";
       document.body.appendChild(a);
       a.click();
       a.remove();

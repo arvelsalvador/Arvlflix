@@ -5,10 +5,11 @@ import Link from "next/link";
 import qrcode from "qrcode-generator";
 import { useDeviceType } from "@/lib/deviceDetection";
 import { getUiVisibility, useAppContext } from "@/lib/appContext";
+import phoneAppVersion from "@/public/downloads/phone-app-version.json";
 
-const PHONE_APK_DOWNLOAD_PATH = "/downloads/ArvlFlix-Phone.apk?v=1.0";
+const PHONE_APK_FILENAME = `ArvlFlix-Phone-v${phoneAppVersion.versionName}.apk`;
+const PHONE_APK_DOWNLOAD_PATH = `/downloads/${PHONE_APK_FILENAME}`;
 const PHONE_APK_PUBLIC_PATH = "/downloads/ArvlFlix-Phone.apk";
-const PHONE_APK_FILENAME = "ArvlFlix-Phone.apk";
 const TV_APP_PATH = "/tv-app";
 const DEFAULT_SITE_ORIGIN = "https://arvlflix.vercel.app";
 

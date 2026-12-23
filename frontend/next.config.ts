@@ -1,5 +1,24 @@
+import fs from "node:fs";
 import path from "node:path";
 import type { NextConfig } from "next";
+
+function readApkVersionName(fileName: string, fallback: string): string {
+  try {
+    const filePath = path.join(process.cwd(), "public", "downloads", fileName);
+    const parsed = JSON.parse(fs.readFileSync(filePath, "utf8")) as {
+      versionName?: string;
+    };
+    const version = (parsed.versionName || "").trim();
+    return /^[0-9A-Za-z._-]+$/.test(version) ? version : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+const tvApkVersion = readApkVersionName("tv-app-version.json", "1.7");
+const phoneApkVersion = readApkVersionName("phone-app-version.json", "1.0.4");
+const tvApkFilename = `ArvlFlix-TV-v${tvApkVersion}.apk`;
+const phoneApkFilename = `ArvlFlix-Phone-v${phoneApkVersion}.apk`;
 
 const configuredSiteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "").trim();
 
@@ -37,6 +56,8 @@ const nextConfig: NextConfig = {
   partialPrefetching: false,
   async rewrites() {
     return [
+      { source: "/downloads/ArvlFlix-TV-v:version.apk", destination: "/downloads/ArvlFlix-TV.apk" },
+      { source: "/downloads/ArvlFlix-Phone-v:version.apk", destination: "/downloads/ArvlFlix-Phone.apk" },
       { source: "/tv", destination: "/tv/index.html" },
       { source: "/tv/movies", destination: "/tv/index.html" },
       { source: "/tv/series", destination: "/tv/index.html" },
@@ -47,6 +68,34 @@ const nextConfig: NextConfig = {
       { source: "/tv/saved", destination: "/tv/index.html" },
       { source: "/tv/watch/:type/:id", destination: "/tv/index.html" },
       { source: "/tv/play/:path*", destination: "/tv/index.html" },
+    ];
+  },
+  async headers() {
+    const tvDownloadHeaders = [
+      {
+        key: "Content-Disposition",
+        value: `attachment; filename="${tvApkFilename}"`,
+      },
+      {
+        key: "Cache-Control",
+        value: "public, max-age=0, must-revalidate",
+      },
+    ];
+    const phoneDownloadHeaders = [
+      {
+        key: "Content-Disposition",
+        value: `attachment; filename="${phoneApkFilename}"`,
+      },
+      {
+        key: "Cache-Control",
+        value: "public, max-age=0, must-revalidate",
+      },
+    ];
+    return [
+      { source: "/downloads/ArvlFlix-TV.apk", headers: tvDownloadHeaders },
+      { source: `/downloads/${tvApkFilename}`, headers: tvDownloadHeaders },
+      { source: "/downloads/ArvlFlix-Phone.apk", headers: phoneDownloadHeaders },
+      { source: `/downloads/${phoneApkFilename}`, headers: phoneDownloadHeaders },
     ];
   },
   turbopack: {
