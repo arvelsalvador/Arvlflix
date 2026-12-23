@@ -191,15 +191,16 @@ function HeroSection({
                 Flix
               </span>
             </h1>
+
+            <div className="mt-3 sm:mt-4">
+              <InstallAppButton />
+            </div>
           </div>
 
-          {/* Tagline + Download App */}
-          <div className="mt-3 sm:mt-4 w-full max-w-[600px] flex flex-wrap items-center justify-between gap-2.5">
-            <p className="text-xs sm:text-base font-normal text-[#B7C7F5]">
-              Sit back, relax — the movies are on us.
-            </p>
-            <InstallAppButton />
-          </div>
+          {/* Tagline */}
+          <p className="mt-3 sm:mt-4 w-full max-w-[600px] text-xs sm:text-base font-normal text-[#B7C7F5]">
+            Sit back, relax — the movies are on us.
+          </p>
 
           {/* Integrated Glass Pill Search Bar + Live Suggestions Dropdown */}
           <div ref={searchBoxRef} className="relative mt-4 sm:mt-5 w-full max-w-[196px] sm:max-w-[285px] md:max-w-[340px] lg:max-w-[600px]">
