@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { buildGenreCatalogHref } from "@/lib/genreFilterContext";
 import { upsertContinueWatching, useContinueWatching } from "@/lib/continueWatching";
 import { getDownloadableTorrents, getMagnetLink, getTorrentDownloadUrl } from "@/lib/torrent";
 import type { AnimeDetailResponse, AnimeEpisode, AnimeSeasonOption, AnimeShow } from "@/types/anime";
@@ -154,6 +155,7 @@ export default function MobileWatchView({
   const autoplayParam = searchParams.get("autoplay") === "1";
   const seasonParam = Number(searchParams.get("season") || "0");
   const episodeParam = Number(searchParams.get("episode") || "0");
+  const activeFilterGenre = searchParams.get("genre") || "";
 
   // Media details
   const [movieDetail, setMovieDetail] = useState<Movie | null>(() =>
@@ -636,12 +638,18 @@ export default function MobileWatchView({
         ? formatRuntime(seriesDetail?.runtime)
         : (animeDetail?.duration || "").replace(/\s*per ep\.?/i, "").trim();
 
-  const seeAllHref =
+  const seeAllBaseHref =
     kind === "movie"
       ? "/mobile/movies"
       : kind === "series"
         ? "/mobile/series"
         : "/mobile/anime";
+  const seeAllHref = buildGenreCatalogHref(
+    seeAllBaseHref,
+    kind,
+    activeFilterGenre,
+    catalogItem?.genres
+  );
 
   const isPreBlurredYtsBg = (url?: string) =>
     Boolean(url && /\/assets\/images\/movies\/.*background/i.test(url));
@@ -1713,6 +1721,11 @@ export default function MobileWatchView({
                     item={item}
                     variant="carousel-lg"
                     showRating
+                    fromGenre={
+                      activeFilterGenre && activeFilterGenre !== "All"
+                        ? activeFilterGenre
+                        : undefined
+                    }
                   />
                 ))}
               </HorizontalCarousel>

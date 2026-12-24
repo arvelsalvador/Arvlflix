@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { NavTab } from "@/components/Navbar";
+import { appendGenreParam } from "@/lib/genreFilterContext";
 import { pushUrlHistory } from "@/lib/historyNavigation";
 import { useMyList } from "@/lib/myList";
 import type { AnimeShow } from "@/types/anime";
@@ -199,9 +200,11 @@ export function useAnimeController() {
   const handleOpenAnime = useCallback(
     (show: AnimeShow) => {
       cacheAnimeShow(show);
-      router.push(`${ANIME_DETAIL_ROUTE_PREFIX}${show.id}`);
+      router.push(
+        appendGenreParam(`${ANIME_DETAIL_ROUTE_PREFIX}${show.id}`, activeGenre)
+      );
     },
-    [router]
+    [activeGenre, router]
   );
 
   const handleBackHome = useCallback(() => {

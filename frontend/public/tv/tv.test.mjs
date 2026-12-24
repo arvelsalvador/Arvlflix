@@ -943,8 +943,63 @@ test("Recently Played helpers parse episodes, format time left, and drop finishe
     key: "movie-10",
     id: 10,
     kind: "movie",
+    title: "Inception",
     currentTime: 6900,
     duration: 7200,
   });
   assert.equal(finished, null);
+});
+
+test("resolveSeeMoreMoviesGenre retains active Movies genre filter or falls back to movie primary genre", () => {
+  assert.equal(
+    tv.resolveSeeMoreMoviesGenre(
+      { path: "/tv/watch/movie/346364", genre: "All" },
+      [{ route: { path: "/tv/movies", genre: "Horror" } }],
+      ["Action", "Horror"]
+    ),
+    "Horror"
+  );
+  assert.equal(
+    tv.resolveSeeMoreMoviesGenre(
+      { path: "/tv/watch/movie/474350", genre: "All" },
+      [
+        { route: { path: "/tv/movies", genre: "Horror" } },
+        { route: { path: "/tv/watch/movie/346364", genre: "All" } },
+      ],
+      ["Drama", "Horror"]
+    ),
+    "Horror"
+  );
+  assert.equal(
+    tv.resolveSeeMoreMoviesGenre(
+      { path: "/tv/watch/movie/346364", genre: "All" },
+      [{ route: { path: "/tv/movies", genre: "All" } }],
+      ["Horror", "Thriller"]
+    ),
+    "Horror"
+  );
+  assert.equal(
+    tv.resolveSeeMoreMoviesGenre(
+      { path: "/tv/watch/movie/346364", genre: "All" },
+      [{ route: { path: "/tv", genre: "All" } }],
+      ["Science Fiction", "Action"]
+    ),
+    "Sci-Fi"
+  );
+  assert.equal(
+    tv.resolveSeeMoreMoviesGenre(
+      { path: "/tv/watch/movie/346364", genre: "All" },
+      [{ route: { path: "/tv", genre: "All" } }],
+      ["Documentary"]
+    ),
+    "All"
+  );
+  assert.equal(
+    tv.resolveSeeMoreMoviesGenre(
+      { path: "/tv/watch/movie/346364", genre: "Action" },
+      [],
+      ["Horror"]
+    ),
+    "Action"
+  );
 });

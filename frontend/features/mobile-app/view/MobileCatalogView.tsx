@@ -67,11 +67,17 @@ interface MobileCatalogViewProps {
   kind: MobileMediaKind;
 }
 
-function CatalogListRow({ item }: { item: MobileCatalogItem }) {
+function CatalogListRow({
+  item,
+  fromGenre,
+}: {
+  item: MobileCatalogItem;
+  fromGenre?: string;
+}) {
   const { isSaved, toggleSaved } = useMobileSaved();
   const [imgFailed, setImgFailed] = useState(false);
   const saved = isSaved(item.id, item.kind);
-  const href = getMobileWatchHref(item.kind, item.id);
+  const href = getMobileWatchHref(item.kind, item.id, { genre: fromGenre });
 
   return (
     <div className="flex items-center gap-3 rounded-[var(--apk-radius-md)] bg-gradient-to-b from-[#0c153a] to-[#080e26] p-2.5">
@@ -684,13 +690,18 @@ export default function MobileCatalogView({ kind }: MobileCatalogViewProps) {
                   showRating
                   showQualityBadge
                   showGenreLine
+                  fromGenre={genre !== "All" ? genre : undefined}
                 />
               ))}
             </div>
           ) : (
             <div className="mt-3.5 space-y-2.5">
               {visibleItems.map((item) => (
-                <CatalogListRow key={`${item.kind}-${item.id}`} item={item} />
+                <CatalogListRow
+                  key={`${item.kind}-${item.id}`}
+                  item={item}
+                  fromGenre={genre !== "All" ? genre : undefined}
+                />
               ))}
             </div>
           )}

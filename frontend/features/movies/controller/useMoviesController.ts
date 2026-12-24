@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { NavTab } from "@/components/Navbar";
+import { appendGenreParam } from "@/lib/genreFilterContext";
 import { pushUrlHistory } from "@/lib/historyNavigation";
 import { useMyList } from "@/lib/myList";
 import type { Movie } from "@/types/movie";
@@ -190,9 +191,11 @@ export function useMoviesController() {
   const handleOpenMovie = useCallback(
     (movie: Movie) => {
       cacheMoviePreservingTorrents(movie);
-      router.push(`${MOVIE_DETAIL_ROUTE_PREFIX}${movie.id}`);
+      router.push(
+        appendGenreParam(`${MOVIE_DETAIL_ROUTE_PREFIX}${movie.id}`, activeGenre)
+      );
     },
-    [router]
+    [activeGenre, router]
   );
 
   const handleSuggestionSelect = useCallback(

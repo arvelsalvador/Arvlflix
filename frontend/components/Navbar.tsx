@@ -143,30 +143,31 @@ export default function Navbar({
             type="button"
             onClick={toggleLowEndMode}
             aria-pressed={lowEndMode}
-            aria-label="Toggle Low end devices mode"
+            aria-label={
+              lowEndMode
+                ? "Boost mode: ON (Low-end devices mode)"
+                : "Boost mode: OFF (Low-end devices mode)"
+            }
             title={
               lowEndMode
-                ? "Low end devices mode: ON (animations, blur, and polling reduced)"
-                : "Low end devices mode: OFF (click to reduce animations, blur, and polling)"
+                ? "Boost (Low-end mode): ON — animations, blur, and polling reduced"
+                : "Boost (Low-end mode): OFF — click to reduce animations, blur, and polling"
             }
-            className={`inline-flex h-9 w-9 items-center justify-center rounded-[var(--arvl-radius-sm)] border-[1.7px] transition-all duration-200 cursor-pointer ${
+            className={`inline-flex h-9 items-center gap-1.5 rounded-[var(--arvl-radius-sm)] border-[1.7px] px-3 text-[13px] font-extrabold leading-none tracking-tight transition-all duration-200 cursor-pointer ${
               lowEndMode
-                ? "border-transparent bg-[#3568FF] text-white hover:bg-[#4778FF]"
+                ? "border-transparent bg-[#22E584] text-[#081024] hover:brightness-105"
                 : "border-[var(--arvl-outline-color)] bg-[#0A1330] text-slate-100 hover:border-transparent hover:bg-[#3568FF] hover:text-white"
             }`}
           >
             <svg
-              className="h-4 w-4 shrink-0"
+              className="h-3.5 w-3.5 shrink-0"
               viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
+              fill="currentColor"
               aria-hidden="true"
             >
               <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" />
             </svg>
+            <span>Boost</span>
           </button>
 
           <button

@@ -122,12 +122,15 @@ export function splitHeroTitle(title: string): { lead: string; accent: string } 
 export function getMobileWatchHref(
   kind: MobileMediaKind,
   id: number | string,
-  opts?: { autoplay?: boolean; season?: number; episode?: number }
+  opts?: { autoplay?: boolean; season?: number; episode?: number; genre?: string }
 ): string {
   const params = new URLSearchParams();
   if (opts?.autoplay) params.set("autoplay", "1");
   if (opts?.season) params.set("season", String(opts.season));
   if (opts?.episode) params.set("episode", String(opts.episode));
+  if (opts?.genre && opts.genre.trim() && opts.genre.trim().toLowerCase() !== "all") {
+    params.set("genre", opts.genre.trim());
+  }
   const qs = params.toString();
   return `/mobile/watch/${kind}/${encodeURIComponent(String(id))}${qs ? `?${qs}` : ""}`;
 }

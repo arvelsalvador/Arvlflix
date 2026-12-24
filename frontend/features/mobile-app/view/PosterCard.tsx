@@ -18,6 +18,7 @@ interface PosterCardProps {
   showGenreLine?: boolean;
   showKindBadge?: boolean;
   showBookmark?: boolean;
+  fromGenre?: string;
   onRemove?: () => void;
   removeLabel?: string;
 }
@@ -30,13 +31,14 @@ export default function PosterCard({
   showGenreLine = false,
   showKindBadge = false,
   showBookmark = true,
+  fromGenre,
   onRemove,
   removeLabel = "Remove",
 }: PosterCardProps) {
   const [imgFailed, setImgFailed] = useState(false);
   const { isSaved, toggleSaved } = useMobileSaved();
   const saved = isSaved(item.id, item.kind);
-  const href = getMobileWatchHref(item.kind, item.id);
+  const href = getMobileWatchHref(item.kind, item.id, { genre: fromGenre });
   const fallbackBg = getPosterFallbackGradient(item.title, item.id);
   const initial = (item.title.trim()[0] || "A").toUpperCase();
   const hasPoster = Boolean(item.poster) && !imgFailed;

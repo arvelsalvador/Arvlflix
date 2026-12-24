@@ -2397,6 +2397,47 @@
     };
   }
 
+  function matchMovieFilterGenre(rawGenre) {
+    if (!rawGenre) return "";
+    var normalized = String(rawGenre).trim().toLowerCase();
+    if (!normalized || normalized === "all") return "";
+    if (normalized === "science fiction" || normalized === "sci fi" || normalized === "sci-fi") {
+      return "Sci-Fi";
+    }
+    for (var i = 1; i < MOVIE_GENRES.length; i++) {
+      if (MOVIE_GENRES[i].toLowerCase() === normalized) {
+        return MOVIE_GENRES[i];
+      }
+    }
+    return "";
+  }
+
+  function resolveSeeMoreMoviesGenre(route, stack, itemGenres) {
+    if (route && route.genre && route.genre !== "All") {
+      return route.genre;
+    }
+    if (Array.isArray(stack)) {
+      for (var i = stack.length - 1; i >= 0; i--) {
+        var entry = stack[i] && stack[i].route;
+        if (!entry || !entry.path) continue;
+        if (entry.path.indexOf("/tv/watch/") === 0 || entry.path.indexOf("/tv/play/") === 0) {
+          continue;
+        }
+        if (entry.path === "/tv/movies" && entry.genre && entry.genre !== "All") {
+          return entry.genre;
+        }
+        break;
+      }
+    }
+    if (Array.isArray(itemGenres)) {
+      for (var g = 0; g < itemGenres.length; g++) {
+        var matched = matchMovieFilterGenre(itemGenres[g]);
+        if (matched) return matched;
+      }
+    }
+    return "All";
+  }
+
   // Export pure helpers when loaded in Node for testing
   if (typeof module !== "undefined" && module.exports) {
     module.exports = {
@@ -2466,6 +2507,7 @@
       getInitialAnimeServerIndex: getInitialAnimeServerIndex,
       getNextFallbackServerIndex: getNextFallbackServerIndex,
       groupGlobalSearchResults: groupGlobalSearchResults,
+      resolveSeeMoreMoviesGenre: resolveSeeMoreMoviesGenre,
     };
   }
 
@@ -3832,14 +3874,16 @@
     var fullLabel = uiText("lowEndDevices") + ": " + stateLabel;
     var btn = el(
       "button",
-      "tv-btn tv-btn-dark tv-btn-icon-only tv-btn-low-end" + (enabled ? " tv-btn-low-end-active" : "")
+      "tv-btn tv-btn-dark tv-btn-low-end" + (enabled ? " tv-btn-low-end-active" : "")
     );
     btn.type = "button";
     btn.setAttribute("data-tv-low-end-toggle", "true");
     btn.setAttribute("aria-pressed", enabled ? "true" : "false");
     btn.setAttribute("aria-label", fullLabel);
     btn.title = fullLabel;
-    btn.innerHTML = ICONS.bolt + '<span class="tv-low-end-dot" aria-hidden="true"></span>';
+    btn.innerHTML =
+      '<svg class="tv-boost-bolt" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>' +
+      '<span class="tv-boost-label">Boost</span>';
     return btn;
   }
 
@@ -8631,7 +8675,12 @@
               title: uiText("seeMoreMoviesTitle"),
               subtitle: uiText("browseAllSimilar"),
               onActivate: function () {
-                navigate({ path: "/tv/movies", page: 1, scope: "", query: "", genre: "All" });
+                var targetGenre = resolveSeeMoreMoviesGenre(
+                  currentRoute,
+                  navStack,
+                  item && Array.isArray(item.genres) ? item.genres : []
+                );
+                navigate({ path: "/tv/movies", page: 1, scope: "", query: "", genre: targetGenre });
               },
             });
           }

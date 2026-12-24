@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { NavTab } from "@/components/Navbar";
+import { appendGenreParam } from "@/lib/genreFilterContext";
 import { pushUrlHistory } from "@/lib/historyNavigation";
 import { useMyList } from "@/lib/myList";
 import type { SeriesShow } from "@/types/series";
@@ -200,9 +201,11 @@ export function useSeriesController() {
   const handleOpenSeries = useCallback(
     (show: SeriesShow) => {
       cacheSeriesShow(show);
-      router.push(`${SERIES_DETAIL_ROUTE_PREFIX}${show.id}`);
+      router.push(
+        appendGenreParam(`${SERIES_DETAIL_ROUTE_PREFIX}${show.id}`, activeGenre)
+      );
     },
-    [router]
+    [activeGenre, router]
   );
 
   const handleBackHome = useCallback(() => {

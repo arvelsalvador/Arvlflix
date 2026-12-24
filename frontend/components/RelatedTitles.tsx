@@ -2,6 +2,11 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import {
+  appendGenreParam,
+  buildGenreCatalogHref,
+  resolveSeeMoreGenre,
+} from "@/lib/genreFilterContext";
 import type { Movie } from "@/types/movie";
 import type { SeriesShow } from "@/types/series";
 import type { AnimeShow } from "@/types/anime";
@@ -42,7 +47,7 @@ const TYPE_CONFIG: Record<
   movie: {
     popularUrl: "/api/movies?category=popular&limit=14",
     latestUrl: "/api/movies?category=latest&limit=14",
-    moreLabel: "More Movies",
+    moreLabel: "More Movies Like This",
     moreHref: "/movies",
     detailPrefix: "/movie",
     cachePrefix: "arvlflix_movie_",
@@ -50,7 +55,7 @@ const TYPE_CONFIG: Record<
   series: {
     popularUrl: "/api/series?sort=popular&limit=14",
     latestUrl: "/api/series?sort=newest&limit=14",
-    moreLabel: "More Series",
+    moreLabel: "More Series Like This",
     moreHref: "/series",
     detailPrefix: "/series",
     cachePrefix: "arvlflix_series_",
@@ -58,7 +63,7 @@ const TYPE_CONFIG: Record<
   anime: {
     popularUrl: "/api/anime?filter=bypopularity&limit=14",
     latestUrl: "/api/anime?filter=newest&limit=14",
-    moreLabel: "More Anime",
+    moreLabel: "More Anime Like This",
     moreHref: "/anime",
     detailPrefix: "/anime",
     cachePrefix: "arvlflix_anime_",
@@ -139,8 +144,25 @@ export default function RelatedTitles({
   className = "mt-7 sm:mt-8",
 }: RelatedTitlesProps) {
   const config = TYPE_CONFIG[type];
+  const [activeFilterGenre, setActiveFilterGenre] = useState<string>("");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    setActiveFilterGenre(params.get("genre") || "");
+  }, [currentId]);
+
+  const resolvedGenre = resolveSeeMoreGenre(type, activeFilterGenre, genres);
+  const moreHref = buildGenreCatalogHref(
+    config.moreHref,
+    type,
+    activeFilterGenre,
+    genres
+  );
   const primaryGenre =
-    genres?.find((g) => g && g.trim().length > 0)?.trim() || "";
+    resolvedGenre ||
+    genres?.find((g) => g && g.trim().length > 0)?.trim() ||
+    "";
   const genreQuery = primaryGenre
     ? `&genre=${encodeURIComponent(primaryGenre)}`
     : "";
@@ -263,7 +285,10 @@ export default function RelatedTitles({
                   <RelatedCard
                     key={item.id}
                     item={item}
-                    href={`${config.detailPrefix}/${item.id}`}
+                    href={appendGenreParam(
+                      `${config.detailPrefix}/${item.id}`,
+                      activeFilterGenre
+                    )}
                     onClick={() => handleCardClick(item)}
                   />
                 ))}
@@ -281,7 +306,10 @@ export default function RelatedTitles({
                   <RelatedCard
                     key={item.id}
                     item={item}
-                    href={`${config.detailPrefix}/${item.id}`}
+                    href={appendGenreParam(
+                      `${config.detailPrefix}/${item.id}`,
+                      activeFilterGenre
+                    )}
                     onClick={() => handleCardClick(item)}
                   />
                 ))}
@@ -291,7 +319,7 @@ export default function RelatedTitles({
 
           <div className="pt-1 flex justify-center">
             <Link
-              href={config.moreHref}
+              href={moreHref}
               className="inline-flex items-center gap-2 rounded-[var(--arvl-radius-sm)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#0A1330]/80 px-6 py-2.5 text-sm font-semibold text-white/90 transition hover:border-transparent hover:bg-[#3568FF] hover:text-white"
             >
               <span>{config.moreLabel}</span>

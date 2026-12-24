@@ -9,7 +9,6 @@ import { useLowEndMode } from "@/lib/lowEndMode";
 import { useMobileLang } from "../model/mobileI18n";
 import { useMobileSaved } from "../model/mobileSaved";
 import {
-  BoltIcon,
   BookmarkIcon,
   BookOpenIcon,
   GlobeIcon,
@@ -236,14 +235,21 @@ export default function MobileShell({
                   aria-pressed={lowEndMode}
                   aria-label={t("lowEndMode")}
                   title={t("lowEndModeDesc")}
-                  className={`flex h-11 items-center justify-center rounded-[var(--apk-radius-sm)] transition-all cursor-pointer ${
+                  className={`flex h-11 items-center justify-center gap-1.5 rounded-[var(--apk-radius-sm)] px-3.5 text-[13.5px] font-extrabold leading-none tracking-tight transition-all cursor-pointer ${
                     lowEndMode
-                      ? "gap-1.5 border-[1.7px] border-transparent bg-[#22E584] px-3.5 text-[14px] font-extrabold leading-none text-white"
-                      : "w-11 apk-topbar-btn"
+                      ? "border-[1.7px] border-transparent bg-[#22E584] text-[#081024]"
+                      : "apk-topbar-btn"
                   }`}
                 >
-                  <BoltIcon className="h-[19px] w-[19px] shrink-0" />
-                  {lowEndMode && <span>Lite</span>}
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="currentColor"
+                    aria-hidden="true"
+                    className="h-[16px] w-[16px] shrink-0"
+                  >
+                    <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" />
+                  </svg>
+                  <span>Boost</span>
                 </button>
 
                 <button
