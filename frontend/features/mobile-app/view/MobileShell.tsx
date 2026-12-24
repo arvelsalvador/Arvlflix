@@ -274,16 +274,13 @@ export default function MobileShell({
                     aria-expanded={langMenuOpen}
                     aria-label={`${t("language")} (${lang.toUpperCase()})`}
                     title={t("languageDesc")}
-                    className={`flex h-11 items-center justify-center gap-1.5 rounded-[var(--apk-radius-sm)] px-3 transition-all cursor-pointer ${
+                    className={`flex h-11 w-11 items-center justify-center rounded-[var(--apk-radius-sm)] transition-all cursor-pointer ${
                       langMenuOpen
                         ? "border-[1.7px] border-transparent bg-[#3568FF] text-white"
                         : "apk-topbar-btn"
                     }`}
                   >
-                    <GlobeIcon className="h-[19px] w-[19px] shrink-0" />
-                    <span className="text-[13px] font-bold leading-none tracking-wide">
-                      {lang === "tl" ? "TL" : "EN"}
-                    </span>
+                    <GlobeIcon className="h-[19px] w-[19px]" />
                   </button>
 
                   {langMenuOpen && (
