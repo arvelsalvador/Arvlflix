@@ -268,7 +268,7 @@ export default function MobileMoreView() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed top-[max(1rem,env(safe-area-inset-top))] left-1/2 z-50 -translate-x-1/2 rounded-full border border-[#4B82FF]/50 bg-[#0D1A4A] px-4 py-2 text-xs font-bold text-white shadow-xl whitespace-nowrap"
+          className="fixed top-[max(1rem,env(safe-area-inset-top))] left-1/2 z-50 -translate-x-1/2 rounded-full border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#0D1A4A] px-4 py-2 text-xs font-bold text-white shadow-xl whitespace-nowrap"
         >
           {toastMsg}
         </div>
@@ -281,7 +281,7 @@ export default function MobileMoreView() {
             type="button"
             onClick={handleBack}
             aria-label={t("back")}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] border border-[#2E468A] bg-[#132258] text-white active:scale-95 transition-transform cursor-pointer"
+            className="apk-glass-icon-btn flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--apk-radius-sm)] active:scale-95 transition-transform cursor-pointer"
           >
             <BackIcon className="h-5 w-5" />
           </button>
@@ -294,9 +294,9 @@ export default function MobileMoreView() {
         <button
           type="button"
           onClick={() => setActiveModal("about")}
-          className="mt-5 flex w-full items-center gap-3.5 rounded-[24px] border border-[#2F468C]/55 bg-gradient-to-r from-[#132258]/80 via-[#0E1940]/90 to-[#0A112C]/95 p-4 text-left active:scale-[0.99] transition-transform cursor-pointer"
+          className="mt-5 flex w-full items-center gap-3.5 rounded-[var(--apk-radius-lg)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-gradient-to-r from-[#132258]/80 via-[#0E1940]/90 to-[#0A112C]/95 p-4 text-left active:scale-[0.99] transition-transform cursor-pointer"
         >
-          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[18px] border border-[#2E468A] bg-[#0A1336]">
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[var(--apk-radius-md)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#0A1336]">
             <Image
               src={logoMark}
               alt=""
@@ -317,7 +317,7 @@ export default function MobileMoreView() {
             </p>
           </div>
 
-          <span className="shrink-0 rounded-full border border-[#4B82FF]/60 bg-[#14255E]/75 px-4 py-2 text-[13px] font-bold text-white">
+          <span className="shrink-0 rounded-[var(--apk-radius-sm)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#14255E]/75 px-4 py-2 text-[13px] font-bold text-white">
             {lang === "tl" ? "Tungkol" : "About Us"}
           </span>
         </button>
@@ -326,7 +326,7 @@ export default function MobileMoreView() {
         <p className="mt-6 mb-2.5 px-1 text-[11px] font-bold uppercase tracking-[0.14em] text-[#7D8FB8]">
           {lang === "tl" ? "MGA UPDATE" : "UPDATES"}
         </p>
-        <section className="overflow-hidden rounded-[24px] border border-[#243468]/75 bg-[#09102A]/88 divide-y divide-[#18244D]">
+        <section className="overflow-hidden rounded-[var(--apk-radius-lg)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#09102A]/88 divide-y divide-[#18244D]">
           <button
             type="button"
             disabled={
@@ -339,7 +339,7 @@ export default function MobileMoreView() {
             className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left active:bg-white/[0.03] disabled:opacity-70 cursor-pointer"
           >
             <div className="flex min-w-0 items-center gap-3.5">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] border border-[#2B3E78]/80 bg-[#0E183D] text-[#A9C2FF]">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--apk-radius-sm)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#0E183D] text-[#A9C2FF]">
                 {appUpdate.hasUpdate ? (
                   <DownloadIcon className="h-[19px] w-[19px]" />
                 ) : (
@@ -371,10 +371,10 @@ export default function MobileMoreView() {
             </div>
 
             <span
-              className={`shrink-0 rounded-full px-3.5 py-1.5 text-[12px] font-bold ${
+              className={`shrink-0 rounded-[var(--apk-radius-sm)] border-[1.7px] px-3.5 py-1.5 text-[12px] font-bold ${
                 appUpdate.hasUpdate
-                  ? "bg-[#3568FF] text-white"
-                  : "border border-[#2B3E78] bg-[#0E183D] text-[#C6D6FF]"
+                  ? "border-transparent bg-[#3568FF] text-white"
+                  : "border-[var(--apk-outline-neutral)] bg-[#0E183D] text-[#C6D6FF]"
               }`}
             >
               {manualChecking || appUpdate.checking
@@ -390,7 +390,7 @@ export default function MobileMoreView() {
         <p className="mt-6 mb-2.5 px-1 text-[11px] font-bold uppercase tracking-[0.14em] text-[#7D8FB8]">
           {lang === "tl" ? "MGA PREFERENSYA" : "PREFERENCES"}
         </p>
-        <section className="overflow-hidden rounded-[24px] border border-[#243468]/75 bg-[#09102A]/88 divide-y divide-[#18244D]">
+        <section className="overflow-hidden rounded-[var(--apk-radius-lg)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#09102A]/88 divide-y divide-[#18244D]">
           {/* 1. Language */}
           <button
             type="button"
@@ -398,7 +398,7 @@ export default function MobileMoreView() {
             className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left active:bg-white/[0.03] cursor-pointer"
           >
             <div className="flex min-w-0 items-center gap-3.5">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] border border-[#2B3E78]/80 bg-[#0E183D] text-[#A9C2FF]">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--apk-radius-sm)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#0E183D] text-[#A9C2FF]">
                 <GlobeIcon className="h-[19px] w-[19px]" />
               </span>
               <span className="text-[15px] font-bold text-white">
@@ -420,7 +420,7 @@ export default function MobileMoreView() {
             className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left active:bg-white/[0.03] cursor-pointer"
           >
             <div className="flex min-w-0 items-center gap-3.5">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] border border-[#2B3E78]/80 bg-[#0E183D] text-[#A9C2FF]">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--apk-radius-sm)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#0E183D] text-[#A9C2FF]">
                 <BoltIcon className="h-[19px] w-[19px]" />
               </span>
               <span className="text-[15px] font-bold text-white">
@@ -437,7 +437,7 @@ export default function MobileMoreView() {
             className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left active:bg-white/[0.03] cursor-pointer"
           >
             <div className="flex min-w-0 items-center gap-3.5">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] border border-[#2B3E78]/80 bg-[#0E183D] text-[#A9C2FF]">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--apk-radius-sm)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#0E183D] text-[#A9C2FF]">
                 <HdIcon className="h-[19px] w-[19px]" />
               </span>
               <span className="text-[15px] font-bold text-white">
@@ -459,7 +459,7 @@ export default function MobileMoreView() {
             className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left active:bg-white/[0.03] cursor-pointer"
           >
             <div className="flex min-w-0 items-center gap-3.5">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] border border-[#2B3E78]/80 bg-[#0E183D] text-[#A9C2FF]">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--apk-radius-sm)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#0E183D] text-[#A9C2FF]">
                 <PlayIcon className="h-4 w-4" />
               </span>
               <span className="text-[15px] font-bold text-white">
@@ -476,7 +476,7 @@ export default function MobileMoreView() {
             className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left active:bg-white/[0.03] cursor-pointer"
           >
             <div className="flex min-w-0 items-center gap-3.5">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] border border-[#2B3E78]/80 bg-[#0E183D] text-[#A9C2FF]">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--apk-radius-sm)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#0E183D] text-[#A9C2FF]">
                 <DownloadIcon className="h-[19px] w-[19px]" />
               </span>
               <span className="text-[15px] font-bold text-white">
@@ -498,7 +498,7 @@ export default function MobileMoreView() {
             className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left active:bg-white/[0.03] cursor-pointer"
           >
             <div className="flex min-w-0 items-center gap-3.5">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] border border-[#2B3E78]/80 bg-[#0E183D] text-[#A9C2FF]">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--apk-radius-sm)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#0E183D] text-[#A9C2FF]">
                 <BellIcon className="h-[19px] w-[19px]" />
               </span>
               <span className="text-[15px] font-bold text-white">
@@ -513,7 +513,7 @@ export default function MobileMoreView() {
         <p className="mt-6 mb-2.5 px-1 text-[11px] font-bold uppercase tracking-[0.14em] text-[#7D8FB8]">
           {lang === "tl" ? "PANGKALAHATAN" : "GENERAL"}
         </p>
-        <section className="overflow-hidden rounded-[24px] border border-[#243468]/75 bg-[#09102A]/88 divide-y divide-[#18244D]">
+        <section className="overflow-hidden rounded-[var(--apk-radius-lg)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#09102A]/88 divide-y divide-[#18244D]">
           {/* 1. Continue Watching */}
           <button
             type="button"
@@ -521,7 +521,7 @@ export default function MobileMoreView() {
             className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left active:bg-white/[0.03] cursor-pointer"
           >
             <div className="flex min-w-0 items-center gap-3.5">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] border border-[#2B3E78]/80 bg-[#0E183D] text-[#A9C2FF]">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--apk-radius-sm)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#0E183D] text-[#A9C2FF]">
                 <ClockIcon className="h-[19px] w-[19px]" />
               </span>
               <span className="text-[15px] font-bold text-white">
@@ -547,7 +547,7 @@ export default function MobileMoreView() {
             className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left active:bg-white/[0.03] cursor-pointer"
           >
             <div className="flex min-w-0 items-center gap-3.5">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] border border-[#2B3E78]/80 bg-[#0E183D] text-[#A9C2FF]">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--apk-radius-sm)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#0E183D] text-[#A9C2FF]">
                 <TrashIcon className="h-[19px] w-[19px]" />
               </span>
               <span className="text-[15px] font-bold text-white">
@@ -566,7 +566,7 @@ export default function MobileMoreView() {
             className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left active:bg-white/[0.03]"
           >
             <div className="flex min-w-0 items-center gap-3.5">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] border border-[#2B3E78]/80 bg-[#0E183D] text-[#A9C2FF]">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--apk-radius-sm)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#0E183D] text-[#A9C2FF]">
                 <InfoIcon className="h-[19px] w-[19px]" />
               </span>
               <span className="text-[15px] font-bold text-white">
@@ -583,7 +583,7 @@ export default function MobileMoreView() {
             className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left active:bg-white/[0.03] cursor-pointer"
           >
             <div className="flex min-w-0 items-center gap-3.5">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] border border-[#2B3E78]/80 bg-[#0E183D] text-[#A9C2FF]">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--apk-radius-sm)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#0E183D] text-[#A9C2FF]">
                 <ExternalLinkIcon className="h-[19px] w-[19px]" />
               </span>
               <span className="text-[15px] font-bold text-white">
@@ -611,17 +611,17 @@ export default function MobileMoreView() {
           }}
           className="fixed inset-0 z-[110] flex items-center justify-center bg-[#030716]/85 px-5 backdrop-blur-sm overscroll-contain touch-none"
         >
-          <div className="relative w-full max-w-[372px] max-h-[85dvh] overflow-y-auto overscroll-contain touch-pan-y rounded-[24px] border border-[#3555A8]/60 bg-gradient-to-b from-[#101C47] to-[#080E27] p-5 text-center shadow-[0_24px_64px_rgba(0,0,0,0.82)]">
+          <div className="relative w-full max-w-[372px] max-h-[85dvh] overflow-y-auto overscroll-contain touch-pan-y rounded-[var(--apk-radius-lg)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-gradient-to-b from-[#101C47] to-[#080E27] p-5 text-center shadow-[0_24px_64px_rgba(0,0,0,0.82)]">
             <button
               type="button"
               onClick={() => setActiveModal(null)}
               aria-label="Close"
-              className="absolute top-3.5 right-3.5 flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] text-[#B7C7EC] active:bg-white/10 cursor-pointer"
+              className="apk-icon-btn absolute top-3.5 right-3.5 flex h-9 w-9 items-center justify-center rounded-[var(--apk-radius-sm)] cursor-pointer"
             >
               <CloseIcon className="h-4 w-4" />
             </button>
 
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-[20px] border border-[#2E468A] bg-[#0A1336]">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-[var(--apk-radius-md)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#0A1336]">
               <Image
                 src={logoMark}
                 alt=""
@@ -638,7 +638,7 @@ export default function MobileMoreView() {
               About ArvlFlix
             </h2>
 
-            <span className="mt-1.5 inline-flex items-center rounded-full border border-[#4B82FF]/40 bg-[#15255C] px-3 py-1 text-[11px] font-bold text-[#AFC8FF]">
+            <span className="mt-1.5 inline-flex items-center rounded-full border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#15255C] px-3 py-1 text-[11px] font-bold text-[#AFC8FF]">
               Version {versionDisplay}
             </span>
 
@@ -648,7 +648,7 @@ export default function MobileMoreView() {
                 : "ArvlFlix is built for fast, clean, and seamless streaming of Movies, Series, Anime, and Live Sports right on your phone and TV."}
             </p>
 
-            <div className="mt-4 space-y-2 rounded-[16px] border border-white/[0.09] bg-[#070E28]/85 p-3.5 text-left text-[12px] leading-relaxed text-[#B8C7EA]">
+            <div className="mt-4 space-y-2 rounded-[var(--apk-radius-md)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#070E28]/85 p-3.5 text-left text-[12px] leading-relaxed text-[#B8C7EA]">
               <p>
                 <strong className="text-white">Multi-Server Playback:</strong>{" "}
                 {lang === "tl"
@@ -672,7 +672,7 @@ export default function MobileMoreView() {
             <button
               type="button"
               onClick={() => setActiveModal(null)}
-              className="apk-watch-cta mt-4 flex min-h-[46px] w-full items-center justify-center rounded-[15px] px-4 text-[14.5px] font-extrabold active:scale-[0.98] transition-transform cursor-pointer"
+              className="apk-watch-cta mt-4 flex min-h-[46px] w-full items-center justify-center rounded-[var(--apk-radius-sm)] px-4 text-[14.5px] font-extrabold active:scale-[0.98] transition-transform cursor-pointer"
             >
               {t("ok")}
             </button>
@@ -690,7 +690,7 @@ export default function MobileMoreView() {
           }}
           className="fixed inset-0 z-[110] flex items-center justify-center bg-[#030716]/85 px-5 backdrop-blur-sm overscroll-contain touch-none"
         >
-          <div className="w-full max-w-[340px] rounded-[22px] border border-[#2C4282]/75 bg-[#0A1230] p-4 shadow-2xl">
+          <div className="w-full max-w-[340px] rounded-[var(--apk-radius-lg)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#0A1230] p-4 shadow-2xl">
             <h2 className="font-[family-name:var(--font-poppins)] text-[17px] font-extrabold text-white">
               {t("language")}
             </h2>
@@ -705,15 +705,15 @@ export default function MobileMoreView() {
                   key={opt.code}
                   type="button"
                   onClick={() => handleSelectLang(opt.code)}
-                  className={`flex min-h-[46px] w-full items-center justify-between rounded-[14px] border px-4 text-sm font-bold cursor-pointer ${
+                  className={`flex min-h-[46px] w-full items-center justify-between rounded-[var(--apk-radius-sm)] border-[1.7px] px-4 text-sm font-bold cursor-pointer ${
                     lang === opt.code
-                      ? "border-[#4B82FF] bg-[#162966] text-white"
-                      : "border-white/[0.1] bg-[#0E173B] text-[#C6D5F5]"
+                      ? "border-transparent bg-[#3568FF] text-white"
+                      : "border-[var(--apk-outline-neutral)] bg-[var(--apk-btn-fill)] text-[var(--apk-btn-text)]"
                   }`}
                 >
                   <span>{opt.label}</span>
                   {lang === opt.code && (
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#3568FF]" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-white" />
                   )}
                 </button>
               ))}
@@ -732,7 +732,7 @@ export default function MobileMoreView() {
           }}
           className="fixed inset-0 z-[110] flex items-center justify-center bg-[#030716]/85 px-5 backdrop-blur-sm overscroll-contain touch-none"
         >
-          <div className="w-full max-w-[340px] rounded-[22px] border border-[#2C4282]/75 bg-[#0A1230] p-4 shadow-2xl">
+          <div className="w-full max-w-[340px] rounded-[var(--apk-radius-lg)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#0A1230] p-4 shadow-2xl">
             <h2 className="font-[family-name:var(--font-poppins)] text-[17px] font-extrabold text-white">
               {lang === "tl" ? "Kalidad ng Video" : "Video quality"}
             </h2>
@@ -742,15 +742,15 @@ export default function MobileMoreView() {
                   key={q}
                   type="button"
                   onClick={() => handleSelectQuality(q)}
-                  className={`flex min-h-[46px] w-full items-center justify-between rounded-[14px] border px-4 text-sm font-bold cursor-pointer ${
+                  className={`flex min-h-[46px] w-full items-center justify-between rounded-[var(--apk-radius-sm)] border-[1.7px] px-4 text-sm font-bold cursor-pointer ${
                     videoQuality === q
-                      ? "border-[#4B82FF] bg-[#162966] text-white"
-                      : "border-white/[0.1] bg-[#0E173B] text-[#C6D5F5]"
+                      ? "border-transparent bg-[#3568FF] text-white"
+                      : "border-[var(--apk-outline-neutral)] bg-[var(--apk-btn-fill)] text-[var(--apk-btn-text)]"
                   }`}
                 >
                   <span>{q}</span>
                   {videoQuality === q && (
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#3568FF]" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-white" />
                   )}
                 </button>
               ))}
@@ -769,7 +769,7 @@ export default function MobileMoreView() {
           }}
           className="fixed inset-0 z-[110] flex items-center justify-center bg-[#030716]/85 px-5 backdrop-blur-sm overscroll-contain touch-none"
         >
-          <div className="w-full max-w-[340px] rounded-[22px] border border-[#2C4282]/75 bg-[#0A1230] p-4 shadow-2xl">
+          <div className="w-full max-w-[340px] rounded-[var(--apk-radius-lg)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#0A1230] p-4 shadow-2xl">
             <h2 className="font-[family-name:var(--font-poppins)] text-[17px] font-extrabold text-white">
               {lang === "tl" ? "Mga Download" : "Downloads"}
             </h2>
@@ -779,15 +779,15 @@ export default function MobileMoreView() {
                   key={opt.id}
                   type="button"
                   onClick={() => handleSelectDownloadPref(opt.id)}
-                  className={`flex min-h-[46px] w-full items-center justify-between rounded-[14px] border px-4 text-sm font-bold cursor-pointer ${
+                  className={`flex min-h-[46px] w-full items-center justify-between rounded-[var(--apk-radius-sm)] border-[1.7px] px-4 text-sm font-bold cursor-pointer ${
                     downloadPref === opt.id
-                      ? "border-[#4B82FF] bg-[#162966] text-white"
-                      : "border-white/[0.1] bg-[#0E173B] text-[#C6D5F5]"
+                      ? "border-transparent bg-[#3568FF] text-white"
+                      : "border-[var(--apk-outline-neutral)] bg-[var(--apk-btn-fill)] text-[var(--apk-btn-text)]"
                   }`}
                 >
                   <span>{opt[lang]}</span>
                   {downloadPref === opt.id && (
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#3568FF]" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-white" />
                   )}
                 </button>
               ))}
@@ -806,7 +806,7 @@ export default function MobileMoreView() {
           }}
           className="fixed inset-0 z-[110] flex items-center justify-center bg-[#030716]/85 px-5 backdrop-blur-sm overscroll-contain touch-none"
         >
-          <div className="w-full max-w-[368px] max-h-[82dvh] overflow-y-auto overscroll-contain touch-pan-y rounded-[22px] border border-[#2C4282]/75 bg-[#0A1230] p-4 shadow-2xl">
+          <div className="w-full max-w-[368px] max-h-[82dvh] overflow-y-auto overscroll-contain touch-pan-y rounded-[var(--apk-radius-lg)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#0A1230] p-4 shadow-2xl">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-[family-name:var(--font-poppins)] text-[17px] font-extrabold text-white">
                 {t("watchHistory")}
@@ -815,7 +815,7 @@ export default function MobileMoreView() {
                 type="button"
                 onClick={() => setActiveModal(null)}
                 aria-label="Close"
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/[0.05] text-[#B7C7EC] cursor-pointer"
+                className="apk-icon-btn flex h-8 w-8 items-center justify-center rounded-[var(--apk-radius-xs)] cursor-pointer"
               >
                 <CloseIcon className="h-4 w-4" />
               </button>
@@ -833,7 +833,7 @@ export default function MobileMoreView() {
                   {continueItems.map((item) => (
                     <div
                       key={item.key}
-                      className="flex items-center justify-between gap-2 rounded-[14px] border border-white/[0.08] bg-[#0E173B] px-3 py-2.5"
+                      className="flex items-center justify-between gap-2 rounded-[var(--apk-radius-sm)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#0E173B] px-3 py-2.5"
                     >
                       <Link
                         href={getMobileWatchHref(item.kind, item.id, {
@@ -854,7 +854,7 @@ export default function MobileMoreView() {
                         type="button"
                         onClick={() => removeContinue(item.key)}
                         aria-label={`Remove ${item.title}`}
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-red-400/25 bg-red-500/10 text-red-300 cursor-pointer"
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--apk-radius-xs)] border border-red-400/25 bg-red-500/10 text-red-300 cursor-pointer"
                       >
                         <TrashIcon className="h-3.5 w-3.5" />
                       </button>
@@ -868,7 +868,7 @@ export default function MobileMoreView() {
                     continueItems.forEach((item) => removeContinue(item.key));
                     setActiveModal(null);
                   }}
-                  className="mt-3 flex min-h-[42px] w-full items-center justify-center rounded-[13px] border border-red-400/35 bg-red-500/15 text-xs font-bold text-red-200 cursor-pointer"
+                  className="mt-3 flex min-h-[42px] w-full items-center justify-center rounded-[var(--apk-radius-sm)] border border-red-400/35 bg-red-500/15 text-xs font-bold text-red-200 cursor-pointer"
                 >
                   {t("clearHistory")}
                 </button>

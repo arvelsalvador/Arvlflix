@@ -98,7 +98,7 @@ export default function SportsHeroStage({
           return (
             <article
               key={fixture.id}
-              className="relative flex w-[86%] shrink-0 snap-start flex-col justify-between overflow-hidden rounded-[24px] border border-white/[0.1] bg-[#0e172c] p-4 shadow-[0_18px_40px_-16px_rgba(0,0,0,0.75)] sm:w-[70%] sm:p-5 md:w-[54%] lg:w-[46%] xl:w-[40%]"
+              className="relative flex w-[86%] shrink-0 snap-start flex-col justify-between overflow-hidden rounded-[var(--arvl-radius-lg)] bg-[#0e172c] p-4 shadow-[0_18px_40px_-16px_rgba(0,0,0,0.75)] sm:w-[70%] sm:p-5 md:w-[54%] lg:w-[46%] xl:w-[40%]"
             >
               {/* Soft Team-Tinted Stadium Aura */}
               <div
@@ -236,7 +236,7 @@ export default function SportsHeroStage({
                   type="button"
                   data-tv-focusable="true"
                   onClick={() => onSelectFixture(fixture)}
-                  className="inline-flex min-h-[42px] shrink-0 cursor-pointer items-center gap-2 rounded-2xl bg-gradient-to-r from-[#5582ff] to-[#3964f6] px-4 py-2 text-xs font-bold text-white shadow-[0_8px_22px_rgba(63,108,248,0.48)] transition hover:brightness-110 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:px-5 sm:text-sm"
+                  className="inline-flex min-h-[42px] shrink-0 cursor-pointer items-center gap-2 rounded-[var(--arvl-radius-sm)] border-[1.7px] border-transparent bg-[#3568FF] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#4778FF] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:px-5 sm:text-sm"
                 >
                   <PlaySignalIcon className="size-3.5" />
                   <span>{isLive ? "Watch live" : "Match info"}</span>
@@ -264,9 +264,9 @@ export default function SportsHeroStage({
                 aria-selected={isActive}
                 aria-label={`Featured match ${idx + 1}: ${getFixtureDisplayTitle(item)}`}
                 onClick={() => scrollToSlide(idx)}
-                className={`h-1.5 cursor-pointer rounded-full transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#537cff] ${
+                className={`h-1.5 cursor-pointer rounded-full transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3568FF] ${
                   isActive
-                    ? "w-6 bg-[#4f7cff]"
+                    ? "w-6 bg-[#3568FF]"
                     : "w-1.5 bg-white/20 hover:bg-white/40"
                 }`}
               />

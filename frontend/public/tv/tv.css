@@ -19,9 +19,19 @@ html {
   --tv-dur-fast: 130ms;
   --tv-dur-mid: 160ms;
   --tv-dur-page: 180ms;
-  /* Shared resting outline used across bars, movie cards, buttons, and filters */
-  --tv-outline: 1px solid rgba(110, 140, 215, 0.28);
-  --tv-outline-color: rgba(110, 140, 215, 0.28);
+  /* Shared resting outline — matches Mobile Mode (1.7px solid #222E55) */
+  --tv-outline-width: 1.7px;
+  --tv-outline-color: #222e55;
+  --tv-outline: var(--tv-outline-width) solid var(--tv-outline-color);
+  /* Unified active/selected fill (matches Mobile #3568FF) & remote focus highlight */
+  --tv-active-bg: #3568ff;
+  --tv-focus-bg: #4778ff;
+  /* Unified 4-step corner radius scale + micro tag radius */
+  --tv-radius-lg: 1.25rem;
+  --tv-radius-md: 1rem;
+  --tv-radius-sm: 0.75rem;
+  --tv-radius-xs: 0.6rem;
+  --tv-radius-tag: 0.4rem;
 }
 
 html,
@@ -133,7 +143,7 @@ body.tv-player-mode::before {
   position: absolute;
   inset: 0.72rem;
   z-index: -1;
-  border-radius: 1.13rem;
+  border-radius: var(--tv-radius-md);
   background: rgba(7, 12, 30, 0.85);
   border: var(--tv-outline);
 }
@@ -147,7 +157,7 @@ body.tv-player-mode::before {
   justify-content: center;
   align-items: center;
   gap: 0.45rem;
-  border-radius: 0.85rem;
+  border-radius: var(--tv-radius-sm);
   padding: 0.6rem 0.5rem;
   font-family: inherit;
   font-size: 1.05rem;
@@ -160,7 +170,7 @@ body.tv-player-mode::before {
 }
 
 .tv-header .tv-btn {
-  border-radius: 0.75rem;
+  border-radius: var(--tv-radius-sm);
 }
 
 .tv-header .tv-btn-icon-only:hover,
@@ -169,7 +179,7 @@ body.tv-player-mode::before {
 .tv-header .tv-btn-dark:hover,
 .tv-header .tv-btn-dark.tv-focused,
 .tv-header .tv-btn-dark:focus {
-  background: linear-gradient(180deg, #4f8bff 0%, #2563eb 100%);
+  background: var(--tv-focus-bg);
   background-origin: border-box;
   border-color: transparent !important;
   box-shadow: 0 0 1rem rgba(59, 130, 246, 0.45);
@@ -177,7 +187,7 @@ body.tv-player-mode::before {
 }
 
 .tv-nav-tab-active {
-  background: #1c2a4d;
+  background: var(--tv-active-bg);
   border-color: transparent;
   color: #ffffff;
 }
@@ -185,7 +195,7 @@ body.tv-player-mode::before {
 /* Hover / remote focus: blue highlight follows the pointer */
 .tv-nav-tab:hover {
   transform: none;
-  background: linear-gradient(180deg, #4f8bff 0%, #2563eb 100%);
+  background: var(--tv-focus-bg);
   border-color: transparent;
   box-shadow: 0 0 1rem rgba(59, 130, 246, 0.45);
   color: #ffffff;
@@ -220,15 +230,16 @@ body.tv-player-mode::before {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  border-radius: 0.6rem;
+  border-radius: var(--tv-radius-sm);
   padding: 0.58rem 1.35rem;
   font-family: inherit;
   font-size: 1.05rem;
   font-weight: 700;
   line-height: 1.1;
   color: #ffffff;
-  border: 1px solid transparent;
+  border: var(--tv-outline-width) solid transparent;
   background-color: #0d1833;
+  background-origin: border-box;
   white-space: nowrap;
   position: relative;
   outline: none;
@@ -248,7 +259,7 @@ body.tv-player-mode::before {
 }
 
 .tv-btn-primary {
-  background-color: #2f6bff;
+  background-color: var(--tv-active-bg);
   border-color: transparent;
   color: #ffffff;
 }
@@ -274,9 +285,9 @@ body.tv-player-mode::before {
 /* Saved state: pure-white button so "Saved" stands out from the dark
    unsaved style at a glance (compound selector beats variant styles) */
 .tv-btn.tv-btn-saved-active {
-  background-color: #ffffff;
-  border-color: #ffffff;
-  color: #02040a;
+  background-color: var(--tv-active-bg);
+  border-color: transparent;
+  color: #ffffff;
 }
 
 /* Focus style: crisp white border + GPU-composited transform/opacity only */
@@ -297,7 +308,6 @@ body.tv-player-mode::before {
 
 .tv-focusable.tv-focused,
 .tv-focusable:focus {
-  border-color: var(--tv-outline-color) !important;
   outline: none;
   box-shadow: var(--tv-focus-shadow);
   transform: scale(var(--tv-focus-scale));
@@ -314,7 +324,7 @@ body.tv-player-mode::before {
 .tv-nav-tab:focus,
 html[data-low-end-mode="true"] .tv-nav-tab.tv-focused,
 html[data-low-end-mode="true"] .tv-nav-tab:focus {
-  background: linear-gradient(180deg, #4f8bff 0%, #2563eb 100%);
+  background: var(--tv-focus-bg);
   border-color: transparent !important;
   color: #ffffff;
   /* No scale growth in the navbar: growing tabs crowd the logo/neighbors
@@ -331,7 +341,7 @@ html[data-low-end-mode="true"] .tv-nav-tab:focus {
 
 .tv-nav-tab:active,
 .tv-nav-tab.tv-pressed {
-  background: #1c2a4d !important;
+  background: #2a56db !important;
   border-color: transparent !important;
   box-shadow: none !important;
 }
@@ -453,7 +463,7 @@ html[data-low-end-mode="true"] .tv-nav-tab:focus {
   --hero-accent-glow: rgba(59, 130, 246, 0.45);
   --hero-accent-soft: rgba(59, 130, 246, 0.2);
   position: relative;
-  border-radius: 1.25rem;
+  border-radius: var(--tv-radius-lg);
   border: var(--tv-outline);
   background: linear-gradient(105deg, #060d24 0%, #0b1636 52%, #080d1d 100%);
   padding: 1.6rem 3.2rem 1.6rem 2.2rem;
@@ -522,8 +532,8 @@ html[data-low-end-mode="true"] .tv-nav-tab:focus {
   flex: 0 0 auto;
   width: 10.6rem;
   height: 15.2rem;
-  border-radius: 0.9rem;
-  border: 2px solid var(--hero-accent);
+  border-radius: var(--tv-radius-md);
+  border: 0;
   overflow: hidden;
   background-color: #090f22;
   padding: 0;
@@ -567,7 +577,7 @@ html[data-low-end-mode="true"] .tv-nav-tab:focus {
 .tv-hero-pill {
   display: inline-flex;
   align-items: center;
-  border-radius: 0.42rem;
+  border-radius: var(--tv-radius-tag);
   padding: 0.22rem 0.62rem;
   font-size: 0.78rem;
   font-weight: 700;
@@ -579,7 +589,7 @@ html[data-low-end-mode="true"] .tv-nav-tab:focus {
 
 .tv-hero-pill-featured {
   background-color: #2f6bff;
-  border-color: #3b82f6;
+  border-color: transparent;
   color: #ffffff;
   font-weight: 800;
   letter-spacing: 0.06em;
@@ -682,7 +692,7 @@ html[data-low-end-mode="true"] .tv-nav-tab:focus {
 }
 
 .tv-hero-actions .tv-btn {
-  border-radius: 0.7rem;
+  border-radius: var(--tv-radius-sm);
   padding: 0.7rem 1.65rem;
   font-size: 1.02rem;
 }
@@ -697,6 +707,7 @@ html[data-low-end-mode="true"] .tv-nav-tab:focus {
 /* Focused hero Watch keeps its accent glow on top of the shared focus shadow */
 .tv-btn-hero-watch.tv-focused,
 .tv-btn-hero-watch:focus {
+  border-color: transparent !important;
   box-shadow: var(--tv-focus-shadow), 0 6px 22px var(--hero-accent-glow);
 }
 
@@ -921,8 +932,8 @@ html[data-low-end-mode="true"] .tv-nav-tab:focus {
 .tv-poster-card {
   width: 11.2rem;
   height: 16.5rem;
-  border-radius: 0.85rem;
-  border: var(--tv-outline);
+  border-radius: var(--tv-radius-md);
+  border: var(--tv-outline-width) solid transparent;
   background-color: #0e1a36;
   overflow: hidden;
   display: flex;
@@ -958,8 +969,8 @@ html[data-low-end-mode="true"] .tv-nav-tab:focus {
   flex: 0 0 auto;
   width: 15.5rem;
   height: 9.8rem;
-  border-radius: 0.85rem;
-  border: var(--tv-outline);
+  border-radius: var(--tv-radius-md);
+  border: var(--tv-outline-width) solid transparent;
   background-color: #0e1a36;
   overflow: hidden;
   display: flex;
@@ -989,8 +1000,8 @@ html[data-low-end-mode="true"] .tv-nav-tab:focus {
   flex: 0 0 auto;
   width: 11.5rem;
   height: 13.5rem;
-  border-radius: 0.85rem;
-  border: var(--tv-outline);
+  border-radius: var(--tv-radius-md);
+  border: var(--tv-outline-width) solid transparent;
   background-color: #0e1a36;
   overflow: hidden;
   display: flex;
@@ -1047,8 +1058,8 @@ html[data-low-end-mode="true"] .tv-nav-tab:focus {
   flex: 0 0 auto;
   width: 27rem;
   height: 13.6rem;
-  border-radius: 1rem;
-  border: var(--tv-outline);
+  border-radius: var(--tv-radius-md);
+  border: var(--tv-outline-width) solid transparent;
   background-color: rgba(255, 255, 255, 0.035);
   padding: 1.2rem 1.4rem;
   display: flex;
@@ -1103,7 +1114,7 @@ html[data-low-end-mode="true"] .tv-nav-tab:focus {
   background-color: #e11d48;
   color: #ffffff;
   padding: 0.34rem 0.75rem;
-  border-radius: 0.45rem;
+  border-radius: var(--tv-radius-tag);
 }
 
 .tv-sports-live-dot {
@@ -1141,7 +1152,7 @@ html[data-low-end-mode="true"] .tv-nav-tab:focus {
   color: #ffffff;
   font-weight: 800;
   padding: 0.28rem 0.65rem;
-  border-radius: 0.45rem;
+  border-radius: var(--tv-radius-tag);
 }
 
 .tv-sports-rows {
@@ -1235,8 +1246,8 @@ html[data-low-end-mode="true"] .tv-nav-tab:focus {
   flex: 0 0 auto;
   width: 27rem;
   height: 13.6rem;
-  border-radius: 1rem;
-  border: var(--tv-outline);
+  border-radius: var(--tv-radius-md);
+  border: var(--tv-outline-width) solid transparent;
   background-color: #0b1730;
   color: #ffffff;
   padding: 1.2rem 1.4rem;
@@ -1274,7 +1285,7 @@ html[data-low-end-mode="true"] .tv-nav-tab:focus {
   letter-spacing: 0.06em;
   text-transform: uppercase;
   padding: 0.34rem 0.75rem;
-  border-radius: 0.45rem;
+  border-radius: var(--tv-radius-tag);
 }
 
 .tv-fixtures-live-dot {
@@ -1351,8 +1362,8 @@ html[data-low-end-mode="true"] .tv-nav-tab:focus {
   flex: 0 0 auto;
   width: 11.2rem;
   height: 16.5rem;
-  border-radius: 0.9rem;
-  border: var(--tv-outline);
+  border-radius: var(--tv-radius-md);
+  border: var(--tv-outline-width) solid transparent;
   background: linear-gradient(180deg, #132146 0%, #0b142d 100%);
   color: #ffffff;
   display: flex;
@@ -1387,7 +1398,7 @@ html[data-low-end-mode="true"] .tv-nav-tab:focus {
   position: absolute;
   width: 4.55rem;
   height: 6.45rem;
-  border-radius: 0.5rem;
+  border-radius: var(--tv-radius-xs);
   box-shadow: 0 8px 18px rgba(0, 0, 0, 0.42);
 }
 
@@ -1502,7 +1513,7 @@ html[data-low-end-mode="true"] .tv-nav-tab:focus {
 .tv-seemore-card-wide {
   width: 27rem;
   height: 13.6rem;
-  border-radius: 1rem;
+  border-radius: var(--tv-radius-md);
   flex-direction: row;
   justify-content: center;
   gap: 1.65rem;
@@ -1588,7 +1599,7 @@ html[data-low-end-mode="true"] .tv-nav-tab:focus {
 
 .tv-filter-pill {
   flex: 0 0 auto;
-  border-radius: 0.6rem;
+  border-radius: var(--tv-radius-sm);
   padding: 0.32rem 0.8rem;
   font-family: inherit;
   font-size: 0.85rem;
@@ -1600,9 +1611,9 @@ html[data-low-end-mode="true"] .tv-nav-tab:focus {
 }
 
 .tv-filter-pill-active {
-  background-color: #ffffff;
-  border-color: #ffffff;
-  color: #0b142b;
+  background-color: var(--tv-active-bg);
+  border-color: transparent;
+  color: #ffffff;
 }
 
 /* All filter bars (Movies, Series, Anime, Sports): copy top navbar capsule design.
@@ -1615,22 +1626,22 @@ html[data-low-end-mode="true"] .tv-nav-tab:focus {
   padding: 0.28rem;
   margin-left: 0;
   margin-right: 0;
-  border-radius: 1.03rem;
+  border-radius: var(--tv-radius-md);
   background: rgba(7, 12, 30, 0.85);
   border: var(--tv-outline);
 }
 
 .tv-filter-row-nav .tv-filter-pill {
   background-color: transparent;
-  border: 2px solid transparent;
-  border-radius: 0.75rem;
+  border: var(--tv-outline-width) solid transparent;
+  border-radius: var(--tv-radius-sm);
   padding: 0.42rem 0.9rem;
   color: #9db0d9;
 }
 
 .tv-filter-row-nav .tv-filter-pill-active,
 .tv-filter-row-nav .tv-filter-pill-live-active {
-  background: #1c2a4d;
+  background: var(--tv-active-bg);
   border-color: transparent;
   color: #ffffff;
 }
@@ -1642,7 +1653,7 @@ html[data-low-end-mode="true"] .tv-nav-tab:focus {
 
 .tv-filter-row-nav .tv-filter-pill:hover {
   transform: none;
-  background: linear-gradient(180deg, #4f8bff 0%, #2563eb 100%);
+  background: var(--tv-focus-bg);
   border-color: transparent;
   box-shadow: 0 0 1rem rgba(59, 130, 246, 0.45);
   color: #ffffff;
@@ -1651,13 +1662,15 @@ html[data-low-end-mode="true"] .tv-nav-tab:focus {
 .tv-filter-row-nav .tv-filter-pill.tv-focused,
 .tv-filter-row-nav .tv-filter-pill:focus {
   transform: none;
-  background: linear-gradient(180deg, #4f8bff 0%, #2563eb 100%);
+  background: var(--tv-focus-bg);
+  background-origin: border-box;
+  border-color: transparent !important;
   color: #ffffff;
 }
 
 .tv-filter-row-nav .tv-filter-pill:active,
 .tv-filter-row-nav .tv-filter-pill.tv-pressed {
-  background: #1c2a4d !important;
+  background: #2a56db !important;
   border-color: transparent !important;
   box-shadow: none !important;
   transform: none !important;
@@ -1665,7 +1678,7 @@ html[data-low-end-mode="true"] .tv-nav-tab:focus {
 
 .tv-filter-row-nav .tv-btn {
   background-color: transparent;
-  border-radius: 0.75rem;
+  border-radius: var(--tv-radius-sm);
 }
 
 .tv-filter-row-nav .tv-btn-dark {
@@ -1676,7 +1689,9 @@ html[data-low-end-mode="true"] .tv-nav-tab:focus {
 .tv-filter-row-nav .tv-btn.tv-focused,
 .tv-filter-row-nav .tv-btn:focus {
   transform: none;
-  background: linear-gradient(180deg, #4f8bff 0%, #2563eb 100%);
+  background: var(--tv-focus-bg);
+  background-origin: border-box;
+  border-color: transparent !important;
   color: #ffffff;
 }
 
@@ -1738,8 +1753,8 @@ html[data-low-end-mode="true"] .tv-nav-tab:focus {
   width: 3.1rem;
   height: 3.1rem;
   padding: 0;
-  border-radius: 0.85rem;
-  border: 1px solid rgba(110, 140, 215, 0.28);
+  border-radius: var(--tv-radius-sm);
+  border: var(--tv-outline);
   background: #101936;
   color: #dce6ff;
   display: inline-flex;
@@ -1749,15 +1764,15 @@ html[data-low-end-mode="true"] .tv-nav-tab:focus {
 }
 
 .tv-pager-icon-btn-primary {
-  background: #2f70ff;
-  border-color: rgba(147, 197, 253, 0.45);
+  background: var(--tv-active-bg);
+  border-color: transparent;
   color: #ffffff;
-  box-shadow: 0 6px 18px rgba(47, 112, 255, 0.35);
+  box-shadow: 0 6px 18px rgba(53, 104, 255, 0.35);
 }
 
 .tv-pager-icon-btn-disabled {
   background: rgba(16, 25, 54, 0.65);
-  border-color: rgba(110, 140, 215, 0.22);
+  border-color: var(--tv-outline-color);
   color: rgba(148, 163, 184, 0.48);
   cursor: default;
   box-shadow: none;
@@ -1773,7 +1788,7 @@ html[data-low-end-mode="true"] .tv-nav-tab:focus {
 .tv-pager-icon-btn:not(.tv-pager-icon-btn-disabled):focus,
 html[data-low-end-mode="true"] .tv-pager-icon-btn:not(.tv-pager-icon-btn-disabled).tv-focused,
 html[data-low-end-mode="true"] .tv-pager-icon-btn:not(.tv-pager-icon-btn-disabled):focus {
-  background: linear-gradient(180deg, #4f8bff 0%, #2563eb 100%) !important;
+  background: var(--tv-focus-bg) !important;
   border-color: #ffffff !important;
   outline: 2px solid #ffffff !important;
   outline-offset: -1px;
@@ -1788,7 +1803,7 @@ html[data-low-end-mode="true"] .tv-pager-icon-btn:not(.tv-pager-icon-btn-disable
   min-width: 0;
   background-color: #0c152d;
   border: var(--tv-outline);
-  border-radius: 0.8rem;
+  border-radius: var(--tv-radius-sm);
   padding: 0.65rem 1.25rem;
   font-size: 1.55rem;
   font-weight: 700;
@@ -1830,7 +1845,7 @@ html[data-low-end-mode="true"] .tv-pager-icon-btn:not(.tv-pager-icon-btn-disable
 .tv-key {
   width: 4.1rem;
   height: 3.6rem;
-  border-radius: 0.6rem;
+  border-radius: var(--tv-radius-xs);
   border: var(--tv-outline);
   background-color: #0c152d;
   background-origin: border-box;
@@ -1849,7 +1864,7 @@ html[data-low-end-mode="true"] .tv-pager-icon-btn:not(.tv-pager-icon-btn-disable
 .tv-key:focus,
 html[data-low-end-mode="true"] .tv-key.tv-focusable.tv-focused,
 html[data-low-end-mode="true"] .tv-key.tv-focusable:focus {
-  background: linear-gradient(180deg, #4f8bff 0%, #2563eb 100%);
+  background: var(--tv-focus-bg);
   background-origin: border-box;
   border-color: transparent !important;
   box-shadow: 0 0 1rem rgba(59, 130, 246, 0.45);
@@ -1858,7 +1873,7 @@ html[data-low-end-mode="true"] .tv-key.tv-focusable:focus {
 
 .tv-key:active,
 .tv-key.tv-pressed {
-  background: #1c2a4d !important;
+  background: #2a56db !important;
   border-color: transparent !important;
   box-shadow: none !important;
 }
@@ -1882,7 +1897,7 @@ html[data-low-end-mode="true"] .tv-key.tv-focusable:focus {
   bottom: 0;
   z-index: 50;
   background: linear-gradient(180deg, rgba(4, 9, 23, 0.92) 0%, #02040a 100%);
-  border-top: 2px solid #162242;
+  border-top: var(--tv-outline);
   padding: 0.9rem 6rem;
   display: flex;
   align-items: center;
@@ -2087,8 +2102,8 @@ html[data-low-end-mode="true"] .tv-fx-preview-bg-img {
   align-items: center;
   gap: 0.45rem;
   padding: 0.58rem 1.05rem;
-  border-radius: 0.72rem;
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: var(--tv-radius-sm);
+  border: var(--tv-outline);
   background: rgba(15, 24, 56, 0.82);
   color: #ffffff;
   font-size: 0.92rem;
@@ -2107,9 +2122,10 @@ html[data-low-end-mode="true"] .tv-fx-preview-bg-img {
 .tv-fx-back-btn.tv-focused,
 .tv-fx-back-btn:focus {
   outline: none;
-  border-color: #ffffff;
-  background: rgba(34, 58, 130, 0.92);
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.28);
+  border-color: transparent !important;
+  background: var(--tv-focus-bg);
+  background-origin: border-box;
+  box-shadow: 0 0 1rem rgba(59, 130, 246, 0.45);
 }
 
 .tv-fx-header-meta {
@@ -2136,7 +2152,7 @@ html[data-low-end-mode="true"] .tv-fx-preview-bg-img {
   align-items: center;
   justify-content: center;
   padding: 0.28rem 0.62rem;
-  border-radius: 0.42rem;
+  border-radius: var(--tv-radius-tag);
   background: #e53955;
   color: #ffffff;
   font-size: 0.72rem;
@@ -2151,8 +2167,8 @@ html[data-low-end-mode="true"] .tv-fx-preview-bg-img {
   align-items: center;
   justify-content: center;
   padding: 0.28rem 0.62rem;
-  border-radius: 0.42rem;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: var(--tv-radius-tag);
+  border: var(--tv-outline);
   background: rgba(18, 29, 66, 0.9);
   color: #b8c7ea;
   font-size: 0.72rem;
@@ -2174,8 +2190,8 @@ html[data-low-end-mode="true"] .tv-fx-preview-bg-img {
   position: relative;
   width: 100%;
   height: clamp(17rem, 50vh, 33rem);
-  border-radius: 1.15rem;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: var(--tv-radius-lg);
+  border: var(--tv-outline);
   background: #000000;
   overflow: hidden;
   display: flex;
@@ -2282,9 +2298,10 @@ html[data-low-end-mode="true"] .tv-fx-preview-bg-img {
   gap: 0.45rem;
   min-height: 2.6rem;
   padding: 0.52rem 1.15rem;
-  border-radius: 0.68rem;
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: var(--tv-radius-sm);
+  border: var(--tv-outline);
   background: rgba(14, 22, 50, 0.88);
+  background-origin: border-box;
   color: #dce6ff;
   font-size: 0.88rem;
   font-weight: 700;
@@ -2294,10 +2311,10 @@ html[data-low-end-mode="true"] .tv-fx-preview-bg-img {
 }
 
 .tv-fx-server-pill-active {
-  border-color: #4b82ff;
-  background: rgba(31, 61, 150, 0.78);
+  border-color: transparent;
+  background: var(--tv-active-bg);
   color: #ffffff;
-  box-shadow: 0 0 18px rgba(53, 104, 255, 0.28);
+  box-shadow: none;
 }
 
 .tv-fx-reload-btn svg {
@@ -2312,10 +2329,10 @@ html[data-low-end-mode="true"] .tv-fx-preview-bg-img {
 .tv-fx-reload-btn.tv-focused,
 .tv-fx-reload-btn:focus {
   outline: none;
-  border-color: #ffffff;
-  background: rgba(45, 86, 200, 0.92);
+  border-color: transparent !important;
+  background: var(--tv-focus-bg);
   color: #ffffff;
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.3);
+  box-shadow: 0 0 1rem rgba(59, 130, 246, 0.45);
 }
 
 .tv-fx-related-section {
@@ -2352,8 +2369,8 @@ html[data-low-end-mode="true"] .tv-fx-preview-bg-img {
   height: 6.9rem;
   flex-shrink: 0;
   overflow: hidden;
-  border-radius: 0.95rem;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: var(--tv-radius-md);
+  border: var(--tv-outline-width) solid transparent;
   background: #0b122b;
   padding: 0;
   text-align: left;
@@ -2405,7 +2422,7 @@ html[data-low-end-mode="true"] .tv-fx-preview-bg-img {
   align-items: center;
   gap: 0.28rem;
   padding: 0.18rem 0.45rem;
-  border-radius: 0.32rem;
+  border-radius: var(--tv-radius-tag);
   background: #e53955;
   color: #ffffff;
   font-size: 0.62rem;
@@ -2429,7 +2446,7 @@ html[data-low-end-mode="true"] .tv-fx-preview-bg-img {
   display: inline-flex;
   align-items: center;
   padding: 0.18rem 0.45rem;
-  border-radius: 0.32rem;
+  border-radius: var(--tv-radius-tag);
   background: rgba(11, 18, 44, 0.85);
   color: #cbd8f5;
   font-size: 0.62rem;
@@ -2517,8 +2534,8 @@ body.tv-detail-mode .tv-info-left {
 .tv-detail-poster {
   width: 10.8rem;
   height: 15.8rem;
-  border-radius: 0.85rem;
-  border: var(--tv-outline);
+  border-radius: var(--tv-radius-md);
+  border: 0;
   background: linear-gradient(160deg, #25407a 0%, #101d3d 100%);
   overflow: hidden;
   display: flex;
@@ -2567,13 +2584,13 @@ body.tv-detail-mode .tv-info-left {
   color: #d6e2ff;
   background-color: #0e1a36;
   border: var(--tv-outline);
-  border-radius: 0.45rem;
+  border-radius: var(--tv-radius-tag);
   padding: 0.14rem 0.52rem;
 }
 
 .tv-badge-accent {
-  background-color: #162a5c;
-  border-color: #2f6bff;
+  background-color: var(--tv-active-bg);
+  border-color: transparent;
   color: #ffffff;
 }
 
@@ -2678,7 +2695,7 @@ body.tv-detail-mode .tv-info-left {
   padding: 0.72rem 1.2rem;
   background-color: rgba(11, 22, 48, 0.8);
   border: var(--tv-outline);
-  border-radius: 0.9rem;
+  border-radius: var(--tv-radius-sm);
   color: #cbd5e1;
   font-family: inherit;
   text-align: left;
@@ -2700,8 +2717,8 @@ body.tv-detail-mode .tv-info-left {
 }
 
 .tv-season-tab-active {
-  background-color: rgba(23, 46, 98, 0.92);
-  border-color: rgba(96, 165, 250, 0.65);
+  background-color: var(--tv-active-bg);
+  border-color: transparent;
   color: #ffffff;
 }
 
@@ -2711,12 +2728,11 @@ body.tv-detail-mode .tv-info-left {
 
 .tv-season-tab.tv-focused,
 .tv-season-tab:focus {
-  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
-  border-color: var(--tv-outline-color) !important;
+  background: var(--tv-focus-bg);
+  background-origin: border-box;
+  border-color: transparent !important;
   color: #ffffff;
-  box-shadow:
-    0 0 0 5px rgba(59, 130, 246, 0.32),
-    0 0 24px rgba(59, 130, 246, 0.65);
+  box-shadow: 0 0 1rem rgba(59, 130, 246, 0.45);
 }
 
 .tv-season-tab.tv-focused .tv-season-tab-count,
@@ -2734,8 +2750,8 @@ body.tv-detail-mode .tv-info-left {
   position: relative;
   flex: 0 0 12.2rem;
   height: 7.2rem;
-  border-radius: 0.9rem;
-  border: var(--tv-outline);
+  border-radius: var(--tv-radius-md);
+  border: var(--tv-outline-width) solid transparent;
   background-color: rgba(11, 22, 48, 0.86);
   padding: 0.85rem 1rem;
   display: flex;
@@ -2813,14 +2829,14 @@ body.tv-detail-mode .tv-info-left {
 }
 
 .tv-ep-card-active {
-  border-color: rgba(96, 165, 250, 0.65);
-  background-color: rgba(20, 39, 82, 0.9);
+  border-color: transparent;
+  background-color: var(--tv-active-bg);
 }
 
 .tv-ep-card.tv-focused,
 .tv-ep-card:focus {
-  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
-  border-color: var(--tv-outline-color) !important;
+  background: var(--tv-focus-bg);
+  border-color: #ffffff !important;
   box-shadow:
     var(--tv-focus-shadow),
     0 0 26px rgba(59, 130, 246, 0.65);
@@ -2869,8 +2885,8 @@ body.tv-detail-mode .tv-info-left {
 .tv-more-card {
   width: 100%;
   height: 15.8rem;
-  border-radius: 0.8rem;
-  border: var(--tv-outline);
+  border-radius: var(--tv-radius-md);
+  border: var(--tv-outline-width) solid transparent;
   background-color: #0e1a36;
   overflow: hidden;
   display: flex;
@@ -2883,8 +2899,8 @@ body.tv-detail-mode .tv-info-left {
 .tv-more-seemore {
   width: 100%;
   height: 15.8rem;
-  border-radius: 0.85rem;
-  border: var(--tv-outline);
+  border-radius: var(--tv-radius-md);
+  border: var(--tv-outline-width) solid transparent;
   background: linear-gradient(180deg, #132146 0%, #0b142d 100%);
   color: #ffffff;
   display: flex;
@@ -2933,7 +2949,7 @@ body.tv-detail-mode .tv-info-left {
 
 .tv-chip-btn {
   flex: 0 0 auto;
-  border-radius: 0.6rem;
+  border-radius: var(--tv-radius-sm);
   border: var(--tv-outline);
   background-color: #0c152d;
   color: #ffffff;
@@ -2945,8 +2961,8 @@ body.tv-detail-mode .tv-info-left {
 }
 
 .tv-chip-btn-active {
-  background-color: #2f6bff;
-  border-color: #2f6bff;
+  background-color: var(--tv-active-bg);
+  border-color: transparent;
 }
 
 /* ---------- TV Fullscreen Player (/tv/play/...) ---------- */
@@ -2999,7 +3015,7 @@ body.tv-player-mode .tv-root {
   transform: translate(-50%, -50%);
   background-color: #0c152d;
   border: var(--tv-outline);
-  border-radius: 0.8rem;
+  border-radius: var(--tv-radius-sm);
   padding: 1.4rem 2.2rem;
   font-size: 1.45rem;
   font-weight: 700;
@@ -3130,7 +3146,7 @@ body.tv-player-mode .tv-root {
 .tv-player-instructions-panel {
   width: min(68rem, 96vw);
   max-height: 92vh;
-  border-radius: 1.35rem;
+  border-radius: var(--tv-radius-lg);
   border: var(--tv-outline);
   background:
     radial-gradient(ellipse 42% 68% at 18% 42%, rgba(30, 64, 175, 0.34) 0%, transparent 72%),
@@ -3199,7 +3215,7 @@ body.tv-player-mode .tv-root {
   display: flex;
   align-items: center;
   gap: 1.15rem;
-  border-radius: 0.85rem;
+  border-radius: var(--tv-radius-md);
   border: var(--tv-outline);
   background-color: rgba(15, 28, 58, 0.62);
   padding: 0.85rem 1.1rem;
@@ -3213,8 +3229,8 @@ body.tv-player-mode .tv-root {
   align-items: center;
   justify-content: center;
   text-align: center;
-  border-radius: 0.58rem;
-  border: 1px solid rgba(96, 165, 250, 0.22);
+  border-radius: var(--tv-radius-xs);
+  border: var(--tv-outline);
   background-color: #17274d;
   color: #ffffff;
   font-size: 1.02rem;
@@ -3297,7 +3313,7 @@ body.tv-player-mode .tv-root {
 .tv-player-instructions-actions .tv-btn {
   margin-top: 0;
   min-height: 3.35rem;
-  border-radius: 0.78rem;
+  border-radius: var(--tv-radius-sm);
   font-size: 1.08rem;
   padding: 0.72rem 1.45rem;
 }
@@ -3514,7 +3530,7 @@ body.tv-player-mode .tv-root {
   overflow: hidden;
   background-color: #071029;
   border: var(--tv-outline);
-  border-radius: 0.8rem;
+  border-radius: var(--tv-radius-md);
   padding: 1rem;
   display: flex;
   flex-direction: column;
@@ -3537,7 +3553,7 @@ body.tv-player-mode .tv-root {
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  border-radius: 0.55rem;
+  border-radius: var(--tv-radius-xs);
   border: var(--tv-outline);
   background-color: #102048;
   color: #dbeafe;
@@ -3571,7 +3587,7 @@ body.tv-player-mode .tv-root {
 .tv-server-item {
   width: 100%;
   text-align: left;
-  border-radius: 0.6rem;
+  border-radius: var(--tv-radius-xs);
   border: var(--tv-outline);
   background-color: #0c152d;
   color: #ffffff;
@@ -3582,8 +3598,8 @@ body.tv-player-mode .tv-root {
 }
 
 .tv-server-item-active {
-  background-color: #2f6bff;
-  border-color: #4f8bff;
+  background-color: var(--tv-active-bg);
+  border-color: transparent;
 }
 
 .tv-server-item-dead {
@@ -3651,7 +3667,7 @@ body.tv-player-mode .tv-root {
   overflow-y: auto;
   background: linear-gradient(165deg, #0a1430 0%, #070e22 100%);
   border: var(--tv-outline);
-  border-radius: 1rem;
+  border-radius: var(--tv-radius-lg);
   box-shadow: 0 28px 72px rgba(0, 0, 0, 0.78), 0 0 40px rgba(47, 107, 255, 0.14);
   padding: 0.9rem 1.15rem 0.95rem 1.15rem;
   display: flex;
@@ -3754,7 +3770,7 @@ body.tv-player-mode .tv-root {
 .tv-server-guide-shot-frame {
   position: relative;
   width: 100%;
-  border-radius: 0.75rem;
+  border-radius: var(--tv-radius-sm);
   border: var(--tv-outline);
   background: #04060c;
   padding: 0.65rem 0 0.95rem 0;
@@ -3874,7 +3890,7 @@ body.tv-player-mode .tv-root {
   align-items: flex-start;
   gap: 0.3rem;
   padding: 0.85rem 0.58rem 0.6rem 0.58rem;
-  border-radius: 0.7rem;
+  border-radius: var(--tv-radius-md);
   background: rgba(13, 24, 54, 0.92);
   border: var(--tv-outline);
   min-width: 0;
@@ -3917,7 +3933,7 @@ body.tv-player-mode .tv-root {
   align-items: center;
   margin-top: 0.15rem;
   padding: 0.16rem 0.42rem;
-  border-radius: 0.4rem;
+  border-radius: var(--tv-radius-tag);
   background: rgba(30, 58, 122, 0.42);
   border: 1px solid rgba(96, 165, 250, 0.35);
   color: #93c5fd;
@@ -3937,7 +3953,7 @@ body.tv-player-mode .tv-root {
 .tv-server-guide-stuck {
   flex: 1 1 auto;
   padding: 0.45rem 0.75rem;
-  border-radius: 0.6rem;
+  border-radius: var(--tv-radius-xs);
   background: rgba(245, 158, 11, 0.08);
   border: 1.5px solid rgba(245, 158, 11, 0.38);
   color: #cbd5e1;
@@ -3969,7 +3985,7 @@ body.tv-player-mode .tv-root {
   padding: 0.45rem 0.9rem;
   font-size: 0.84rem;
   justify-content: center;
-  border-radius: 0.65rem;
+  border-radius: var(--tv-radius-sm);
   box-shadow: 0 0 22px rgba(59, 130, 246, 0.55);
 }
 
@@ -4060,7 +4076,7 @@ html[data-low-end-mode="true"] .tv-play-reminder {
   color: #fbbf24;
   background-color: rgba(251, 191, 36, 0.08);
   border: 1px solid rgba(251, 191, 36, 0.25);
-  border-radius: 0.6rem;
+  border-radius: var(--tv-radius-xs);
   padding: 0.55rem 0.8rem;
 }
 
@@ -4069,16 +4085,16 @@ html[data-low-end-mode="true"] .tv-play-reminder {
 .tv-skel-box {
   background: linear-gradient(155deg, #132147 0%, #0b142d 100%);
   border: var(--tv-outline);
-  border-radius: 0.85rem;
+  border-radius: var(--tv-radius-md);
 }
 
 .tv-skel-bar {
   background-color: #16254d;
-  border-radius: 0.45rem;
+  border-radius: var(--tv-radius-tag);
 }
 
 .tv-skel-hero {
-  border-radius: 1.1rem;
+  border-radius: var(--tv-radius-lg);
   border: var(--tv-outline);
   background: linear-gradient(105deg, #0b1634 0%, #122452 58%, #0b1634 100%);
   padding: 2rem 2.4rem;
@@ -4115,7 +4131,7 @@ html[data-low-end-mode="true"] .tv-play-reminder {
 .tv-skel-pill {
   width: 7.5rem;
   height: 2.8rem;
-  border-radius: 0.6rem;
+  border-radius: var(--tv-radius-sm);
   background-color: #16254d;
 }
 
@@ -4191,9 +4207,9 @@ html[data-low-end-mode="true"] .tv-play-reminder {
 }
 
 .tv-filter-pill-live-active {
-  background-color: #ffffff;
-  border-color: #ffffff;
-  color: #0b142b;
+  background-color: var(--tv-active-bg);
+  border-color: transparent;
+  color: #ffffff;
 }
 
 .tv-filter-row-sub {
@@ -4280,8 +4296,8 @@ html[data-low-end-mode="true"] .tv-play-reminder {
   flex: 0 0 auto;
   width: 100%;
   min-height: 13.4rem;
-  border-radius: 1rem;
-  border: var(--tv-outline);
+  border-radius: var(--tv-radius-md);
+  border: var(--tv-outline-width) solid transparent;
   background-color: #0b1633;
   padding: 0;
   overflow: hidden;
@@ -4371,7 +4387,7 @@ html[data-low-end-mode="true"] .tv-play-reminder {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  border-radius: 0.42rem;
+  border-radius: var(--tv-radius-tag);
   padding: 0.2rem 0.55rem;
   font-size: 0.68rem;
   font-weight: 700;
@@ -4385,20 +4401,20 @@ html[data-low-end-mode="true"] .tv-play-reminder {
 .tv-fixture-banner-upcoming {
   display: inline-flex;
   align-items: center;
-  border-radius: 0.42rem;
+  border-radius: var(--tv-radius-tag);
   padding: 0.2rem 0.55rem;
   font-size: 0.68rem;
   font-weight: 600;
   letter-spacing: 0.03em;
   color: #e2e8f0;
   background-color: rgba(11, 22, 48, 0.84);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: var(--tv-outline);
 }
 
 .tv-fixture-banner-tag {
   display: inline-flex;
   align-items: center;
-  border-radius: 0.38rem;
+  border-radius: var(--tv-radius-tag);
   padding: 0.18rem 0.5rem;
   font-size: 0.64rem;
   font-weight: 700;
@@ -4406,7 +4422,7 @@ html[data-low-end-mode="true"] .tv-play-reminder {
   text-transform: uppercase;
   color: #f1f5f9;
   background-color: rgba(7, 14, 32, 0.8);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: var(--tv-outline);
 }
 
 .tv-fixture-card-body {
@@ -4484,9 +4500,9 @@ html[data-low-end-mode="true"] .tv-play-reminder {
   display: inline-block;
   margin-left: 0.45rem;
   padding: 0.08rem 0.42rem;
-  border-radius: 0.4rem;
+  border-radius: var(--tv-radius-tag);
   background-color: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: var(--tv-outline);
   font-size: 0.8rem;
   font-weight: 700;
   color: #cbd5e1;
@@ -4537,8 +4553,8 @@ html[data-low-end-mode="true"] .tv-play-reminder {
 .tv-fixture-avatar {
   width: 3.8rem;
   height: 3.8rem;
-  border-radius: 0.9rem;
-  border: 1.5px solid rgba(255, 255, 255, 0.18);
+  border-radius: var(--tv-radius-md);
+  border: var(--tv-outline);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -4560,7 +4576,7 @@ html[data-low-end-mode="true"] .tv-play-reminder {
 .tv-fixture-avatar-lg {
   width: 4.8rem;
   height: 4.8rem;
-  border-radius: 1.15rem;
+  border-radius: var(--tv-radius-md);
   font-size: 1.45rem;
 }
 
@@ -4641,7 +4657,7 @@ html[data-low-end-mode="true"] .tv-play-reminder {
   overflow: hidden;
   width: 100%;
   min-height: 16.5rem;
-  border-radius: 1.1rem;
+  border-radius: var(--tv-radius-lg);
   border: var(--tv-outline);
   background: #0a122a;
   padding: 1.15rem 1.8rem 1.25rem;
@@ -4731,9 +4747,9 @@ html[data-low-end-mode="true"] .tv-fixture-detail-bg {
 .tv-fixture-avatar-hero {
   width: 4.2rem;
   height: 4.2rem;
-  border-radius: 0.95rem;
+  border-radius: var(--tv-radius-md);
   background: rgba(15, 25, 45, 0.58);
-  border: 1px solid rgba(148, 163, 184, 0.28);
+  border: var(--tv-outline);
   color: #ffffff;
   display: flex;
   align-items: center;
@@ -4789,7 +4805,7 @@ html[data-low-end-mode="true"] .tv-fixture-detail-bg {
 }
 
 .tv-fixture-period-chip {
-  border-radius: 0.45rem;
+  border-radius: var(--tv-radius-tag);
   padding: 0.2rem 0.6rem;
   background-color: rgba(6, 13, 32, 0.78);
   border: var(--tv-outline);
@@ -4818,7 +4834,7 @@ html[data-low-end-mode="true"] .tv-fixture-detail-bg {
 .tv-fixture-watch-btn {
   min-width: 13.5rem;
   padding: 0.6rem 1.7rem !important;
-  border-radius: 0.68rem !important;
+  border-radius: var(--tv-radius-sm) !important;
   background: #dc1d3a !important;
   background-image: none !important;
   border: 2px solid transparent !important;
@@ -4862,7 +4878,7 @@ html[data-low-end-mode="true"] .tv-fixture-watch-btn:focus {
   align-items: center;
   gap: 0.5rem;
   padding: 0.42rem 0.85rem;
-  border-radius: 0.55rem;
+  border-radius: var(--tv-radius-xs);
   background-color: rgba(6, 13, 32, 0.84);
   border: var(--tv-outline);
   font-size: 0.92rem;
@@ -4888,7 +4904,7 @@ html[data-low-end-mode="true"] .tv-fixture-watch-btn:focus {
   width: 2.75rem;
   height: 2.75rem;
   padding: 0;
-  border-radius: 0.78rem;
+  border-radius: var(--tv-radius-sm);
   background-color: #0d1638 !important;
   border-color: var(--tv-outline-color) !important;
   color: #e2ecff !important;
@@ -4909,7 +4925,7 @@ html[data-low-end-mode="true"] .tv-fixture-watch-btn:focus {
 .tv-btn-page-search:hover,
 .tv-btn-page-search.tv-focused,
 .tv-btn-page-search:focus {
-  background: linear-gradient(180deg, #4f8bff 0%, #2563eb 100%) !important;
+  background: var(--tv-focus-bg) !important;
   border-color: transparent !important;
   box-shadow: 0 0 1rem rgba(59, 130, 246, 0.45);
   color: #ffffff !important;
@@ -4924,7 +4940,7 @@ html[data-low-end-mode="true"] .tv-fixture-watch-btn:focus {
 
 .tv-server-audio-btn {
   flex: 1 1 0;
-  border-radius: 0.55rem;
+  border-radius: var(--tv-radius-xs);
   padding: 0.48rem 0.75rem;
   font-family: inherit;
   font-size: 0.92rem;
@@ -4936,8 +4952,8 @@ html[data-low-end-mode="true"] .tv-fixture-watch-btn:focus {
 }
 
 .tv-server-audio-btn-active {
-  background-color: #1d4ed8;
-  border-color: #60a5fa;
+  background-color: var(--tv-active-bg);
+  border-color: transparent;
   color: #ffffff;
 }
 
@@ -4948,7 +4964,7 @@ html[data-low-end-mode="true"] .tv-fixture-watch-btn:focus {
 }
 
 .tv-btn-low-end-active {
-  background-color: #1d4ed8;
+  background-color: var(--tv-active-bg);
   border-color: transparent;
   color: #ffffff;
 }
@@ -4999,8 +5015,8 @@ html[data-low-end-mode="true"] .tv-fixture-watch-btn:focus {
 }
 
 .tv-btn-update-ready {
-  background-color: #1d4ed8;
-  border-color: #60a5fa;
+  background-color: var(--tv-active-bg);
+  border-color: transparent;
   color: #ffffff;
 }
 
@@ -5016,15 +5032,15 @@ html[data-low-end-mode="true"] .tv-fixture-watch-btn:focus {
 }
 
 .tv-whats-new-panel {
-  border-color: rgba(20, 184, 122, 0.5);
+  border-color: var(--tv-outline-color);
 }
 
 .tv-update-logo-box {
   position: relative;
   width: 4.5rem;
   height: 4.5rem;
-  border-radius: 1.15rem;
-  border: 2px solid rgba(96, 165, 250, 0.45);
+  border-radius: var(--tv-radius-md);
+  border: var(--tv-outline);
   background-color: #0b1638;
   display: flex;
   align-items: center;
@@ -5033,7 +5049,7 @@ html[data-low-end-mode="true"] .tv-fixture-watch-btn:focus {
 }
 
 .tv-whats-new-logo-box {
-  border-color: rgba(20, 184, 122, 0.55);
+  border-color: var(--tv-outline-color);
   box-shadow: 0 10px 28px rgba(20, 184, 122, 0.28);
 }
 
@@ -5072,7 +5088,7 @@ html[data-low-end-mode="true"] .tv-fixture-watch-btn:focus {
   align-items: center;
   padding: 0.32rem 0.9rem;
   border-radius: 999px;
-  border: 1px solid rgba(96, 165, 250, 0.45);
+  border: var(--tv-outline);
   background-color: #13255c;
   color: #bfd6ff;
   font-size: 0.95rem;
@@ -5089,8 +5105,8 @@ html[data-low-end-mode="true"] .tv-fixture-watch-btn:focus {
 
 .tv-update-changes {
   width: 100%;
-  border-radius: 0.95rem;
-  border: 1px solid rgba(148, 168, 205, 0.16);
+  border-radius: var(--tv-radius-md);
+  border: var(--tv-outline);
   background-color: rgba(6, 12, 32, 0.85);
   padding: 0.95rem 1.1rem;
   text-align: left;
@@ -5169,7 +5185,7 @@ body.tv-modal-open {
   margin: 0;
   width: 100%;
   padding: 0.65rem 0.85rem;
-  border-radius: 0.7rem;
+  border-radius: var(--tv-radius-sm);
   font-size: 0.9rem;
   font-weight: 600;
   line-height: 1.4;
@@ -5226,7 +5242,7 @@ body.tv-modal-open {
   width: min(44rem, 94vw);
   max-height: 88vh;
   overflow-y: auto;
-  border-radius: 1.15rem;
+  border-radius: var(--tv-radius-lg);
   border: var(--tv-outline);
   background-color: #081229;
   padding: 1.65rem 1.9rem;
@@ -5260,7 +5276,7 @@ body.tv-modal-open {
   align-items: center;
   gap: 1rem;
   padding: 0.85rem 1rem;
-  border-radius: 0.85rem;
+  border-radius: var(--tv-radius-md);
   border: var(--tv-outline);
   background-color: rgba(12, 21, 45, 0.85);
 }
@@ -5272,15 +5288,15 @@ body.tv-modal-open {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 0.7rem;
+  border-radius: var(--tv-radius-sm);
   background-color: #0c152d;
   border: var(--tv-outline);
   color: #ffffff;
 }
 
 .tv-help-icon-box-active {
-  background-color: #1d4ed8;
-  border-color: #60a5fa;
+  background-color: var(--tv-active-bg);
+  border-color: transparent;
 }
 
 .tv-help-item-text {
@@ -5324,9 +5340,9 @@ body.tv-modal-open {
   align-items: center;
   gap: 0.45rem;
   padding: 0.24rem 0.62rem;
-  border-radius: 0.45rem;
+  border-radius: var(--tv-radius-tag);
   background-color: rgba(148, 163, 184, 0.16);
-  border: 1px solid rgba(148, 163, 184, 0.28);
+  border: var(--tv-outline);
   color: #cbd5e1;
   font-size: 0.78rem;
   font-weight: 800;
@@ -5434,7 +5450,7 @@ html[data-low-end-mode="true"] .tv-season-tab.tv-focused,
 html[data-low-end-mode="true"] .tv-season-tab:focus,
 html[data-low-end-mode="true"] .tv-ep-card.tv-focused,
 html[data-low-end-mode="true"] .tv-ep-card:focus {
-  background-color: #2563eb !important;
+  background-color: var(--tv-focus-bg) !important;
 }
 
 html[data-low-end-mode="true"] .tv-row-track:not(.tv-track-at-end),
@@ -5447,7 +5463,6 @@ html[data-low-end-mode="true"] .tv-focusable.tv-focused,
 html[data-low-end-mode="true"] .tv-focusable:focus {
   /* Keep the enlarge-on-focus; transitions are already disabled above */
   transform: scale(var(--tv-focus-scale)) !important;
-  border-color: var(--tv-outline-color) !important;
 }
 
 /* ---------- Hero: mobile-style layout (poster left next to title, long banner) ---------- */
@@ -5473,7 +5488,7 @@ html[data-low-end-mode="true"] .tv-focusable:focus {
   width: 11.2rem;
   height: 16rem;
   border: 0;
-  border-radius: 1rem;
+  border-radius: var(--tv-radius-md);
   box-shadow: 0 14px 34px rgba(0, 0, 0, 0.6);
 }
 
@@ -5483,7 +5498,7 @@ html[data-low-end-mode="true"] .tv-focusable:focus {
   left: 0.6rem;
   z-index: 2;
   padding: 0.18rem 0.6rem;
-  border-radius: 0.5rem;
+  border-radius: var(--tv-radius-tag);
   background-color: #2f6bff;
   color: #ffffff;
   font-size: 0.8rem;
@@ -5494,21 +5509,21 @@ html[data-low-end-mode="true"] .tv-focusable:focus {
   align-self: flex-start;
   gap: 0.2rem;
   padding: 0.28rem;
-  border-radius: 0.93rem;
+  border-radius: var(--tv-radius-sm);
   background: rgba(7, 12, 30, 0.85);
   border: var(--tv-outline);
 }
 
 .tv-hero-tab {
   padding: 0.42rem 1.1rem;
-  border-radius: 0.65rem;
+  border-radius: var(--tv-radius-xs);
   font-size: 0.95rem;
   font-weight: 700;
   color: #cbd5e1;
 }
 
 .tv-hero-tab-active {
-  background: #1c2a4d;
+  background: var(--tv-active-bg);
   border-color: transparent;
   color: #ffffff;
 }
@@ -5531,8 +5546,8 @@ html[data-low-end-mode="true"] .tv-focusable:focus {
 
 .tv-hero-hd {
   padding: 0 0.4rem;
-  border: 1px solid rgba(203, 213, 225, 0.6);
-  border-radius: 0.3rem;
+  border: var(--tv-outline);
+  border-radius: var(--tv-radius-tag);
   font-size: 0.78rem;
   font-weight: 800;
 }
@@ -5548,7 +5563,7 @@ html[data-low-end-mode="true"] .tv-focusable:focus {
 }
 
 .tv-btn-hero-watch {
-  background-color: #1c2a4d;
+  background-color: var(--tv-active-bg);
   border-color: transparent;
   color: #ffffff;
   box-shadow: none;
@@ -5557,7 +5572,7 @@ html[data-low-end-mode="true"] .tv-focusable:focus {
 .tv-btn-hero-watch:hover,
 .tv-btn-hero-watch.tv-focused,
 .tv-btn-hero-watch:focus {
-  background: linear-gradient(180deg, #4f8bff 0%, #2563eb 100%);
+  background: var(--tv-focus-bg);
   background-origin: border-box;
   border-color: transparent !important;
   box-shadow: 0 0 1rem rgba(59, 130, 246, 0.45);
@@ -5566,7 +5581,7 @@ html[data-low-end-mode="true"] .tv-focusable:focus {
 
 .tv-btn-hero-watch:active,
 .tv-btn-hero-watch.tv-pressed {
-  background: #1c2a4d !important;
+  background: #2a56db !important;
   border-color: transparent !important;
   box-shadow: none !important;
 }
@@ -5579,7 +5594,7 @@ html[data-low-end-mode="true"] .tv-focusable:focus {
 .tv-btn-hero-save:hover,
 .tv-btn-hero-save.tv-focused,
 .tv-btn-hero-save:focus {
-  background: linear-gradient(180deg, #4f8bff 0%, #2563eb 100%);
+  background: var(--tv-focus-bg);
   background-origin: border-box;
   border-color: transparent !important;
   box-shadow: 0 0 1rem rgba(59, 130, 246, 0.45);
@@ -5588,7 +5603,7 @@ html[data-low-end-mode="true"] .tv-focusable:focus {
 
 .tv-btn-hero-save:active,
 .tv-btn-hero-save.tv-pressed {
-  background: #1c2a4d !important;
+  background: #2a56db !important;
   border-color: transparent !important;
   box-shadow: none !important;
 }
@@ -5628,7 +5643,7 @@ button.tv-hero-tab {
 }
 
 button.tv-hero-tab-active {
-  background: #1c2a4d;
+  background: var(--tv-active-bg);
   border-color: transparent;
   color: #ffffff;
 }
@@ -5638,7 +5653,7 @@ button.tv-hero-tab.tv-focused,
 button.tv-hero-tab:focus,
 html[data-low-end-mode="true"] button.tv-hero-tab.tv-focused,
 html[data-low-end-mode="true"] button.tv-hero-tab:focus {
-  background: linear-gradient(180deg, #4f8bff 0%, #2563eb 100%);
+  background: var(--tv-focus-bg);
   background-origin: border-box;
   border-color: transparent !important;
   box-shadow: 0 0 1rem rgba(59, 130, 246, 0.45);
@@ -5648,7 +5663,7 @@ html[data-low-end-mode="true"] button.tv-hero-tab:focus {
 
 button.tv-hero-tab:active,
 button.tv-hero-tab.tv-pressed {
-  background: #1c2a4d !important;
+  background: #2a56db !important;
   border-color: transparent !important;
   box-shadow: none !important;
 }
@@ -5700,7 +5715,7 @@ button.tv-hero-tab.tv-pressed {
   align-items: center;
   gap: 0.2rem;
   padding: 0.25rem;
-  border-radius: 0.9rem;
+  border-radius: var(--tv-radius-sm);
   border: var(--tv-outline);
   background: rgba(11, 18, 44, 0.9);
 }
@@ -5712,7 +5727,7 @@ button.tv-hero-tab.tv-pressed {
   justify-content: center;
   width: 2.6rem;
   height: 2.3rem;
-  border-radius: 0.65rem;
+  border-radius: var(--tv-radius-xs);
   border: 2px solid transparent;
   background: transparent;
   background-origin: border-box;
@@ -5721,7 +5736,7 @@ button.tv-hero-tab.tv-pressed {
 }
 
 .tv-view-toggle-btn-active {
-  background: #1c2a4d;
+  background: var(--tv-active-bg);
   border-color: transparent;
   color: #ffffff;
 }
@@ -5732,7 +5747,7 @@ button.tv-hero-tab.tv-pressed {
 html[data-low-end-mode="true"] .tv-view-toggle-btn.tv-focused,
 html[data-low-end-mode="true"] .tv-view-toggle-btn:focus {
   transform: none !important;
-  background: linear-gradient(180deg, #4f8bff 0%, #2563eb 100%);
+  background: var(--tv-focus-bg);
   background-origin: border-box;
   border-color: transparent !important;
   box-shadow: 0 0 1rem rgba(59, 130, 246, 0.45);
@@ -5741,7 +5756,7 @@ html[data-low-end-mode="true"] .tv-view-toggle-btn:focus {
 
 .tv-view-toggle-btn:active,
 .tv-view-toggle-btn.tv-pressed {
-  background: #1c2a4d !important;
+  background: #2a56db !important;
   border-color: transparent !important;
   box-shadow: none !important;
 }
@@ -5765,7 +5780,7 @@ html[data-low-end-mode="true"] .tv-view-toggle-btn:focus {
   gap: 0.45rem;
   min-height: 2.55rem;
   padding: 0 1.05rem;
-  border-radius: 0.78rem;
+  border-radius: var(--tv-radius-sm);
   border: 2px solid transparent;
   background: #14b87a;
   color: #041810;
@@ -5796,7 +5811,7 @@ html[data-low-end-mode="true"] .tv-view-toggle-btn:focus {
   z-index: 35;
   min-width: 10.5rem;
   padding: 0.3rem;
-  border-radius: 0.9rem;
+  border-radius: var(--tv-radius-md);
   border: var(--tv-outline);
   background: #0b1333;
   box-shadow: 0 16px 36px rgba(0, 0, 0, 0.65);
@@ -5808,7 +5823,7 @@ html[data-low-end-mode="true"] .tv-view-toggle-btn:focus {
 .tv-sort-menu-item {
   width: 100%;
   padding: 0.55rem 0.85rem;
-  border-radius: 0.65rem;
+  border-radius: var(--tv-radius-xs);
   border: 2px solid transparent;
   background: transparent;
   color: #cbd6f2;
@@ -5823,14 +5838,14 @@ html[data-low-end-mode="true"] .tv-view-toggle-btn:focus {
 .tv-sort-menu-item.tv-focused,
 .tv-sort-menu-item:focus {
   transform: none;
-  background: linear-gradient(180deg, #4f8bff 0%, #2563eb 100%);
+  background: var(--tv-focus-bg);
   border-color: transparent;
   box-shadow: 0 0 1rem rgba(59, 130, 246, 0.45);
   color: #ffffff;
 }
 
 .tv-sort-menu-item-active {
-  background: #1c2a4d;
+  background: var(--tv-active-bg);
   color: #ffffff;
 }
 
@@ -5840,7 +5855,7 @@ html[data-low-end-mode="true"] .tv-view-toggle-btn:focus {
   gap: 0.5rem;
   min-height: 2.55rem;
   padding: 0 1rem;
-  border-radius: 0.78rem;
+  border-radius: var(--tv-radius-sm);
   border: var(--tv-outline);
   background: #0d1638;
   color: #dce6ff;
@@ -5851,7 +5866,7 @@ html[data-low-end-mode="true"] .tv-view-toggle-btn:focus {
 }
 
 .tv-btn-control-active {
-  background: #1c2a4d;
+  background: var(--tv-active-bg);
   border-color: transparent;
   color: #ffffff;
 }
@@ -5859,7 +5874,7 @@ html[data-low-end-mode="true"] .tv-view-toggle-btn:focus {
 .tv-btn-control:hover,
 .tv-btn-control.tv-focused,
 .tv-btn-control:focus {
-  background: linear-gradient(180deg, #4f8bff 0%, #2563eb 100%);
+  background: var(--tv-focus-bg);
   background-origin: border-box;
   border-color: transparent !important;
   box-shadow: 0 0 1rem rgba(59, 130, 246, 0.45);
@@ -5868,7 +5883,7 @@ html[data-low-end-mode="true"] .tv-view-toggle-btn:focus {
 
 .tv-btn-control:active,
 .tv-btn-control.tv-pressed {
-  background: #1c2a4d !important;
+  background: #2a56db !important;
   border-color: transparent !important;
   box-shadow: none !important;
 }
@@ -5898,7 +5913,7 @@ html[data-low-end-mode="true"] .tv-view-toggle-btn:focus {
 .tv-filter-panel {
   margin-bottom: 1rem;
   padding: 1rem 1.15rem;
-  border-radius: 1rem;
+  border-radius: var(--tv-radius-lg);
   border: var(--tv-outline);
   background: #0a122e;
   display: flex;
@@ -5936,7 +5951,7 @@ html[data-low-end-mode="true"] .tv-view-toggle-btn:focus {
 .tv-panel-chip {
   min-height: 2.2rem;
   padding: 0 0.9rem;
-  border-radius: 0.65rem;
+  border-radius: var(--tv-radius-xs);
   border: var(--tv-outline);
   background: #09112d;
   color: #b6c7ef;
@@ -5947,7 +5962,7 @@ html[data-low-end-mode="true"] .tv-view-toggle-btn:focus {
 }
 
 .tv-panel-chip-active {
-  background: #1c2a4d;
+  background: var(--tv-active-bg);
   border-color: transparent;
   color: #ffffff;
 }
@@ -5955,7 +5970,7 @@ html[data-low-end-mode="true"] .tv-view-toggle-btn:focus {
 .tv-panel-chip:hover,
 .tv-panel-chip.tv-focused,
 .tv-panel-chip:focus {
-  background: linear-gradient(180deg, #4f8bff 0%, #2563eb 100%);
+  background: var(--tv-focus-bg);
   background-origin: border-box;
   border-color: transparent !important;
   box-shadow: 0 0 1rem rgba(59, 130, 246, 0.45);
@@ -5986,7 +6001,7 @@ html[data-low-end-mode="true"] .tv-view-toggle-btn:focus {
   gap: 0.48rem;
   min-height: 2.45rem;
   padding: 0 1rem;
-  border-radius: 0.82rem;
+  border-radius: var(--tv-radius-sm);
   border: var(--tv-outline);
   background: #0b122e;
   color: #cbd6f2;
@@ -6004,7 +6019,7 @@ html[data-low-end-mode="true"] .tv-view-toggle-btn:focus {
 }
 
 .tv-genre-pill-active {
-  background: #1c2a4d;
+  background: var(--tv-active-bg);
   border-color: transparent;
   color: #ffffff;
   font-weight: 700;
@@ -6013,7 +6028,7 @@ html[data-low-end-mode="true"] .tv-view-toggle-btn:focus {
 .tv-genre-pill:hover,
 .tv-genre-pill.tv-focused,
 .tv-genre-pill:focus {
-  background: linear-gradient(180deg, #4f8bff 0%, #2563eb 100%);
+  background: var(--tv-focus-bg);
   background-origin: border-box;
   border-color: transparent !important;
   box-shadow: 0 0 1rem rgba(59, 130, 246, 0.45);
@@ -6022,7 +6037,7 @@ html[data-low-end-mode="true"] .tv-view-toggle-btn:focus {
 
 .tv-genre-pill:active,
 .tv-genre-pill.tv-pressed {
-  background: #1c2a4d !important;
+  background: #2a56db !important;
   border-color: transparent !important;
   box-shadow: none !important;
 }
@@ -6039,7 +6054,7 @@ html[data-low-end-mode="true"] .tv-view-toggle-btn:focus {
 }
 
 .tv-genre-pill-active .tv-genre-pill-count {
-  background: #3d72ff;
+  background: rgba(255, 255, 255, 0.2);
   color: #ffffff;
 }
 
@@ -6058,7 +6073,7 @@ html[data-low-end-mode="true"] .tv-view-toggle-btn:focus {
   max-width: 34rem;
   padding: 0.28rem;
   margin-bottom: 1rem;
-  border-radius: 1rem;
+  border-radius: var(--tv-radius-md);
   border: var(--tv-outline);
   background: #0a1024;
 }
@@ -6071,7 +6086,7 @@ html[data-low-end-mode="true"] .tv-view-toggle-btn:focus {
   gap: 0.45rem;
   min-height: 2.4rem;
   padding: 0 0.75rem;
-  border-radius: 0.75rem;
+  border-radius: var(--tv-radius-sm);
   border: 1px solid transparent;
   background: transparent;
   background-origin: border-box;
@@ -6083,7 +6098,7 @@ html[data-low-end-mode="true"] .tv-view-toggle-btn:focus {
 }
 
 .tv-sports-status-tab-active {
-  background: #1c2a4d;
+  background: var(--tv-active-bg);
   border-color: transparent;
   color: #ffffff;
   font-weight: 700;
@@ -6095,7 +6110,7 @@ html[data-low-end-mode="true"] .tv-view-toggle-btn:focus {
 html[data-low-end-mode="true"] .tv-sports-status-tab.tv-focused,
 html[data-low-end-mode="true"] .tv-sports-status-tab:focus {
   transform: none !important;
-  background: linear-gradient(180deg, #4f8bff 0%, #2563eb 100%);
+  background: var(--tv-focus-bg);
   background-origin: border-box;
   border-color: transparent !important;
   box-shadow: 0 0 1rem rgba(59, 130, 246, 0.45);
@@ -6104,7 +6119,7 @@ html[data-low-end-mode="true"] .tv-sports-status-tab:focus {
 
 .tv-sports-status-tab:active,
 .tv-sports-status-tab.tv-pressed {
-  background: #1c2a4d !important;
+  background: #2a56db !important;
   border-color: transparent !important;
   box-shadow: none !important;
 }
@@ -6159,7 +6174,7 @@ html[data-low-end-mode="true"] .tv-sports-status-tab:focus {
 .tv-pager .tv-btn-dark:hover,
 .tv-pager .tv-btn-dark.tv-focused,
 .tv-pager .tv-btn-dark:focus {
-  background: linear-gradient(180deg, #4f8bff 0%, #2563eb 100%);
+  background: var(--tv-focus-bg);
   border-color: transparent;
   box-shadow: 0 0 1rem rgba(59, 130, 246, 0.45);
   color: #ffffff;
@@ -6181,7 +6196,7 @@ html[data-low-end-mode="true"] .tv-sports-status-tab:focus {
   justify-content: center;
   gap: 0.45rem;
   padding: 0.35rem;
-  border-radius: 999rem;
+  border-radius: var(--tv-radius-md);
   background: rgba(11, 18, 44, 0.85);
   border: var(--tv-outline);
   box-shadow: 0 10px 28px rgba(2, 5, 18, 0.55);
@@ -6194,7 +6209,7 @@ html[data-low-end-mode="true"] .tv-sports-status-tab:focus {
   justify-content: center;
   width: 2.65rem;
   height: 2.65rem;
-  border-radius: 1.05rem;
+  border-radius: var(--tv-radius-sm);
   border: var(--tv-outline);
   background: rgba(15, 24, 58, 0.78);
   color: #dce6ff;
@@ -6203,13 +6218,13 @@ html[data-low-end-mode="true"] .tv-sports-status-tab:focus {
 
 .tv-pager-arrow-next {
   background: rgba(18, 32, 82, 0.88);
-  border-color: rgba(72, 128, 255, 0.72);
+  border-color: var(--tv-outline-color);
   color: #ffffff;
 }
 
 .tv-pager-arrow-disabled {
   background: rgba(12, 19, 46, 0.45);
-  border-color: rgba(99, 134, 224, 0.14);
+  border-color: var(--tv-outline-color);
   color: rgba(167, 181, 216, 0.35);
   cursor: default;
 }
@@ -6228,7 +6243,7 @@ html[data-low-end-mode="true"] .tv-sports-status-tab:focus {
   min-width: 2.2rem;
   height: 2.65rem;
   padding: 0 0.55rem;
-  border-radius: 0.92rem;
+  border-radius: var(--tv-radius-sm);
   border: 1px solid transparent;
   background: transparent;
   color: #b0bee0;
@@ -6245,7 +6260,7 @@ html[data-low-end-mode="true"] .tv-sports-status-tab:focus {
 .tv-pager-arrow-next:not(.tv-pager-arrow-disabled):hover,
 .tv-pager-arrow-next:not(.tv-pager-arrow-disabled).tv-focused,
 .tv-pager-arrow-next:not(.tv-pager-arrow-disabled):focus {
-  background: linear-gradient(180deg, #4f8bff 0%, #2563eb 100%);
+  background: var(--tv-focus-bg);
   border-color: transparent;
   box-shadow: 0 0 1rem rgba(59, 130, 246, 0.45);
   color: #ffffff;
@@ -6253,7 +6268,7 @@ html[data-low-end-mode="true"] .tv-sports-status-tab:focus {
 
 .tv-pager-num-active {
   min-width: 2.65rem;
-  background: #1c2a4d;
+  background: var(--tv-active-bg);
   border-color: transparent;
   color: #ffffff;
 }
@@ -6261,7 +6276,7 @@ html[data-low-end-mode="true"] .tv-sports-status-tab:focus {
 .tv-pager-num:hover,
 .tv-pager-num.tv-focused,
 .tv-pager-num:focus {
-  background: linear-gradient(180deg, #4f8bff 0%, #2563eb 100%);
+  background: var(--tv-focus-bg);
   background-origin: border-box;
   border-color: transparent !important;
   box-shadow: 0 0 1rem rgba(59, 130, 246, 0.45);
@@ -6297,8 +6312,8 @@ html[data-low-end-mode="true"] .tv-sports-status-tab:focus {
   gap: 1.05rem;
   width: 100%;
   padding: 0.8rem 1.2rem 0.8rem 0.8rem;
-  border-radius: 1.05rem;
-  border: var(--tv-outline);
+  border-radius: var(--tv-radius-md);
+  border: var(--tv-outline-width) solid transparent;
   background: #090e22;
   color: #ffffff;
   text-align: left;
@@ -6329,7 +6344,7 @@ html[data-low-end-mode="true"] .tv-list-row:focus {
 .tv-list-row-thumb {
   width: 4.3rem;
   height: 5.8rem;
-  border-radius: 0.72rem;
+  border-radius: var(--tv-radius-sm);
   overflow: hidden;
   flex-shrink: 0;
   background: linear-gradient(180deg, #2b4585 0%, #121a36 100%);
@@ -6389,7 +6404,7 @@ html[data-low-end-mode="true"] .tv-list-row:focus {
   align-items: center;
   gap: 0.28rem;
   padding: 0.22rem 0.55rem;
-  border-radius: 0.45rem;
+  border-radius: var(--tv-radius-tag);
   background: #171f38;
   color: #f5b724;
   font-size: 0.78rem;
@@ -6406,7 +6421,7 @@ html[data-low-end-mode="true"] .tv-list-row:focus {
   display: inline-flex;
   align-items: center;
   padding: 0.22rem 0.55rem;
-  border-radius: 0.45rem;
+  border-radius: var(--tv-radius-tag);
   background: #171f38;
   color: #e6eeff;
   font-size: 0.78rem;
@@ -6436,7 +6451,7 @@ html[data-low-end-mode="true"] .tv-list-row:focus {
 .tv-list-row:hover .tv-list-row-play,
 .tv-list-row.tv-focused .tv-list-row-play,
 .tv-list-row:focus .tv-list-row-play {
-  background: linear-gradient(180deg, #4f8bff 0%, #2563eb 100%);
+  background: var(--tv-focus-bg);
   box-shadow: 0 0 0.9rem rgba(59, 130, 246, 0.45);
 }
 
@@ -6446,7 +6461,7 @@ html[data-low-end-mode="true"] .tv-list-row:focus {
   justify-content: center;
   width: 2.5rem;
   height: 2.5rem;
-  border-radius: 0.75rem;
+  border-radius: var(--tv-radius-sm);
   border: var(--tv-outline);
   background: rgba(10, 16, 36, 0.72);
   color: #ffffff;
@@ -6455,15 +6470,16 @@ html[data-low-end-mode="true"] .tv-list-row:focus {
 }
 
 .tv-list-row-save-active {
-  background: #3568ff;
-  border-color: rgba(135, 177, 255, 0.75);
+  background: var(--tv-active-bg);
+  border-color: transparent;
 }
 
 .tv-list-row-save:hover,
 .tv-list-row-save.tv-focused,
 .tv-list-row-save:focus {
-  background: linear-gradient(180deg, #4f8bff 0%, #2563eb 100%);
-  border-color: var(--tv-outline-color) !important;
+  background: var(--tv-focus-bg);
+  background-origin: border-box;
+  border-color: transparent !important;
   box-shadow: 0 0 1rem rgba(59, 130, 246, 0.45);
   transform: scale(1.06);
 }
@@ -6483,8 +6499,8 @@ html[data-low-end-mode="true"] .tv-list-row:focus {
   gap: 0.9rem;
   width: 100%;
   padding: 0.85rem 1rem;
-  border-radius: 1rem;
-  border: var(--tv-outline);
+  border-radius: var(--tv-radius-md);
+  border: var(--tv-outline-width) solid transparent;
   background: #0b132b;
   color: #ffffff;
   text-align: left;
@@ -6629,8 +6645,8 @@ html[data-low-end-mode="true"] .tv-sports-list-row:focus {
   width: 21rem;
   height: 4.55rem;
   padding: 0.48rem 0.75rem 0.68rem 0.52rem;
-  border-radius: 0.78rem;
-  border: var(--tv-outline);
+  border-radius: var(--tv-radius-md);
+  border: var(--tv-outline-width) solid transparent;
   background: rgba(11, 18, 44, 0.9);
   overflow: hidden;
   display: flex;
@@ -6648,7 +6664,7 @@ html[data-low-end-mode="true"] .tv-sports-list-row:focus {
   flex: 0 0 auto;
   width: 5.3rem;
   height: 3.15rem;
-  border-radius: 0.48rem;
+  border-radius: var(--tv-radius-xs);
   overflow: hidden;
   background: linear-gradient(155deg, #1b2f63 0%, #0b1329 100%);
   display: flex;
@@ -6701,7 +6717,7 @@ html[data-low-end-mode="true"] .tv-sports-list-row:focus {
   width: 2.15rem;
   height: 2.15rem;
   border-radius: 999rem;
-  background: linear-gradient(180deg, #4f8bff 0%, #2563eb 100%);
+  background: var(--tv-focus-bg);
   color: #ffffff;
   display: inline-flex;
   align-items: center;
@@ -6742,7 +6758,7 @@ html[data-low-end-mode="true"] .tv-sports-list-row:focus {
   width: 1.55rem;
   height: 1.55rem;
   border-radius: 999rem;
-  border: 1px solid rgba(148, 163, 184, 0.55);
+  border: var(--tv-outline);
   background: #101937;
   color: #cbd5e1;
   display: inline-flex;
@@ -6789,7 +6805,7 @@ html[data-low-end-mode="true"] .tv-btn-primary.tv-btn-play-big {
 }
 
 .tv-detail-actions .tv-btn.tv-btn-saved-active {
-  background: #1c2a4d !important;
+  background: var(--tv-active-bg) !important;
   border-color: transparent !important;
   color: #ffffff !important;
   box-shadow: none !important;
@@ -6806,7 +6822,7 @@ html[data-low-end-mode="true"] .tv-btn-primary.tv-btn-play-big {
 .tv-btn-primary.tv-btn-play-big:focus,
 html[data-low-end-mode="true"] .tv-btn-primary.tv-btn-play-big.tv-focused,
 html[data-low-end-mode="true"] .tv-btn-primary.tv-btn-play-big:focus {
-  background: linear-gradient(180deg, #4f8bff 0%, #2563eb 100%) !important;
+  background: var(--tv-focus-bg) !important;
   border-color: transparent !important;
   box-shadow: 0 0 1rem rgba(59, 130, 246, 0.45) !important;
   color: #ffffff !important;
@@ -6818,7 +6834,7 @@ html[data-low-end-mode="true"] .tv-btn-primary.tv-btn-play-big:focus {
 .tv-detail-actions .tv-btn.tv-pressed,
 .tv-btn-primary.tv-btn-play-big:active,
 .tv-btn-primary.tv-btn-play-big.tv-pressed {
-  background: #1c2a4d !important;
+  background: #2a56db !important;
   background-image: none !important;
   border-color: transparent !important;
   box-shadow: none !important;
@@ -6964,9 +6980,9 @@ html[data-low-end-mode="true"] .tv-sports-list-row:not(.tv-card-disabled):focus 
   width: min(46rem, 92vw);
   max-width: 46rem;
   padding: 1.9rem 2.1rem 1.55rem;
-  border-radius: 1.35rem;
+  border-radius: var(--tv-radius-lg);
   background: #090f24;
-  border: 1px solid rgba(110, 140, 215, 0.28);
+  border: var(--tv-outline);
   box-shadow: 0 28px 70px rgba(2, 6, 23, 0.85);
 }
 
@@ -7002,8 +7018,8 @@ html[data-low-end-mode="true"] .tv-sports-list-row:not(.tv-card-disabled):focus 
   align-items: center;
   gap: 1.05rem;
   padding: 0.95rem 1.25rem;
-  border-radius: 0.95rem;
-  border: 1px solid rgba(110, 140, 215, 0.16);
+  border-radius: var(--tv-radius-md);
+  border: var(--tv-outline);
   background: rgba(18, 28, 58, 0.72);
   color: #ffffff;
   text-align: left;
@@ -7028,7 +7044,7 @@ html[data-low-end-mode="true"] .tv-settings-item:focus {
   flex: 0 0 auto;
   width: 2.85rem;
   height: 2.85rem;
-  border-radius: 0.78rem;
+  border-radius: var(--tv-radius-sm);
   background: rgba(34, 52, 102, 0.72);
   color: #93b4f5;
   display: inline-flex;
@@ -7042,9 +7058,9 @@ html[data-low-end-mode="true"] .tv-settings-item:focus {
 }
 
 .tv-settings-icon-active {
-  background: #2f6ef5;
+  background: var(--tv-active-bg);
   color: #ffffff;
-  box-shadow: 0 4px 14px rgba(47, 110, 245, 0.45);
+  box-shadow: 0 4px 14px rgba(53, 104, 255, 0.45);
 }
 
 .tv-settings-text {
@@ -7099,7 +7115,7 @@ html[data-low-end-mode="true"] .tv-settings-item:focus {
   height: 1.75rem;
   border-radius: 999rem;
   background: #1c2848;
-  border: 1px solid rgba(148, 163, 184, 0.35);
+  border: var(--tv-outline);
   display: inline-flex;
   align-items: center;
   padding: 0.16rem;
@@ -7107,8 +7123,8 @@ html[data-low-end-mode="true"] .tv-settings-item:focus {
 }
 
 .tv-toggle-switch-on {
-  background: #3b82f6;
-  border-color: rgba(147, 197, 253, 0.7);
+  background: #3568ff;
+  border-color: transparent;
 }
 
 .tv-toggle-knob {
@@ -7130,21 +7146,21 @@ html[data-low-end-mode="true"] .tv-settings-item:focus {
   align-items: center;
   gap: 0.2rem;
   padding: 0.22rem;
-  border-radius: 0.65rem;
+  border-radius: var(--tv-radius-sm);
   background: rgba(8, 13, 30, 0.82);
-  border: 1px solid rgba(110, 140, 215, 0.22);
+  border: var(--tv-outline);
 }
 
 .tv-lang-opt {
   padding: 0.32rem 0.78rem;
-  border-radius: 0.48rem;
+  border-radius: var(--tv-radius-xs);
   font-size: 0.84rem;
   font-weight: 600;
   color: #8c9dc4;
 }
 
 .tv-lang-opt-active {
-  background: #3b82f6;
+  background: #3568ff;
   color: #ffffff;
 }
 
@@ -7192,8 +7208,8 @@ html[data-low-end-mode="true"] .tv-settings-item:focus {
   min-width: 2.15rem;
   height: 1.65rem;
   padding: 0 0.5rem;
-  border-radius: 0.48rem;
-  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: var(--tv-radius-xs);
+  border: var(--tv-outline);
   background: rgba(18, 28, 58, 0.85);
   color: #e2e8f0;
   font-family: inherit;
@@ -7209,8 +7225,8 @@ html[data-low-end-mode="true"] .tv-settings-item:focus {
 .tv-settings-close {
   --tv-focus-scale: 1;
   padding: 0.62rem 1.75rem;
-  border-radius: 0.72rem;
-  border: 1px solid rgba(110, 140, 215, 0.25);
+  border-radius: var(--tv-radius-sm);
+  border: var(--tv-outline);
   background: #172347;
   color: #ffffff;
   font-family: inherit;

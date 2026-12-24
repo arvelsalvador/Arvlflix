@@ -21,16 +21,16 @@ export default function TvDownloadPage() {
         <div className="mb-6">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.05] hover:bg-white/[0.12] px-3.5 py-1.5 text-xs font-semibold text-slate-200 hover:text-white transition"
+            className="inline-flex items-center gap-1.5 rounded-[var(--arvl-radius-sm)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#0A1330]/90 hover:border-transparent hover:bg-[#3568FF] px-3.5 py-1.5 text-xs font-semibold text-slate-200 hover:text-white transition"
           >
             <span aria-hidden="true">&larr;</span>
             <span>Back to ArvlFlix</span>
           </Link>
         </div>
 
-        <div className="rounded-3xl border border-white/[0.1] bg-[#0B1228]/90 p-6 sm:p-8 shadow-[0_24px_70px_rgba(0,0,0,0.7)] backdrop-blur-md">
+        <div className="rounded-[var(--arvl-radius-lg)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#0B1228]/90 p-6 sm:p-8 shadow-[0_24px_70px_rgba(0,0,0,0.7)] backdrop-blur-md">
           <div className="flex items-center gap-3.5">
-            <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl border border-[#4F8BFF]/35 bg-[#122047] shadow-[0_0_24px_rgba(47,107,255,0.35)]">
+            <div className="flex size-14 shrink-0 items-center justify-center rounded-[var(--arvl-radius-md)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#122047]">
               <Image
                 src={logoMark}
                 alt="ArvlFlix"
@@ -59,7 +59,7 @@ export default function TvDownloadPage() {
             <a
               href={TV_APK_HREF}
               download={TV_APK_FILENAME}
-              className="inline-flex items-center justify-center gap-2 rounded-full bg-[#2F6BFF] hover:bg-[#3B7BFF] px-6 py-3 text-sm font-semibold text-white shadow-[0_0_24px_rgba(47,107,255,0.5)] transition"
+              className="inline-flex items-center justify-center gap-2 rounded-[var(--arvl-radius-sm)] border-[1.7px] border-transparent bg-[#3568FF] hover:bg-[#4778FF] px-6 py-3 text-sm font-semibold text-white transition"
             >
               <svg
                 className="size-4"
@@ -82,13 +82,13 @@ export default function TvDownloadPage() {
             </span>
           </div>
 
-          <div className="mt-7 border-t border-white/[0.08] pt-6">
+          <div className="mt-7 border-t-[1.7px] border-[var(--arvl-outline-color)] pt-6">
             <h2 className="text-xs font-bold uppercase tracking-wider text-[#8AB4FF]">
               How to install on your TV
             </h2>
             <ol className="mt-3 space-y-2.5 text-xs sm:text-sm text-slate-300">
-              <li className="flex items-start gap-2.5 rounded-xl border border-white/[0.07] bg-white/[0.03] p-3">
-                <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-[#2F6BFF] text-[11px] font-bold text-white">
+              <li className="flex items-start gap-2.5 rounded-[var(--arvl-radius-md)] border-[1.7px] border-[var(--arvl-outline-color)] bg-white/[0.03] p-3">
+                <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-[#3568FF] text-[11px] font-bold text-white">
                   1
                 </span>
                 <span>
@@ -100,8 +100,8 @@ export default function TvDownloadPage() {
                   .
                 </span>
               </li>
-              <li className="flex items-start gap-2.5 rounded-xl border border-white/[0.07] bg-white/[0.03] p-3">
-                <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-[#2F6BFF] text-[11px] font-bold text-white">
+              <li className="flex items-start gap-2.5 rounded-[var(--arvl-radius-md)] border-[1.7px] border-[var(--arvl-outline-color)] bg-white/[0.03] p-3">
+                <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-[#3568FF] text-[11px] font-bold text-white">
                   2
                 </span>
                 <span>
@@ -110,8 +110,8 @@ export default function TvDownloadPage() {
                   <strong className="text-white">Send Files to TV</strong>).
                 </span>
               </li>
-              <li className="flex items-start gap-2.5 rounded-xl border border-white/[0.07] bg-white/[0.03] p-3">
-                <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-[#2F6BFF] text-[11px] font-bold text-white">
+              <li className="flex items-start gap-2.5 rounded-[var(--arvl-radius-md)] border-[1.7px] border-[var(--arvl-outline-color)] bg-white/[0.03] p-3">
+                <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-[#3568FF] text-[11px] font-bold text-white">
                   3
                 </span>
                 <span>

@@ -37,7 +37,7 @@ function NewReleasesRow({
         <div className="grid grid-cols-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-x-2.5 gap-y-5 sm:gap-x-5 sm:gap-y-8">
           {Array.from({ length: 18 }).map((_, i) => (
             <div key={i} className="flex flex-col">
-              <div className="relative aspect-[2/3] w-full rounded-md overflow-hidden arvl-shimmer border border-white/[0.06]" />
+              <div className="relative aspect-[2/3] w-full rounded-[var(--arvl-radius-md)] overflow-hidden arvl-shimmer" />
               <div className="mt-2 sm:mt-3 space-y-1.5 sm:space-y-2">
                 <div className="h-3 sm:h-3.5 w-4/5 rounded arvl-shimmer" />
                 <div className="flex items-center justify-between">
@@ -65,7 +65,7 @@ function NewReleasesRow({
             Freshly added titles ready to stream in HD.
           </p>
         </div>
-        <Link href="/movies?sort=latest" className="shrink-0 rounded-[12px] border border-white/15 px-3 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-sm font-semibold text-white/80 transition hover:border-white/30 hover:bg-white/10 hover:text-white">
+        <Link href="/movies?sort=latest" className="shrink-0 rounded-[var(--arvl-radius-sm)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#0A1330]/80 px-3 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-sm font-semibold text-white/85 transition hover:border-transparent hover:bg-[#3568FF] hover:text-white">
           View more
         </Link>
       </div>
@@ -94,7 +94,7 @@ function NewReleasesRow({
               className="tv-new-release-card group flex flex-col cursor-pointer select-none"
             >
               {/* Clean unobstructed poster */}
-              <div className="arvl-poster-hover relative aspect-[2/3] w-full rounded-md overflow-hidden border border-white/[0.08] bg-[#0B0F1E] shadow-[0_10px_28px_rgba(0,0,0,0.45)]">
+              <div className="arvl-poster-hover relative aspect-[2/3] w-full rounded-[var(--arvl-radius-md)] overflow-hidden bg-[#0B0F1E] shadow-[0_10px_28px_rgba(0,0,0,0.45)]">
                 <PosterImage
                   src={movie.medium_cover_image || movie.large_cover_image || ""}
                   alt={movie.title_english}

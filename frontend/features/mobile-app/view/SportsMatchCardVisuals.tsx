@@ -352,12 +352,14 @@ export function SportsCardBackdrop({
   variant = "card",
 }: {
   match: SportplusFixture;
-  variant?: "card" | "hero" | "banner";
+  variant?: "card" | "hero" | "wide-hero" | "banner";
 }) {
   const [failedSrcs, setFailedSrcs] = useState<string[]>([]);
   const spec = resolveSportBackdrop(match);
   const seed = hashTeamName(`${match.id}-${match.name || ""}`);
   const isHero = variant === "hero";
+  const isWideHero = variant === "wide-hero";
+  const isHeroLike = isHero || isWideHero;
   const isBanner = variant === "banner";
 
   const posterSrc =
@@ -390,39 +392,87 @@ export function SportsCardBackdrop({
     <div
       aria-hidden="true"
       className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
-      style={{ background: isHero ? "#05091E" : spec.gradient }}
+      style={{ background: isHeroLike ? "#05091E" : spec.gradient }}
     >
       {/* Sport / match photograph */}
-      {activeSrc && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={activeSrc}
-          alt=""
-          loading={isHero ? "eager" : "lazy"}
-          decoding="async"
-          onError={() => markFailed(activeSrc)}
-          className={`h-full w-full object-cover ${
-            isHero || isBanner || usingCustomPoster ? "object-center" : cropClass
-          } ${
-            isBanner
-              ? "opacity-100"
-              : isHero
-                ? usingCustomPoster
-                  ? "opacity-95"
-                  : "opacity-80 scale-[1.02]"
-                : usingCustomPoster
-                  ? "opacity-65"
-                  : "opacity-40 mix-blend-luminosity scale-[1.06]"
-          }`}
-        />
-      )}
+      {activeSrc &&
+        (isWideHero ? (
+          <>
+            {/* Mobile (<640px): single-column card is ~16:9, so full-bleed cover fits cleanly */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={activeSrc}
+              alt=""
+              loading="eager"
+              decoding="async"
+              onError={() => markFailed(activeSrc)}
+              className={`h-full w-full object-cover object-center sm:hidden ${
+                usingCustomPoster ? "opacity-95" : "opacity-80 scale-[1.02]"
+              }`}
+            />
+
+            {/* Tablet/Desktop (sm+): blurred ambient fill + unstretched natural-aspect right artwork */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={activeSrc}
+              alt=""
+              loading="eager"
+              decoding="async"
+              onError={() => markFailed(activeSrc)}
+              className="hidden h-full w-full scale-125 object-cover object-center opacity-65 blur-3xl saturate-125 sm:block"
+            />
+            <div
+              className="absolute inset-y-0 right-0 hidden h-full max-w-[68%] items-center justify-end overflow-hidden sm:flex"
+              style={{
+                WebkitMaskImage:
+                  "linear-gradient(to right, transparent 0%, rgba(0,0,0,0.05) 6%, rgba(0,0,0,0.24) 14%, rgba(0,0,0,0.55) 22%, rgba(0,0,0,0.84) 30%, rgba(0,0,0,0.97) 38%, black 44%, black 100%)",
+                maskImage:
+                  "linear-gradient(to right, transparent 0%, rgba(0,0,0,0.05) 6%, rgba(0,0,0,0.24) 14%, rgba(0,0,0,0.55) 22%, rgba(0,0,0,0.84) 30%, rgba(0,0,0,0.97) 38%, black 44%, black 100%)",
+              }}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={activeSrc}
+                alt=""
+                loading="eager"
+                decoding="async"
+                onError={() => markFailed(activeSrc)}
+                className={`h-full w-auto max-w-none shrink-0 object-contain object-right ${
+                  usingCustomPoster ? "opacity-95" : "opacity-85"
+                }`}
+              />
+            </div>
+          </>
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={activeSrc}
+            alt=""
+            loading={isHero ? "eager" : "lazy"}
+            decoding="async"
+            onError={() => markFailed(activeSrc)}
+            className={`h-full w-full object-cover ${
+              isHero || isBanner || usingCustomPoster ? "object-center" : cropClass
+            } ${
+              isBanner
+                ? "opacity-100"
+                : isHero
+                  ? usingCustomPoster
+                    ? "opacity-95"
+                    : "opacity-80 scale-[1.02]"
+                  : usingCustomPoster
+                    ? "opacity-65"
+                    : "opacity-40 mix-blend-luminosity scale-[1.06]"
+            }`}
+          />
+        ))}
 
       {/* Per-match home vs away team color lighting */}
       {!usingCustomPoster && !isBanner && (
         <div
           className="absolute inset-0"
           style={{
-            background: isHero
+            background: isHeroLike
               ? `radial-gradient(ellipse 70% 80% at 84% 16%, ${homeHex}44 0%, transparent 66%), radial-gradient(ellipse 65% 75% at 18% 12%, ${awayHex}30 0%, transparent 62%)`
               : `radial-gradient(ellipse 75% 95% at 14% 12%, ${homeHex}66 0%, transparent 64%), radial-gradient(ellipse 75% 95% at 88% 18%, ${awayHex}5C 0%, transparent 64%)`,
           }}
@@ -430,7 +480,7 @@ export function SportsCardBackdrop({
       )}
 
       {/* Matchup team crest watermarks (or sport motif when no team crests) */}
-      {!isHero &&
+      {!isHeroLike &&
         !isBanner &&
         (hasTeamWatermarks ? (
           <div className="pointer-events-none absolute -right-2 top-1/2 flex -translate-y-1/2 items-center -space-x-5 opacity-[0.22]">
@@ -465,9 +515,11 @@ export function SportsCardBackdrop({
         style={{
           background: isBanner
             ? "linear-gradient(180deg, rgba(5,9,24,0.12) 0%, rgba(5,9,24,0) 35%, rgba(5,9,24,0.22) 100%)"
-            : isHero
-              ? "linear-gradient(90deg, rgba(7,12,32,0.86) 0%, rgba(7,12,32,0.56) 44%, rgba(7,12,32,0.12) 78%, rgba(7,12,32,0.02) 100%)"
-              : "linear-gradient(180deg, rgba(6,11,30,0.34) 0%, rgba(6,11,30,0.56) 54%, rgba(5,9,26,0.9) 100%)",
+            : isWideHero
+              ? "linear-gradient(90deg, rgba(7,12,32,0.86) 0%, rgba(7,12,32,0.72) 26%, rgba(7,12,32,0.44) 48%, rgba(7,12,32,0.16) 66%, rgba(7,12,32,0.03) 84%, rgba(7,12,32,0) 100%)"
+              : isHero
+                ? "linear-gradient(90deg, rgba(7,12,32,0.86) 0%, rgba(7,12,32,0.56) 44%, rgba(7,12,32,0.12) 78%, rgba(7,12,32,0.02) 100%)"
+                : "linear-gradient(180deg, rgba(6,11,30,0.34) 0%, rgba(6,11,30,0.56) 54%, rgba(5,9,26,0.9) 100%)",
         }}
       />
     </div>

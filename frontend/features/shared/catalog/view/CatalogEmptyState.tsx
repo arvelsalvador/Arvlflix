@@ -15,11 +15,11 @@ export default function CatalogEmptyState({
 }: CatalogEmptyStateProps) {
   const buttonClass =
     actionVariant === "primary"
-      ? "mt-5 px-5 py-2 rounded-[12px] bg-[#2F6BFF] hover:bg-[#2558DB] text-white text-sm font-semibold transition cursor-pointer"
-      : "mt-4 px-4 py-1.5 rounded-[12px] bg-white/[0.08] hover:bg-white/[0.14] text-xs font-medium text-white transition cursor-pointer";
+      ? "mt-5 px-5 py-2 rounded-[var(--arvl-radius-sm)] border-[1.7px] border-transparent bg-[#3568FF] hover:bg-[#4778FF] text-white text-sm font-semibold transition cursor-pointer"
+      : "mt-4 px-4 py-1.5 rounded-[var(--arvl-radius-sm)] border-[1.7px] border-[var(--arvl-outline-color)] bg-white/[0.08] hover:bg-white/[0.14] text-xs font-medium text-white transition cursor-pointer";
 
   return (
-    <div className="rounded-2xl bg-[#101424]/80 border border-white/[0.08] px-6 py-14 text-center">
+    <div className="rounded-[var(--arvl-radius-lg)] bg-[#101424]/80 border-[1.7px] border-[var(--arvl-outline-color)] px-6 py-14 text-center">
       <p
         className={
           actionVariant === "primary"

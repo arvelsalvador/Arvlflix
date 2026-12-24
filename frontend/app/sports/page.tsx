@@ -36,21 +36,21 @@ function SportsSkeleton() {
         {Array.from({ length: 6 }).map((_, idx) => (
           <div
             key={idx}
-            className="h-11 w-28 shrink-0 rounded-2xl border border-white/[0.08] bg-[#0e1529]"
+            className="h-11 w-28 shrink-0 rounded-[var(--arvl-radius-sm)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#0e1529]"
           />
         ))}
       </div>
 
       {/* Segmented Status Bar */}
-      <div className="h-12 w-full rounded-2xl border border-white/[0.08] bg-[#080e1d]/90 sm:w-80" />
+      <div className="h-12 w-full rounded-[var(--arvl-radius-md)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#080e1d]/90 sm:w-80" />
 
       {/* Bento Grid Skeleton: 3-col Hero + 1-col Card + 4-col Row */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="arvl-shimmer h-[222px] rounded-[18px] border border-white/[0.08] bg-[#141b36] sm:col-span-2 lg:col-span-3" />
+        <div className="arvl-shimmer h-[222px] rounded-[var(--arvl-radius-lg)] bg-[#141b36] sm:col-span-2 lg:col-span-3" />
         {Array.from({ length: 5 }).map((_, idx) => (
           <div
             key={idx}
-            className="arvl-shimmer h-[222px] rounded-[16px] border border-white/[0.08] bg-[#0c1326]"
+            className="arvl-shimmer h-[222px] rounded-[var(--arvl-radius-md)] bg-[#0c1326]"
           />
         ))}
       </div>

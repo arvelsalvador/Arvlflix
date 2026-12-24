@@ -3020,7 +3020,7 @@
     renderCurrentRoute(opts.focusRow, opts.focusCol, opts.keepPagerId || null);
   }
 
-  function goBack(fromPopstate) {
+  function goBack(fromPopstate, popEvent) {
     if (closeUpdateModal() || closeHelpModal() || closeSettingsModal()) {
       if (fromPopstate) {
         try {
@@ -3043,13 +3043,6 @@
       return;
     }
 
-    if (!currentRoute || currentRoute.path === "/tv") {
-      focusRow = 0;
-      focusCol = 0;
-      applyFocus(true);
-      return;
-    }
-
     if (navStack.length > 0) {
       if (!fromPopstate && navStack[navStack.length - 1].hasHistory && typeof window.history.back === "function") {
         // Keep WebView/browser history aligned with navStack; popstate completes the transition.
@@ -3064,6 +3057,22 @@
         // Ignore
       }
       renderCurrentRoute(prev.focusRow, prev.focusCol, null);
+      return;
+    }
+
+    if (fromPopstate) {
+      var poppedRoute =
+        (popEvent && popEvent.state && popEvent.state.tvRoute) ||
+        parseTvPath(window.location.pathname, window.location.search);
+      currentRoute = poppedRoute;
+      renderCurrentRoute(undefined, undefined, null);
+      return;
+    }
+
+    if (!currentRoute || currentRoute.path === "/tv") {
+      focusRow = 0;
+      focusCol = 0;
+      applyFocus(true);
       return;
     }
 
@@ -6464,7 +6473,7 @@
           ui.sort = opt.id;
           navigate(
             { path: currentRoute.path, page: 1, genre: activeGenre, scope: "", query: "" },
-            { replace: true, focusRow: 2, focusCol: idx }
+            { focusRow: 2, focusCol: idx }
           );
         },
       });
@@ -6507,7 +6516,7 @@
             if (activeGenre === fLabel) return;
             navigate(
               { path: currentRoute.path, page: 1, genre: fLabel, scope: "", query: "" },
-              { replace: true, focusRow: 3, focusCol: idx }
+              { focusRow: 3, focusCol: idx }
             );
           },
         });
@@ -6560,7 +6569,7 @@
         function goToPage(nextPage, dir) {
           navigate(
             { path: currentRoute.path, page: nextPage, genre: activeGenre, scope: "", query: "" },
-            { replace: true, keepPagerId: dir }
+            { keepPagerId: dir }
           );
         }
 
@@ -6789,7 +6798,7 @@
                 query: "",
                 genre: "All",
               },
-              { replace: true, focusRow: 3, focusCol: ti }
+              { focusRow: 3, focusCol: ti }
             );
           },
         });
@@ -6825,7 +6834,7 @@
               query: "",
               genre: "All",
             },
-            { replace: true, focusRow: 2, focusCol: 0 }
+            { focusRow: 2, focusCol: 0 }
           );
         },
       });
@@ -6860,7 +6869,7 @@
                 query: "",
                 genre: "All",
               },
-              { replace: true, focusRow: 2, focusCol: idx + 1 }
+              { focusRow: 2, focusCol: idx + 1 }
             );
           },
         });
@@ -6912,7 +6921,7 @@
               query: "",
               genre: "All",
             },
-            { replace: true, focusRow: 4, focusCol: 0 }
+            { focusRow: 4, focusCol: 0 }
           );
         },
       });
@@ -6949,7 +6958,7 @@
                 query: "",
                 genre: "All",
               },
-              { replace: true, focusRow: 4, focusCol: idx + 1 }
+              { focusRow: 4, focusCol: idx + 1 }
             );
           },
         });
@@ -7105,7 +7114,7 @@
               query: "",
               genre: "All",
             },
-            { replace: true, keepPagerId: dir }
+            { keepPagerId: dir }
           );
         }
 
@@ -11326,8 +11335,8 @@
     }
   });
 
-  window.addEventListener("popstate", function () {
-    goBack(true);
+  window.addEventListener("popstate", function (ev) {
+    goBack(true, ev);
   });
 
   window.addEventListener("storage", function (ev) {

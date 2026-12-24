@@ -28,7 +28,7 @@ function CarouselSkeleton() {
     <div className="apk-no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
       {Array.from({ length: 5 }).map((_, i) => (
         <div key={i} className="w-[116px] shrink-0">
-          <div className="aspect-[2/3] w-full rounded-[14px] bg-[#111B42] animate-pulse" />
+          <div className="aspect-[2/3] w-full rounded-[var(--apk-radius-md)] bg-[#111B42] animate-pulse" />
           <div className="mt-2 h-3.5 w-24 rounded bg-[#152254] animate-pulse" />
         </div>
       ))}
@@ -206,12 +206,12 @@ export default function MobileHomeView() {
       />
 
       {error && movies.length === 0 && (
-        <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-red-500/30 bg-red-950/30 px-4 py-3 text-sm text-red-200">
+        <div className="mt-4 flex items-center justify-between gap-3 rounded-[var(--apk-radius-md)] border border-red-500/30 bg-red-950/30 px-4 py-3 text-sm text-red-200">
           <span>{error}</span>
           <button
             type="button"
             onClick={() => setReloadTick((n) => n + 1)}
-            className="shrink-0 rounded-xl bg-[#2E6BFF] px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
+            className="shrink-0 rounded-[var(--apk-radius-sm)] border-[1.7px] border-transparent bg-[#3568FF] px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
           >
             {t("retry")}
           </button>
@@ -235,7 +235,7 @@ export default function MobileHomeView() {
               return (
                 <div
                   key={entry.key}
-                  className="apk-card relative w-[212px] shrink-0 overflow-hidden rounded-[16px]"
+                  className="relative w-[212px] shrink-0 overflow-hidden rounded-[var(--apk-radius-md)] bg-gradient-to-b from-[#0c153a] to-[#080e26] shadow-[0_8px_20px_rgba(0,0,0,0.45)]"
                 >
                   <Link href={href} className="block active:opacity-85">
                     <div
@@ -283,7 +283,7 @@ export default function MobileHomeView() {
                     type="button"
                     onClick={() => removeContinue(entry.key)}
                     aria-label={`${t("remove")} ${entry.title}`}
-                    className="absolute top-1.5 right-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-[#060B22]/85 border border-white/15 text-slate-200 cursor-pointer"
+                    className="absolute top-1.5 right-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-[#060B22]/85 border-[1.7px] border-[var(--apk-outline-neutral)] text-slate-200 cursor-pointer"
                   >
                     <CloseIcon className="h-3.5 w-3.5" />
                   </button>
@@ -350,7 +350,7 @@ export default function MobileHomeView() {
               <Link
                 key={match.id}
                 href={`/mobile/sports?match=${match.id}`}
-                className="relative flex w-[276px] min-h-[172px] shrink-0 flex-col justify-between overflow-hidden rounded-[20px] p-4 shadow-[0_10px_26px_rgba(0,0,0,0.5)] active:opacity-85"
+                className="relative flex w-[276px] min-h-[172px] shrink-0 flex-col justify-between overflow-hidden rounded-[var(--apk-radius-lg)] p-4 shadow-[0_10px_26px_rgba(0,0,0,0.5)] active:opacity-85"
               >
                 <SportsCardBackdrop match={match} />
 
@@ -359,12 +359,12 @@ export default function MobileHomeView() {
                     {match.tournament_name || match.sport_name || "Sports"}
                   </span>
                   {match.is_live ? (
-                    <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-red-600/90 px-2 py-0.5 text-[10px] font-extrabold uppercase text-white shadow-sm">
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-[6px] bg-red-600/90 px-2 py-0.5 text-[10px] font-extrabold uppercase text-white shadow-sm">
                       <span className="h-1.5 w-1.5 rounded-full bg-white" />
                       {t("live")}
                     </span>
                   ) : (
-                    <span className="shrink-0 rounded-md bg-[#0E183E]/90 px-2 py-0.5 text-[10px] font-semibold text-[#D2E0FF]">
+                    <span className="shrink-0 rounded-[6px] bg-[#0E183E]/90 px-2 py-0.5 text-[10px] font-semibold text-[#D2E0FF]">
                       {t("upcoming")}
                     </span>
                   )}

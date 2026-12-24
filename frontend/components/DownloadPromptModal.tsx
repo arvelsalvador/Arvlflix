@@ -123,7 +123,7 @@ export default function DownloadPromptModal({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[560px] max-h-[88dvh] sm:max-h-[85vh] flex flex-col rounded-2xl bg-[#141926] border border-white/[0.08] shadow-[0_28px_90px_rgba(0,0,0,0.7)] p-4 sm:p-6 transition-all duration-200 animate-arvl-popover-in"
+            className="w-full max-w-[560px] max-h-[88dvh] sm:max-h-[85vh] flex flex-col rounded-[var(--arvl-radius-lg)] bg-[#141926] border-[1.7px] border-[var(--arvl-outline-color)] shadow-[0_28px_90px_rgba(0,0,0,0.7)] p-4 sm:p-6 transition-all duration-200 animate-arvl-popover-in"
           >
             <div className="flex items-start justify-between gap-4">
               <div>
@@ -142,7 +142,7 @@ export default function DownloadPromptModal({
                 type="button"
                 onClick={() => setModalOpen(false)}
                 aria-label="Close"
-                className="shrink-0 h-9 w-9 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-slate-300 hover:text-white flex items-center justify-center transition cursor-pointer"
+                className="shrink-0 h-9 w-9 rounded-[var(--arvl-radius-sm)] bg-white/[0.06] hover:bg-white/[0.12] border-[1.7px] border-[var(--arvl-outline-color)] text-slate-300 hover:text-white flex items-center justify-center transition cursor-pointer"
               >
                 <svg
                   className="h-4 w-4"
@@ -166,15 +166,15 @@ export default function DownloadPromptModal({
                 return (
                   <div
                     key={opt.key}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.07] border border-white/[0.08] px-4 py-3 transition"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--arvl-radius-md)] bg-white/[0.04] hover:bg-white/[0.07] border-[1.7px] border-[var(--arvl-outline-color)] px-4 py-3 transition"
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#2F6BFF]/20 border border-[#2F6BFF]/40 text-xs font-bold text-[#9AB5FF]">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-[var(--arvl-radius-tag)] bg-[#3568FF]/20 border-[1.7px] border-[var(--arvl-outline-color)] text-xs font-bold text-[#9AB5FF]">
                           {qualityLabel}
                         </span>
                         {typeLabel && (
-                          <span className="px-2 py-0.5 rounded-md bg-white/[0.06] text-[11px] font-semibold text-slate-300">
+                          <span className="px-2 py-0.5 rounded-[var(--arvl-radius-tag)] bg-white/[0.06] text-[11px] font-semibold text-slate-300">
                             {typeLabel}
                           </span>
                         )}
@@ -203,7 +203,7 @@ export default function DownloadPromptModal({
                           download
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-xs font-semibold text-emerald-200 transition"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--arvl-radius-sm)] bg-emerald-500/20 hover:bg-emerald-500/30 border-[1.7px] border-emerald-400/40 text-xs font-semibold text-emerald-200 transition"
                         >
                           <svg
                             className="h-3.5 w-3.5"
@@ -224,10 +224,10 @@ export default function DownloadPromptModal({
                       {opt.magnetUrl && (
                         <a
                           href={opt.magnetUrl}
-                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--arvl-radius-sm)] text-xs font-semibold transition ${
                             opt.directUrl
-                              ? "bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-slate-200"
-                              : "bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200"
+                              ? "bg-white/[0.06] hover:bg-white/[0.14] border-[1.7px] border-[var(--arvl-outline-color)] text-slate-200"
+                              : "bg-emerald-500/20 hover:bg-emerald-500/30 border-[1.7px] border-emerald-400/40 text-emerald-200"
                           }`}
                         >
                           <span>Magnet</span>
@@ -239,7 +239,7 @@ export default function DownloadPromptModal({
               })}
             </div>
 
-            <div className="mt-4 pt-3 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+            <div className="mt-4 pt-3 border-t-[1.7px] border-[var(--arvl-outline-color)] flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
               <span>First time downloading? Needs Flud (Phone) or qBittorrent (PC).</span>
               <button
                 type="button"
@@ -247,7 +247,7 @@ export default function DownloadPromptModal({
                   setModalOpen(false);
                   window.dispatchEvent(new Event(OPEN_DOWNLOAD_TUTORIAL_EVENT));
                 }}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#2F6BFF]/15 hover:bg-[#2F6BFF]/25 border border-[#2F6BFF]/35 text-[#9AB5FF] hover:text-white font-semibold transition cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[var(--arvl-radius-sm)] bg-[#0A1330] hover:bg-[#3568FF] border-[1.7px] border-[var(--arvl-outline-color)] hover:border-transparent text-[#9AB5FF] hover:text-white font-semibold transition cursor-pointer shrink-0"
               >
                 <span>How to download?</span>
               </button>

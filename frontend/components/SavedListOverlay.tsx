@@ -75,8 +75,8 @@ function SavedListDrawer({ onClose }: { onClose: () => void }) {
       />
 
       {/* Slide-over drawer */}
-      <div className="animate-arvl-drawer-in relative z-10 flex h-full w-full max-w-md flex-col border-l border-white/10 bg-[#080d1e]/95 text-white shadow-2xl backdrop-blur-xl">
-        <div className="flex items-center justify-between border-b border-white/10 px-4 py-3 sm:px-5 sm:py-4">
+      <div className="animate-arvl-drawer-in relative z-10 flex h-full w-full max-w-md flex-col border-l-[1.7px] border-[var(--arvl-outline-color)] bg-[#080d1e]/95 text-white shadow-2xl backdrop-blur-xl">
+        <div className="flex items-center justify-between border-b-[1.7px] border-[var(--arvl-outline-color)] px-4 py-3 sm:px-5 sm:py-4">
           <div className="flex items-center gap-2 sm:gap-2.5">
             <svg
               className="h-4 w-4 sm:h-5 sm:w-5 text-[#4F8BFF]"
@@ -92,7 +92,7 @@ function SavedListDrawer({ onClose }: { onClose: () => void }) {
             <h2 className="font-[family-name:var(--font-poppins)] text-base sm:text-lg font-bold tracking-tight text-white">
               Saved Movies
             </h2>
-            <span className="rounded-full bg-[#2F6BFF]/20 px-2 py-0.5 text-[11px] sm:text-xs font-semibold text-[#9AB8FF]">
+            <span className="rounded-full bg-[#3568FF]/20 px-2 py-0.5 text-[11px] sm:text-xs font-semibold text-[#9AB8FF]">
               {myList.length}
             </span>
           </div>
@@ -101,7 +101,7 @@ function SavedListDrawer({ onClose }: { onClose: () => void }) {
             type="button"
             onClick={onClose}
             aria-label="Close saved movies"
-            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-white/10 hover:text-white cursor-pointer"
+            className="rounded-[var(--arvl-radius-sm)] border-[1.7px] border-[var(--arvl-outline-color)] p-1.5 text-slate-400 transition hover:bg-white/10 hover:text-white cursor-pointer"
           >
             <svg
               className="h-5 w-5"
@@ -121,7 +121,7 @@ function SavedListDrawer({ onClose }: { onClose: () => void }) {
         <div className="flex-1 overflow-y-auto p-4">
           {myList.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center px-6 text-center">
-              <div className="flex h-12 w-12 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-slate-400">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full border-[1.7px] border-[var(--arvl-outline-color)] bg-white/[0.04] text-slate-400">
                 <svg
                   className="h-6 w-6"
                   viewBox="0 0 24 24"
@@ -150,14 +150,14 @@ function SavedListDrawer({ onClose }: { onClose: () => void }) {
                 return (
                   <li
                     key={movie.id}
-                    className="group flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-2.5 transition hover:border-[#4F8BFF]/50 hover:bg-white/[0.06]"
+                    className="group flex items-center gap-3 rounded-[var(--arvl-radius-md)] bg-white/[0.04] p-2.5 transition hover:bg-white/[0.07]"
                   >
                     <button
                       type="button"
                       onClick={() => handleOpenMovie(movie)}
                       className="flex min-w-0 flex-1 items-center gap-3 text-left cursor-pointer"
                     >
-                      <div className="relative h-16 w-11 shrink-0 overflow-hidden rounded-md bg-slate-900">
+                      <div className="relative h-16 w-11 shrink-0 overflow-hidden rounded-[var(--arvl-radius-xs)] bg-slate-900">
                         {poster ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
@@ -197,7 +197,7 @@ function SavedListDrawer({ onClose }: { onClose: () => void }) {
                       onClick={() => toggleMyList(movie)}
                       aria-label={`Remove ${movie.title} from saved movies`}
                       title="Remove from saved"
-                      className="shrink-0 rounded-lg p-2 text-slate-400 transition hover:bg-red-500/15 hover:text-red-300 cursor-pointer"
+                      className="shrink-0 rounded-[var(--arvl-radius-xs)] p-2 text-slate-400 transition hover:bg-red-500/15 hover:text-red-300 cursor-pointer"
                     >
                       <svg
                         className="h-4 w-4"

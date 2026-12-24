@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import TvRemoteNavigation from "@/components/TvRemoteNavigation";
 import ScrollableFilterRow from "@/components/ScrollableFilterRow";
 import WatchHelpButton from "@/components/WatchHelpButton";
+import { useModalBackHistory } from "@/lib/historyNavigation";
 import { useLowEndMode } from "@/lib/lowEndMode";
 import {
   fetchSportplusMatchesClient,
@@ -113,7 +114,7 @@ function FeaturedSportsHeroCard({
       data-tv-focusable="true"
       onClick={() => onSelect(fixture)}
       aria-label={`${isLive ? "Watch live" : "View match"} ${displayTitle}`}
-      className={`group relative flex min-h-[212px] w-full cursor-pointer flex-col justify-between overflow-hidden rounded-[18px] border border-white/[0.09] bg-[#0b1224] p-6 text-left shadow-[0_14px_34px_rgba(0,0,0,0.42)] transition duration-200 hover:-translate-y-0.5 hover:border-white/20 hover:shadow-[0_18px_40px_rgba(0,0,0,0.5)] active:scale-[0.995] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#537cff] sm:min-h-[222px] sm:p-7 ${
+      className={`group relative flex min-h-[212px] w-full cursor-pointer flex-col justify-between overflow-hidden rounded-[var(--arvl-radius-lg)] bg-[#0b1224] p-6 text-left shadow-[0_14px_34px_rgba(0,0,0,0.42)] transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_18px_40px_rgba(0,0,0,0.5)] active:scale-[0.995] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3568FF] sm:min-h-[222px] sm:p-7 ${
         fullWidth
           ? "sm:col-span-2 lg:col-span-4"
           : "sm:col-span-2 lg:col-span-3"
@@ -121,17 +122,17 @@ function FeaturedSportsHeroCard({
     >
       {/* Match poster backdrop */}
       <div className="pointer-events-none absolute inset-0 transition-transform duration-500 group-hover:scale-[1.03]">
-        <SportsCardBackdrop match={fixture} variant="hero" />
+        <SportsCardBackdrop match={fixture} variant="wide-hero" />
       </div>
 
-      <div className="relative z-10 max-w-[78%]">
+      <div className="relative z-10 max-w-[78%] sm:max-w-[54%]">
         {isLive ? (
-          <span className="inline-flex items-center gap-1.5 rounded-[7px] bg-[#f43f5e] px-2.5 py-1 text-[11px] font-bold leading-none text-white shadow-[0_4px_14px_rgba(244,63,94,0.45)]">
+          <span className="inline-flex items-center gap-1.5 rounded-[var(--arvl-radius-tag)] bg-[#f43f5e] px-2.5 py-1 text-[11px] font-bold leading-none text-white shadow-[0_4px_14px_rgba(244,63,94,0.45)]">
             <span className="size-1.5 rounded-full bg-white animate-pulse motion-reduce:animate-none" />
             Live
           </span>
         ) : (
-          <span className="inline-flex items-center gap-1.5 rounded-[7px] border border-white/15 bg-black/45 px-2.5 py-1 text-[11px] font-bold leading-none text-slate-200 backdrop-blur-sm">
+          <span className="inline-flex items-center gap-1.5 rounded-[var(--arvl-radius-tag)] bg-black/50 px-2.5 py-1 text-[11px] font-bold leading-none text-slate-200 backdrop-blur-sm">
             Upcoming
           </span>
         )}
@@ -146,7 +147,7 @@ function FeaturedSportsHeroCard({
       </div>
 
       <div className="relative z-10 mt-5">
-        <span className="inline-flex min-h-[40px] items-center justify-center rounded-[10px] bg-[#557cff] px-5 py-2 text-[13px] font-bold text-white shadow-[0_6px_20px_rgba(85,124,255,0.4)] transition duration-200 group-hover:bg-[#668aff]">
+        <span className="inline-flex min-h-[40px] items-center justify-center rounded-[var(--arvl-radius-sm)] border-[1.7px] border-transparent bg-[#3568FF] px-5 py-2 text-[13px] font-bold text-white transition duration-200 group-hover:bg-[#4778FF]">
           {isLive ? "Watch live" : "View match"}
         </span>
       </div>
@@ -202,7 +203,7 @@ function SportsBentoCard({
       data-tv-focusable="true"
       onClick={() => onSelect(fixture)}
       aria-label={`${isLive ? "Watch live" : "View match"} ${displayTitle}`}
-      className="group flex min-h-[212px] w-full cursor-pointer flex-col overflow-hidden rounded-[16px] border border-white/[0.08] bg-[#0c1326] text-left shadow-[0_10px_26px_rgba(0,0,0,0.36)] transition duration-200 hover:-translate-y-0.5 hover:border-white/20 hover:shadow-[0_16px_34px_rgba(0,0,0,0.48)] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#537cff] sm:min-h-[222px]"
+      className="group flex min-h-[212px] w-full cursor-pointer flex-col overflow-hidden rounded-[var(--arvl-radius-md)] bg-[#0c1326] text-left shadow-[0_10px_26px_rgba(0,0,0,0.36)] transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_16px_34px_rgba(0,0,0,0.48)] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3568FF] sm:min-h-[222px]"
     >
       {/* Match Poster Banner */}
       <div className="relative h-[136px] w-full shrink-0 overflow-hidden bg-[#0a1124]">
@@ -213,12 +214,12 @@ function SportsBentoCard({
         {/* Top-left floating status pill */}
         <div className="absolute top-3 left-3 z-10">
           {isLive ? (
-            <span className="inline-flex items-center gap-1.5 rounded-[7px] bg-[#f43f5e] px-2.5 py-1 text-[11px] font-bold leading-none text-white shadow-[0_4px_14px_rgba(244,63,94,0.45)]">
+            <span className="inline-flex items-center gap-1.5 rounded-[var(--arvl-radius-tag)] bg-[#f43f5e] px-2.5 py-1 text-[11px] font-bold leading-none text-white shadow-[0_4px_14px_rgba(244,63,94,0.45)]">
               <span className="size-1.5 rounded-full bg-white animate-pulse motion-reduce:animate-none" />
               Live
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1.5 rounded-[7px] bg-black/55 px-2.5 py-1 text-[11px] font-semibold leading-none text-slate-200 backdrop-blur-sm tabular-nums">
+            <span className="inline-flex items-center gap-1.5 rounded-[var(--arvl-radius-tag)] bg-black/55 px-2.5 py-1 text-[11px] font-semibold leading-none text-slate-200 backdrop-blur-sm tabular-nums">
               {formatTimeShort(fixture.start) || "Upcoming"}
             </span>
           )}
@@ -227,7 +228,7 @@ function SportsBentoCard({
         {/* Bottom-right live score badge when available */}
         {hasScores && (
           <div className="absolute right-3 bottom-2.5 z-10">
-            <span className="inline-flex items-center rounded-[7px] border border-white/15 bg-black/60 px-2 py-0.5 text-[11px] font-extrabold text-white backdrop-blur-sm tabular-nums">
+            <span className="inline-flex items-center rounded-[var(--arvl-radius-tag)] bg-black/60 px-2 py-0.5 text-[11px] font-extrabold text-white backdrop-blur-sm tabular-nums">
               {fixture.home_score} - {fixture.away_score}
             </span>
           </div>
@@ -248,7 +249,7 @@ function SportsBentoCard({
         {isLive ? (
           <span
             aria-hidden="true"
-            className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#4f7cff] text-white shadow-[0_4px_14px_rgba(79,124,255,0.4)] transition duration-200 group-hover:scale-105 group-hover:bg-[#628bff]"
+            className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#3568FF] text-white transition duration-200 group-hover:scale-105 group-hover:bg-[#4778FF]"
           >
             <svg
               className="ml-0.5 size-4"
@@ -262,7 +263,7 @@ function SportsBentoCard({
         ) : (
           <span
             aria-hidden="true"
-            className="flex size-9 shrink-0 items-center justify-center rounded-full border border-white/[0.12] bg-[#141f3d] text-[#8ea4d6] transition duration-200 group-hover:border-[#4f7cff]/40 group-hover:text-white"
+            className="flex size-9 shrink-0 items-center justify-center rounded-full border-[1.7px] border-[var(--arvl-outline-color)] bg-[#141f3d] text-[#8ea4d6] transition duration-200 group-hover:border-transparent group-hover:bg-[#3568FF] group-hover:text-white"
           >
             <svg
               className="size-4"
@@ -308,6 +309,16 @@ export default function SportplusHub({
 
   const [selectedFixture, setSelectedFixture] =
     useState<SportplusFixture | null>(null);
+
+  const closeSelectedFixture = useCallback(() => {
+    setSelectedFixture(null);
+  }, []);
+
+  useModalBackHistory(
+    Boolean(selectedFixture),
+    closeSelectedFixture,
+    "sportsPlayerModal"
+  );
 
   // Keep the open player modal synced with polled match updates so upcoming
   // matches automatically unlock when they transition to live.
@@ -487,7 +498,7 @@ export default function SportplusHub({
                 setActiveSport("all");
                 setActiveSection("live");
               }}
-              className="inline-flex min-h-[34px] shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-[9px] bg-[#f43f5e] px-3 py-1.5 text-xs font-bold leading-none text-white shadow-[0_4px_16px_rgba(244,63,94,0.45)] transition hover:bg-[#fb4d6b] sm:text-[13px]"
+              className="inline-flex min-h-[34px] shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-[var(--arvl-radius-xs)] border-[1.7px] border-transparent bg-[#f43f5e] px-3 py-1.5 text-xs font-bold leading-none text-white shadow-[0_4px_16px_rgba(244,63,94,0.45)] transition hover:bg-[#fb4d6b] sm:text-[13px]"
             >
               <span
                 className={`size-2 rounded-full bg-white ${
@@ -503,7 +514,7 @@ export default function SportplusHub({
           <div className="shrink-0 pt-0.5 md:hidden">
             <WatchHelpButton
               variant="sports-hub"
-              className="rounded-[12px] px-3 py-1.5 text-xs font-semibold"
+              className="px-3 py-1.5 text-xs font-semibold"
             />
           </div>
         </div>
@@ -526,11 +537,11 @@ export default function SportplusHub({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search teams, leagues, or sports..."
-              className="min-w-0 w-full h-10 sm:h-[42px] rounded-[12px] bg-white/[0.06] border border-white/[0.08] px-3 sm:px-4 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-[#2F6BFF]/70"
+              className="min-w-0 w-full h-10 sm:h-[42px] rounded-[var(--arvl-radius-sm)] bg-white/[0.06] border-[1.7px] border-[var(--arvl-outline-color)] px-3 sm:px-4 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-[#3568FF]"
             />
             <button
               type="submit"
-              className="h-10 sm:h-[42px] px-3.5 sm:px-4 rounded-[12px] bg-[#2F6BFF] hover:bg-[#2558DB] text-sm font-semibold text-white transition cursor-pointer shrink-0"
+              className="h-10 sm:h-[42px] px-3.5 sm:px-4 rounded-[var(--arvl-radius-sm)] border-[1.7px] border-transparent bg-[#3568FF] hover:bg-[#4778FF] text-sm font-semibold text-white transition cursor-pointer shrink-0"
             >
               Search
             </button>
@@ -538,7 +549,7 @@ export default function SportplusHub({
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
-                className="h-10 sm:h-[42px] px-2.5 sm:px-3 rounded-[12px] bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs sm:text-sm text-slate-300 transition cursor-pointer shrink-0"
+                className="h-10 sm:h-[42px] px-2.5 sm:px-3 rounded-[var(--arvl-radius-sm)] bg-white/[0.06] hover:bg-white/[0.12] border-[1.7px] border-[var(--arvl-outline-color)] text-xs sm:text-sm text-slate-300 transition cursor-pointer shrink-0"
               >
                 Clear
               </button>
@@ -548,7 +559,7 @@ export default function SportplusHub({
           <div className="hidden shrink-0 md:flex">
             <WatchHelpButton
               variant="sports-hub"
-              className="h-[42px] rounded-[12px] px-3.5 text-xs font-semibold"
+              className="h-[42px] px-3.5 text-xs font-semibold"
             />
           </div>
         </div>
@@ -562,10 +573,10 @@ export default function SportplusHub({
             data-tv-focusable="true"
             onClick={() => setActiveSport("all")}
             aria-pressed={activeSport === "all"}
-            className={`inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-[12px] border px-3.5 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#537cff] sm:text-sm ${
+            className={`inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-[var(--arvl-radius-sm)] border-[1.7px] px-3.5 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3568FF] sm:text-sm ${
               activeSport === "all"
-                ? "border-[#537cff] bg-[#142046] text-white shadow-[0_0_0_1px_rgba(83,124,255,0.25)]"
-                : "border-white/[0.08] bg-[#0e1529] text-slate-300 hover:border-white/20 hover:bg-[#131d38] hover:text-white"
+                ? "border-transparent bg-[#3568FF] text-white"
+                : "border-[var(--arvl-outline-color)] bg-[#0e1529] text-slate-300 hover:bg-[#131d38] hover:text-white"
             }`}
           >
             <SportCategoryIcon sport="all" className="size-4 shrink-0" />
@@ -573,7 +584,7 @@ export default function SportplusHub({
             <span
               className={`rounded-full px-2 py-0.5 text-[11px] font-bold leading-none tabular-nums ${
                 activeSport === "all"
-                  ? "bg-[#4f7cff] text-white"
+                  ? "bg-white/20 text-white"
                   : "bg-white/[0.08] text-slate-300"
               }`}
             >
@@ -593,10 +604,10 @@ export default function SportplusHub({
                 data-tv-focusable="true"
                 onClick={() => setActiveSport(key)}
                 aria-pressed={isSelected}
-                className={`inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-[12px] border px-3.5 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#537cff] sm:text-sm ${
+                className={`inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-[var(--arvl-radius-sm)] border-[1.7px] px-3.5 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3568FF] sm:text-sm ${
                   isSelected
-                    ? "border-[#537cff] bg-[#142046] text-white shadow-[0_0_0_1px_rgba(83,124,255,0.25)]"
-                    : "border-white/[0.08] bg-[#0e1529] text-slate-300 hover:border-white/20 hover:bg-[#131d38] hover:text-white"
+                    ? "border-transparent bg-[#3568FF] text-white"
+                    : "border-[var(--arvl-outline-color)] bg-[#0e1529] text-slate-300 hover:bg-[#131d38] hover:text-white"
                 }`}
               >
                 <SportCategoryIcon
@@ -607,7 +618,7 @@ export default function SportplusHub({
                 <span
                   className={`rounded-full px-2 py-0.5 text-[11px] font-bold leading-none tabular-nums ${
                     isSelected
-                      ? "bg-[#4f7cff] text-white"
+                      ? "bg-white/20 text-white"
                       : "bg-white/[0.08] text-slate-300"
                   }`}
                 >
@@ -623,7 +634,7 @@ export default function SportplusHub({
       <div
         role="tablist"
         aria-label="Match status filter"
-        className="mb-4 flex w-full items-center gap-1 rounded-2xl border border-white/[0.08] bg-[#080e1d]/90 p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_8px_24px_rgba(0,0,0,0.32)] backdrop-blur-md sm:mb-5 sm:inline-flex sm:w-auto"
+        className="mb-4 flex w-full items-center gap-1 rounded-[var(--arvl-radius-md)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#080e1d]/90 p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_8px_24px_rgba(0,0,0,0.32)] backdrop-blur-md sm:mb-5 sm:inline-flex sm:w-auto"
       >
         {(
           [
@@ -668,11 +679,9 @@ export default function SportplusHub({
                   setActiveSection(prev.id);
                 }
               }}
-              className={`group relative flex min-h-[40px] flex-1 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-[12px] border px-3 text-xs font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#537cff] sm:flex-initial sm:px-4 sm:text-[13.5px] ${
+              className={`group relative flex min-h-[40px] flex-1 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-[var(--arvl-radius-xs)] border-[1.7px] px-3 text-xs font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3568FF] sm:flex-initial sm:px-4 sm:text-[13.5px] ${
                 isActive
-                  ? tab.isLiveTab
-                    ? "border-rose-500/40 bg-gradient-to-b from-[#2b1526] to-[#1d1020] text-white shadow-[0_2px_14px_rgba(244,63,94,0.22),inset_0_1px_0_rgba(255,255,255,0.1)]"
-                    : "border-[#537cff]/50 bg-gradient-to-b from-[#1e3163] to-[#15234a] text-white shadow-[0_2px_14px_rgba(63,108,248,0.28),inset_0_1px_0_rgba(255,255,255,0.12)]"
+                  ? "border-transparent bg-[#3568FF] text-white"
                   : "border-transparent text-slate-400 hover:bg-white/[0.05] hover:text-slate-100"
               }`}
             >
@@ -702,9 +711,7 @@ export default function SportplusHub({
               <span
                 className={`rounded-full px-2 py-0.5 text-[11px] font-bold leading-none tabular-nums transition-colors duration-200 ${
                   isActive
-                    ? tab.isLiveTab
-                      ? "bg-rose-500/20 text-rose-200 ring-1 ring-inset ring-rose-400/25"
-                      : "bg-[#4f7cff]/25 text-[#c7d8ff] ring-1 ring-inset ring-[#6b93ff]/30"
+                    ? "bg-white/20 text-white"
                     : "bg-white/[0.06] text-slate-400 group-hover:bg-white/[0.1] group-hover:text-slate-200"
                 }`}
               >
@@ -795,15 +802,15 @@ function EmptySportsState({
   onReset: () => void;
 }) {
   return (
-    <div className="flex flex-col items-center rounded-2xl border border-white/[0.08] bg-[#0c1326]/90 px-6 py-12 text-center">
-      <span className="flex size-12 items-center justify-center rounded-2xl border border-[#4f7cff]/25 bg-[#141f3d] text-[#7ea6ff]">
+    <div className="flex flex-col items-center rounded-[var(--arvl-radius-lg)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#0c1326]/90 px-6 py-12 text-center">
+      <span className="flex size-12 items-center justify-center rounded-[var(--arvl-radius-md)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#141f3d] text-[#7ea6ff]">
         <TrophyIcon className="size-6" />
       </span>
       <p className="mt-3.5 text-sm font-semibold text-white">{message}</p>
       <button
         type="button"
         onClick={onReset}
-        className="mt-4 min-h-[42px] cursor-pointer rounded-xl bg-gradient-to-r from-[#5582ff] to-[#3964f6] px-5 py-2 text-xs font-bold text-white shadow-[0_6px_18px_rgba(63,108,248,0.4)] transition hover:brightness-110"
+        className="mt-4 min-h-[42px] cursor-pointer rounded-[var(--arvl-radius-sm)] border-[1.7px] border-transparent bg-[#3568FF] px-5 py-2 text-xs font-bold text-white transition hover:bg-[#4778FF]"
       >
         {actionLabel}
       </button>

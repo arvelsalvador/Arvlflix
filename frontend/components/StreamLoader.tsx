@@ -20,7 +20,7 @@ export default function StreamLoader({
   if (overlay) {
     return (
       <div className="pointer-events-none absolute inset-x-0 top-0 bottom-14 z-20 flex items-center justify-center bg-black/25 p-3 transition-opacity duration-300">
-        <div className="pointer-events-auto flex items-center gap-2.5 rounded-full bg-[#0B0F1E]/85 backdrop-blur-md border border-[#2F6BFF]/35 px-3.5 py-2 max-w-[90%] shadow-[0_8px_28px_rgba(0,0,0,0.65)]">
+        <div className="pointer-events-auto flex items-center gap-2.5 rounded-full bg-[#0B0F1E]/85 backdrop-blur-md border-[1.7px] border-[var(--arvl-outline-color)] px-3.5 py-2 max-w-[90%] shadow-[0_8px_28px_rgba(0,0,0,0.65)]">
           {/* Compact orbital spinner */}
           <div className="relative h-6 w-6 shrink-0 flex items-center justify-center">
             <svg
@@ -81,7 +81,7 @@ export default function StreamLoader({
   }
 
   return (
-    <div className="pointer-events-auto flex flex-col items-center gap-2 sm:gap-3.5 rounded-xl sm:rounded-2xl bg-[#0B0F1E]/88 backdrop-blur-xl border border-[#2F6BFF]/30 px-3.5 py-2.5 sm:px-6 sm:py-5 max-w-[240px] sm:max-w-sm shadow-[0_14px_40px_rgba(0,0,0,0.7),0_0_30px_rgba(47,107,255,0.18)]">
+    <div className="pointer-events-auto flex flex-col items-center gap-2 sm:gap-3.5 rounded-[var(--arvl-radius-lg)] bg-[#0B0F1E]/88 backdrop-blur-xl border-[1.7px] border-[var(--arvl-outline-color)] px-3.5 py-2.5 sm:px-6 sm:py-5 max-w-[240px] sm:max-w-sm shadow-[0_14px_40px_rgba(0,0,0,0.7)]">
       {/* Branded Orbital Logo Loader */}
       <div className="relative h-9 w-9 sm:h-14 sm:w-14 flex items-center justify-center">
         {/* Breathing ambient blue aura */}
@@ -199,7 +199,7 @@ export default function StreamLoader({
         <button
           type="button"
           onClick={onCancel}
-          className="px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/10 text-[11px] sm:text-xs font-semibold text-white transition cursor-pointer"
+          className="px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-[var(--arvl-radius-sm)] bg-white/10 hover:bg-white/20 border-[1.7px] border-[var(--arvl-outline-color)] text-[11px] sm:text-xs font-semibold text-white transition cursor-pointer"
         >
           Cancel
         </button>

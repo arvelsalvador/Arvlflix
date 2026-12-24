@@ -54,9 +54,9 @@ export function TrailerModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-4xl rounded-2xl overflow-hidden bg-[#0E1220] border border-white/15 shadow-2xl"
+        className="w-full max-w-4xl rounded-[var(--arvl-radius-lg)] overflow-hidden bg-[#0E1220] border-[1.7px] border-[var(--arvl-outline-color)] shadow-2xl"
       >
-        <div className="flex items-center justify-between gap-4 px-4 py-3 border-b border-white/10">
+        <div className="flex items-center justify-between gap-4 px-4 py-3 border-b-[1.7px] border-[var(--arvl-outline-color)]">
           <h2
             id={titleId}
             className="text-sm font-semibold text-white truncate"
@@ -68,7 +68,7 @@ export function TrailerModal({
             type="button"
             onClick={onClose}
             aria-label="Close trailer"
-            className="shrink-0 h-8 w-8 rounded-[12px] bg-white/[0.08] hover:bg-white/[0.16] border border-white/[0.1] text-slate-200 hover:text-white flex items-center justify-center transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2F6BFF]"
+            className="shrink-0 h-8 w-8 rounded-[var(--arvl-radius-sm)] bg-white/[0.08] hover:bg-white/[0.16] border-[1.7px] border-[var(--arvl-outline-color)] text-slate-200 hover:text-white flex items-center justify-center transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3568FF]"
           >
             <svg
               className="h-4 w-4"
@@ -125,7 +125,7 @@ export default function TrailerButton({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="shrink-0 inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-[10px] text-xs font-bold bg-[#E51A2E] hover:bg-[#F5273B] active:scale-[0.98] border border-red-400/35 text-white shadow-[0_4px_16px_rgba(229,26,46,0.4)] hover:shadow-[0_6px_20px_rgba(245,39,59,0.52)] transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
+        className="shrink-0 inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-[var(--arvl-radius-sm)] text-xs font-bold bg-[#E51A2E] hover:bg-[#F5273B] active:scale-[0.98] border-[1.7px] border-transparent text-white shadow-[0_4px_16px_rgba(229,26,46,0.4)] hover:shadow-[0_6px_20px_rgba(245,39,59,0.52)] transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
       >
         <svg
           className="h-4 w-4 shrink-0 fill-current"

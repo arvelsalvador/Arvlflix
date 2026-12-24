@@ -12,6 +12,16 @@
 }
 
 html {
+  --arvl-outline-width: 1.7px;
+  --arvl-outline-color: #222e55;
+  --arvl-outline: var(--arvl-outline-width) solid var(--arvl-outline-color);
+  --arvl-blue: #3568ff;
+  --arvl-blue-hover: #4778ff;
+  --arvl-radius-lg: 20px;
+  --arvl-radius-md: 16px;
+  --arvl-radius-sm: 12px;
+  --arvl-radius-xs: 10px;
+  --arvl-radius-tag: 6px;
   scroll-behavior: smooth;
   background-color: #050b1f;
   color-scheme: dark;
@@ -66,11 +76,10 @@ textarea:focus-visible,
 .arvl-poster-hover:hover,
 .group:hover .arvl-poster-hover {
   transform: translateY(-6px);
-  border-color: rgba(255, 255, 255, 0.12);
   box-shadow:
-    0 20px 48px -10px rgba(47, 107, 255, 0.62),
-    0 0 28px rgba(47, 107, 255, 0.38),
-    0 0 58px rgba(47, 107, 255, 0.22);
+    0 20px 48px -10px rgba(53, 104, 255, 0.62),
+    0 0 28px rgba(53, 104, 255, 0.38),
+    0 0 58px rgba(53, 104, 255, 0.22);
 }
 
 .arvl-poster-hover:hover::after,

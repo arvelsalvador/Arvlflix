@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -9,6 +9,7 @@ import NavLinks from "@/components/nav-links";
 import SavedListOverlay from "@/components/SavedListOverlay";
 import SearchCommandOverlay from "@/components/SearchCommandOverlay";
 import WatchHelpButton from "@/components/WatchHelpButton";
+import { useModalBackHistory } from "@/lib/historyNavigation";
 import { useLowEndMode } from "@/lib/lowEndMode";
 import { saveStoredDeviceMode, useDeviceType } from "@/lib/deviceDetection";
 import { getUiVisibility, useAppContext } from "@/lib/appContext";
@@ -39,6 +40,10 @@ export default function Navbar({
   const [searchOpen, setSearchOpen] = useState(false);
   const [savedListOpen, setSavedListOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const closeSearch = useCallback(() => setSearchOpen(false), []);
+  const closeSavedList = useCallback(() => setSavedListOpen(false), []);
+  useModalBackHistory(searchOpen, closeSearch, "navSearchOverlay");
+  useModalBackHistory(savedListOpen, closeSavedList, "navSavedOverlay");
   const { lowEndMode, toggleLowEndMode } = useLowEndMode();
   const deviceType = useDeviceType();
   const appContext = useAppContext();
@@ -67,10 +72,10 @@ export default function Navbar({
     <>
     <header
       style={{ viewTransitionName: "site-header" }}
-      className={`tv-navbar fixed top-0 inset-x-0 z-40 border-b transition-colors duration-200 ${
+      className={`tv-navbar fixed top-0 inset-x-0 z-40 border-b-[1.7px] border-[var(--arvl-outline-color)] transition-colors duration-200 ${
         scrolled
-          ? "bg-[#060B1C]/95 sm:bg-[#050814]/45 sm:backdrop-blur-lg border-white/[0.1] shadow-[0_6px_24px_rgba(0,0,0,0.3)]"
-          : "bg-[#060B1C]/88 sm:bg-[#050814]/12 sm:backdrop-blur-sm border-white/[0.08]"
+          ? "bg-[#060B1C]/95 sm:bg-[#050814]/45 sm:backdrop-blur-lg shadow-[0_6px_24px_rgba(0,0,0,0.3)]"
+          : "bg-[#060B1C]/88 sm:bg-[#050814]/12 sm:backdrop-blur-sm"
       }`}
     >
       <div className="w-full max-w-[1540px] mx-auto px-3.5 sm:px-8 lg:px-14 xl:px-20">
@@ -107,7 +112,7 @@ export default function Navbar({
               onClick={() => saveStoredDeviceMode("tv")}
               aria-label="Open TV Mode"
               title="Switch to fast, remote-friendly TV Mode"
-              className="inline-flex items-center gap-1.5 rounded-[12px] border border-[#4F8BFF]/40 bg-[#2F6BFF]/15 px-2.5 py-1 text-[11px] font-semibold text-[#C7DAFF] hover:bg-[#2F6BFF]/30 hover:text-white transition-colors duration-200 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-[var(--arvl-radius-sm)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#0A1330] px-2.5 py-1 text-[11px] font-semibold text-[#C7DAFF] hover:border-transparent hover:bg-[#3568FF] hover:text-white transition-colors duration-200 cursor-pointer"
             >
               <svg
                 className="h-3.5 w-3.5 shrink-0"
@@ -144,10 +149,10 @@ export default function Navbar({
                 ? "Low end devices mode: ON (animations, blur, and polling reduced)"
                 : "Low end devices mode: OFF (click to reduce animations, blur, and polling)"
             }
-            className={`inline-flex h-9 w-9 items-center justify-center rounded-[12px] border transition-all duration-200 cursor-pointer ${
+            className={`inline-flex h-9 w-9 items-center justify-center rounded-[var(--arvl-radius-sm)] border-[1.7px] transition-all duration-200 cursor-pointer ${
               lowEndMode
-                ? "border-[#6D9BFF] bg-[#2459DB] text-white ring-4 ring-[#2459DB]/30"
-                : "border-[#1E2D52] bg-[#0A1330] text-slate-100 hover:border-[#6D9BFF] hover:bg-[#2459DB] hover:text-white hover:ring-4 hover:ring-[#2459DB]/30"
+                ? "border-transparent bg-[#3568FF] text-white hover:bg-[#4778FF]"
+                : "border-[var(--arvl-outline-color)] bg-[#0A1330] text-slate-100 hover:border-transparent hover:bg-[#3568FF] hover:text-white"
             }`}
           >
             <svg
@@ -169,7 +174,7 @@ export default function Navbar({
             onClick={() => setSearchOpen(true)}
             aria-label="Open quick search (Ctrl+K)"
             title="Quick search (Ctrl+K)"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-[12px] border transition-all duration-200 cursor-pointer border-[#1E2D52] bg-[#0A1330] text-slate-100 hover:border-[#6D9BFF] hover:bg-[#2459DB] hover:text-white hover:ring-4 hover:ring-[#2459DB]/30"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-[var(--arvl-radius-sm)] border-[1.7px] transition-all duration-200 cursor-pointer border-[var(--arvl-outline-color)] bg-[#0A1330] text-slate-100 hover:border-transparent hover:bg-[#3568FF] hover:text-white"
           >
             <svg
               className="h-5 w-5"
@@ -190,7 +195,7 @@ export default function Navbar({
             onClick={() => setSavedListOpen(true)}
             aria-label="Saved Movies"
             title="Saved Movies"
-            className="relative inline-flex h-9 w-9 items-center justify-center rounded-[12px] border transition-all duration-200 cursor-pointer border-[#1E2D52] bg-[#0A1330] text-slate-100 hover:border-[#6D9BFF] hover:bg-[#2459DB] hover:text-white hover:ring-4 hover:ring-[#2459DB]/30"
+            className="relative inline-flex h-9 w-9 items-center justify-center rounded-[var(--arvl-radius-sm)] border-[1.7px] transition-all duration-200 cursor-pointer border-[var(--arvl-outline-color)] bg-[#0A1330] text-slate-100 hover:border-transparent hover:bg-[#3568FF] hover:text-white"
           >
             <svg
               className="h-5 w-5"
@@ -204,7 +209,7 @@ export default function Navbar({
               <path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
             </svg>
             {myListCount > 0 && (
-              <span className="absolute -top-0.5 -right-1 inline-flex items-center justify-center min-w-[16px] h-[16px] px-1 rounded-full bg-[#2F6BFF] text-[9px] font-bold text-white">
+              <span className="absolute -top-0.5 -right-1 inline-flex items-center justify-center min-w-[16px] h-[16px] px-1 rounded-full bg-[#3568FF] text-[9px] font-bold text-white">
                 {myListCount}
               </span>
             )}
@@ -220,7 +225,7 @@ export default function Navbar({
     <nav
       aria-label="Mobile navigation"
       style={{ viewTransitionName: "site-bottom-nav" }}
-      className="fixed bottom-0 inset-x-0 z-40 md:hidden bg-[#080D1E]/[0.98] border-t border-white/[0.1] px-1.5 pt-1 pb-[max(0.375rem,env(safe-area-inset-bottom))] shadow-[0_-10px_28px_rgba(0,0,0,0.65)]"
+      className="fixed bottom-0 inset-x-0 z-40 md:hidden bg-[#080D1E]/[0.98] border-t-[1.7px] border-[var(--arvl-outline-color)] px-1.5 pt-1 pb-[max(0.375rem,env(safe-area-inset-bottom))] shadow-[0_-10px_28px_rgba(0,0,0,0.65)]"
     >
       <div className="grid grid-cols-5 items-center max-w-md mx-auto">
         {NAV_ITEMS.map((item) => {
@@ -242,8 +247,8 @@ export default function Navbar({
                 }
               }}
               aria-current={isActive ? "page" : undefined}
-              className={`relative flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl transition-colors active:scale-95 ${
-                isActive ? "text-[#4F8BFF]" : "text-slate-400 hover:text-slate-200"
+              className={`relative flex flex-col items-center justify-center gap-0.5 py-1 rounded-[var(--arvl-radius-sm)] transition-colors active:scale-95 ${
+                isActive ? "text-[#3568FF]" : "text-slate-400 hover:text-slate-200"
               }`}
             >
               <span className="relative">

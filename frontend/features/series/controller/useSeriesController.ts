@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { NavTab } from "@/components/Navbar";
+import { pushUrlHistory } from "@/lib/historyNavigation";
 import { useMyList } from "@/lib/myList";
 import type { SeriesShow } from "@/types/series";
 import {
@@ -56,20 +57,26 @@ export function useSeriesController() {
   );
 
   const syncUrl = useCallback((genre: string, page: number) => {
-    window.history.replaceState(null, "", buildSeriesRouteUrl(genre, page));
+    pushUrlHistory(buildSeriesRouteUrl(genre, page));
   }, []);
 
   useEffect(() => {
     let cancelled = false;
-    const search =
-      typeof window !== "undefined" ? window.location.search : "";
-    const { genre, page } = parseSeriesUrlParams(search);
+    let requestSeq = 0;
 
-    const initialize = async () => {
+    const loadFromLocation = async () => {
+      const seq = ++requestSeq;
+      const search =
+        typeof window !== "undefined" ? window.location.search : "";
+      const { genre, page } = parseSeriesUrlParams(search);
       await Promise.resolve();
-      if (cancelled) return;
+      if (cancelled || seq !== requestSeq) return;
       setActiveGenre(genre);
       setCurrentPage(page);
+      setSubmittedQuery("");
+      setSearchInput("");
+      setLoading(true);
+      setError(null);
 
       const result = await fetchSeriesCatalog({
         genre,
@@ -77,7 +84,7 @@ export function useSeriesController() {
         page,
         sort: SERIES_SORT.ALL,
       });
-      if (cancelled) return;
+      if (cancelled || seq !== requestSeq) return;
       setShows(result.items);
       setHasMore(result.hasMore);
       setTotalPages(result.totalPages);
@@ -85,10 +92,15 @@ export function useSeriesController() {
       setLoading(false);
     };
 
-    void initialize();
+    void loadFromLocation();
+    const onPopState = () => {
+      void loadFromLocation();
+    };
+    window.addEventListener("popstate", onPopState);
 
     return () => {
       cancelled = true;
+      window.removeEventListener("popstate", onPopState);
     };
   }, []);
 

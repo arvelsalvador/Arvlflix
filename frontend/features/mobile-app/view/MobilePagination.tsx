@@ -105,7 +105,7 @@ export default function MobilePagination({
                 className={`flex h-[42px] items-center justify-center text-[14.5px] font-bold tabular-nums transition-all cursor-pointer ${
                   entry === page
                     ? "apk-pager-active min-w-[42px] px-2.5"
-                    : "min-w-[34px] rounded-[14px] px-1.5 text-[#B0BEE0] active:bg-white/10 active:text-white"
+                    : "min-w-[34px] rounded-[var(--apk-radius-sm)] px-1.5 text-[#B0BEE0] active:bg-white/10 active:text-white"
                 }`}
               >
                 {entry}

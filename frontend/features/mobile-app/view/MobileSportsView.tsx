@@ -7,6 +7,7 @@ import {
   HlsVideoPlayer,
 } from "@/components/sports/SportsPlayerModal";
 import { useSportsStreamFailover } from "@/components/sports/useSportsStreamFailover";
+import { pushUrlHistory, useModalBackHistory } from "@/lib/historyNavigation";
 import { useLowEndMode } from "@/lib/lowEndMode";
 import {
   fetchSportplusMatchDetailClient,
@@ -262,7 +263,7 @@ function SportsStreamModal({
           type="button"
           onClick={onClose}
           aria-label={t("back")}
-          className="flex h-11 w-11 items-center justify-center rounded-[14px] border border-white/[0.15] bg-[#0F193B]/75 text-white backdrop-blur-md transition-transform active:scale-95 cursor-pointer"
+          className="apk-glass-icon-btn flex h-11 w-11 items-center justify-center rounded-[var(--apk-radius-sm)] backdrop-blur-md transition-transform active:scale-95 cursor-pointer"
         >
           <BackIcon className="h-5 w-5" />
         </button>
@@ -274,12 +275,12 @@ function SportsStreamModal({
           </h1>
           <div className="mt-3 flex items-center gap-2.5">
             {match.is_live ? (
-              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[7px] bg-[#f43f5e] px-2.5 py-1 text-[11px] font-bold leading-none text-white shadow-[0_4px_14px_rgba(244,63,94,0.45)]">
+              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[6px] bg-[#f43f5e] px-2.5 py-1 text-[11px] font-bold leading-none text-white shadow-[0_4px_14px_rgba(244,63,94,0.45)]">
                 <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse motion-reduce:animate-none" />
                 {t("live")}
               </span>
             ) : (
-              <span className="inline-flex shrink-0 items-center rounded-[7px] border border-white/15 bg-[#121D42] px-2.5 py-1 text-[11px] font-extrabold uppercase leading-none tracking-[0.04em] text-[#B8C7EA]">
+              <span className="inline-flex shrink-0 items-center rounded-[6px] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#121D42] px-2.5 py-1 text-[11px] font-extrabold uppercase leading-none tracking-[0.04em] text-[#B8C7EA]">
                 {t("upcoming")}
               </span>
             )}
@@ -290,7 +291,7 @@ function SportsStreamModal({
         </div>
 
         {/* Rounded Player / Preview Box */}
-        <div className="relative mt-4 aspect-video w-full overflow-hidden rounded-[20px] border border-white/[0.14] bg-black shadow-[0_14px_36px_rgba(0,0,0,0.65)]">
+        <div className="relative mt-4 aspect-video w-full overflow-hidden rounded-[var(--apk-radius-lg)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-black shadow-[0_14px_36px_rgba(0,0,0,0.65)]">
           {!isPlaying ? (
             <button
               type="button"
@@ -331,7 +332,7 @@ function SportsStreamModal({
               <button
                 type="button"
                 onClick={retryAll}
-                className="mt-1 rounded-[12px] bg-[#2F6BFF] px-4 py-2 text-xs font-bold text-white cursor-pointer"
+                className="mt-1 rounded-[var(--apk-radius-sm)] border-[1.7px] border-transparent bg-[#3568FF] px-4 py-2 text-xs font-bold text-white cursor-pointer"
               >
                 Retry All
               </button>
@@ -358,7 +359,7 @@ function SportsStreamModal({
           <div
             role="status"
             aria-live="polite"
-            className="mt-2.5 flex items-center gap-2 rounded-[14px] border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-200"
+            className="mt-2.5 flex items-center gap-2 rounded-[var(--apk-radius-sm)] border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-200"
           >
             <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400" />
             <span className="truncate">{failoverNotice}</span>
@@ -366,14 +367,14 @@ function SportsStreamModal({
         )}
 
         {/* Server Selector Card */}
-        <div className="mt-4 rounded-[20px] border border-white/[0.12] bg-[#0B122B]/95 p-2.5 shadow-[0_12px_32px_rgba(2,6,22,0.5)]">
+        <div className="mt-4 rounded-[var(--apk-radius-lg)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#0B122B]/95 p-2.5 shadow-[0_12px_32px_rgba(2,6,22,0.5)]">
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setShowServers((v) => !v)}
               aria-expanded={showServers}
               aria-label={`Server: ${currentStream?.label || `Stream ${activeIdx + 1}`}`}
-              className="flex min-w-0 flex-1 items-center gap-3.5 rounded-[14px] px-2 py-1 text-left transition-colors active:bg-white/[0.04] cursor-pointer"
+              className="flex min-w-0 flex-1 items-center gap-3.5 rounded-[var(--apk-radius-sm)] px-2 py-1 text-left transition-colors active:bg-white/[0.04] cursor-pointer"
             >
               {loadingStreams ? (
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#F5B724]/15">
@@ -427,7 +428,7 @@ function SportsStreamModal({
                 reloadCurrent();
               }}
               aria-label={t("reloadPlayer")}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] border border-white/[0.12] bg-[#101836] text-white transition-all active:scale-95 cursor-pointer"
+              className="apk-icon-btn flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--apk-radius-sm)] transition-all active:scale-95 cursor-pointer"
             >
               <RefreshIcon className="h-[19px] w-[19px]" />
             </button>
@@ -450,12 +451,12 @@ function SportsStreamModal({
                           setShowServers(false);
                         }}
                         aria-pressed={active}
-                        className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-[11px] border px-2.5 text-[12.5px] font-bold transition-colors cursor-pointer ${
+                        className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-[var(--apk-radius-xs)] border-[1.7px] px-2.5 text-[12.5px] font-bold transition-colors cursor-pointer ${
                           active
-                            ? "border-[#4B82FF] bg-[#172B66] text-white"
+                            ? "border-transparent bg-[#3568FF] text-white"
                             : failed
                               ? "border-rose-500/25 bg-rose-950/25 text-slate-400"
-                              : "border-white/[0.12] bg-[#151E3E] text-[#E6EEFF] active:bg-[#1E2B57]"
+                              : "border-[var(--apk-outline-neutral)] bg-[var(--apk-btn-fill)] text-[var(--apk-btn-text)] active:bg-[#1E2B57]"
                         }`}
                       >
                         <span className={`truncate ${failed && !active ? "line-through" : ""}`}>
@@ -485,7 +486,7 @@ function SportsStreamModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-[12px] border border-white/[0.14] bg-[#101938] px-3.5 py-2 text-[12.5px] font-bold text-[#DCE6FF] transition-opacity active:opacity-75 cursor-pointer"
+                className="apk-see-all-pill px-3.5 py-2 text-[12.5px] font-bold transition-opacity active:opacity-75 cursor-pointer"
               >
                 {t("seeAll")}
               </button>
@@ -533,7 +534,7 @@ function SportsStreamModal({
 
                       <div className="relative z-10 flex items-center justify-between">
                         {rel.is_live ? (
-                          <span className="inline-flex items-center gap-1.5 rounded-[7px] bg-[#f43f5e] px-2.5 py-1 text-[10.5px] font-bold leading-none text-white shadow-[0_4px_14px_rgba(244,63,94,0.45)]">
+                          <span className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#f43f5e] px-2.5 py-1 text-[10.5px] font-bold leading-none text-white shadow-[0_4px_14px_rgba(244,63,94,0.45)]">
                             <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse motion-reduce:animate-none" />
                             {t("live")}
                           </span>
@@ -561,7 +562,7 @@ function SportsStreamModal({
                       </div>
 
                       <div className="relative z-10 flex items-center">
-                        <span className="inline-flex max-w-full truncate rounded-[6px] border border-white/10 bg-[#0A1024]/82 px-2 py-0.5 text-[10.5px] font-bold text-white backdrop-blur-sm">
+                        <span className="inline-flex max-w-full truncate rounded-[6px] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#0A1024]/82 px-2 py-0.5 text-[10.5px] font-bold text-white backdrop-blur-sm">
                           {sportLabel}
                         </span>
                       </div>
@@ -584,14 +585,14 @@ function SportsStreamModal({
                     type="button"
                     onClick={() => onSelectMatch(rel)}
                     aria-label={`${t("watchLive")} ${relTitle}`}
-                    className="flex w-[238px] shrink-0 flex-col overflow-hidden rounded-[18px] border border-white/[0.12] bg-[#0B122B] text-left shadow-[0_10px_24px_rgba(0,0,0,0.45)] transition-transform active:scale-[0.98] cursor-pointer"
+                    className="flex w-[238px] shrink-0 flex-col overflow-hidden rounded-[var(--apk-radius-lg)] bg-[#0B122B] text-left shadow-[0_10px_24px_rgba(0,0,0,0.45)] transition-transform active:scale-[0.98] cursor-pointer"
                   >
                     {cardInner}
                   </button>
                 ) : (
                   <div
                     key={rel.id}
-                    className="flex w-[238px] shrink-0 flex-col overflow-hidden rounded-[18px] border border-white/[0.12] bg-[#0B122B] text-left opacity-80 shadow-[0_10px_24px_rgba(0,0,0,0.45)]"
+                    className="flex w-[238px] shrink-0 flex-col overflow-hidden rounded-[var(--apk-radius-lg)] bg-[#0B122B] text-left opacity-80 shadow-[0_10px_24px_rgba(0,0,0,0.45)]"
                   >
                     {cardInner}
                   </div>
@@ -620,6 +621,48 @@ export default function MobileSportsView() {
   const [loading, setLoading] = useState<boolean>(true);
   const [activeMatch, setActiveMatch] = useState<SportplusFixture | null>(null);
   const openedParamRef = useRef(false);
+
+  const closeActiveMatch = useCallback(() => {
+    setActiveMatch(null);
+  }, []);
+
+  useModalBackHistory(Boolean(activeMatch), closeActiveMatch, "mobileSportsModal");
+
+  const buildSportsHistoryUrl = useCallback(
+    (nextSport: string, nextTab: SportsTab, nextPage: number) => {
+      const params = new URLSearchParams();
+      if (nextSport && nextSport !== "all") params.set("sport", nextSport);
+      if (nextTab && nextTab !== "live") params.set("tab", nextTab);
+      if (nextPage > 1) params.set("page", String(nextPage));
+      const qs = params.toString();
+      return qs ? `/mobile/sports?${qs}` : "/mobile/sports";
+    },
+    []
+  );
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const syncFromLocation = () => {
+      const params = new URLSearchParams(window.location.search);
+      const nextSport = params.get("sport") || "all";
+      const rawTab = params.get("tab");
+      const nextTab: SportsTab =
+        rawTab === "live" || rawTab === "upcoming" || rawTab === "all"
+          ? rawTab
+          : "live";
+      const rawPage = Number(params.get("page") || "1");
+      const nextPage =
+        Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1;
+
+      setSelectedSportId(nextSport);
+      setActiveTab(nextTab);
+      setPage(nextPage);
+    };
+
+    syncFromLocation();
+    window.addEventListener("popstate", syncFromLocation);
+    return () => window.removeEventListener("popstate", syncFromLocation);
+  }, []);
 
   const loadData = useCallback(async () => {
     try {
@@ -695,8 +738,10 @@ export default function MobileSportsView() {
   }, [activeTab, sportMatches]);
 
   const handleSelectSport = (sid: string) => {
+    if (sid === selectedSportId && page === 1) return;
     setSelectedSportId(sid);
     setPage(1);
+    pushUrlHistory(buildSportsHistoryUrl(sid, activeTab, 1));
   };
 
   const totalPages = Math.max(1, Math.ceil(filteredMatches.length / SPORTS_PAGE_SIZE));
@@ -758,7 +803,9 @@ export default function MobileSportsView() {
 
   const handlePageChange = (nextPage: number, scrollTop = false) => {
     const clamped = Math.max(1, Math.min(totalPages, nextPage));
+    if (clamped === page) return;
     setPage(clamped);
+    pushUrlHistory(buildSportsHistoryUrl(selectedSportId, activeTab, clamped));
     if (scrollTop && typeof window !== "undefined") {
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
@@ -776,7 +823,7 @@ export default function MobileSportsView() {
       {/* Sports Header: Icon Tile + Sports + Right Live Now Pill */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] border border-[#2B3E78] bg-[#101A3F] text-[#9BB4F6]">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--apk-radius-sm)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#101A3F] text-[#9BB4F6]">
             <TrophyIcon className="h-[19px] w-[19px]" />
           </span>
           <h1 className="font-[family-name:var(--font-poppins)] text-[24px] font-extrabold leading-none tracking-[-0.02em] text-white">
@@ -787,14 +834,14 @@ export default function MobileSportsView() {
         <div
           role="group"
           aria-label="Layout view"
-          className="inline-flex shrink-0 items-center rounded-[14px] border border-white/[0.12] bg-[#0B122C]/90 p-1"
+          className="inline-flex shrink-0 items-center rounded-[var(--apk-radius-sm)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[var(--apk-btn-fill)] p-1"
         >
           <button
             type="button"
             onClick={() => setViewMode("grid")}
             aria-pressed={viewMode === "grid"}
             aria-label="Card view"
-            className={`flex h-9 w-10 items-center justify-center rounded-[10px] transition-colors cursor-pointer ${
+            className={`flex h-9 w-10 items-center justify-center rounded-[var(--apk-radius-xs)] transition-colors cursor-pointer ${
               viewMode === "grid"
                 ? "bg-[#3568FF] text-white"
                 : "text-[#8E9EC9] active:text-white"
@@ -807,7 +854,7 @@ export default function MobileSportsView() {
             onClick={() => setViewMode("list")}
             aria-pressed={viewMode === "list"}
             aria-label="List view"
-            className={`flex h-9 w-10 items-center justify-center rounded-[10px] transition-colors cursor-pointer ${
+            className={`flex h-9 w-10 items-center justify-center rounded-[var(--apk-radius-xs)] transition-colors cursor-pointer ${
               viewMode === "list"
                 ? "bg-[#3568FF] text-white"
                 : "text-[#8E9EC9] active:text-white"
@@ -824,10 +871,10 @@ export default function MobileSportsView() {
           type="button"
           onClick={() => handleSelectSport("all")}
           aria-pressed={selectedSportId === "all"}
-          className={`inline-flex h-[42px] shrink-0 items-center gap-2 rounded-[15px] border px-3.5 text-[13px] font-semibold transition-colors cursor-pointer ${
+          className={`inline-flex h-[42px] shrink-0 items-center gap-2 rounded-[var(--apk-radius-sm)] border-[1.7px] px-3.5 text-[13px] font-semibold transition-colors cursor-pointer ${
             selectedSportId === "all"
-              ? "border-[#4E7BFF] bg-[#101C45] text-white"
-              : "border-white/[0.10] bg-[#0B1126] text-[#CBD5EE] active:bg-[#131C3A]"
+              ? "border-transparent bg-[#3568FF] text-white"
+              : "border-[var(--apk-outline-neutral)] bg-[var(--apk-btn-fill)] text-[var(--apk-btn-text)] active:bg-[#131C3A]"
           }`}
         >
           <GridIcon className="h-4 w-4 shrink-0" />
@@ -835,7 +882,7 @@ export default function MobileSportsView() {
           <span
             className={`rounded-full px-2 py-0.5 text-[11px] font-bold leading-none tabular-nums ${
               selectedSportId === "all"
-                ? "bg-[#3D72FF] text-white"
+                ? "bg-white/20 text-white"
                 : "bg-[#19223E] text-[#8F9FC6]"
             }`}
           >
@@ -859,10 +906,10 @@ export default function MobileSportsView() {
               type="button"
               onClick={() => handleSelectSport(sid)}
               aria-pressed={active}
-              className={`inline-flex h-[42px] shrink-0 items-center gap-2 rounded-[15px] border px-3.5 text-[13px] font-semibold transition-colors cursor-pointer ${
+              className={`inline-flex h-[42px] shrink-0 items-center gap-2 rounded-[var(--apk-radius-sm)] border-[1.7px] px-3.5 text-[13px] font-semibold transition-colors cursor-pointer ${
                 active
-                  ? "border-[#4E7BFF] bg-[#101C45] text-white"
-                  : "border-white/[0.10] bg-[#0B1126] text-[#CBD5EE] active:bg-[#131C3A]"
+                  ? "border-transparent bg-[#3568FF] text-white"
+                  : "border-[var(--apk-outline-neutral)] bg-[var(--apk-btn-fill)] text-[var(--apk-btn-text)] active:bg-[#131C3A]"
               }`}
             >
               <SportCategoryIcon name={sport.name} className="h-4 w-4 shrink-0" />
@@ -870,7 +917,7 @@ export default function MobileSportsView() {
               <span
                 className={`rounded-full px-2 py-0.5 text-[11px] font-bold leading-none tabular-nums ${
                   active
-                    ? "bg-[#3D72FF] text-white"
+                    ? "bg-white/20 text-white"
                     : "bg-[#19223E] text-[#8F9FC6]"
                 }`}
               >
@@ -885,7 +932,7 @@ export default function MobileSportsView() {
       <div
         role="tablist"
         aria-label="Match status"
-        className="mt-3.5 grid grid-cols-3 items-center gap-1 rounded-[16px] border border-white/[0.10] bg-[#0A1024] p-1"
+        className="mt-3.5 grid grid-cols-3 items-center gap-1 rounded-[var(--apk-radius-md)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#0A1024] p-1"
       >
         {(
           [
@@ -902,13 +949,15 @@ export default function MobileSportsView() {
               role="tab"
               aria-selected={active}
               onClick={() => {
+                if (tab.id === activeTab && page === 1) return;
                 setActiveTab(tab.id);
                 setPage(1);
+                pushUrlHistory(buildSportsHistoryUrl(selectedSportId, tab.id, 1));
               }}
-              className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-[12px] border px-2 text-[13px] transition-colors cursor-pointer ${
+              className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-[var(--apk-radius-sm)] border-[1.7px] border-transparent px-2 text-[13px] transition-colors cursor-pointer ${
                 active
-                  ? "border-[#3B57A4] bg-[#142048] font-bold text-white"
-                  : "border-transparent font-semibold text-[#8F9FC6] active:text-white"
+                  ? "bg-[#3568FF] font-bold text-white"
+                  : "font-semibold text-[#8F9FC6] active:text-white"
               }`}
             >
               {tab.id === "live" && (
@@ -959,12 +1008,12 @@ export default function MobileSportsView() {
           {Array.from({ length: 4 }).map((_, idx) => (
             <div
               key={idx}
-              className="apk-card h-32 rounded-[20px] animate-pulse"
+              className="apk-card h-32 rounded-[var(--apk-radius-lg)] animate-pulse"
             />
           ))}
         </div>
       ) : leagueGroups.length === 0 ? (
-        <div className="mt-4 flex flex-col items-center rounded-[20px] border border-[#1E2B54] bg-[#090F24] p-8 text-center">
+        <div className="mt-4 flex flex-col items-center rounded-[var(--apk-radius-lg)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#090F24] p-8 text-center">
           <TrophyIcon className="h-8 w-8 text-[#4B82FF]" />
           <p className="mt-3 text-sm font-bold text-white">{t("noMatches")}</p>
         </div>
@@ -973,10 +1022,10 @@ export default function MobileSportsView() {
           {leagueGroups.map((group) => (
             <section
               key={group.key}
-              className="overflow-hidden rounded-[20px] border border-[#1E2B54] bg-[#090F24]"
+              className="overflow-hidden rounded-[var(--apk-radius-lg)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#090F24]"
             >
-              <div className="flex items-center gap-3 border-b border-[#162145] px-3.5 py-3">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] border border-[#283B78] bg-[#131F4A] text-[#9BB7FF]">
+              <div className="flex items-center gap-3 border-b border-[var(--apk-outline-neutral)] px-3.5 py-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--apk-radius-sm)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#131F4A] text-[#9BB7FF]">
                   <SportCategoryIcon
                     name={group.sportName}
                     className="h-[18px] w-[18px]"
@@ -1026,12 +1075,12 @@ export default function MobileSportsView() {
 
                         <div className="relative z-10 flex items-center gap-2">
                           {match.is_live ? (
-                            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[7px] bg-[#f43f5e] px-2.5 py-1 text-[11px] font-bold leading-none text-white shadow-[0_4px_14px_rgba(244,63,94,0.45)]">
+                            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[6px] bg-[#f43f5e] px-2.5 py-1 text-[11px] font-bold leading-none text-white shadow-[0_4px_14px_rgba(244,63,94,0.45)]">
                               <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse motion-reduce:animate-none" />
                               {t("live")}
                             </span>
                           ) : (
-                            <span className="inline-flex shrink-0 items-center rounded-full border border-white/[0.14] bg-[#0B122C]/80 px-2.5 py-1 text-[10.5px] font-extrabold uppercase leading-none text-[#B8C7EA]">
+                            <span className="inline-flex shrink-0 items-center rounded-[6px] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#0B122C]/80 px-2.5 py-1 text-[10.5px] font-extrabold uppercase leading-none text-[#B8C7EA]">
                               {t("upcoming")}
                             </span>
                           )}
@@ -1075,7 +1124,7 @@ export default function MobileSportsView() {
                           ) : (
                             <span
                               aria-hidden="true"
-                              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-white/[0.12] bg-[#0B122C]/75 text-[#8E9FC9]"
+                              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#0B122C]/75 text-[#8E9FC9]"
                             >
                               <ClockIcon className="h-5 w-5" />
                             </span>
@@ -1090,14 +1139,14 @@ export default function MobileSportsView() {
                         type="button"
                         onClick={() => setActiveMatch(match)}
                         aria-label={`${t("watchLive")} ${title}`}
-                        className="relative flex w-full flex-col justify-between overflow-hidden rounded-[22px] border border-white/[0.12] p-4 text-left transition-transform active:scale-[0.99] cursor-pointer"
+                        className="relative flex w-full flex-col justify-between overflow-hidden rounded-[var(--apk-radius-lg)] p-4 text-left transition-transform active:scale-[0.99] cursor-pointer"
                       >
                         {cardContent}
                       </button>
                     ) : (
                       <div
                         key={match.id}
-                        className="relative flex w-full flex-col justify-between overflow-hidden rounded-[22px] border border-white/[0.12] p-4 text-left"
+                        className="relative flex w-full flex-col justify-between overflow-hidden rounded-[var(--apk-radius-lg)] p-4 text-left"
                       >
                         {cardContent}
                       </div>
@@ -1185,14 +1234,14 @@ export default function MobileSportsView() {
                         {match.is_live ? (
                           <span
                             aria-hidden="true"
-                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] border border-[#2B4285] bg-[#131F49] text-[#84A8FF]"
+                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--apk-radius-sm)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#131F49] text-[#84A8FF]"
                           >
                             <PlayIcon className="ml-0.5 h-3.5 w-3.5" />
                           </span>
                         ) : (
                           <span
                             aria-hidden="true"
-                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] border border-white/[0.08] bg-white/[0.03] text-[#647499]"
+                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--apk-radius-sm)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-white/[0.03] text-[#647499]"
                           >
                             <ClockIcon className="h-4 w-4" />
                           </span>

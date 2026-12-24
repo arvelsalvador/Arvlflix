@@ -74,7 +74,7 @@ export default function CatalogCardShell({
       {/* Poster */}
       <div
         className={clsx(
-          "arvl-poster-hover relative aspect-[2/3] w-full overflow-hidden rounded-md border border-white/[0.08] shadow-[0_12px_30px_rgba(0,0,0,0.42)] group-focus-visible:ring-2 group-focus-visible:ring-white/70",
+          "arvl-poster-hover relative aspect-[2/3] w-full overflow-hidden rounded-[var(--arvl-radius-md)] shadow-[0_12px_30px_rgba(0,0,0,0.42)] group-focus-visible:ring-2 group-focus-visible:ring-white/70",
           showImage ? "bg-[#101424]" : `bg-gradient-to-b ${gradient}`
         )}
       >
@@ -149,7 +149,7 @@ export default function CatalogCardShell({
               {genre && (
                 <span
                   className={clsx(
-                    "hidden sm:inline-block px-2 py-0.5 rounded-md bg-[#171D30] border border-white/[0.05] font-medium text-slate-300/90 truncate",
+                    "hidden sm:inline-block px-2 py-0.5 rounded-[var(--arvl-radius-tag)] bg-[#171D30] font-medium text-slate-300/90 truncate",
                     catalogLayout ? "text-xs" : "text-[11px]"
                   )}
                 >

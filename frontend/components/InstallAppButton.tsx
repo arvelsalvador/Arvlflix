@@ -82,7 +82,7 @@ function QrCodeSvg({ value, label }: { value: string; label: string }) {
   }, [value]);
 
   return (
-    <div className="mx-auto inline-flex items-center justify-center rounded-xl bg-white p-2 shadow-inner">
+    <div className="mx-auto inline-flex items-center justify-center rounded-[var(--arvl-radius-sm)] bg-white p-2 shadow-inner">
       <svg
         role="img"
         aria-label={label}
@@ -98,7 +98,7 @@ function QrCodeSvg({ value, label }: { value: string; label: string }) {
 }
 
 const BUTTON_CLASS =
-  "group inline-flex items-center gap-1.5 rounded-[12px] border border-[#4F8BFF]/35 bg-[#2F6BFF]/15 px-3.5 py-1.5 text-xs font-semibold text-[#C5D9FF] backdrop-blur-md shadow-[0_6px_20px_rgba(47,107,255,0.2)] transition-all duration-200 hover:border-[#6B9EFF]/60 hover:bg-[#2F6BFF]/25 hover:text-white active:scale-[0.98] cursor-pointer";
+  "group inline-flex items-center gap-1.5 rounded-[var(--arvl-radius-sm)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#0A1330]/90 px-3.5 py-1.5 text-xs font-semibold text-[#C5D9FF] backdrop-blur-md transition-all duration-200 hover:border-transparent hover:bg-[#3568FF] hover:text-white active:scale-[0.98] cursor-pointer";
 
 function DownloadIcon() {
   return (
@@ -217,7 +217,7 @@ export default function InstallAppButton() {
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="animate-arvl-popover-in w-full max-w-sm max-h-[88dvh] overflow-y-auto rounded-2xl border border-white/[0.12] bg-[#0D1326] p-5 text-left text-white shadow-[0_24px_70px_rgba(0,0,0,0.8)]"
+              className="animate-arvl-popover-in w-full max-w-sm max-h-[88dvh] overflow-y-auto rounded-[var(--arvl-radius-lg)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#0D1326] p-5 text-left text-white shadow-[0_24px_70px_rgba(0,0,0,0.8)]"
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
@@ -235,7 +235,7 @@ export default function InstallAppButton() {
                   type="button"
                   onClick={() => setShowModal(false)}
                   aria-label="Close Add to Home Screen instructions"
-                  className="shrink-0 flex h-8 w-8 items-center justify-center rounded-[12px] border border-white/10 bg-white/[0.06] text-slate-300 transition hover:bg-white/[0.12] hover:text-white cursor-pointer"
+                  className="shrink-0 flex h-8 w-8 items-center justify-center rounded-[var(--arvl-radius-sm)] border-[1.7px] border-[var(--arvl-outline-color)] bg-white/[0.06] text-slate-300 transition hover:bg-white/[0.12] hover:text-white cursor-pointer"
                 >
                   <svg
                     className="h-4 w-4"
@@ -253,8 +253,8 @@ export default function InstallAppButton() {
               </div>
 
               <ol className="mt-4 space-y-2.5 text-xs text-slate-200">
-                <li className="flex items-start gap-2.5 rounded-xl border border-white/[0.07] bg-white/[0.03] p-3">
-                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#2F6BFF] text-[11px] font-bold text-white">
+                <li className="flex items-start gap-2.5 rounded-[var(--arvl-radius-md)] border-[1.7px] border-[var(--arvl-outline-color)] bg-white/[0.03] p-3">
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#3568FF] text-[11px] font-bold text-white">
                     1
                   </span>
                   <span className="leading-relaxed">
@@ -262,8 +262,8 @@ export default function InstallAppButton() {
                     in Safari&apos;s toolbar at the bottom of your screen.
                   </span>
                 </li>
-                <li className="flex items-start gap-2.5 rounded-xl border border-white/[0.07] bg-white/[0.03] p-3">
-                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#2F6BFF] text-[11px] font-bold text-white">
+                <li className="flex items-start gap-2.5 rounded-[var(--arvl-radius-md)] border-[1.7px] border-[var(--arvl-outline-color)] bg-white/[0.03] p-3">
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#3568FF] text-[11px] font-bold text-white">
                     2
                   </span>
                   <span className="leading-relaxed">
@@ -277,7 +277,7 @@ export default function InstallAppButton() {
               <button
                 type="button"
                 onClick={() => setShowModal(false)}
-                className="mt-4 w-full rounded-[12px] bg-[#2F6BFF] py-2 text-xs font-semibold text-white transition hover:bg-[#3B76FF] cursor-pointer"
+                className="mt-4 w-full rounded-[var(--arvl-radius-sm)] border-[1.7px] border-transparent bg-[#3568FF] py-2 text-xs font-semibold text-white transition hover:bg-[#4778FF] cursor-pointer"
               >
                 Got it
               </button>
@@ -316,7 +316,7 @@ export default function InstallAppButton() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="animate-arvl-popover-in w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-2xl border border-white/[0.12] bg-[#0D1326] p-5 sm:p-6 text-left text-white shadow-[0_24px_70px_rgba(0,0,0,0.8)]"
+            className="animate-arvl-popover-in w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-[var(--arvl-radius-lg)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#0D1326] p-5 sm:p-6 text-left text-white shadow-[0_24px_70px_rgba(0,0,0,0.8)]"
           >
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -335,7 +335,7 @@ export default function InstallAppButton() {
                 type="button"
                 onClick={() => setShowModal(false)}
                 aria-label="Close download menu"
-                className="shrink-0 flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-slate-300 transition hover:bg-white/[0.12] hover:text-white cursor-pointer"
+                className="shrink-0 flex h-8 w-8 items-center justify-center rounded-[var(--arvl-radius-sm)] border-[1.7px] border-[var(--arvl-outline-color)] bg-white/[0.06] text-slate-300 transition hover:bg-white/[0.12] hover:text-white cursor-pointer"
               >
                 <svg
                   className="h-4 w-4"
@@ -354,7 +354,7 @@ export default function InstallAppButton() {
 
             <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               {/* Get the TV app */}
-              <div className="flex flex-col rounded-xl border border-emerald-400/25 bg-emerald-500/[0.06] p-4 text-center">
+              <div className="flex flex-col rounded-[var(--arvl-radius-md)] border-[1.7px] border-[var(--arvl-outline-color)] bg-emerald-500/[0.06] p-4 text-center">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-300">
                   Android TV · Google TV · Fire TV
                 </span>
@@ -368,7 +368,7 @@ export default function InstallAppButton() {
                   />
                 </div>
                 <p
-                  className="truncate rounded-lg border border-white/[0.08] bg-black/30 px-2.5 py-1.5 font-mono text-[11px] text-emerald-200"
+                  className="truncate rounded-[var(--arvl-radius-xs)] border-[1.7px] border-[var(--arvl-outline-color)] bg-black/30 px-2.5 py-1.5 font-mono text-[11px] text-emerald-200"
                   title={tvAppUrl}
                 >
                   {formatShortLink(tvAppUrl)}
@@ -376,7 +376,7 @@ export default function InstallAppButton() {
                 <Link
                   href={TV_APP_PATH}
                   onClick={() => setShowModal(false)}
-                  className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-[12px] border border-emerald-400/35 bg-emerald-500/20 py-2 text-xs font-semibold text-emerald-100 transition hover:bg-emerald-500/30 hover:text-white"
+                  className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-[var(--arvl-radius-sm)] border-[1.7px] border-[var(--arvl-outline-color)] bg-emerald-500/20 py-2 text-xs font-semibold text-emerald-100 transition hover:bg-emerald-500/30 hover:text-white"
                 >
                   <span>Get the TV app</span>
                   <span aria-hidden="true">&rarr;</span>
@@ -384,7 +384,7 @@ export default function InstallAppButton() {
               </div>
 
               {/* Get the phone app */}
-              <div className="flex flex-col rounded-xl border border-[#4F8BFF]/25 bg-[#2F6BFF]/[0.08] p-4 text-center">
+              <div className="flex flex-col rounded-[var(--arvl-radius-md)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#3568FF]/[0.08] p-4 text-center">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-[#93B8FF]">
                   Android Phone &amp; Tablet
                 </span>
@@ -398,7 +398,7 @@ export default function InstallAppButton() {
                   />
                 </div>
                 <p
-                  className="truncate rounded-lg border border-white/[0.08] bg-black/30 px-2.5 py-1.5 font-mono text-[11px] text-[#C5D9FF]"
+                  className="truncate rounded-[var(--arvl-radius-xs)] border-[1.7px] border-[var(--arvl-outline-color)] bg-black/30 px-2.5 py-1.5 font-mono text-[11px] text-[#C5D9FF]"
                   title={phoneApkUrl}
                 >
                   {formatShortLink(phoneApkUrl)}
@@ -406,7 +406,7 @@ export default function InstallAppButton() {
                 <a
                   href={PHONE_APK_DOWNLOAD_PATH}
                   download={PHONE_APK_FILENAME}
-                  className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-[12px] bg-[#2F6BFF] py-2 text-xs font-semibold text-white transition hover:bg-[#3B76FF]"
+                  className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-[var(--arvl-radius-sm)] border-[1.7px] border-transparent bg-[#3568FF] py-2 text-xs font-semibold text-white transition hover:bg-[#4778FF]"
                 >
                   <span>Download APK</span>
                 </a>

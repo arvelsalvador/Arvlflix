@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import logoMark from "@/public/icons/logo-mark.png";
 import { useLowEndMode } from "@/lib/lowEndMode";
 import { useMobileLang } from "../model/mobileI18n";
@@ -18,6 +18,8 @@ import {
   SearchIcon,
 } from "./MobileIcons";
 import MobileUpdatePrompt from "./MobileUpdatePrompt";
+
+const SEARCH_RETURN_KEY = "arvlflix_mobile_search_return";
 
 export type MobileTopTab = "home" | "movies" | "series" | "anime" | "sports" | "none";
 export type MobileBottomTab = "home" | "instructions" | "saved" | "more" | "none";
@@ -40,10 +42,12 @@ export default function MobileShell({
   hideBottomNav = false,
 }: MobileShellProps) {
   const pathname = usePathname() || "/mobile";
-  const { lang, toggleLang, t } = useMobileLang();
+  const router = useRouter();
+  const { lang, setLang, t } = useMobileLang();
   const { savedItems } = useMobileSaved();
   const { lowEndMode, toggleLowEndMode } = useLowEndMode();
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const langMenuRef = useRef<HTMLDivElement>(null);
 
   // Prevent global body padding-bottom from stacking under MobileShell's bottom-nav padding
   useEffect(() => {
@@ -53,12 +57,6 @@ export default function MobileShell({
       document.body.style.paddingBottom = prev;
     };
   }, []);
-
-  useEffect(() => {
-    if (!toastMsg) return;
-    const timer = window.setTimeout(() => setToastMsg(null), 1800);
-    return () => window.clearTimeout(timer);
-  }, [toastMsg]);
 
   // Auto-lock mobile browser videos to landscape on fullscreen and restore on exit
   useEffect(() => {
@@ -103,6 +101,25 @@ export default function MobileShell({
     };
   }, []);
 
+  // Close language dropdown on outside click or Escape
+  useEffect(() => {
+    if (!langMenuOpen) return;
+    const handlePointerDown = (e: PointerEvent) => {
+      if (langMenuRef.current && !langMenuRef.current.contains(e.target as Node)) {
+        setLangMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setLangMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [langMenuOpen]);
+
   const resolvedTopTab: MobileTopTab =
     activeTopTab ??
     (pathname.startsWith("/mobile/movies")
@@ -136,21 +153,52 @@ export default function MobileShell({
   ];
 
   const handleToggleLowEnd = () => {
-    const nextState = !lowEndMode;
     toggleLowEndMode();
-    setToastMsg(
-      nextState ? `${t("lowEndMode")}: ON` : `${t("lowEndMode")}: OFF`
-    );
   };
 
-  const handleToggleLanguage = () => {
-    const nextLang = lang === "en" ? "tl" : "en";
-    toggleLang();
-    setToastMsg(
-      nextLang === "tl"
-        ? "Naka-set ang wika sa Tagalog"
-        : "Language set to English"
-    );
+  const handleSelectLanguage = (nextLang: "en" | "tl") => {
+    setLang(nextLang);
+    setLangMenuOpen(false);
+  };
+
+  const isSearchActive = pathname.startsWith("/mobile/search");
+
+  const handleToggleSearch = () => {
+    setLangMenuOpen(false);
+    if (isSearchActive) {
+      let returnTo = "/mobile";
+      let hasStoredReturn = false;
+      try {
+        const stored = window.sessionStorage.getItem(SEARCH_RETURN_KEY);
+        window.sessionStorage.removeItem(SEARCH_RETURN_KEY);
+        if (
+          stored &&
+          stored.startsWith("/mobile") &&
+          !stored.startsWith("/mobile/search")
+        ) {
+          returnTo = stored;
+          hasStoredReturn = true;
+        }
+      } catch {
+        // Ignore storage errors
+      }
+      if (hasStoredReturn && typeof window !== "undefined" && window.history.length > 1) {
+        router.back();
+      } else {
+        router.replace(returnTo);
+      }
+      return;
+    }
+
+    try {
+      const current = `${window.location.pathname}${window.location.search}`;
+      if (current.startsWith("/mobile") && !current.startsWith("/mobile/search")) {
+        window.sessionStorage.setItem(SEARCH_RETURN_KEY, current);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    router.push("/mobile/search");
   };
 
   return (
@@ -163,7 +211,7 @@ export default function MobileShell({
               {/* Brand Emblem + Wordmark */}
               <Link
                 href="/mobile"
-                className="inline-flex items-center gap-2.5 py-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4B82FF] rounded-xl"
+                className="inline-flex items-center gap-2.5 py-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4B82FF] rounded-[var(--apk-radius-sm)]"
                 aria-label="ArvlFlix Home"
               >
                 <Image
@@ -172,56 +220,99 @@ export default function MobileShell({
                   width={40}
                   height={40}
                   priority
-                  className="h-10 w-10 shrink-0 object-contain"
+                  className="h-9 w-9 shrink-0 object-contain min-[390px]:h-10 min-[390px]:w-10"
                 />
-                <span className="font-[family-name:var(--font-poppins)] text-[26px] font-extrabold tracking-[-0.03em] leading-none select-none">
+                <span className="font-[family-name:var(--font-poppins)] text-[22px] font-extrabold tracking-[-0.03em] leading-none select-none min-[390px]:text-[26px]">
                   <span className="text-white">Arvl</span>
                   <span className="apk-wordmark-flix">Flix</span>
                 </span>
               </Link>
 
-              {/* Top-right Action Icon Buttons: Low-End (Green when ON), Search, Globe */}
-              <div className="flex items-center gap-2">
+              {/* Top-right Action Buttons: Lite (Green pill when ON), Search, Language Dropdown */}
+              <div className="flex shrink-0 items-center gap-1.5 min-[390px]:gap-2">
                 <button
                   type="button"
                   onClick={handleToggleLowEnd}
                   aria-pressed={lowEndMode}
                   aria-label={t("lowEndMode")}
                   title={t("lowEndModeDesc")}
-                  className={`relative flex h-11 w-11 items-center justify-center rounded-[15px] transition-colors cursor-pointer ${
+                  className={`flex h-11 items-center justify-center rounded-[var(--apk-radius-sm)] transition-all cursor-pointer ${
                     lowEndMode
-                      ? "border-[#14B87A] bg-[#0A2D22] text-[#19CC88]"
-                      : "apk-icon-btn"
+                      ? "gap-1.5 border-[1.7px] border-transparent bg-[#22E584] px-3.5 text-[14px] font-extrabold leading-none text-white"
+                      : "w-11 apk-topbar-btn"
                   }`}
                 >
-                  <BoltIcon className="h-[19px] w-[19px]" />
-                  {lowEndMode && (
-                    <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-[#19CC88] ring-2 ring-[#070D28]" />
-                  )}
+                  <BoltIcon className="h-[19px] w-[19px] shrink-0" />
+                  {lowEndMode && <span>Lite</span>}
                 </button>
-
-                <Link
-                  href="/mobile/search"
-                  aria-label={t("search")}
-                  className="flex h-11 w-11 items-center justify-center rounded-[15px] apk-icon-btn"
-                >
-                  <SearchIcon className="h-[19px] w-[19px]" />
-                </Link>
 
                 <button
                   type="button"
-                  onClick={handleToggleLanguage}
-                  aria-label={`${t("language")} (${lang.toUpperCase()})`}
-                  title={t("languageDesc")}
-                  className="relative flex h-11 w-11 items-center justify-center rounded-[15px] apk-icon-btn cursor-pointer"
+                  onClick={handleToggleSearch}
+                  aria-pressed={isSearchActive}
+                  aria-label={t("search")}
+                  className={`flex h-11 w-11 items-center justify-center rounded-[var(--apk-radius-sm)] transition-all cursor-pointer ${
+                    isSearchActive
+                      ? "border-[1.7px] border-transparent bg-[#3568FF] text-white"
+                      : "apk-topbar-btn"
+                  }`}
                 >
-                  <GlobeIcon className="h-[19px] w-[19px]" />
-                  {lang === "tl" && (
-                    <span className="absolute -top-1 -right-1 rounded-full bg-[#3568FF] px-1.5 py-0.5 text-[9px] font-extrabold leading-none text-white">
-                      TL
-                    </span>
-                  )}
+                  <SearchIcon className="h-[19px] w-[19px]" />
                 </button>
+
+                <div ref={langMenuRef} className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setLangMenuOpen((open) => !open)}
+                    aria-haspopup="menu"
+                    aria-expanded={langMenuOpen}
+                    aria-label={`${t("language")} (${lang.toUpperCase()})`}
+                    title={t("languageDesc")}
+                    className={`flex h-11 items-center justify-center gap-1.5 rounded-[var(--apk-radius-sm)] px-3 transition-all cursor-pointer ${
+                      langMenuOpen
+                        ? "border-[1.7px] border-transparent bg-[#3568FF] text-white"
+                        : "apk-topbar-btn"
+                    }`}
+                  >
+                    <GlobeIcon className="h-[19px] w-[19px] shrink-0" />
+                    <span className="text-[13px] font-bold leading-none tracking-wide">
+                      {lang === "tl" ? "TL" : "EN"}
+                    </span>
+                  </button>
+
+                  {langMenuOpen && (
+                    <div
+                      role="menu"
+                      aria-label={t("language")}
+                      className="apk-topbar-menu absolute right-0 top-[calc(100%+10px)] z-50 w-[164px] rounded-[var(--apk-radius-md)] p-1.5"
+                    >
+                      {(
+                        [
+                          { code: "en", label: "English" },
+                          { code: "tl", label: "Filipino" },
+                        ] as const
+                      ).map((option) => {
+                        const isSelected = lang === option.code;
+                        return (
+                          <button
+                            key={option.code}
+                            type="button"
+                            role="menuitemradio"
+                            aria-checked={isSelected}
+                            onClick={() => handleSelectLanguage(option.code)}
+                            className={`flex w-full items-center rounded-[var(--apk-radius-xs)] px-3.5 py-2.5 text-left text-[14px] leading-none transition-colors cursor-pointer ${
+                              isSelected
+                                ? "bg-[#3568FF] font-bold text-white"
+                                : "font-semibold text-[#9CA3AF] hover:bg-white/[0.06] hover:text-white"
+                            }`}
+                          >
+                            {option.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -251,17 +342,6 @@ export default function MobileShell({
               </nav>
             )}
           </header>
-        )}
-
-        {/* Toast notification */}
-        {toastMsg && (
-          <div
-            role="status"
-            aria-live="polite"
-            className="fixed top-[72px] left-1/2 z-50 -translate-x-1/2 rounded-full border border-[#4B82FF]/50 bg-[#0D1A4A] px-4 py-2 text-xs font-bold text-white shadow-xl whitespace-nowrap"
-          >
-            {toastMsg}
-          </div>
         )}
 
         {/* Page Content */}
@@ -347,16 +427,16 @@ export default function MobileShell({
                 <Link
                   href="/mobile"
                   aria-label="ArvlFlix Home"
-                  className="apk-bottom-fab-ring -mt-7 mb-1 inline-flex items-center justify-center active:scale-95 transition-transform"
+                  className="apk-bottom-fab-ring -mt-9 mb-1 inline-flex items-center justify-center active:scale-95 transition-transform"
                 >
-                  <span className="apk-bottom-fab-core flex h-[54px] w-[54px] items-center justify-center">
+                  <span className="apk-bottom-fab-core flex h-[64px] w-[64px] items-center justify-center">
                     <Image
                       src={logoMark}
                       alt=""
-                      width={36}
-                      height={36}
+                      width={44}
+                      height={44}
                       priority
-                      className="h-9 w-9 object-contain"
+                      className="h-11 w-11 object-contain"
                     />
                   </span>
                 </Link>

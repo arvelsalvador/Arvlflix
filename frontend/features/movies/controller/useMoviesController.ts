@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { NavTab } from "@/components/Navbar";
+import { pushUrlHistory } from "@/lib/historyNavigation";
 import { useMyList } from "@/lib/myList";
 import type { Movie } from "@/types/movie";
 import {
@@ -60,21 +61,27 @@ export function useMoviesController() {
 
   const syncUrl = useCallback((genre: string, page: number) => {
     const nextUrl = buildMoviesRouteUrl(genre, page);
-    window.history.replaceState(null, "", nextUrl);
+    pushUrlHistory(nextUrl);
   }, []);
 
   useEffect(() => {
     let cancelled = false;
-    const search =
-      typeof window !== "undefined" ? window.location.search : "";
-    const { genre, sort, page } = parseMoviesUrlParams(search);
+    let requestSeq = 0;
 
-    const initialize = async () => {
+    const loadFromLocation = async () => {
+      const seq = ++requestSeq;
+      const search =
+        typeof window !== "undefined" ? window.location.search : "";
+      const { genre, sort, page } = parseMoviesUrlParams(search);
       await Promise.resolve();
-      if (cancelled) return;
+      if (cancelled || seq !== requestSeq) return;
       setActiveGenre(genre);
       setActiveSort(sort);
       setCurrentPage(page);
+      setSubmittedQuery("");
+      setSearchInput("");
+      setLoading(true);
+      setError(null);
 
       const result = await fetchMoviesCatalog({
         genre,
@@ -82,7 +89,7 @@ export function useMoviesController() {
         page,
         sort,
       });
-      if (cancelled) return;
+      if (cancelled || seq !== requestSeq) return;
       setMovies(result.movies);
       setHasMore(result.hasMore);
       setTotalPages(result.totalPages);
@@ -90,10 +97,15 @@ export function useMoviesController() {
       setLoading(false);
     };
 
-    void initialize();
+    void loadFromLocation();
+    const onPopState = () => {
+      void loadFromLocation();
+    };
+    window.addEventListener("popstate", onPopState);
 
     return () => {
       cancelled = true;
+      window.removeEventListener("popstate", onPopState);
     };
   }, []);
 

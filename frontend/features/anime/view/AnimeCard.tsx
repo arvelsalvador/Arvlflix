@@ -25,7 +25,7 @@ export default function AnimeCard({
       catalogLayout={catalogLayout}
       onSelect={() => onOpenAnime(show)}
       topRightBadge={
-        <span className="px-2 py-0.5 rounded-full bg-[#2F6BFF]/85 backdrop-blur-md border border-[#5B8EFF]/40 text-[10px] font-bold uppercase tracking-wide text-white">
+        <span className="px-2 py-0.5 rounded-[var(--arvl-radius-tag)] bg-[#3568FF]/90 backdrop-blur-md text-[10px] font-bold uppercase tracking-wide text-white">
           {show.type || "Anime"}
         </span>
       }

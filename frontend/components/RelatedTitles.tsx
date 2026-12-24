@@ -237,7 +237,7 @@ export default function RelatedTitles({
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-x-5 gap-y-8">
                 {Array.from({ length: ROW_SIZE }).map((_, i) => (
                   <div key={i} className="flex flex-col">
-                    <div className="relative aspect-[2/3] w-full rounded-md overflow-hidden arvl-shimmer border border-white/[0.06]" />
+                    <div className="relative aspect-[2/3] w-full rounded-[var(--arvl-radius-md)] overflow-hidden arvl-shimmer" />
                     <div className="mt-3 space-y-2">
                       <div className="h-3.5 w-4/5 rounded arvl-shimmer" />
                       <div className="flex items-center justify-between">
@@ -292,7 +292,7 @@ export default function RelatedTitles({
           <div className="pt-1 flex justify-center">
             <Link
               href={config.moreHref}
-              className="inline-flex items-center gap-2 rounded-[12px] border border-white/15 bg-white/[0.05] px-6 py-2.5 text-sm font-semibold text-white/90 transition hover:border-white/30 hover:bg-white/12 hover:text-white"
+              className="inline-flex items-center gap-2 rounded-[var(--arvl-radius-sm)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#0A1330]/80 px-6 py-2.5 text-sm font-semibold text-white/90 transition hover:border-transparent hover:bg-[#3568FF] hover:text-white"
             >
               <span>{config.moreLabel}</span>
               <span aria-hidden="true">→</span>
@@ -320,7 +320,7 @@ function RelatedCard({
       className="group flex flex-col cursor-pointer select-none focus:outline-none"
     >
       {/* Poster with exact homepage hover animation */}
-      <div className="arvl-poster-hover relative aspect-[2/3] w-full rounded-md overflow-hidden border border-white/[0.08] bg-[#0B0F1E] shadow-[0_10px_28px_rgba(0,0,0,0.45)] group-focus-visible:ring-2 group-focus-visible:ring-white/70">
+      <div className="arvl-poster-hover relative aspect-[2/3] w-full rounded-[var(--arvl-radius-md)] overflow-hidden bg-[#0B0F1E] shadow-[0_10px_28px_rgba(0,0,0,0.45)] group-focus-visible:ring-2 group-focus-visible:ring-white/70">
         {item.poster ? (
           /* eslint-disable-next-line @next/next/no-img-element */
           <img

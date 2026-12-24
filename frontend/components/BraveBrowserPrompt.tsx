@@ -154,14 +154,14 @@ export default function BraveBrowserPrompt() {
     <aside
       role="dialog"
       aria-label="Brave Browser recommendation"
-      className="animate-arvl-popover-in fixed bottom-3 right-3 left-3 sm:left-auto sm:bottom-5 sm:right-5 z-50 sm:w-[340px] rounded-2xl border border-[#FB542B]/40 bg-[#0B1228]/95 p-3.5 text-white shadow-[0_20px_60px_rgba(0,0,0,0.75),0_0_24px_rgba(251,84,43,0.16)] backdrop-blur-xl"
+      className="animate-arvl-popover-in fixed bottom-3 right-3 left-3 sm:left-auto sm:bottom-5 sm:right-5 z-50 sm:w-[340px] rounded-[var(--arvl-radius-lg)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#0B1228]/95 p-3.5 text-white shadow-[0_20px_60px_rgba(0,0,0,0.75)] backdrop-blur-xl"
     >
       <div className="flex items-start justify-between gap-2.5">
         <div className="flex items-center gap-2.5 min-w-0">
           {/* Official Brave Browser lion logo */}
           <span
             aria-hidden="true"
-            className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-[#FB542B]/30 bg-white/[0.06] p-1 shadow-[0_0_16px_rgba(251,84,43,0.28)]"
+            className="flex size-9 shrink-0 items-center justify-center rounded-[var(--arvl-radius-sm)] border-[1.7px] border-[var(--arvl-outline-color)] bg-white/[0.06] p-1"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -186,13 +186,13 @@ export default function BraveBrowserPrompt() {
           <div
             role="group"
             aria-label="Language"
-            className="inline-flex items-center rounded-full border border-white/12 bg-white/[0.04] p-0.5 text-[9.5px] font-semibold"
+            className="inline-flex items-center rounded-[var(--arvl-radius-sm)] border-[1.7px] border-[var(--arvl-outline-color)] bg-white/[0.04] p-0.5 text-[9.5px] font-semibold"
           >
             <button
               type="button"
               onClick={() => handleToggleLang("en")}
-              className={`rounded-full px-1.5 py-0.5 transition cursor-pointer ${
-                !isTl ? "bg-[#2F6BFF] text-white" : "text-slate-400 hover:text-white"
+              className={`rounded-[var(--arvl-radius-xs)] border-[1.7px] border-transparent px-1.5 py-0.5 transition cursor-pointer ${
+                !isTl ? "bg-[#3568FF] text-white" : "text-slate-400 hover:text-white"
               }`}
             >
               EN
@@ -200,8 +200,8 @@ export default function BraveBrowserPrompt() {
             <button
               type="button"
               onClick={() => handleToggleLang("tl")}
-              className={`rounded-full px-1.5 py-0.5 transition cursor-pointer ${
-                isTl ? "bg-[#2F6BFF] text-white" : "text-slate-400 hover:text-white"
+              className={`rounded-[var(--arvl-radius-xs)] border-[1.7px] border-transparent px-1.5 py-0.5 transition cursor-pointer ${
+                isTl ? "bg-[#3568FF] text-white" : "text-slate-400 hover:text-white"
               }`}
             >
               TL
@@ -240,14 +240,14 @@ export default function BraveBrowserPrompt() {
           href={braveUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex flex-1 items-center justify-center gap-1 rounded-full bg-gradient-to-r from-[#FB542B] to-[#FF3B1D] hover:brightness-110 px-3.5 py-1.5 text-xs font-semibold text-white shadow-[0_4px_16px_rgba(251,84,43,0.4)] transition"
+          className="inline-flex flex-1 items-center justify-center gap-1 rounded-[var(--arvl-radius-sm)] border-[1.7px] border-transparent bg-gradient-to-r from-[#FB542B] to-[#FF3B1D] hover:brightness-110 px-3.5 py-1.5 text-xs font-semibold text-white shadow-[0_4px_16px_rgba(251,84,43,0.4)] transition"
         >
           <span>{isTl ? "Kunin ang Brave ↗" : "Download Brave ↗"}</span>
         </a>
         <button
           type="button"
           onClick={handleSnooze}
-          className="rounded-full border border-white/15 bg-white/[0.04] hover:bg-white/[0.1] px-3 py-1.5 text-[11px] font-semibold text-slate-300 hover:text-white transition cursor-pointer"
+          className="rounded-[var(--arvl-radius-sm)] border-[1.7px] border-[var(--arvl-outline-color)] bg-white/[0.04] hover:bg-white/[0.1] px-3 py-1.5 text-[11px] font-semibold text-slate-300 hover:text-white transition cursor-pointer"
         >
           {isTl ? "Mamaya" : "Maybe later"}
         </button>

@@ -36,9 +36,9 @@ const RATINGS: { id: CatalogRatingFilter; label: string }[] = [
 ];
 
 const CONTROL =
-  "inline-flex min-h-[42px] items-center gap-2 rounded-[12px] border px-4 text-[14px] font-bold transition-colors cursor-pointer";
-const CONTROL_IDLE = "border-white/[0.12] bg-[#0D1638] text-[#DCE6FF] hover:bg-[#121F4E]";
-const CONTROL_ON = "border-[#3568FF]/60 bg-[#121F4E] text-white";
+  "inline-flex min-h-[42px] items-center gap-2 rounded-[var(--arvl-radius-sm)] border-[1.7px] px-4 text-[14px] font-bold transition-colors cursor-pointer";
+const CONTROL_IDLE = "border-[var(--arvl-outline-color)] bg-[#0D1638] text-[#DCE6FF] hover:bg-[#121F4E]";
+const CONTROL_ON = "border-transparent bg-[#3568FF] text-white hover:bg-[#4778FF]";
 
 export default function CatalogSortBar({
   activeSort,
@@ -87,7 +87,7 @@ export default function CatalogSortBar({
             }}
             aria-expanded={sortOpen}
             aria-haspopup="listbox"
-            className="inline-flex min-h-[42px] items-center gap-2 rounded-[12px] bg-[#14B87A] px-4 text-[14px] font-extrabold text-[#041810] transition-colors hover:bg-[#10A16A] cursor-pointer"
+            className="inline-flex min-h-[42px] items-center gap-2 rounded-[var(--arvl-radius-sm)] border-[1.7px] border-transparent bg-[#14B87A] px-4 text-[14px] font-extrabold text-[#041810] transition-colors hover:bg-[#10A16A] cursor-pointer"
           >
             <span>{activeLabel}</span>
             <svg
@@ -107,7 +107,7 @@ export default function CatalogSortBar({
           {sortOpen && (
             <div
               role="listbox"
-              className="absolute left-0 top-[46px] z-30 min-w-[168px] overflow-hidden rounded-[14px] border border-[#2C3E78] bg-[#0B1333] p-1 shadow-2xl"
+              className="absolute left-0 top-[46px] z-30 min-w-[168px] overflow-hidden rounded-[var(--arvl-radius-md)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#0B1333] p-1 shadow-2xl"
             >
               {CATALOG_FILTER_OPTIONS.map((opt) => {
                 const active = opt.id === activeSort;
@@ -121,7 +121,7 @@ export default function CatalogSortBar({
                       onSortChange(opt.id);
                       setSortOpen(false);
                     }}
-                    className={`flex w-full items-center rounded-[10px] px-3 py-2 text-left text-[13px] font-bold transition-colors cursor-pointer ${
+                    className={`flex w-full items-center rounded-[var(--arvl-radius-xs)] px-3 py-2 text-left text-[13px] font-bold transition-colors cursor-pointer ${
                       active ? "bg-[#3568FF] text-white" : "text-[#CBD6F2] hover:bg-white/10"
                     }`}
                   >
@@ -145,7 +145,7 @@ export default function CatalogSortBar({
               className={`${CONTROL} ${filtersOpen || activeCount > 0 ? CONTROL_ON : CONTROL_IDLE}`}
             >
               <svg
-                className="h-4 w-4 text-[#A7B5D8]"
+                className={`h-4 w-4 ${filtersOpen || activeCount > 0 ? "text-white" : "text-[#A7B5D8]"}`}
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -161,7 +161,7 @@ export default function CatalogSortBar({
               </svg>
               <span>Filters</span>
               {activeCount > 0 && (
-                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#3568FF] px-1 text-[10.5px] font-extrabold text-white">
+                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1 text-[10.5px] font-extrabold text-[#3568FF]">
                   {activeCount}
                 </span>
               )}
@@ -174,9 +174,7 @@ export default function CatalogSortBar({
               }
               aria-pressed={refine.year === "2026"}
               className={`${CONTROL} ${
-                refine.year === "2026"
-                  ? "border-[#3568FF] bg-[#162763] text-white"
-                  : CONTROL_IDLE
+                refine.year !== "all" ? CONTROL_ON : CONTROL_IDLE
               }`}
             >
               {refine.year === "all" ? "2026" : YEARS.find((y) => y.id === refine.year)?.label}
@@ -188,7 +186,7 @@ export default function CatalogSortBar({
           <button
             type="button"
             onClick={handleClear}
-            className="inline-flex min-h-[42px] items-center rounded-[12px] border border-white/15 px-4 text-[14px] font-bold text-red-400 transition-colors hover:text-red-300 cursor-pointer"
+            className="inline-flex min-h-[42px] items-center rounded-[var(--arvl-radius-sm)] border-[1.7px] border-[var(--arvl-outline-color)] px-4 text-[14px] font-bold text-red-400 transition-colors hover:text-red-300 cursor-pointer"
           >
             Clear
           </button>
@@ -213,7 +211,7 @@ export default function CatalogSortBar({
       </div>
 
       {refine && filtersOpen && (
-        <div className="mt-2.5 space-y-3 rounded-[16px] border border-white/[0.08] bg-[#0B1333]/90 p-3.5">
+        <div className="mt-2.5 space-y-3 rounded-[var(--arvl-radius-lg)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#0B1333]/90 p-3.5">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wider text-[#8E9FC9]">
               Release Year
@@ -224,10 +222,10 @@ export default function CatalogSortBar({
                   key={y.id}
                   type="button"
                   onClick={() => refine.onYearChange(y.id)}
-                  className={`min-h-[34px] rounded-[10px] border px-3 text-xs font-bold cursor-pointer ${
+                  className={`min-h-[34px] rounded-[var(--arvl-radius-xs)] border-[1.7px] px-3 text-xs font-bold cursor-pointer ${
                     refine.year === y.id
-                      ? "border-[#3568FF] bg-[#3568FF] text-white"
-                      : "border-white/[0.1] bg-[#09112D] text-[#B6C7EF] hover:text-white"
+                      ? "border-transparent bg-[#3568FF] text-white"
+                      : "border-[var(--arvl-outline-color)] bg-[#09112D] text-[#B6C7EF] hover:text-white"
                   }`}
                 >
                   {y.label}
@@ -245,10 +243,10 @@ export default function CatalogSortBar({
                   key={r.id}
                   type="button"
                   onClick={() => refine.onRatingChange(r.id)}
-                  className={`min-h-[34px] rounded-[10px] border px-3 text-xs font-bold cursor-pointer ${
+                  className={`min-h-[34px] rounded-[var(--arvl-radius-xs)] border-[1.7px] px-3 text-xs font-bold cursor-pointer ${
                     refine.rating === r.id
-                      ? "border-[#3568FF] bg-[#3568FF] text-white"
-                      : "border-white/[0.1] bg-[#09112D] text-[#B6C7EF] hover:text-white"
+                      ? "border-transparent bg-[#3568FF] text-white"
+                      : "border-[var(--arvl-outline-color)] bg-[#09112D] text-[#B6C7EF] hover:text-white"
                   }`}
                 >
                   {r.label}

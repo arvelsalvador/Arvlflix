@@ -179,7 +179,7 @@ function HeroSection({
         {/* Left copy + search + value strip (left-aligned beside portrait on mobile & desktop) */}
         <div className="relative z-30 w-full lg:w-[54%] max-w-2xl mx-auto lg:mx-0 flex flex-col items-start text-left py-1 sm:py-4 lg:pt-6 lg:pb-4">
           <div className="w-full min-h-[136px] sm:min-h-[176px] lg:min-h-0 flex flex-col justify-center items-start pr-[30vw] sm:pr-[28vw] lg:pr-0">
-            <div className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 rounded-full border border-[#2A3F7A] bg-[#0F1B4A]/40 mb-2.5 sm:mb-3">
+            <div className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 rounded-full border-[1.7px] border-[var(--arvl-outline-color)] bg-[#0F1B4A]/40 mb-2.5 sm:mb-3">
               <span className="text-[10px] sm:text-xs font-bold uppercase tracking-[0.2em] text-[#B7C7F5]">
                 Welcome to
               </span>
@@ -209,7 +209,7 @@ function HeroSection({
                 setDropdownOpen(false);
                 onSearchSubmit(e);
               }}
-              className="flex items-center w-full rounded-[16px] bg-[#0A0F20]/95 sm:bg-[#0A0F20]/80 sm:backdrop-blur-2xl border border-[#2A4A9A]/70 p-1 sm:p-1.5 pl-2.5 sm:pl-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_18px_45px_rgba(0,0,0,0.5)] focus-within:border-[#4F8BFF]/70 focus-within:ring-2 focus-within:ring-[#2F6BFF]/25 transition-all duration-200"
+              className="flex items-center w-full rounded-[var(--arvl-radius-md)] bg-[#0A0F20]/95 sm:bg-[#0A0F20]/80 sm:backdrop-blur-2xl border-[1.7px] border-[var(--arvl-outline-color)] p-1 sm:p-1.5 pl-2.5 sm:pl-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_18px_45px_rgba(0,0,0,0.5)] focus-within:border-[#3568FF] transition-all duration-200"
             >
               <svg
                 className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-slate-400 shrink-0 mr-1.5 sm:mr-2.5"
@@ -249,7 +249,7 @@ function HeroSection({
               <button
                 type="submit"
                 disabled={loading}
-                className="px-2.5 sm:px-5 py-1.5 sm:py-2 rounded-[12px] bg-[#2F6BFF] hover:bg-[#3B76FF] active:scale-[0.97] text-white text-[11px] sm:text-sm font-semibold shadow-[0_6px_22px_rgba(47,107,255,0.45)] transition-all duration-200 disabled:opacity-60 cursor-pointer shrink-0"
+                className="px-2.5 sm:px-5 py-1.5 sm:py-2 rounded-[var(--arvl-radius-sm)] border-[1.7px] border-transparent bg-[#3568FF] hover:bg-[#4778FF] active:scale-[0.97] text-white text-[11px] sm:text-sm font-semibold transition-all duration-200 disabled:opacity-60 cursor-pointer shrink-0"
               >
                 {loading ? "Searching..." : "Search"}
               </button>
@@ -260,14 +260,14 @@ function HeroSection({
                 id="home-movie-suggestions"
                 role="listbox"
                 aria-label="Search suggestions"
-                className="absolute left-0 right-0 top-full mt-1.5 z-50 max-h-[60vh] overflow-y-auto rounded-xl bg-[#0D1224]/98 backdrop-blur-xl border border-white/[0.12] shadow-[0_16px_45px_rgba(0,0,0,0.8)] text-left"
+                className="absolute left-0 right-0 top-full mt-1.5 z-50 max-h-[60vh] overflow-y-auto rounded-[var(--arvl-radius-md)] bg-[#0D1224]/98 backdrop-blur-xl border-[1.7px] border-[var(--arvl-outline-color)] shadow-[0_16px_45px_rgba(0,0,0,0.8)] text-left"
               >
                 {suggestionsLoading && suggestions.length === 0 ? (
                   <div className="p-1.5 space-y-1" aria-busy="true">
                     {Array.from({ length: 3 }).map((_, i) => (
                       <div
                         key={i}
-                        className="h-10 rounded-lg arvl-shimmer"
+                        className="h-10 rounded-[var(--arvl-radius-xs)] arvl-shimmer"
                       />
                     ))}
                   </div>
@@ -285,7 +285,7 @@ function HeroSection({
                       const isActive = idx === activeIndex;
                       const badgeStyle =
                         item.kind === "series"
-                          ? "bg-[#2F6BFF]/25 text-[#9AB5FF]"
+                          ? "bg-[#3568FF]/25 text-[#9AB5FF]"
                           : item.kind === "anime"
                             ? "bg-violet-500/25 text-violet-200"
                             : "bg-white/[0.08] text-slate-300";
@@ -299,13 +299,13 @@ function HeroSection({
                             type="button"
                             onMouseEnter={() => setActiveIndex(idx)}
                             onClick={() => handleSelectSuggestion(item)}
-                            className={`w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-left transition cursor-pointer ${
+                            className={`w-full flex items-center gap-2.5 px-2 py-1.5 rounded-[var(--arvl-radius-xs)] text-left transition cursor-pointer ${
                               isActive
-                                ? "bg-[#2F6BFF]/20 border border-[#2F6BFF]/40"
-                                : "border border-transparent hover:bg-white/[0.06]"
+                                ? "bg-[#3568FF]/20"
+                                : "hover:bg-white/[0.06]"
                             }`}
                           >
-                            <div className="h-10 w-7 shrink-0 rounded overflow-hidden bg-[#151B30] border border-white/[0.08]">
+                            <div className="h-10 w-7 shrink-0 rounded-[var(--arvl-radius-tag)] overflow-hidden bg-[#151B30]">
                               {item.poster && (
                                 /* eslint-disable-next-line @next/next/no-img-element */
                                 <img
@@ -322,7 +322,7 @@ function HeroSection({
                               </p>
                               <div className="flex items-center gap-1.5 mt-0.5 text-[10px] text-slate-300 truncate">
                                 <span
-                                  className={`px-1 py-0.2 rounded text-[9px] font-bold uppercase tracking-wide ${badgeStyle}`}
+                                  className={`px-1 py-0.2 rounded-[var(--arvl-radius-tag)] text-[9px] font-bold uppercase tracking-wide ${badgeStyle}`}
                                 >
                                   {item.typeLabel}
                                 </span>
@@ -350,9 +350,9 @@ function HeroSection({
               {TRUST_POINTS.map((point) => (
                 <div
                   key={point.label}
-                  className="flex items-center justify-start gap-1.5 sm:gap-2.5 rounded-2xl border border-[#22346B] bg-[#0F1A45]/70 px-2 sm:px-3.5 py-2 sm:py-3"
+                  className="flex items-center justify-start gap-1.5 sm:gap-2.5 rounded-[var(--arvl-radius-md)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#0F1A45]/70 px-2 sm:px-3.5 py-2 sm:py-3"
                 >
-                  <span className="grid h-5 w-5 sm:h-6 sm:w-6 shrink-0 place-items-center rounded-full bg-[#2F6BFF]/15 text-[#9AB8FF] ring-1 ring-inset ring-[#4F8BFF]/20">
+                  <span className="grid h-5 w-5 sm:h-6 sm:w-6 shrink-0 place-items-center rounded-full bg-[#3568FF]/15 text-[#9AB8FF]">
                     <svg
                       className="h-3 w-3 sm:h-3.5 sm:w-3.5"
                       viewBox="0 0 24 24"

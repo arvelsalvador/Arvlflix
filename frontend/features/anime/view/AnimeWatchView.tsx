@@ -482,40 +482,40 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                 router.push("/anime");
               }
             }}
-            className="inline-flex items-center justify-center h-10 sm:h-[42px] px-5 sm:px-6 rounded-[12px] bg-[#0A1330] hover:bg-[#2459DB] border border-[#1E2D52] hover:border-[#6D9BFF] text-sm sm:text-[15px] font-semibold text-slate-100 hover:text-white transition cursor-pointer"
+            className="inline-flex items-center justify-center h-10 sm:h-[42px] px-5 sm:px-6 rounded-[var(--arvl-radius-sm)] bg-[#0A1330] hover:bg-[#3568FF] border-[1.7px] border-[var(--arvl-outline-color)] hover:border-transparent text-sm sm:text-[15px] font-semibold text-slate-100 hover:text-white transition cursor-pointer"
           >
             <span>Back</span>
           </button>
           <div className="flex items-center gap-2">
             <WatchTutorialButton
               variant="anime"
-              className="rounded-xl px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs sm:text-sm font-semibold backdrop-blur-md"
+              className="px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs sm:text-sm font-semibold backdrop-blur-md"
             />
             <WatchHelpButton
               variant="anime"
-              className="rounded-xl px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs sm:text-sm font-semibold backdrop-blur-md"
+              className="px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs sm:text-sm font-semibold backdrop-blur-md"
             />
           </div>
         </div>
         {loading && !anime ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div className="lg:col-span-8 xl:col-span-9 space-y-4">
-              <div className="aspect-video w-full rounded-2xl arvl-shimmer border border-white/[0.08]" />
-              <div className="h-44 w-full rounded-2xl arvl-shimmer border border-white/[0.06]" />
+              <div className="aspect-video w-full rounded-[var(--arvl-radius-lg)] arvl-shimmer border-[1.7px] border-[var(--arvl-outline-color)]" />
+              <div className="h-44 w-full rounded-[var(--arvl-radius-lg)] arvl-shimmer border-[1.7px] border-[var(--arvl-outline-color)]" />
             </div>
             <div className="lg:col-span-4 xl:col-span-3">
-              <div className="h-[520px] w-full rounded-2xl arvl-shimmer border border-white/[0.08]" />
+              <div className="h-[520px] w-full rounded-[var(--arvl-radius-lg)] arvl-shimmer border-[1.7px] border-[var(--arvl-outline-color)]" />
             </div>
           </div>
         ) : error || !anime ? (
-          <div className="max-w-xl mx-auto mt-12 rounded-2xl bg-[#101424] border border-white/[0.08] p-8 text-center">
+          <div className="max-w-xl mx-auto mt-12 rounded-[var(--arvl-radius-lg)] bg-[#101424] border-[1.7px] border-[var(--arvl-outline-color)] p-8 text-center">
             <h1 className="text-2xl font-bold text-white">Anime unavailable</h1>
             <p className="mt-2 text-sm text-slate-400">
               {error || "We couldn't find that anime right now."}
             </p>
             <Link
               href="/?tab=anime"
-              className="mt-6 inline-flex items-center gap-2 px-5 py-2.5 rounded-[12px] bg-[#2F6BFF] hover:bg-[#2558DB] text-sm font-semibold text-white transition"
+              className="mt-6 inline-flex items-center gap-2 px-5 py-2.5 rounded-[var(--arvl-radius-sm)] border-[1.7px] border-transparent bg-[#3568FF] hover:bg-[#4778FF] text-sm font-semibold text-white transition"
             >
               ← Back to Anime
             </Link>
@@ -530,7 +530,7 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
               }`}
             >
               {/* 16:9 Player Frame */}
-              <div className="relative aspect-video w-full rounded-2xl overflow-hidden bg-black border border-white/[0.1] shadow-[0_24px_70px_rgba(0,0,0,0.75)]">
+              <div className="relative aspect-video w-full rounded-[var(--arvl-radius-lg)] overflow-hidden bg-black border-[1.7px] border-[var(--arvl-outline-color)] shadow-[0_24px_70px_rgba(0,0,0,0.75)]">
                 {embedUrl ? (
                   <>
                     <iframe
@@ -560,7 +560,7 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                       <div
                         role="status"
                         aria-live="polite"
-                        className="absolute bottom-3 right-3 z-30 flex items-center gap-3 rounded-xl border border-[#4F8BFF]/40 bg-[#0B1226]/95 px-3.5 py-2.5 shadow-[0_14px_36px_rgba(0,0,0,0.8)] backdrop-blur-md"
+                        className="absolute bottom-3 right-3 z-30 flex items-center gap-3 rounded-[var(--arvl-radius-md)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#0B1226]/95 px-3.5 py-2.5 shadow-[0_14px_36px_rgba(0,0,0,0.8)] backdrop-blur-md"
                       >
                         <div className="min-w-0 text-left">
                           <p className="text-[10px] font-bold uppercase tracking-wider text-[#8AB4FF]">
@@ -574,14 +574,14 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                           <button
                             type="button"
                             onClick={playNextNow}
-                            className="rounded-lg bg-[#2F6BFF] hover:bg-[#3B7BFF] px-2.5 py-1 text-[11px] font-semibold text-white transition cursor-pointer"
+                            className="rounded-[var(--arvl-radius-xs)] border-[1.7px] border-transparent bg-[#3568FF] hover:bg-[#4778FF] px-2.5 py-1 text-[11px] font-semibold text-white transition cursor-pointer"
                           >
                             Play Now
                           </button>
                           <button
                             type="button"
                             onClick={cancelAutoNext}
-                            className="rounded-lg border border-white/15 bg-white/[0.06] hover:bg-white/[0.12] px-2 py-1 text-[11px] font-medium text-slate-300 transition cursor-pointer"
+                            className="rounded-[var(--arvl-radius-xs)] border-[1.7px] border-[var(--arvl-outline-color)] bg-white/[0.06] hover:bg-white/[0.12] px-2 py-1 text-[11px] font-medium text-slate-300 transition cursor-pointer"
                           >
                             Cancel
                           </button>
@@ -609,9 +609,9 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                           sublabel="Please wait a moment"
                         />
                       ) : detailsError && !selectedEpisode ? (
-                        <div className="rounded-2xl bg-black/75 backdrop-blur-md border border-red-500/35 px-6 py-5 max-w-md">
+                        <div className="rounded-[var(--arvl-radius-lg)] bg-black/75 backdrop-blur-md border-[1.7px] border-red-500/35 px-6 py-5 max-w-md">
                           <p className="text-sm text-red-300">{detailsError}</p>
-                          <button type="button" onClick={() => window.location.reload()} className="mt-3 px-5 py-2 rounded-[12px] bg-[#2F6BFF] hover:bg-[#2558DB] text-xs font-semibold text-white transition cursor-pointer">Retry</button>
+                          <button type="button" onClick={() => window.location.reload()} className="mt-3 px-5 py-2 rounded-[var(--arvl-radius-sm)] border-[1.7px] border-transparent bg-[#3568FF] hover:bg-[#4778FF] text-xs font-semibold text-white transition cursor-pointer">Retry</button>
                         </div>
                       ) : streamLoading ? (
                         <StreamLoader
@@ -619,13 +619,13 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                           onCancel={handleCancelStream}
                         />
                       ) : streamError ? (
-                        <div className="flex flex-col items-center gap-3 rounded-2xl bg-black/75 backdrop-blur-md border border-red-500/35 px-6 py-5 max-w-md">
+                        <div className="flex flex-col items-center gap-3 rounded-[var(--arvl-radius-lg)] bg-black/75 backdrop-blur-md border-[1.7px] border-red-500/35 px-6 py-5 max-w-md">
                           <p className="text-sm text-red-300">{streamError}</p>
                           <div className="flex flex-wrap items-center justify-center gap-2">
                             <button
                               type="button"
                               onClick={() => void startEmbed(selectedEpisode)}
-                              className="px-5 py-2 rounded-[12px] bg-[#2F6BFF] hover:bg-[#2558DB] text-xs font-semibold text-white transition cursor-pointer"
+                              className="px-5 py-2 rounded-[var(--arvl-radius-sm)] border-[1.7px] border-transparent bg-[#3568FF] hover:bg-[#4778FF] text-xs font-semibold text-white transition cursor-pointer"
                             >
                               Try Again
                             </button>
@@ -635,7 +635,7 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                         <div
                           role="status"
                           aria-live="polite"
-                          className="flex flex-col items-center gap-3 rounded-2xl bg-black/75 backdrop-blur-md border border-red-500/30 px-6 py-5 max-w-md shadow-[0_18px_50px_rgba(0,0,0,0.65)]"
+                          className="flex flex-col items-center gap-3 rounded-[var(--arvl-radius-lg)] bg-black/75 backdrop-blur-md border-[1.7px] border-red-500/30 px-6 py-5 max-w-md shadow-[0_18px_50px_rgba(0,0,0,0.65)]"
                         >
                           <span className="h-14 w-14 sm:h-16 sm:w-16 rounded-full bg-red-500/15 border border-red-400/35 text-red-400 flex items-center justify-center shadow-[0_0_30px_rgba(239,68,68,0.22)]">
                             <svg
@@ -686,7 +686,7 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                           disabled={!hasAnyAvailableSource}
                           className="group flex flex-col items-center gap-3 focus:outline-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                         >
-                          <span className="h-16 w-16 sm:h-20 sm:w-20 rounded-full bg-[#2F6BFF] group-hover:bg-[#3B7BFF] group-hover:scale-105 text-white flex items-center justify-center shadow-[0_0_45px_rgba(47,107,255,0.65)] ring-4 ring-white/15 transition-all duration-200">
+                          <span className="h-16 w-16 sm:h-20 sm:w-20 rounded-full bg-[#3568FF] group-hover:bg-[#4778FF] group-hover:scale-105 text-white flex items-center justify-center shadow-[0_0_45px_rgba(53,104,255,0.65)] ring-4 ring-white/15 transition-all duration-200">
                             <svg
                               className="h-7 w-7 sm:h-9 sm:w-9 fill-current ml-1"
                               viewBox="0 0 24 24"
@@ -721,17 +721,17 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
               </div>
 
               {/* Utility & Server Bar */}
-              <div className="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl bg-[#101424]/85 border border-white/[0.08] px-4 py-3">
+              <div className="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-[var(--arvl-radius-lg)] bg-[#101424]/85 border-[1.7px] border-[var(--arvl-outline-color)] px-4 py-3">
                 <div className="flex flex-col gap-2.5 flex-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                     {/* Focus Mode */}
                     <button
                       type="button"
                       onClick={() => setFocusMode((v) => !v)}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer ${
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--arvl-radius-xs)] border-[1.7px] text-xs font-medium transition cursor-pointer ${
                         focusMode
-                          ? "bg-[#2F6BFF] text-white"
-                          : "text-slate-300 hover:bg-white/[0.07] hover:text-white"
+                          ? "border-transparent bg-[#3568FF] text-white"
+                          : "border-[var(--arvl-outline-color)] bg-white/[0.03] text-slate-300 hover:bg-white/[0.08] hover:text-white"
                       }`}
                     >
                       <svg
@@ -750,10 +750,10 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                     <button
                       type="button"
                       onClick={handleToggleAutoPlay}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer ${
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--arvl-radius-xs)] border-[1.7px] text-xs font-medium transition cursor-pointer ${
                         autoPlay
-                          ? "bg-white/[0.12] text-white"
-                          : "text-slate-400 hover:bg-white/[0.07] hover:text-white"
+                          ? "border-transparent bg-[#3568FF] text-white"
+                          : "border-[var(--arvl-outline-color)] bg-white/[0.03] text-slate-400 hover:bg-white/[0.08] hover:text-white"
                       }`}
                     >
                       <svg
@@ -774,10 +774,10 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                       <button
                         type="button"
                         onClick={handleToggleAutoNext}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer ${
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--arvl-radius-xs)] border-[1.7px] text-xs font-medium transition cursor-pointer ${
                           autoNext
-                            ? "bg-emerald-500/15 text-emerald-200 border border-emerald-400/25"
-                            : "text-slate-400 hover:bg-white/[0.07] hover:text-white"
+                            ? "border-transparent bg-emerald-500/20 text-emerald-200"
+                            : "border-[var(--arvl-outline-color)] bg-white/[0.03] text-slate-400 hover:bg-white/[0.08] hover:text-white"
                         }`}
                       >
                         <svg
@@ -802,7 +802,7 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                         type="button"
                         disabled={streamLoading}
                         onClick={handlePlayNextEpisode}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#2F6BFF]/15 text-[#9AB8FF] border border-[#4F8BFF]/30 hover:bg-[#2F6BFF]/25 hover:text-white transition cursor-pointer disabled:opacity-50"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-[var(--arvl-radius-xs)] text-xs font-semibold bg-[#0A1330] text-[#9AB8FF] border-[1.7px] border-[var(--arvl-outline-color)] hover:border-transparent hover:bg-[#3568FF] hover:text-white transition cursor-pointer disabled:opacity-50"
                       >
                         <span>Next: Ep {nextEpisode.number}</span>
                         <span aria-hidden="true">&rarr;</span>
@@ -860,12 +860,12 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                                 setSelectedServerOverride(index);
                                 void startEmbed(selectedEpisode, index);
                               }}
-                              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer disabled:opacity-50 ${
+                              className={`px-2.5 py-1 rounded-[var(--arvl-radius-xs)] border-[1.7px] text-[11px] font-semibold transition cursor-pointer disabled:opacity-50 ${
                                 isSelected
-                                  ? "bg-[#2F6BFF] text-white shadow-[0_0_12px_rgba(47,107,255,0.4)]"
+                                  ? "border-transparent bg-[#3568FF] text-white"
                                   : isMain
-                                    ? "bg-emerald-500/15 text-emerald-200 border border-emerald-400/25 hover:bg-emerald-500/25 hover:text-white"
-                                    : "bg-amber-500/10 text-amber-200/90 border border-amber-400/20 hover:bg-amber-500/20 hover:text-white"
+                                    ? "bg-emerald-500/15 text-emerald-200 border-emerald-400/30 hover:bg-emerald-500/25 hover:text-white"
+                                    : "bg-amber-500/10 text-amber-200/90 border-amber-400/25 hover:bg-amber-500/20 hover:text-white"
                               }`}
                             >
                               {serverName}
@@ -917,7 +917,7 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
 
               {/* Seasons & Episodes Selector */}
               {episodes.length > 0 && anime.type.toLowerCase() !== "movie" && (
-                <section className="mt-6 rounded-2xl bg-[#111524] border border-white/[0.08] p-4 sm:p-5">
+                <section className="mt-6 rounded-[var(--arvl-radius-lg)] bg-[#111524] border-[1.7px] border-[var(--arvl-outline-color)] p-4 sm:p-5">
                   {/* Clear Season Selection Header */}
                   {(() => {
                     const effectiveSeasons: AnimeSeasonOption[] =
@@ -937,10 +937,10 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                       effectiveSeasons.find((s) => s.isCurrent) ?? effectiveSeasons[0];
 
                     return (
-                      <div className="flex flex-col gap-3 pb-4 mb-4 border-b border-white/[0.08]">
+                      <div className="flex flex-col gap-3 pb-4 mb-4 border-b-[1.7px] border-[var(--arvl-outline-color)]">
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <span className="shrink-0 inline-flex items-center gap-1.5 rounded-lg bg-[#2F6BFF]/15 border border-[#4F8BFF]/30 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[#9AB8FF]">
+                            <span className="shrink-0 inline-flex items-center gap-1.5 rounded-[var(--arvl-radius-tag)] bg-[#3568FF]/15 border-[1.7px] border-[var(--arvl-outline-color)] px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[#9AB8FF]">
                               Seasons
                             </span>
                             <h2 className="text-base sm:text-lg font-bold text-white truncate">
@@ -970,10 +970,10 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                                 onClick={() => {
                                   if (!active) router.push(`/anime/${s.id}`);
                                 }}
-                                className={`shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                                className={`shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[var(--arvl-radius-sm)] text-xs font-semibold border-[1.7px] transition cursor-pointer ${
                                   active
-                                    ? "bg-[#2F6BFF] border-[#5B8EFF] text-white shadow-[0_0_16px_rgba(47,107,255,0.4)]"
-                                    : "bg-white/[0.04] border-white/[0.08] text-slate-300 hover:bg-white/[0.1] hover:text-white"
+                                    ? "bg-[#3568FF] border-transparent text-white"
+                                    : "bg-white/[0.04] border-[var(--arvl-outline-color)] text-slate-300 hover:bg-white/[0.1] hover:text-white"
                                 }`}
                               >
                                 <span>Season {s.seasonNumber}</span>
@@ -1015,22 +1015,22 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                           key={ep.number}
                           type="button"
                           onClick={() => handleSelectEpisode(ep)}
-                          className={`text-left rounded-xl p-3 border transition cursor-pointer ${
+                          className={`text-left rounded-[var(--arvl-radius-xs)] p-3 border-[1.7px] transition cursor-pointer ${
                             isSelected
-                              ? "bg-[#2F6BFF]/20 border-[#2F6BFF]/70 text-white"
-                              : "bg-white/[0.03] border-white/[0.07] text-slate-200 hover:bg-white/[0.07] hover:border-white/15"
+                              ? "bg-[#3568FF] border-transparent text-white"
+                              : "bg-white/[0.03] border-[var(--arvl-outline-color)] text-slate-200 hover:bg-white/[0.07]"
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-[11px] font-bold text-[#7AA4FF] tabular-nums">
+                            <span className={`text-[11px] font-bold tabular-nums ${isSelected ? "text-white" : "text-[#7AA4FF]"}`}>
                               EP {String(ep.number).padStart(2, "0")}
                             </span>
                             {hasDirectStream ? (
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 font-semibold">
+                              <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${isSelected ? "bg-white/20 text-white" : "bg-emerald-500/15 text-emerald-300"}`}>
                                 {ep.torrents[0].quality} · {ep.torrents[0].seeds}s
                               </span>
                             ) : (
-                              <span className="text-[10px] text-slate-500">
+                              <span className={`text-[10px] ${isSelected ? "text-white/80" : "text-slate-500"}`}>
                                 On demand
                               </span>
                             )}
@@ -1048,10 +1048,10 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
 
             {/* RIGHT: Anime Info Sidebar */}
             <aside className="lg:col-span-4 xl:col-span-3 flex flex-col gap-4">
-              <div className="relative rounded-2xl bg-[#111524] border border-white/[0.08] overflow-hidden shadow-[0_18px_50px_rgba(0,0,0,0.45)]">
+              <div className="relative rounded-[var(--arvl-radius-lg)] bg-[#111524] border-[1.7px] border-[var(--arvl-outline-color)] overflow-hidden shadow-[0_18px_50px_rgba(0,0,0,0.45)]">
                 <div className="relative p-5 sm:p-6 space-y-6">
                   <div className="flex gap-4">
-                    <div className="shrink-0 w-24 sm:w-[104px] aspect-[2/3] rounded-xl overflow-hidden bg-[#181E34] border border-white/10 shadow-lg">
+                    <div className="shrink-0 w-24 sm:w-[104px] aspect-[2/3] rounded-[var(--arvl-radius-md)] overflow-hidden bg-[#181E34] shadow-lg">
                       {anime.poster && (
                         /* eslint-disable-next-line @next/next/no-img-element */
                         <img
@@ -1100,7 +1100,7 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                     {anime.synopsis}
                   </p>
 
-                  <dl className="space-y-3.5 border-t border-white/[0.07] pt-5 text-xs sm:text-[13px]">
+                  <dl className="space-y-3.5 border-t-[1.7px] border-[var(--arvl-outline-color)] pt-5 text-xs sm:text-[13px]">
                     {anime.genres.length > 0 && (
                       <div className="grid grid-cols-[84px_1fr] items-start gap-3">
                         <dt className="text-slate-500 pt-0.5">Genres</dt>
@@ -1108,7 +1108,7 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                           {anime.genres.map((g) => (
                             <span
                               key={g}
-                              className="px-2.5 py-0.5 rounded-[8px] bg-white/[0.06] border border-white/10 text-[11px] font-medium text-slate-200"
+                              className="px-2.5 py-0.5 rounded-[var(--arvl-radius-tag)] bg-white/[0.06] border-[1.7px] border-[var(--arvl-outline-color)] text-[11px] font-medium text-slate-200"
                             >
                               {g}
                             </span>
@@ -1143,7 +1143,7 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                   </dl>
 
                   {anime.rating > 0 && (
-                    <div className="border-t border-white/[0.07] pt-4 flex items-center gap-3">
+                    <div className="border-t-[1.7px] border-[var(--arvl-outline-color)] pt-4 flex items-center gap-3">
                       <div className="flex items-center gap-1 shrink-0">
                         <span className="text-amber-400 text-sm">★</span>
                         <span className="text-sm font-bold text-white">
@@ -1154,7 +1154,7 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
 
                       <div className="flex-1 h-1.5 rounded-full bg-white/[0.08] overflow-hidden">
                         <div
-                          className="h-full rounded-full bg-gradient-to-r from-[#2F6BFF] to-[#60A5FA]"
+                          className="h-full rounded-full bg-[#3568FF]"
                           style={{ width: `${ratingPct}%` }}
                         />
                       </div>
@@ -1163,7 +1163,7 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                 </div>
               </div>
 
-              <div className="rounded-2xl bg-[#111524] border border-white/[0.08] p-4 text-center space-y-3">
+              <div className="rounded-[var(--arvl-radius-lg)] bg-[#111524] border-[1.7px] border-[var(--arvl-outline-color)] p-4 text-center space-y-3">
                 <p className="text-xs text-slate-400">
                   Share this anime and let others know!
                 </p>
@@ -1171,7 +1171,7 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                   <button
                     type="button"
                     onClick={handleCopyLink}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white/[0.07] hover:bg-white/[0.14] border border-white/10 text-xs font-semibold text-white transition cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[var(--arvl-radius-sm)] bg-white/[0.07] hover:bg-[#3568FF] border-[1.7px] border-[var(--arvl-outline-color)] hover:border-transparent text-xs font-semibold text-white transition cursor-pointer"
                   >
                     <span>{copied ? "Link Copied!" : "Copy Link"}</span>
                   </button>
@@ -1180,7 +1180,7 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                       href={anime.url}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2F6BFF]/20 hover:bg-[#2F6BFF]/30 border border-[#2F6BFF]/40 text-xs font-semibold text-[#9AB5FF] transition"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[var(--arvl-radius-sm)] bg-[#0A1330] hover:bg-[#3568FF] border-[1.7px] border-[var(--arvl-outline-color)] hover:border-transparent text-xs font-semibold text-[#9AB5FF] hover:text-white transition"
                     >
                       <span>AniList Page</span>
                     </a>

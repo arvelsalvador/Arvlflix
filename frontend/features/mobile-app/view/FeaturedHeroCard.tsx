@@ -177,7 +177,7 @@ export default function FeaturedHeroCard({
       <div
         role="tablist"
         aria-label="Featured category"
-        className="inline-flex items-center rounded-[14px] border border-white/[0.1] bg-[#0A1024]/60 p-1"
+        className="inline-flex items-center rounded-[var(--apk-radius-sm)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[var(--apk-btn-fill)] p-1"
       >
         {categoryTabs.map((tab) => {
           const active = featuredKind === tab.id;
@@ -188,10 +188,10 @@ export default function FeaturedHeroCard({
               role="tab"
               aria-selected={active}
               onClick={() => switchCategory(tab.id)}
-              className={`min-h-[32px] rounded-[10px] px-3.5 text-[12px] font-bold transition-all cursor-pointer ${
+              className={`min-h-[32px] rounded-[var(--apk-radius-xs)] px-3.5 text-[12px] font-bold transition-all cursor-pointer ${
                 active
                   ? "bg-[#3568FF] text-white"
-                  : "text-[#CBD5F0] active:text-white"
+                  : "text-[var(--apk-btn-text)] active:text-white"
               }`}
             >
               {tab.label}
@@ -206,7 +206,7 @@ export default function FeaturedHeroCard({
     return (
       <section
         aria-label="Featured title loading"
-        className="apk-hero-card rounded-[22px] p-4"
+        className="apk-hero-card rounded-[var(--apk-radius-lg)] p-4"
       >
         {renderCategoryToggle()}
         <div className="flex items-center justify-between gap-3.5">
@@ -221,11 +221,11 @@ export default function FeaturedHeroCard({
             </div>
             <div className="h-3 w-32 rounded bg-[#14204D] animate-pulse" />
             <div className="flex gap-2 pt-1">
-              <div className="h-11 w-32 rounded-[14px] bg-[#3168FF]/40 animate-pulse" />
-              <div className="h-11 w-22 rounded-[14px] bg-[#14204D] animate-pulse" />
+              <div className="h-11 w-32 rounded-[var(--apk-radius-sm)] bg-[#3168FF]/40 animate-pulse" />
+              <div className="h-11 w-22 rounded-[var(--apk-radius-sm)] bg-[#14204D] animate-pulse" />
             </div>
           </div>
-          <div className="w-[104px] aspect-[2/3] shrink-0 rounded-[16px] bg-[#131F4A] animate-pulse" />
+          <div className="w-[104px] aspect-[2/3] shrink-0 rounded-[var(--apk-radius-md)] bg-[#131F4A] animate-pulse" />
         </div>
         <div className="mt-4 flex items-center gap-1.5">
           <div className="h-1.5 w-6 rounded-full bg-[#3168FF]/50" />
@@ -277,7 +277,7 @@ export default function FeaturedHeroCard({
   return (
     <section
       aria-label={`Featured: ${current.title}`}
-      className="apk-hero-card relative overflow-hidden rounded-[22px] select-none touch-pan-y"
+      className="apk-hero-card relative overflow-hidden rounded-[var(--apk-radius-lg)] select-none touch-pan-y"
       onTouchStart={(e) => {
         const touch = e.touches[0];
         if (touch) startDrag(touch.clientX, touch.clientY);
@@ -381,7 +381,7 @@ export default function FeaturedHeroCard({
                 <span className="text-white/30" aria-hidden="true">
                   |
                 </span>
-                <span className="inline-flex items-center rounded-[5px] border border-white/25 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+                <span className="inline-flex items-center rounded-[6px] border-[1.7px] border-[var(--apk-outline-neutral)] px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
                   {current.quality || "HD"}
                 </span>
               </div>
@@ -402,7 +402,7 @@ export default function FeaturedHeroCard({
                 })}
                 onClick={cacheCurrentPreview}
                 draggable={false}
-                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[14px] bg-[#3568FF] px-5 sm:px-6 text-[13px] sm:text-[14px] font-bold text-white active:bg-[#2A5CE6] transition-colors whitespace-nowrap"
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[var(--apk-radius-sm)] border-[1.7px] border-transparent bg-[#3568FF] px-5 sm:px-6 text-[13px] sm:text-[14px] font-bold text-white active:bg-[#2A5CE6] transition-colors whitespace-nowrap"
               >
                 <PlayIcon className="h-3.5 w-3.5 shrink-0" />
                 <span>{t("watchNow")}</span>
@@ -412,10 +412,10 @@ export default function FeaturedHeroCard({
                 type="button"
                 onClick={() => toggleSaved(current)}
                 aria-pressed={saved}
-                className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[14px] border px-3 sm:px-3.5 text-[13px] sm:text-[14px] font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[var(--apk-radius-sm)] px-3 sm:px-3.5 text-[13px] sm:text-[14px] font-bold transition-colors whitespace-nowrap cursor-pointer ${
                   saved
-                    ? "border-[#4B82FF] bg-[#1A2D66]/95 text-white"
-                    : "border-white/[0.14] bg-[#21263B]/85 text-white active:bg-[#2C334F]"
+                    ? "border-[1.7px] border-transparent bg-[#3568FF] text-white"
+                    : "apk-neutral-btn"
                 }`}
               >
                 <BookmarkIcon filled={saved} className="h-[15px] w-[15px] shrink-0" />
@@ -429,7 +429,7 @@ export default function FeaturedHeroCard({
             href={getMobileWatchHref(current.kind, current.id)}
             onClick={cacheCurrentPreview}
             draggable={false}
-            className="relative block w-[104px] sm:w-[124px] aspect-[2/3] shrink-0 overflow-hidden rounded-[16px] shadow-[0_12px_28px_rgba(0,0,0,0.55)] active:opacity-90 transition-opacity"
+            className="relative block w-[104px] sm:w-[124px] aspect-[2/3] shrink-0 overflow-hidden rounded-[var(--apk-radius-md)] shadow-[0_12px_28px_rgba(0,0,0,0.55)] active:opacity-90 transition-opacity"
             style={{ background: fallbackBg }}
           >
             {showPosterImg ? (
@@ -454,7 +454,7 @@ export default function FeaturedHeroCard({
               </div>
             )}
 
-            <span className="absolute top-2 left-2 rounded-[7px] bg-[#3568FF] px-2 py-0.5 text-[10px] font-bold leading-tight text-white shadow-md">
+            <span className="absolute top-2 left-2 rounded-[6px] bg-[#3568FF] px-2 py-0.5 text-[10px] font-bold leading-tight text-white shadow-md">
               {t("featured").charAt(0) + t("featured").slice(1).toLowerCase()}
             </span>
           </Link>

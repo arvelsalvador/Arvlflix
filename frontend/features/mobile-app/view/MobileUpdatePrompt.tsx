@@ -268,7 +268,7 @@ function ChangesList({
   const items = Array.isArray(changes) && changes.length > 0 ? changes : notes ? [notes] : [];
   if (items.length === 0) return null;
   return (
-    <div className="mt-4 rounded-[16px] border border-white/[0.09] bg-[#070E28]/85 p-3.5 text-left">
+    <div className="mt-4 rounded-[var(--apk-radius-md)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#070E28]/85 p-3.5 text-left">
       <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#7FA6FF]">
         {title}
       </p>
@@ -372,8 +372,8 @@ export default function MobileUpdatePrompt() {
         aria-labelledby="apk-whats-new-title"
         className="fixed inset-0 z-[120] flex items-center justify-center bg-[#030716]/90 px-5 backdrop-blur-sm overscroll-contain touch-none"
       >
-        <div className="w-full max-w-[368px] max-h-[88dvh] overflow-y-auto overscroll-contain touch-pan-y rounded-[24px] border border-[#14B87A]/45 bg-gradient-to-b from-[#0E1E3F] to-[#080E27] p-5 text-center shadow-[0_24px_64px_rgba(0,0,0,0.82)]">
-          <div className="relative mx-auto flex h-16 w-16 items-center justify-center rounded-[20px] border border-[#14B87A]/50 bg-[#0A1A36]">
+        <div className="w-full max-w-[368px] max-h-[88dvh] overflow-y-auto overscroll-contain touch-pan-y rounded-[var(--apk-radius-lg)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-gradient-to-b from-[#0E1E3F] to-[#080E27] p-5 text-center shadow-[0_24px_64px_rgba(0,0,0,0.82)]">
+          <div className="relative mx-auto flex h-16 w-16 items-center justify-center rounded-[var(--apk-radius-md)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#0A1A36]">
             <Image
               src={logoMark}
               alt=""
@@ -406,7 +406,7 @@ export default function MobileUpdatePrompt() {
           <button
             type="button"
             onClick={dismissWhatsNew}
-            className="apk-watch-cta mt-5 flex min-h-[46px] w-full items-center justify-center rounded-[15px] px-4 text-[14.5px] font-extrabold transition-transform active:scale-[0.98] cursor-pointer"
+            className="apk-watch-cta mt-5 flex min-h-[46px] w-full items-center justify-center rounded-[var(--apk-radius-sm)] px-4 text-[14.5px] font-extrabold transition-transform active:scale-[0.98] cursor-pointer"
           >
             {t("ok")}
           </button>
@@ -444,9 +444,9 @@ export default function MobileUpdatePrompt() {
       }}
       className="fixed inset-0 z-[120] flex items-center justify-center bg-[#030716]/90 px-5 backdrop-blur-sm overscroll-contain touch-none"
     >
-      <div className="w-full max-w-[368px] max-h-[88dvh] overflow-y-auto overscroll-contain touch-pan-y rounded-[24px] border border-[#3555A8]/60 bg-gradient-to-b from-[#101C47] to-[#080E27] p-5 text-center shadow-[0_24px_64px_rgba(0,0,0,0.82)]">
+      <div className="w-full max-w-[368px] max-h-[88dvh] overflow-y-auto overscroll-contain touch-pan-y rounded-[var(--apk-radius-lg)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-gradient-to-b from-[#101C47] to-[#080E27] p-5 text-center shadow-[0_24px_64px_rgba(0,0,0,0.82)]">
         {/* ArvlFlix Logo Badge */}
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-[20px] border border-[#4B82FF]/45 bg-[#0A1336]">
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-[var(--apk-radius-md)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#0A1336]">
           <Image
             src={logoMark}
             alt=""
@@ -463,7 +463,7 @@ export default function MobileUpdatePrompt() {
           {t("updateAvailable")}
         </h2>
 
-        <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-[#4B82FF]/40 bg-[#15255C] px-3 py-1 text-[11.5px] font-bold text-[#AFC8FF]">
+        <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#15255C] px-3 py-1 text-[11.5px] font-bold text-[#AFC8FF]">
           {installedVersionName ? (
             <span>
               v{installedVersionName} → v{remote.versionName}
@@ -485,19 +485,19 @@ export default function MobileUpdatePrompt() {
         />
 
         {downloadState === "permission" && (
-          <p className="mt-3 rounded-xl border border-amber-400/35 bg-amber-500/15 px-3 py-2 text-xs font-semibold text-amber-200">
+          <p className="mt-3 rounded-[var(--apk-radius-sm)] border border-amber-400/35 bg-amber-500/15 px-3 py-2 text-xs font-semibold text-amber-200">
             {statusMessage || t("updateInstallHint")}
           </p>
         )}
 
         {downloadState === "fallback" && (
-          <p className="mt-3 rounded-xl border border-[#4B82FF]/35 bg-[#122258]/70 px-3 py-2 text-xs font-medium text-[#C8D8FF]">
+          <p className="mt-3 rounded-[var(--apk-radius-sm)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#122258]/70 px-3 py-2 text-xs font-medium text-[#C8D8FF]">
             {t("updateFallbackHint")}
           </p>
         )}
 
         {statusMessage && downloadState === "error" && (
-          <p className="mt-3 rounded-xl border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-200">
+          <p className="mt-3 rounded-[var(--apk-radius-sm)] border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-200">
             {statusMessage}
           </p>
         )}
@@ -508,7 +508,7 @@ export default function MobileUpdatePrompt() {
             type="button"
             disabled={isBusy}
             onClick={startUpdate}
-            className="apk-watch-cta flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[15px] px-4 text-[14.5px] font-extrabold transition-transform active:scale-[0.98] disabled:opacity-75 cursor-pointer"
+            className="apk-watch-cta flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[var(--apk-radius-sm)] px-4 text-[14.5px] font-extrabold transition-transform active:scale-[0.98] disabled:opacity-75 cursor-pointer"
           >
             {isBusy ? (
               <span
@@ -524,7 +524,7 @@ export default function MobileUpdatePrompt() {
           <button
             type="button"
             onClick={dismissUpdate}
-            className="flex min-h-[44px] w-full items-center justify-center rounded-[15px] border border-white/15 bg-white/[0.06] px-4 text-[14px] font-bold text-[#CBD8F5] transition-colors hover:bg-white/[0.11] active:scale-[0.98] cursor-pointer"
+            className="apk-neutral-btn flex min-h-[44px] w-full items-center justify-center rounded-[var(--apk-radius-sm)] px-4 text-[14px] font-bold transition-colors active:scale-[0.98] cursor-pointer"
           >
             {t("notNow")}
           </button>

@@ -47,7 +47,7 @@ export function CatalogSearchControls<TItem>({
         />
         <button
           type="submit"
-          className="h-10 sm:h-[42px] px-3.5 sm:px-4 rounded-[12px] bg-[#2F6BFF] hover:bg-[#2558DB] text-sm font-semibold text-white transition cursor-pointer shrink-0"
+          className="h-10 sm:h-[42px] px-3.5 sm:px-4 rounded-[var(--arvl-radius-sm)] border-[1.7px] border-transparent bg-[#3568FF] hover:bg-[#4778FF] text-sm font-semibold text-white transition cursor-pointer shrink-0"
         >
           Search
         </button>
@@ -55,7 +55,7 @@ export function CatalogSearchControls<TItem>({
           <button
             type="button"
             onClick={onClearSearch}
-            className="h-10 sm:h-[42px] px-2.5 sm:px-3 rounded-[12px] bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs sm:text-sm text-slate-300 transition cursor-pointer shrink-0"
+            className="h-10 sm:h-[42px] px-2.5 sm:px-3 rounded-[var(--arvl-radius-sm)] bg-white/[0.06] hover:bg-white/[0.12] border-[1.7px] border-[var(--arvl-outline-color)] text-xs sm:text-sm text-slate-300 transition cursor-pointer shrink-0"
           >
             Clear
           </button>
@@ -65,7 +65,7 @@ export function CatalogSearchControls<TItem>({
         <div className="hidden shrink-0 md:flex">
           <WatchHelpButton
             variant={helpVariant}
-            className="h-[42px] rounded-[12px] px-3.5 text-xs font-semibold"
+            className="h-[42px] px-3.5 text-xs font-semibold"
           />
         </div>
       )}
@@ -111,7 +111,7 @@ export default function CatalogHeader<TItem>({
           <div className="shrink-0 pt-0.5 md:hidden">
             <WatchHelpButton
               variant={helpVariant}
-              className="rounded-[12px] px-3 py-1.5 text-xs font-semibold"
+              className="px-3 py-1.5 text-xs font-semibold"
             />
           </div>
         )}

@@ -63,7 +63,7 @@ export default function MobileSavedView() {
         {/* Top Bar: Boxed Icon + Saved (matches More page) */}
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] border border-[#2E468A] bg-[#132258] text-white">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--apk-radius-sm)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#132258] text-white">
               <BookmarkIcon filled className="h-5 w-5" />
             </span>
             <h1 className="font-[family-name:var(--font-poppins)] text-[24px] font-extrabold tracking-[-0.02em] text-white">
@@ -71,7 +71,7 @@ export default function MobileSavedView() {
             </h1>
           </div>
 
-          <span className="rounded-full border border-[#2B3E78] bg-[#0E183D] px-3 py-1 text-[12px] font-bold text-[#B6CCFF] tabular-nums">
+          <span className="rounded-full border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#0E183D] px-3 py-1 text-[12px] font-bold text-[#B6CCFF] tabular-nums">
             {savedItems.length}{" "}
             {savedItems.length === 1
               ? lang === "tl"
@@ -84,8 +84,8 @@ export default function MobileSavedView() {
         </div>
 
         {/* Top Watchlist Summary Card (matches More page hero card) */}
-        <div className="mt-5 flex w-full items-center gap-3.5 rounded-[24px] border border-[#2F468C]/55 bg-gradient-to-r from-[#132258]/80 via-[#0E1940]/90 to-[#0A112C]/95 p-4">
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[16px] border border-[#2E468A] bg-[#0A1336] text-[#A9C2FF]">
+        <div className="mt-5 flex w-full items-center gap-3.5 rounded-[var(--apk-radius-lg)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-gradient-to-r from-[#132258]/80 via-[#0E1940]/90 to-[#0A112C]/95 p-4">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[var(--apk-radius-md)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#0A1336] text-[#A9C2FF]">
             <BookmarkIcon filled className="h-5 w-5" />
           </span>
 
@@ -101,7 +101,7 @@ export default function MobileSavedView() {
 
           <Link
             href="/mobile/movies"
-            className="shrink-0 rounded-full border border-[#4B82FF]/60 bg-[#14255E]/75 px-3.5 py-2 text-[12.5px] font-bold text-white active:opacity-85 transition-opacity"
+            className="shrink-0 rounded-[var(--apk-radius-sm)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#14255E]/75 px-3.5 py-2 text-[12.5px] font-bold text-white active:opacity-85 transition-opacity"
           >
             {lang === "tl" ? "Tingnan" : "Explore"}
           </Link>
@@ -123,10 +123,10 @@ export default function MobileSavedView() {
                   setPage(1);
                 }}
                 aria-pressed={active}
-                className={`min-h-[40px] shrink-0 rounded-[14px] border px-4 text-[13px] font-bold transition-colors cursor-pointer ${
+                className={`min-h-[40px] shrink-0 rounded-[var(--apk-radius-sm)] border-[1.7px] px-4 text-[13px] font-bold transition-colors cursor-pointer ${
                   active
-                    ? "border-[#7EA9FF]/45 bg-gradient-to-b from-[#558BFF] to-[#3264FA] text-white"
-                    : "border-white/[0.12] bg-[#111936]/90 text-[#D0DCF8] active:bg-[#1A264F]"
+                    ? "border-transparent bg-[#3568FF] text-white"
+                    : "border-[var(--apk-outline-neutral)] bg-[var(--apk-btn-fill)] text-[var(--apk-btn-text)] active:bg-[#1A264F]"
                 }`}
               >
                 {tab.label} ({tab.count})
@@ -137,8 +137,8 @@ export default function MobileSavedView() {
 
         {/* Saved Titles Content */}
         {filtered.length === 0 ? (
-          <section className="mt-5 flex flex-col items-center rounded-[24px] border border-[#243468]/75 bg-[#09102A]/88 px-6 py-10 text-center">
-            <div className="flex h-14 w-14 items-center justify-center rounded-[18px] border border-[#2B3E78]/80 bg-[#0E183D] text-[#A9C2FF]">
+          <section className="mt-5 flex flex-col items-center rounded-[var(--apk-radius-lg)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#09102A]/88 px-6 py-10 text-center">
+            <div className="flex h-14 w-14 items-center justify-center rounded-[var(--apk-radius-md)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#0E183D] text-[#A9C2FF]">
               <BookmarkIcon className="h-7 w-7" />
             </div>
             <h2 className="mt-4 font-[family-name:var(--font-poppins)] text-[17px] font-extrabold text-white">
@@ -149,7 +149,7 @@ export default function MobileSavedView() {
             </p>
             <Link
               href="/mobile/movies"
-              className="apk-watch-cta mt-5 inline-flex min-h-[46px] items-center justify-center rounded-[15px] px-6 text-[14px] font-extrabold active:scale-[0.98] transition-transform"
+              className="apk-watch-cta mt-5 inline-flex min-h-[46px] items-center justify-center rounded-[var(--apk-radius-sm)] px-6 text-[14px] font-extrabold active:scale-[0.98] transition-transform"
             >
               {t("exploreMovies")}
             </Link>

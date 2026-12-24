@@ -710,7 +710,7 @@ export default function MobileWatchView({
     showDownloads && downloadableTorrents.length > 0 && movieDetail ? (
       <div
         ref={downloadsRef}
-        className="w-full space-y-2 rounded-[18px] border border-[#1D2B5B] bg-[#0A1230]/92 p-3"
+        className="w-full space-y-2 rounded-[var(--apk-radius-lg)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#0A1230]/92 p-3"
       >
         {downloadableTorrents.slice(0, 5).map((tor) => {
           const torrentFileUrl = getTorrentDownloadUrl(tor);
@@ -718,7 +718,7 @@ export default function MobileWatchView({
           return (
             <div
               key={`${tor.hash}-${tor.quality}`}
-              className="flex items-center justify-between gap-2 rounded-xl border border-[#243468] bg-[#070E27] px-3 py-2.5"
+              className="flex items-center justify-between gap-2 rounded-[var(--apk-radius-sm)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#070E27] px-3 py-2.5"
             >
               <div className="min-w-0">
                 <p className="text-xs font-extrabold text-white">
@@ -734,14 +734,14 @@ export default function MobileWatchView({
                 {torrentFileUrl && (
                   <a
                     href={torrentFileUrl}
-                    className="inline-flex min-h-[34px] items-center rounded-lg bg-[#14B87A] px-2.5 text-[11px] font-extrabold text-[#041810]"
+                    className="inline-flex min-h-[34px] items-center rounded-[var(--apk-radius-xs)] border-[1.7px] border-transparent bg-[#14B87A] px-2.5 text-[11px] font-extrabold text-[#041810]"
                   >
                     .torrent
                   </a>
                 )}
                 <a
                   href={magnet}
-                  className="inline-flex min-h-[34px] items-center rounded-lg border border-[#2E6BFF] bg-[#162A6B] px-2.5 text-[11px] font-bold text-white"
+                  className="inline-flex min-h-[34px] items-center rounded-[var(--apk-radius-xs)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#162A6B] px-2.5 text-[11px] font-bold text-white"
                 >
                   Magnet
                 </a>
@@ -789,7 +789,7 @@ export default function MobileWatchView({
 
   const episodesSection =
     kind === "series" && seriesSeasons.length > 0 ? (
-      <section className="apk-card rounded-[18px] p-3">
+      <section className="apk-card rounded-[var(--apk-radius-lg)] p-3">
         <h2 className="font-[family-name:var(--font-poppins)] text-[15px] font-extrabold text-white">
           {t("episodes")}
         </h2>
@@ -811,10 +811,10 @@ export default function MobileWatchView({
                   }
                 }}
                 aria-pressed={active}
-                className={`min-h-[32px] shrink-0 rounded-full border px-3 text-[11.5px] font-bold cursor-pointer ${
+                className={`min-h-[32px] shrink-0 rounded-[var(--apk-radius-sm)] border-[1.7px] px-3 text-[11.5px] font-bold cursor-pointer ${
                   active
-                    ? "border-white bg-[#2E6BFF] text-white"
-                    : "border-[#27386E] bg-[#0D1638] text-[#A6B6DF]"
+                    ? "border-transparent bg-[#3568FF] text-white"
+                    : "border-[var(--apk-outline-neutral)] bg-[var(--apk-btn-fill)] text-[var(--apk-btn-text)]"
                 }`}
               >
                 {t("season")} {s}
@@ -840,10 +840,10 @@ export default function MobileWatchView({
                 }}
                 aria-pressed={active}
                 title={`S${ep.season}E${ep.number}${ep.name ? ` — ${ep.name}` : ""}`}
-                className={`flex h-9 items-center justify-center rounded-[10px] border text-xs font-extrabold transition-colors cursor-pointer ${
+                className={`flex h-9 items-center justify-center rounded-[var(--apk-radius-xs)] border-[1.7px] text-xs font-extrabold transition-colors cursor-pointer ${
                   active
-                    ? "border-[#14B87A] bg-[#14B87A] text-[#041810]"
-                    : "border-[#223266] bg-[#0A1230] text-[#D7E3FF] active:bg-[#18275D]"
+                    ? "border-transparent bg-[#14B87A] text-[#041810]"
+                    : "border-[var(--apk-outline-neutral)] bg-[#0A1230] text-[#D7E3FF] active:bg-[#18275D]"
                 }`}
               >
                 {ep.number}
@@ -859,7 +859,7 @@ export default function MobileWatchView({
         )}
       </section>
     ) : kind === "anime" ? (
-      <section className="apk-card rounded-[18px] p-3">
+      <section className="apk-card rounded-[var(--apk-radius-lg)] p-3">
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-[family-name:var(--font-poppins)] text-[15px] font-extrabold text-white">
             {t("episodes")}
@@ -877,10 +877,10 @@ export default function MobileWatchView({
                 <Link
                   key={s.id}
                   href={getMobileWatchHref("anime", s.id)}
-                  className={`inline-flex min-h-[32px] shrink-0 items-center rounded-full border px-3 text-[11.5px] font-bold ${
+                  className={`inline-flex min-h-[32px] shrink-0 items-center rounded-[var(--apk-radius-sm)] border-[1.7px] px-3 text-[11.5px] font-bold ${
                     current
-                      ? "border-white bg-[#2E6BFF] text-white"
-                      : "border-[#27386E] bg-[#0D1638] text-[#A6B6DF]"
+                      ? "border-transparent bg-[#3568FF] text-white"
+                      : "border-[var(--apk-outline-neutral)] bg-[var(--apk-btn-fill)] text-[var(--apk-btn-text)]"
                   }`}
                 >
                   {s.title}
@@ -905,12 +905,12 @@ export default function MobileWatchView({
                 }}
                 aria-pressed={active}
                 title={epObj?.title || `Episode ${num}`}
-                className={`flex min-h-[36px] flex-col items-center justify-center rounded-[10px] border text-xs font-extrabold transition-colors cursor-pointer ${
+                className={`flex min-h-[36px] flex-col items-center justify-center rounded-[var(--apk-radius-xs)] border-[1.7px] text-xs font-extrabold transition-colors cursor-pointer ${
                   active
-                    ? "border-[#14B87A] bg-[#14B87A] text-[#041810]"
+                    ? "border-transparent bg-[#14B87A] text-[#041810]"
                     : epObj?.filler
-                      ? "border-amber-500/40 bg-amber-950/30 text-amber-200"
-                      : "border-[#223266] bg-[#0A1230] text-[#D7E3FF] active:bg-[#18275D]"
+                      ? "border-[var(--apk-outline-neutral)] bg-amber-950/35 text-amber-200"
+                      : "border-[var(--apk-outline-neutral)] bg-[#0A1230] text-[#D7E3FF] active:bg-[#18275D]"
                 }`}
               >
                 <span>{num}</span>
@@ -929,15 +929,15 @@ export default function MobileWatchView({
             type="button"
             onClick={handleBack}
             aria-label={t("back")}
-            className="apk-glass-icon-btn flex h-11 w-11 items-center justify-center rounded-[15px] cursor-pointer"
+            className="apk-glass-icon-btn flex h-11 w-11 items-center justify-center rounded-[var(--apk-radius-sm)] cursor-pointer"
           >
             <BackIcon className="h-5 w-5" />
           </button>
-          <div className="apk-card mt-6 rounded-[20px] p-8 text-center">
+          <div className="apk-card mt-6 rounded-[var(--apk-radius-lg)] p-8 text-center">
             <p className="text-sm font-bold text-red-200">{error}</p>
             <Link
               href="/mobile"
-              className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-[12px] bg-[#2E6BFF] px-5 text-sm font-bold text-white"
+              className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-[var(--apk-radius-sm)] border-[1.7px] border-transparent bg-[#3568FF] px-5 text-sm font-bold text-white"
             >
               {t("home")}
             </Link>
@@ -946,15 +946,15 @@ export default function MobileWatchView({
       ) : loading && !catalogItem ? (
         <div className="space-y-4 pt-[max(0.9rem,env(safe-area-inset-top))]">
           <div className="flex items-center justify-between">
-            <div className="h-11 w-11 rounded-[15px] bg-[#162456] animate-pulse" />
+            <div className="h-11 w-11 rounded-[var(--apk-radius-sm)] bg-[#162456] animate-pulse" />
             <div className="flex gap-2">
-              <div className="h-11 w-11 rounded-[15px] bg-[#162456] animate-pulse" />
-              <div className="h-11 w-11 rounded-[15px] bg-[#162456] animate-pulse" />
+              <div className="h-11 w-11 rounded-[var(--apk-radius-sm)] bg-[#162456] animate-pulse" />
+              <div className="h-11 w-11 rounded-[var(--apk-radius-sm)] bg-[#162456] animate-pulse" />
             </div>
           </div>
           <div className="h-7 w-2/3 rounded-lg bg-[#162456] animate-pulse" />
-          <div className="aspect-video w-full rounded-[20px] bg-[#121D45] animate-pulse" />
-          <div className="h-[64px] w-full rounded-[20px] bg-[#121D45] animate-pulse" />
+          <div className="aspect-video w-full rounded-[var(--apk-radius-lg)] bg-[#121D45] animate-pulse" />
+          <div className="h-[64px] w-full rounded-[var(--apk-radius-lg)] bg-[#121D45] animate-pulse" />
         </div>
       ) : (
         <div ref={playerTopRef} className="space-y-4">
@@ -1002,7 +1002,7 @@ export default function MobileWatchView({
                 type="button"
                 onClick={handleBack}
                 aria-label={t("back")}
-                className="apk-glass-icon-btn flex h-11 w-11 items-center justify-center rounded-[15px] transition-transform active:scale-95 cursor-pointer"
+                className="apk-glass-icon-btn flex h-11 w-11 items-center justify-center rounded-[var(--apk-radius-sm)] transition-transform active:scale-95 cursor-pointer"
               >
                 <BackIcon className="h-5 w-5" />
               </button>
@@ -1014,9 +1014,9 @@ export default function MobileWatchView({
                     onClick={() => toggleSaved(catalogItem)}
                     aria-label={saved ? t("savedLabel") : t("save")}
                     aria-pressed={saved}
-                    className={`flex h-11 w-11 items-center justify-center rounded-[15px] border transition-all active:scale-95 cursor-pointer ${
+                    className={`flex h-11 w-11 items-center justify-center rounded-[var(--apk-radius-sm)] transition-all active:scale-95 cursor-pointer ${
                       saved
-                        ? "border-[#4B82FF] bg-[#2E6BFF] text-white"
+                        ? "border-[1.7px] border-transparent bg-[#3568FF] text-white"
                         : "apk-glass-icon-btn"
                     }`}
                   >
@@ -1030,9 +1030,9 @@ export default function MobileWatchView({
                     onClick={handleToggleDownloads}
                     aria-label={t("downloadTorrent")}
                     aria-expanded={showDownloads}
-                    className={`flex h-11 w-11 items-center justify-center rounded-[15px] border transition-all active:scale-95 cursor-pointer ${
+                    className={`flex h-11 w-11 items-center justify-center rounded-[var(--apk-radius-sm)] transition-all active:scale-95 cursor-pointer ${
                       showDownloads
-                        ? "border-[#4B82FF] bg-[#2E6BFF] text-white"
+                        ? "border-[1.7px] border-transparent bg-[#3568FF] text-white"
                         : "apk-glass-icon-btn"
                     }`}
                   >
@@ -1044,7 +1044,7 @@ export default function MobileWatchView({
                   href="/mobile/instructions"
                   aria-label={t("instructions")}
                   title={t("instructionsTitle")}
-                  className="apk-glass-icon-btn flex h-11 w-11 items-center justify-center rounded-[15px] transition-transform active:scale-95"
+                  className="apk-glass-icon-btn flex h-11 w-11 items-center justify-center rounded-[var(--apk-radius-sm)] transition-transform active:scale-95"
                 >
                   <GlobeIcon className="h-[19px] w-[19px]" />
                 </Link>
@@ -1082,7 +1082,7 @@ export default function MobileWatchView({
                     </>
                   )}
 
-                  <span className="rounded-[6px] border border-white/25 bg-white/[0.06] px-1.5 py-0.5 text-[10.5px] font-bold leading-none text-white">
+                  <span className="rounded-[6px] border-[1.7px] border-[var(--apk-outline-neutral)] bg-white/[0.06] px-1.5 py-0.5 text-[10.5px] font-bold leading-none text-white">
                     {catalogItem.quality || "HD"}
                   </span>
                 </div>
@@ -1097,7 +1097,7 @@ export default function MobileWatchView({
 
             {/* Unified Interactive Player Card (Preview / Loading / Error / Live Embed) */}
             <section aria-label="Video player" className="relative z-10 mt-4 space-y-3">
-              <div className="relative aspect-video w-full overflow-hidden rounded-[20px] border border-white/[0.14] bg-[#050918]">
+              <div className="relative aspect-video w-full overflow-hidden rounded-[var(--apk-radius-lg)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#050918]">
                 {!isWatching ? (
                   <button
                     type="button"
@@ -1126,13 +1126,13 @@ export default function MobileWatchView({
 
                     {/* Top-left Resume pill (only when saved progress exists) */}
                     {resumeItem && resumeItem.currentTime > 0 && (
-                      <span className="absolute top-3 left-3 rounded-[10px] border border-white/15 bg-black/60 px-2.5 py-1 text-[11px] font-bold text-white">
+                      <span className="absolute top-3 left-3 rounded-[var(--apk-radius-xs)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-black/60 px-2.5 py-1 text-[11px] font-bold text-white">
                         Resume · {formatClock(resumeItem.currentTime)}
                       </span>
                     )}
 
                     {/* Top-right Quality pill */}
-                    <span className="absolute top-3 right-3 rounded-[9px] border border-white/15 bg-black/55 px-2.5 py-1 text-[11px] font-bold text-white">
+                    <span className="absolute top-3 right-3 rounded-[6px] border-[1.7px] border-[var(--apk-outline-neutral)] bg-black/55 px-2.5 py-1 text-[11px] font-bold text-white">
                       {catalogItem?.quality || "HD"}
                     </span>
 
@@ -1157,7 +1157,7 @@ export default function MobileWatchView({
                             {formatClock(resumeItem.currentTime)} /{" "}
                             {formatClock(resumeItem.duration)}
                           </span>
-                          <span className="rounded border border-white/20 bg-black/45 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                          <span className="rounded border-[1.7px] border-[var(--apk-outline-neutral)] bg-black/45 px-1.5 py-0.5 text-[10px] font-bold text-white">
                             {catalogItem?.quality || "HD"}
                           </span>
                         </div>
@@ -1182,7 +1182,7 @@ export default function MobileWatchView({
                 ) : streamError || !embedUrl ? (
                   /* ERROR STATE */
                   <div className="flex h-full w-full flex-col items-center justify-center gap-2.5 bg-[#070C20] px-5 text-center">
-                    <span className="flex h-11 w-11 items-center justify-center rounded-[13px] border border-[#F5B724]/35 bg-[#F5B724]/10 text-[#F5B724]">
+                    <span className="flex h-11 w-11 items-center justify-center rounded-[var(--apk-radius-sm)] border border-[#F5B724]/35 bg-[#F5B724]/10 text-[#F5B724]">
                       <AlertTriangleIcon className="h-5 w-5" />
                     </span>
                     <p className="font-[family-name:var(--font-poppins)] text-[15px] font-extrabold text-white">
@@ -1198,7 +1198,7 @@ export default function MobileWatchView({
                           beginStreamLoad();
                           setReloadNonce((n) => n + 1);
                         }}
-                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[13px] bg-[#3568FF] px-4 text-[13px] font-bold text-white active:bg-[#2A5CE6] cursor-pointer"
+                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[var(--apk-radius-sm)] border-[1.7px] border-transparent bg-[#3568FF] px-4 text-[13px] font-bold text-white active:bg-[#2A5CE6] cursor-pointer"
                       >
                         <RefreshIcon className="h-3.5 w-3.5" />
                         <span>{t("retry")}</span>
@@ -1206,7 +1206,7 @@ export default function MobileWatchView({
                       <button
                         type="button"
                         onClick={handleSwitchNextServer}
-                        className="inline-flex min-h-[40px] items-center rounded-[13px] border border-white/15 bg-[#141D3D] px-4 text-[13px] font-bold text-white active:bg-[#1C2852] cursor-pointer"
+                        className="apk-neutral-btn inline-flex min-h-[40px] items-center rounded-[var(--apk-radius-sm)] px-4 text-[13px] font-bold cursor-pointer"
                       >
                         Switch server
                       </button>
@@ -1243,7 +1243,7 @@ export default function MobileWatchView({
                           setSelectedSeason(prevSeriesEp.season);
                           setSelectedSeriesEp(prevSeriesEp);
                         }}
-                        className="apk-icon-btn min-h-[36px] rounded-[11px] px-2.5 text-xs font-bold cursor-pointer"
+                        className="apk-icon-btn min-h-[36px] rounded-[var(--apk-radius-sm)] px-2.5 text-xs font-bold cursor-pointer"
                       >
                         {t("prevEpisode")}
                       </button>
@@ -1256,7 +1256,7 @@ export default function MobileWatchView({
                           setSelectedSeason(nextSeriesEp.season);
                           setSelectedSeriesEp(nextSeriesEp);
                         }}
-                        className="min-h-[36px] rounded-[11px] bg-[#14B87A] px-3 text-xs font-extrabold text-[#041810] cursor-pointer"
+                        className="min-h-[36px] rounded-[var(--apk-radius-sm)] border-[1.7px] border-transparent bg-[#14B87A] px-3 text-xs font-extrabold text-[#041810] cursor-pointer"
                       >
                         {t("nextEpisode")}
                       </button>
@@ -1268,7 +1268,7 @@ export default function MobileWatchView({
                           beginStreamLoad();
                           setSelectedAnimeEp(prevAnimeEp);
                         }}
-                        className="apk-icon-btn min-h-[36px] rounded-[11px] px-2.5 text-xs font-bold cursor-pointer"
+                        className="apk-icon-btn min-h-[36px] rounded-[var(--apk-radius-sm)] px-2.5 text-xs font-bold cursor-pointer"
                       >
                         {t("prevEpisode")}
                       </button>
@@ -1280,7 +1280,7 @@ export default function MobileWatchView({
                           beginStreamLoad();
                           setSelectedAnimeEp(nextAnimeEp);
                         }}
-                        className="min-h-[36px] rounded-[11px] bg-[#14B87A] px-3 text-xs font-extrabold text-[#041810] cursor-pointer"
+                        className="min-h-[36px] rounded-[var(--apk-radius-sm)] border-[1.7px] border-transparent bg-[#14B87A] px-3 text-xs font-extrabold text-[#041810] cursor-pointer"
                       >
                         {t("nextEpisode")}
                       </button>
@@ -1295,7 +1295,7 @@ export default function MobileWatchView({
               {/* Compact Server Bar + Rich Server Picker */}
               <div
                 ref={serverSectionRef}
-                className="rounded-[22px] border border-white/[0.12] bg-[#0B122C]/92 p-2"
+                className="rounded-[var(--apk-radius-lg)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#0B122C]/92 p-2"
               >
                 <div className="flex items-center gap-2">
                   <button
@@ -1303,7 +1303,7 @@ export default function MobileWatchView({
                     onClick={() => setShowServers((v) => !v)}
                     aria-expanded={showServers}
                     aria-label={`Server: ${activeServerName}`}
-                    className="flex min-w-0 flex-1 items-center gap-3 rounded-[15px] px-2.5 py-1.5 text-left transition-colors active:bg-white/[0.04] cursor-pointer"
+                    className="flex min-w-0 flex-1 items-center gap-3 rounded-[var(--apk-radius-sm)] px-2.5 py-1.5 text-left transition-colors active:bg-white/[0.04] cursor-pointer"
                   >
                     {streamLoading ? (
                       <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#F5B724]/15">
@@ -1344,7 +1344,7 @@ export default function MobileWatchView({
                           {activeServerName}
                         </p>
                         <span
-                          className={`shrink-0 rounded-[7px] border px-2 py-0.5 text-[10px] font-bold leading-none ${
+                          className={`shrink-0 rounded-[6px] border px-2 py-0.5 text-[10px] font-bold leading-none ${
                             activeIsMain
                               ? "border-[#19CC88]/35 bg-[#19CC88]/12 text-[#35E0A1]"
                               : "border-[#F5B724]/35 bg-[#F5B724]/12 text-[#F7CA63]"
@@ -1356,7 +1356,7 @@ export default function MobileWatchView({
                     </div>
 
                     {!showServers && (
-                      <span className="shrink-0 rounded-full border border-[#4B82FF]/35 bg-[#15255C]/75 px-2.5 py-1 text-[10.5px] font-bold tracking-tight text-[#A9C4FF]">
+                      <span className="shrink-0 rounded-full border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#15255C]/75 px-2.5 py-1 text-[10.5px] font-bold tracking-tight text-[#A9C4FF]">
                         Click here
                       </span>
                     )}
@@ -1385,7 +1385,7 @@ export default function MobileWatchView({
                       setReloadNonce((n) => n + 1);
                     }}
                     aria-label={t("reloadPlayer")}
-                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] apk-icon-btn transition-all active:scale-95 cursor-pointer"
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--apk-radius-sm)] apk-icon-btn transition-all active:scale-95 cursor-pointer"
                   >
                     <RefreshIcon className="h-[19px] w-[19px]" />
                   </button>
@@ -1435,7 +1435,7 @@ export default function MobileWatchView({
                               </p>
                             </div>
 
-                            <span className="shrink-0 rounded-[7px] border border-[#19CC88]/35 bg-[#19CC88]/12 px-2 py-0.5 text-[10.5px] font-bold text-[#35E0A1]">
+                            <span className="shrink-0 rounded-[6px] border border-[#19CC88]/35 bg-[#19CC88]/12 px-2 py-0.5 text-[10.5px] font-bold text-[#35E0A1]">
                               {info.tag}
                             </span>
 
@@ -1502,7 +1502,7 @@ export default function MobileWatchView({
                                     </p>
                                   </div>
 
-                                  <span className="shrink-0 rounded-[7px] border border-[#F5B724]/35 bg-[#F5B724]/12 px-2 py-0.5 text-[10px] font-bold text-[#F7CA63]">
+                                  <span className="shrink-0 rounded-[6px] border border-[#F5B724]/35 bg-[#F5B724]/12 px-2 py-0.5 text-[10px] font-bold text-[#F7CA63]">
                                     Backup
                                   </span>
 
@@ -1572,10 +1572,10 @@ export default function MobileWatchView({
                                   // Ignore
                                 }
                               }}
-                              className={`min-h-[30px] rounded-lg border px-2.5 text-[11px] font-extrabold cursor-pointer ${
+                              className={`min-h-[30px] rounded-[var(--apk-radius-xs)] border-[1.7px] px-2.5 text-[11px] font-extrabold cursor-pointer ${
                                 subLang === opt.code
-                                  ? "border-[#2E6BFF] bg-[#2E6BFF] text-white"
-                                  : "border-[#243468] bg-[#09112D] text-[#A6B6DF]"
+                                  ? "border-transparent bg-[#3568FF] text-white"
+                                  : "border-[var(--apk-outline-neutral)] bg-[var(--apk-btn-fill)] text-[var(--apk-btn-text)]"
                               }`}
                             >
                               {opt.label}
@@ -1628,7 +1628,7 @@ export default function MobileWatchView({
                   <button
                     type="button"
                     onClick={() => setShowAllCast((v) => !v)}
-                    className="apk-see-all-pill inline-flex min-h-[32px] items-center rounded-full px-3.5 text-[12px] font-bold active:opacity-75 transition-opacity cursor-pointer"
+                    className="apk-see-all-pill inline-flex min-h-[32px] items-center px-3.5 text-[12px] font-bold active:opacity-75 transition-opacity cursor-pointer"
                   >
                     {showAllCast ? "Show less" : t("seeAll")}
                   </button>
@@ -1650,7 +1650,7 @@ export default function MobileWatchView({
                         showAllCast ? "min-w-0" : "w-[68px] shrink-0"
                       }`}
                     >
-                      <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-full border border-white/[0.14] bg-[#131F48] text-[#8FA4D6]">
+                      <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-full border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#131F48] text-[#8FA4D6]">
                         {actor.image && !failedCastImages[actor.image] ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
@@ -1700,7 +1700,7 @@ export default function MobileWatchView({
                 </h2>
                 <Link
                   href={seeAllHref}
-                  className="apk-see-all-pill inline-flex min-h-[32px] items-center gap-1 rounded-full px-3.5 text-[12px] font-bold active:opacity-75 transition-opacity"
+                  className="apk-see-all-pill inline-flex min-h-[32px] items-center gap-1 px-3.5 text-[12px] font-bold active:opacity-75 transition-opacity"
                 >
                   <span>{t("seeAll")}</span>
                   <ChevronRightIcon className="h-3.5 w-3.5" />

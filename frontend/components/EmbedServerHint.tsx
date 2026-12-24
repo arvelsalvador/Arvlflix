@@ -309,7 +309,7 @@ export default function EmbedServerHint({
             }}
             className={`${
               isBarVisible ? "pointer-events-auto" : "pointer-events-none"
-            } inline-flex max-w-full items-center gap-1 rounded-full border border-white/15 bg-[#071029]/85 px-2 py-1 shadow-[0_10px_28px_rgba(0,0,0,0.65)] backdrop-blur-md sm:gap-1.5 sm:px-2.5 sm:py-1`}
+            } inline-flex max-w-full items-center gap-1 rounded-[var(--arvl-radius-md)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#071029]/85 px-2 py-1 shadow-[0_10px_28px_rgba(0,0,0,0.65)] backdrop-blur-md sm:gap-1.5 sm:px-2.5 sm:py-1`}
           >
             {/* ArvlFlix logo */}
             <div className="flex shrink-0 items-center gap-1 pr-0.5 select-none sm:gap-1.5 sm:pr-1">
@@ -351,7 +351,7 @@ export default function EmbedServerHint({
                     ? `Reload player and resume at ${resumeLabel}`
                     : "Reload player"
                 }
-                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-white/15 bg-[#0F1836]/90 px-2 py-0.5 text-[10.5px] font-semibold text-white transition hover:border-[#5B9BFF] hover:bg-[#192857] disabled:opacity-50 cursor-pointer sm:gap-1.5 sm:px-2.5 sm:py-1 sm:text-xs"
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[var(--arvl-radius-sm)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#0F1836]/90 px-2 py-0.5 text-[10.5px] font-semibold text-white transition hover:border-transparent hover:bg-[#3568FF] disabled:opacity-50 cursor-pointer sm:gap-1.5 sm:px-2.5 sm:py-1 sm:text-xs"
               >
                 <svg
                   className="h-3 w-3 shrink-0 text-emerald-300 sm:h-3.5 sm:w-3.5"
@@ -382,7 +382,7 @@ export default function EmbedServerHint({
                 setPickerOpen(true);
               }}
               title="Switch server"
-              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-[#2F6BFF]/55 bg-[#0F1836]/90 px-2 py-0.5 text-[10.5px] font-semibold text-white shadow-[0_0_12px_rgba(47,107,255,0.22)] transition hover:border-[#5B9BFF] hover:bg-[#192857] cursor-pointer sm:gap-1.5 sm:px-2.5 sm:py-1 sm:text-xs"
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[var(--arvl-radius-sm)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#0F1836]/90 px-2 py-0.5 text-[10.5px] font-semibold text-white transition hover:border-transparent hover:bg-[#3568FF] cursor-pointer sm:gap-1.5 sm:px-2.5 sm:py-1 sm:text-xs"
             >
               <svg
                 className="h-3 w-3 shrink-0 text-[#7CA8FF] sm:h-3.5 sm:w-3.5"
@@ -404,11 +404,11 @@ export default function EmbedServerHint({
           </div>
 
           {showButtonCallout && !calloutDismissed && (
-            <div className="pointer-events-auto relative flex items-center gap-1.5 rounded-lg border border-[#2F6BFF]/50 bg-[#0E1630]/95 px-2 py-1 text-left shadow-[0_10px_24px_rgba(0,0,0,0.65),0_0_16px_rgba(47,107,255,0.22)] backdrop-blur-md animate-[fadeIn_200ms_ease-out] sm:rounded-xl sm:px-2.5 sm:py-1.5">
+            <div className="pointer-events-auto relative flex items-center gap-1.5 rounded-[var(--arvl-radius-sm)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#0E1630]/95 px-2 py-1 text-left shadow-[0_10px_24px_rgba(0,0,0,0.65)] backdrop-blur-md animate-[fadeIn_200ms_ease-out] sm:px-2.5 sm:py-1.5">
               {/* Upward-pointing caret aimed at the centered controls */}
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute -top-[4px] left-1/2 h-2 w-2 -translate-x-1/2 rotate-45 border-l border-t border-[#2F6BFF]/50 bg-[#0E1630]"
+                className="pointer-events-none absolute -top-[4px] left-1/2 h-2 w-2 -translate-x-1/2 rotate-45 border-l-[1.7px] border-t-[1.7px] border-[var(--arvl-outline-color)] bg-[#0E1630]"
               />
               <button
                 type="button"
@@ -464,7 +464,7 @@ export default function EmbedServerHint({
             right: `${bingeTooltipRight}px`,
             width: `${bingeTooltipWidth}px`,
           }}
-          className="pointer-events-auto absolute z-20 rounded-xl border border-[#3B62C4]/75 bg-[#0E1630]/95 px-2.5 py-2 text-left shadow-[0_14px_36px_rgba(0,0,0,0.75),0_0_24px_rgba(47,107,255,0.28)] backdrop-blur-md animate-[fadeIn_200ms_ease-out] sm:px-3 sm:py-2"
+          className="pointer-events-auto absolute z-20 rounded-[var(--arvl-radius-md)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#0E1630]/95 px-2.5 py-2 text-left shadow-[0_14px_36px_rgba(0,0,0,0.75)] backdrop-blur-md animate-[fadeIn_200ms_ease-out] sm:px-3 sm:py-2"
         >
           <div className="flex items-center justify-between gap-2">
             <p className="text-[9px] font-bold uppercase tracking-[0.08em] text-[#7CA8FF] sm:text-[10px]">
@@ -549,7 +549,7 @@ export default function EmbedServerHint({
           aria-label="Not playing right? Switch embed server"
           className="absolute inset-0 z-20 flex items-center justify-center overflow-y-auto bg-black/60 p-2 backdrop-blur-sm sm:p-4"
         >
-          <div className="my-auto w-full max-w-[330px] rounded-xl border border-[#2A3C6E]/80 bg-[#0F1733]/95 p-2.5 shadow-[0_20px_50px_rgba(0,0,0,0.8)] sm:max-w-[370px] sm:rounded-2xl sm:p-4">
+          <div className="my-auto w-full max-w-[330px] rounded-[var(--arvl-radius-lg)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#0F1733]/95 p-2.5 shadow-[0_20px_50px_rgba(0,0,0,0.8)] sm:max-w-[370px] sm:p-4">
             {/* Header */}
             <div className="flex items-start justify-between gap-2">
               <div>
@@ -599,18 +599,18 @@ export default function EmbedServerHint({
                 return (
                   <div
                     key={serverName}
-                    className={`flex items-center justify-between gap-2 rounded-lg border px-2 py-1.5 transition sm:gap-2.5 sm:rounded-xl sm:px-3 sm:py-2 ${
+                    className={`flex items-center justify-between gap-2 rounded-[var(--arvl-radius-md)] border-[1.7px] px-2 py-1.5 transition sm:gap-2.5 sm:px-3 sm:py-2 ${
                       isMain
                         ? "border-emerald-500/35 bg-emerald-950/35"
                         : isCurrent
-                          ? "border-[#3B62C4]/70 bg-[#142047]/80"
-                          : "border-[#2A3B6B]/60 bg-[#131D3D]/70"
+                          ? "border-transparent bg-[#3568FF]/20"
+                          : "border-[var(--arvl-outline-color)] bg-[#131D3D]/70"
                     }`}
                   >
                     <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
                       <span
                         aria-hidden="true"
-                        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#1A2C63] text-[11px] font-bold text-white sm:h-7 sm:w-7 sm:rounded-lg sm:text-xs"
+                        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[var(--arvl-radius-xs)] bg-[#1A2C63] text-[11px] font-bold text-white sm:h-7 sm:w-7 sm:text-xs"
                       >
                         {initial}
                       </span>
@@ -639,7 +639,7 @@ export default function EmbedServerHint({
                     </div>
 
                     {isCurrent ? (
-                      <span className="inline-flex shrink-0 items-center justify-center rounded-lg border border-[#3B5599]/80 bg-[#131E3E] px-2.5 py-1 text-[10.5px] font-semibold text-white sm:px-3 sm:text-xs">
+                      <span className="inline-flex shrink-0 items-center justify-center rounded-[var(--arvl-radius-sm)] border-[1.7px] border-transparent bg-[#3568FF] px-2.5 py-1 text-[10.5px] font-semibold text-white sm:px-3 sm:text-xs">
                         Current
                       </span>
                     ) : (
@@ -650,7 +650,7 @@ export default function EmbedServerHint({
                           onSelectServer(index);
                           setPickerOpen(false);
                         }}
-                        className="inline-flex shrink-0 items-center justify-center rounded-lg bg-[#2F6BFF] px-2.5 py-1 text-[10.5px] font-semibold text-white shadow-[0_0_12px_rgba(47,107,255,0.35)] transition hover:bg-[#3B78FF] disabled:opacity-50 cursor-pointer sm:px-3 sm:text-xs"
+                        className="inline-flex shrink-0 items-center justify-center rounded-[var(--arvl-radius-sm)] border-[1.7px] border-transparent bg-[#3568FF] px-2.5 py-1 text-[10.5px] font-semibold text-white transition hover:bg-[#4778FF] disabled:opacity-50 cursor-pointer sm:px-3 sm:text-xs"
                       >
                         Switch
                       </button>
@@ -673,7 +673,7 @@ export default function EmbedServerHint({
               <button
                 type="button"
                 onClick={() => setPickerOpen(false)}
-                className="rounded-lg border border-[#2D4073] bg-transparent px-2.5 py-1 text-[10.5px] font-semibold text-slate-200 transition hover:bg-white/[0.06] hover:text-white cursor-pointer sm:px-3 sm:py-1.5 sm:text-xs"
+                className="rounded-[var(--arvl-radius-sm)] border-[1.7px] border-[var(--arvl-outline-color)] bg-transparent px-2.5 py-1 text-[10.5px] font-semibold text-slate-200 transition hover:bg-white/[0.06] hover:text-white cursor-pointer sm:px-3 sm:py-1.5 sm:text-xs"
               >
                 Maybe later
               </button>

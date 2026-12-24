@@ -132,16 +132,16 @@ export function LeagueMatchAccordion({
         : `${group.upcomingCount} upcoming`;
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0c1326]/95 shadow-[0_10px_28px_rgba(0,0,0,0.35)]">
+    <div className="overflow-hidden rounded-[var(--arvl-radius-lg)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#0c1326]/95 shadow-[0_10px_28px_rgba(0,0,0,0.35)]">
       {/* League Header */}
       <button
         type="button"
         onClick={() => onToggleCollapse(group.key)}
         aria-expanded={!collapsed}
-        className="flex w-full cursor-pointer items-center justify-between gap-3 px-3.5 py-3 text-left transition hover:bg-white/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#537cff] sm:px-4"
+        className="flex w-full cursor-pointer items-center justify-between gap-3 px-3.5 py-3 text-left transition hover:bg-white/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#3568FF] sm:px-4"
       >
         <div className="flex min-w-0 items-center gap-3">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-[#4f7cff]/20 bg-[#141f3d] text-[#7ea6ff]">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-[var(--arvl-radius-sm)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#141f3d] text-[#7ea6ff]">
             <SportCategoryIcon sport={group.sportName} className="size-4" />
           </span>
           <div className="min-w-0">
@@ -323,10 +323,10 @@ function LeagueMatchRow({
 
       {/* Right Square Play Button */}
       <span
-        className={`flex size-11 shrink-0 items-center justify-center rounded-xl border transition ${
+        className={`flex size-11 shrink-0 items-center justify-center rounded-[var(--arvl-radius-sm)] border-[1.7px] transition ${
           isLive
-            ? "border-[#4f7cff]/30 bg-[#152348] text-[#7ea6ff] group-hover:border-[#6690ff] group-hover:bg-[#3a68f7] group-hover:text-white group-hover:shadow-[0_0_18px_rgba(63,108,248,0.45)]"
-            : "border-white/10 bg-[#111b36] text-slate-400 group-hover:border-[#4f7cff]/40 group-hover:bg-[#17254a] group-hover:text-[#9abfff]"
+            ? "border-[var(--arvl-outline-color)] bg-[#152348] text-[#7ea6ff] group-hover:border-transparent group-hover:bg-[#3568FF] group-hover:text-white"
+            : "border-[var(--arvl-outline-color)] bg-[#111b36] text-slate-400 group-hover:border-transparent group-hover:bg-[#3568FF] group-hover:text-white"
         }`}
         aria-hidden="true"
       >
@@ -355,15 +355,15 @@ export function HighlightLeagueAccordion({
   onSelectHighlight: (item: SportplusHighlightItem) => void;
 }) {
   return (
-    <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0c1326]/95 shadow-[0_10px_28px_rgba(0,0,0,0.35)]">
+    <div className="overflow-hidden rounded-[var(--arvl-radius-lg)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#0c1326]/95 shadow-[0_10px_28px_rgba(0,0,0,0.35)]">
       <button
         type="button"
         onClick={() => onToggleCollapse(group.key)}
         aria-expanded={!collapsed}
-        className="flex w-full cursor-pointer items-center justify-between gap-3 px-3.5 py-3 text-left transition hover:bg-white/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#537cff] sm:px-4"
+        className="flex w-full cursor-pointer items-center justify-between gap-3 px-3.5 py-3 text-left transition hover:bg-white/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#3568FF] sm:px-4"
       >
         <div className="flex min-w-0 items-center gap-3">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-amber-400/25 bg-amber-500/12 text-amber-300">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-[var(--arvl-radius-sm)] border-[1.7px] border-amber-400/25 bg-amber-500/12 text-amber-300">
             <SportCategoryIcon sport={group.sportName} className="size-4" />
           </span>
           <div className="min-w-0">
@@ -487,7 +487,7 @@ export function HighlightLeagueAccordion({
                 </div>
 
                 <span
-                  className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-amber-400/25 bg-amber-500/12 text-amber-300 transition group-hover:border-amber-400/60 group-hover:bg-amber-400 group-hover:text-slate-950"
+                  className="flex size-11 shrink-0 items-center justify-center rounded-[var(--arvl-radius-sm)] border-[1.7px] border-amber-400/25 bg-amber-500/12 text-amber-300 transition group-hover:border-transparent group-hover:bg-amber-400 group-hover:text-slate-950"
                   aria-hidden="true"
                 >
                   <PlaySignalIcon className="size-4 translate-x-0.5" />

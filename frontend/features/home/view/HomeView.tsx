@@ -174,7 +174,7 @@ export default function HomeView({ controller }: HomeViewProps) {
               <LiveSportsIndicator />
               {homeError && (
                 <div className="w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20 pb-6">
-                  <div className="rounded-2xl bg-red-500/10 border border-red-500/25 px-5 py-4 text-sm text-red-300">
+                  <div className="rounded-[var(--arvl-radius-lg)] bg-red-500/10 border-[1.7px] border-red-500/30 px-5 py-4 text-sm text-red-300">
                     {homeError}
                   </div>
                 </div>
@@ -221,7 +221,7 @@ export default function HomeView({ controller }: HomeViewProps) {
         </main>
       </ViewTransition>
 
-      <footer className="relative z-20 border-t border-white/[0.06] mt-4">
+      <footer className="relative z-20 border-t-[1.7px] border-[var(--arvl-outline-color)] mt-4">
         <div className="w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20 py-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <span className="font-[family-name:var(--font-poppins)] text-base font-bold tracking-tight">

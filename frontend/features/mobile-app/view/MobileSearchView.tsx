@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { replaceUrlHistory } from "@/lib/historyNavigation";
 import type { AnimeShow } from "@/types/anime";
 import type { HomeFeedResponse, Movie } from "@/types/movie";
 import type { SeriesShow } from "@/types/series";
@@ -82,6 +83,22 @@ export default function MobileSearchView() {
 
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState<SearchScope>("all");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const syncFromLocation = () => {
+      const params = new URLSearchParams(window.location.search);
+      const q = params.get("q") || "";
+      const s = params.get("scope");
+      setQuery(q);
+      if (s === "all" || s === "movie" || s === "series" || s === "anime") {
+        setScope(s);
+      }
+    };
+    syncFromLocation();
+    window.addEventListener("popstate", syncFromLocation);
+    return () => window.removeEventListener("popstate", syncFromLocation);
+  }, []);
   const [movieResults, setMovieResults] = useState<MobileCatalogItem[]>([]);
   const [seriesResults, setSeriesResults] = useState<MobileCatalogItem[]>([]);
   const [animeResults, setAnimeResults] = useState<MobileCatalogItem[]>([]);
@@ -139,6 +156,11 @@ export default function MobileSearchView() {
     const requestSeq = ++requestSeqRef.current;
 
     const timer = window.setTimeout(async () => {
+      const params = new URLSearchParams();
+      params.set("q", trimmed);
+      if (scope !== "all") params.set("scope", scope);
+      replaceUrlHistory(`/mobile/search?${params.toString()}`);
+
       setLoading(true);
       setError(null);
       setHasSearched(true);
@@ -293,6 +315,10 @@ export default function MobileSearchView() {
 
   return (
     <MobileShell activeBottomTab="none">
+      <h1 className="mb-3.5 font-[family-name:var(--font-poppins)] text-[28px] font-extrabold tracking-[-0.02em] leading-none text-white">
+        {t("search")}
+      </h1>
+
       {/* Search Input */}
       <form
         onSubmit={(e) => {
@@ -348,7 +374,7 @@ export default function MobileSearchView() {
           placeholder={t("searchPlaceholder")}
           autoComplete="off"
           enterKeyHint="search"
-          className="h-12 w-full rounded-[14px] border border-[#2C3E78] bg-[#0D1638] pl-11 pr-11 text-[15px] font-medium text-white placeholder:text-[#7B8DB8] focus:border-[#4B82FF] focus:outline-none"
+          className="h-12 w-full rounded-[var(--apk-radius-sm)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#0D1638] pl-11 pr-11 text-[15px] font-medium text-white placeholder:text-[#7B8DB8] focus:border-[#4B82FF] focus:outline-none"
         />
         {query && (
           <button
@@ -364,7 +390,7 @@ export default function MobileSearchView() {
               inputRef.current?.focus();
             }}
             aria-label={t("clear")}
-            className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-xl text-[#9EB0DC] active:bg-white/10 cursor-pointer"
+            className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-[var(--apk-radius-xs)] text-[#9EB0DC] active:bg-white/10 cursor-pointer"
           >
             <CloseIcon className="h-4 w-4" />
           </button>
@@ -381,10 +407,10 @@ export default function MobileSearchView() {
               type="button"
               onClick={() => setScope(s.id)}
               aria-pressed={active}
-              className={`min-h-[38px] shrink-0 rounded-full border px-4 text-[13px] font-bold transition-colors cursor-pointer ${
+              className={`min-h-[38px] shrink-0 rounded-[var(--apk-radius-sm)] border-[1.7px] px-4 text-[13px] font-bold transition-colors cursor-pointer ${
                 active
-                  ? "border-white bg-[#2E6BFF] text-white"
-                  : "border-[#27386E] bg-[#0D1638] text-[#A6B6DF] active:text-white"
+                  ? "border-transparent bg-[#3568FF] text-white"
+                  : "border-[var(--apk-outline-neutral)] bg-[var(--apk-btn-fill)] text-[var(--apk-btn-text)] active:text-white"
               }`}
             >
               {s.label}
@@ -397,7 +423,7 @@ export default function MobileSearchView() {
       {trimmedQuery ? (
         <section className="mt-4">
           {!isQueryReady ? (
-            <div className="apk-card mt-2 rounded-[16px] px-4 py-5 text-center">
+            <div className="apk-card mt-2 rounded-[var(--apk-radius-lg)] px-4 py-5 text-center">
               <p className="text-xs font-medium text-[#9EB0DC]">
                 Type at least {SEARCH_SUGGESTIONS_CONFIG.minQueryLength} characters to search
               </p>
@@ -406,18 +432,18 @@ export default function MobileSearchView() {
             <div className="grid grid-cols-3 gap-3" aria-busy="true">
               {Array.from({ length: 9 }).map((_, idx) => (
                 <div key={idx}>
-                  <div className="aspect-[2/3] w-full rounded-[14px] bg-[#111B42] animate-pulse" />
+                  <div className="aspect-[2/3] w-full rounded-[var(--apk-radius-md)] bg-[#111B42] animate-pulse" />
                   <div className="mt-2 h-3.5 w-4/5 rounded bg-[#162456] animate-pulse" />
                 </div>
               ))}
             </div>
           ) : error ? (
-            <div className="apk-card mt-4 rounded-[20px] p-6 text-center">
+            <div className="apk-card mt-4 rounded-[var(--apk-radius-lg)] p-6 text-center">
               <p className="text-sm font-bold text-rose-300">{error}</p>
               <button
                 type="button"
                 onClick={() => setRetryCount((c) => c + 1)}
-                className="mt-3 rounded-xl bg-[#2E6BFF] px-4 py-2 text-xs font-bold text-white active:opacity-80 cursor-pointer"
+                className="mt-3 rounded-[var(--apk-radius-sm)] border-[1.7px] border-transparent bg-[#3568FF] px-4 py-2 text-xs font-bold text-white active:opacity-80 cursor-pointer"
               >
                 Try again
               </button>
@@ -459,7 +485,7 @@ export default function MobileSearchView() {
               ))}
             </div>
           ) : hasSearched ? (
-            <div className="apk-card mt-4 rounded-[20px] p-8 text-center">
+            <div className="apk-card mt-4 rounded-[var(--apk-radius-lg)] p-8 text-center">
               <p className="text-sm font-bold text-white">{t("noResults")}</p>
               <p className="mt-1 text-xs text-[#8D9EC8]">
                 &ldquo;{trimmedQuery}&rdquo;
@@ -490,7 +516,7 @@ export default function MobileSearchView() {
                     key={term}
                     type="button"
                     onClick={() => setQuery(term)}
-                    className="min-h-[36px] rounded-xl border border-[#243468] bg-[#0D1638] px-3 text-[12.5px] font-semibold text-[#D6E2FF] active:bg-[#19285E] cursor-pointer"
+                    className="apk-neutral-btn min-h-[36px] rounded-[var(--apk-radius-sm)] px-3 text-[12.5px] font-semibold cursor-pointer"
                   >
                     {term}
                   </button>

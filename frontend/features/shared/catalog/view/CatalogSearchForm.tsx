@@ -35,11 +35,11 @@ export default function CatalogSearchForm({
           setDraft({ syncedQuery: searchQuery, value: e.target.value })
         }
         placeholder={placeholder}
-        className="w-48 sm:w-64 rounded-[12px] bg-white/[0.06] border border-white/12 px-4 py-1.5 text-xs sm:text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-[#2F6BFF]/70"
+        className="w-48 sm:w-64 rounded-[var(--arvl-radius-sm)] bg-white/[0.06] border-[1.7px] border-[var(--arvl-outline-color)] px-4 py-1.5 text-xs sm:text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-[#3568FF]"
       />
       <button
         type="submit"
-        className="px-4 py-1.5 rounded-[12px] bg-[#2F6BFF] hover:bg-[#2558DB] text-xs font-semibold text-white transition cursor-pointer"
+        className="px-4 py-1.5 rounded-[var(--arvl-radius-sm)] border-[1.7px] border-transparent bg-[#3568FF] hover:bg-[#4778FF] text-xs font-semibold text-white transition cursor-pointer"
       >
         Search
       </button>
@@ -50,7 +50,7 @@ export default function CatalogSearchForm({
             setDraft({ syncedQuery: "", value: "" });
             onSearch("");
           }}
-          className="px-3 py-1.5 rounded-[12px] bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs text-slate-300 transition cursor-pointer"
+          className="px-3 py-1.5 rounded-[var(--arvl-radius-sm)] bg-white/[0.06] hover:bg-white/[0.12] border-[1.7px] border-[var(--arvl-outline-color)] text-xs text-slate-300 transition cursor-pointer"
         >
           Clear
         </button>

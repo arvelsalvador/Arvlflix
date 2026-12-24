@@ -56,7 +56,7 @@ function TrendingBento({
         <h2 className="mb-3.5 sm:mb-5 font-[family-name:var(--font-poppins)] text-[22px] font-extrabold leading-none tracking-[-0.04em] text-white sm:text-[38px]">
           Trending this week
         </h2>
-        <div className="relative min-h-[240px] sm:min-h-[380px] lg:min-h-[430px] rounded-2xl overflow-hidden arvl-shimmer border border-white/[0.08]">
+        <div className="relative min-h-[240px] sm:min-h-[380px] lg:min-h-[430px] rounded-[var(--arvl-radius-lg)] overflow-hidden arvl-shimmer">
             <div className="absolute inset-x-4 sm:inset-x-5 bottom-4 sm:bottom-5 space-y-2">
               <div className="h-6 sm:h-7 w-2/3 rounded bg-white/[0.12]" />
               <div className="h-3.5 sm:h-4 w-1/3 rounded bg-white/[0.08]" />
@@ -183,7 +183,7 @@ function TrendingBento({
             if (e.pointerType === "touch") return;
             handleSwipeEnd();
           }}
-          className="tv-trending-feature arvl-poster-hover relative min-h-[240px] sm:min-h-[330px] lg:min-h-[360px] rounded-xl sm:rounded-2xl overflow-hidden border border-white/[0.1] bg-[#0B0F1E] group cursor-pointer select-none touch-pan-y shadow-[0_18px_50px_rgba(0,0,0,0.5)]"
+          className="tv-trending-feature arvl-poster-hover relative min-h-[240px] sm:min-h-[330px] lg:min-h-[360px] rounded-[var(--arvl-radius-lg)] overflow-hidden bg-[#0B0F1E] group cursor-pointer select-none touch-pan-y shadow-[0_18px_50px_rgba(0,0,0,0.5)]"
         >
           {/* Smooth horizontal scrolling track */}
           <div
@@ -289,7 +289,7 @@ function TrendingBento({
                               e.stopPropagation();
                               onPlay(slideMovie);
                             }}
-                            className="inline-flex items-center gap-1.5 sm:gap-2 rounded-[12px] bg-white px-4 py-2 sm:px-5 sm:py-2.5 text-xs sm:text-sm font-bold text-[#07122d] shadow-lg shadow-black/25 transition hover:bg-blue-50 disabled:opacity-60"
+                            className="inline-flex items-center gap-1.5 sm:gap-2 rounded-[var(--arvl-radius-sm)] border-[1.7px] border-transparent bg-white px-4 py-2 sm:px-5 sm:py-2.5 text-xs sm:text-sm font-bold text-[#07122d] shadow-lg shadow-black/25 transition hover:bg-blue-50 disabled:opacity-60"
                           >
                             {slideLoading ? (
                               <span className="h-3.5 w-3.5 sm:h-4 sm:w-4 animate-spin rounded-full border-2 border-[#173c91] border-t-transparent" />
@@ -308,7 +308,11 @@ function TrendingBento({
                             e.stopPropagation();
                             onToggleMyList(slideMovie);
                           }}
-                          className="inline-flex items-center gap-1.5 sm:gap-2 rounded-[12px] border border-white/20 bg-[#0b1530]/75 px-4 py-2 sm:px-5 sm:py-2.5 text-xs sm:text-sm font-semibold text-white transition hover:bg-[#172b55]/90"
+                          className={`inline-flex items-center gap-1.5 sm:gap-2 rounded-[var(--arvl-radius-sm)] border-[1.7px] px-4 py-2 sm:px-5 sm:py-2.5 text-xs sm:text-sm font-semibold text-white transition ${
+                            slideSaved
+                              ? "border-transparent bg-[#3568FF] hover:bg-[#4778FF]"
+                              : "border-[var(--arvl-outline-color)] bg-[#0b1530]/85 hover:bg-[#172b55]/90"
+                          }`}
                         >
                           <svg
                             className="h-3.5 w-3.5 sm:h-4 sm:w-4"
@@ -344,7 +348,7 @@ function TrendingBento({
                   }}
                   className={`h-2 rounded-full transition-all duration-300 ${
                     safeActiveSlide === index
-                      ? "w-5 bg-[#4b7eff] shadow-[0_0_12px_rgba(75,126,255,0.7)]"
+                      ? "w-5 bg-[#3568FF]"
                       : "w-2 bg-white/45 hover:bg-white/80"
                   }`}
                 />
@@ -363,7 +367,7 @@ function TrendingBento({
                 }}
                 disabled={!canGoPrev}
                 aria-label="Previous featured film"
-                className="flex h-10 w-10 items-center justify-center rounded-[12px] border border-white/15 bg-[#0a1024]/70 text-white/90 transition-all duration-200 hover:bg-[#0a1024]/90 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                className="flex h-10 w-10 items-center justify-center rounded-[var(--arvl-radius-sm)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#0a1024]/75 text-white/90 transition-all duration-200 hover:border-transparent hover:bg-[#3568FF] hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <svg
                   className="h-[18px] w-[18px]"
@@ -386,7 +390,7 @@ function TrendingBento({
                 }}
                 disabled={!canGoNext}
                 aria-label="Next featured film"
-                className="flex h-10 w-10 items-center justify-center rounded-[12px] border border-blue-300/30 bg-[#2f6bff] text-white shadow-[0_5px_18px_rgba(47,107,255,0.45)] transition-all duration-200 hover:bg-[#4b7eff] disabled:cursor-not-allowed disabled:opacity-40"
+                className="flex h-10 w-10 items-center justify-center rounded-[var(--arvl-radius-sm)] border-[1.7px] border-transparent bg-[#3568FF] text-white transition-all duration-200 hover:bg-[#4778FF] disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <svg
                   className="h-[18px] w-[18px]"
@@ -426,7 +430,7 @@ function TrendingBento({
                   <article
                     key={movie.id}
                     onClick={() => canPlay && !streamLoading && onPlay(movie)}
-                    className="tv-trending-card arvl-poster-hover relative shrink-0 snap-start w-[196px] sm:w-[280px] lg:w-auto h-[122px] sm:h-[176px] rounded-xl overflow-hidden border border-white/[0.08] bg-[#0B0F1E] group cursor-pointer shadow-[0_14px_35px_rgba(0,0,0,0.45)]"
+                    className="tv-trending-card arvl-poster-hover relative shrink-0 snap-start w-[196px] sm:w-[280px] lg:w-auto h-[122px] sm:h-[176px] rounded-[var(--arvl-radius-md)] overflow-hidden bg-[#0B0F1E] group cursor-pointer shadow-[0_14px_35px_rgba(0,0,0,0.45)]"
                   >
                 {/* Sharp movie poster artwork */}
                 {(() => {
@@ -463,10 +467,10 @@ function TrendingBento({
                     aria-label={
                       saved ? "Remove from My List" : "Add to My List"
                     }
-                    className={`h-8 w-8 rounded-[12px] border flex items-center justify-center transition-all duration-200 cursor-pointer ${
+                    className={`h-8 w-8 rounded-[var(--arvl-radius-sm)] border-[1.7px] flex items-center justify-center transition-all duration-200 cursor-pointer ${
                       saved
-                        ? "bg-[#2F6BFF] border-[#5B8EFF] text-white"
-                        : "bg-black/40 border-white/15 text-white/85 hover:bg-black/70 hover:text-white"
+                        ? "bg-[#3568FF] border-transparent text-white"
+                        : "bg-black/50 border-[var(--arvl-outline-color)] text-white/85 hover:bg-black/75 hover:text-white"
                     }`}
                   >
                     {saved ? (

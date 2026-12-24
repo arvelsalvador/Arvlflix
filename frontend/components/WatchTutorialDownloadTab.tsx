@@ -791,19 +791,19 @@ export default function WatchTutorialDownloadTab({
           <button
             type="button"
             onClick={() => onSelectDevice("phone", true)}
-            className={`group relative flex flex-col items-center justify-between rounded-2xl border p-4 text-center transition cursor-pointer ${
+            className={`group relative flex flex-col items-center justify-between rounded-[var(--arvl-radius-md)] border-[1.7px] p-4 text-center transition cursor-pointer ${
               device === "phone"
-                ? "border-2 border-[#4F8BFF] bg-[#101C3F]/85 shadow-[0_0_24px_rgba(47,107,255,0.28)]"
-                : "border-white/12 bg-[#0E1733]/65 hover:border-[#4F8BFF]/55 hover:bg-[#101C3F]/75"
+                ? "border-transparent bg-[#3568FF]/20"
+                : "border-[var(--arvl-outline-color)] bg-[#0E1733]/65 hover:bg-[#101C3F]/75"
             }`}
           >
             {/* Top-right checkmark */}
             <span
               aria-hidden="true"
-              className={`absolute right-3 top-3 flex size-6 items-center justify-center rounded-full border transition ${
+              className={`absolute right-3 top-3 flex size-6 items-center justify-center rounded-full border-[1.7px] transition ${
                 device === "phone"
-                  ? "border-[#4F8BFF] bg-[#2F6BFF] text-white shadow-[0_0_12px_rgba(47,107,255,0.6)]"
-                  : "border-white/20 bg-white/[0.04] text-slate-400 group-hover:border-white/40 group-hover:text-white"
+                  ? "border-transparent bg-[#3568FF] text-white"
+                  : "border-[var(--arvl-outline-color)] bg-white/[0.04] text-slate-400 group-hover:text-white"
               }`}
             >
               <svg className="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
@@ -857,19 +857,19 @@ export default function WatchTutorialDownloadTab({
           <button
             type="button"
             onClick={() => onSelectDevice("pc", true)}
-            className={`group relative flex flex-col items-center justify-between rounded-2xl border p-4 text-center transition cursor-pointer ${
+            className={`group relative flex flex-col items-center justify-between rounded-[var(--arvl-radius-md)] border-[1.7px] p-4 text-center transition cursor-pointer ${
               device === "pc"
-                ? "border-2 border-[#4F8BFF] bg-[#101C3F]/85 shadow-[0_0_24px_rgba(47,107,255,0.28)]"
-                : "border-white/12 bg-[#0E1733]/65 hover:border-[#4F8BFF]/55 hover:bg-[#101C3F]/75"
+                ? "border-transparent bg-[#3568FF]/20"
+                : "border-[var(--arvl-outline-color)] bg-[#0E1733]/65 hover:bg-[#101C3F]/75"
             }`}
           >
             {/* Top-right checkmark */}
             <span
               aria-hidden="true"
-              className={`absolute right-3 top-3 flex size-6 items-center justify-center rounded-full border transition ${
+              className={`absolute right-3 top-3 flex size-6 items-center justify-center rounded-full border-[1.7px] transition ${
                 device === "pc"
-                  ? "border-[#4F8BFF] bg-[#2F6BFF] text-white shadow-[0_0_12px_rgba(47,107,255,0.6)]"
-                  : "border-white/20 bg-white/[0.04] text-slate-400 group-hover:border-white/40 group-hover:text-white"
+                  ? "border-transparent bg-[#3568FF] text-white"
+                  : "border-[var(--arvl-outline-color)] bg-white/[0.04] text-slate-400 group-hover:text-white"
               }`}
             >
               <svg className="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
@@ -936,7 +936,7 @@ export default function WatchTutorialDownloadTab({
         <button
           type="button"
           onClick={() => onSelectSubStep(-1)}
-          className="inline-flex items-center gap-1 rounded-full border border-white/12 bg-white/[0.03] hover:border-white/25 hover:bg-white/[0.08] px-3 py-1 text-[11px] font-semibold text-[#8AB4FF] hover:text-white transition cursor-pointer"
+          className="inline-flex items-center gap-1 rounded-[var(--arvl-radius-sm)] border-[1.7px] border-[var(--arvl-outline-color)] bg-white/[0.03] hover:bg-white/[0.08] px-3 py-1 text-[11px] font-semibold text-[#8AB4FF] hover:text-white transition cursor-pointer"
         >
           <span>← {t.changeDevice}</span>
         </button>
@@ -947,7 +947,7 @@ export default function WatchTutorialDownloadTab({
 
       <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-start">
         {/* Left visual preview */}
-        <div className="md:col-span-7 rounded-xl border border-white/[0.08] bg-[#0E1733]/75 p-2.5 sm:p-3">
+        <div className="md:col-span-7 rounded-[var(--arvl-radius-md)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#0E1733]/75 p-2.5 sm:p-3">
           {device === "pc" ? (
             <PcStepVisual step={safeStep} />
           ) : (
@@ -968,7 +968,7 @@ export default function WatchTutorialDownloadTab({
                   aria-label={t.stepOf(idx + 1, totalSteps)}
                   className={`h-1 flex-1 rounded-full transition cursor-pointer ${
                     idx <= safeStep
-                      ? "bg-[#2F6BFF] shadow-[0_0_8px_rgba(47,107,255,0.5)]"
+                      ? "bg-[#3568FF]"
                       : "bg-white/15 hover:bg-white/30"
                   }`}
                 />
@@ -993,7 +993,7 @@ export default function WatchTutorialDownloadTab({
               href="https://www.qbittorrent.org/download"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 rounded-full border border-[#4F8BFF]/40 bg-[#2F6BFF]/15 hover:bg-[#2F6BFF]/25 px-3 py-1 text-[11px] font-semibold text-[#9AB8FF] hover:text-white transition"
+              className="inline-flex items-center gap-1 rounded-[var(--arvl-radius-sm)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#0A1330] hover:border-transparent hover:bg-[#3568FF] px-3 py-1 text-[11px] font-semibold text-[#9AB8FF] hover:text-white transition"
             >
               <span>qbittorrent.org/download ↗</span>
             </a>
@@ -1004,14 +1004,14 @@ export default function WatchTutorialDownloadTab({
               href="https://play.google.com/store/apps/details?id=com.delphicoder.flud"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 rounded-full border border-[#4F8BFF]/40 bg-[#2F6BFF]/15 hover:bg-[#2F6BFF]/25 px-3 py-1 text-[11px] font-semibold text-[#9AB8FF] hover:text-white transition"
+              className="inline-flex items-center gap-1 rounded-[var(--arvl-radius-sm)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#0A1330] hover:border-transparent hover:bg-[#3568FF] px-3 py-1 text-[11px] font-semibold text-[#9AB8FF] hover:text-white transition"
             >
               <span>Flud on Play Store ↗</span>
             </a>
           )}
 
           {current.tip && (
-            <div className="rounded-lg border border-[#2B3D70]/80 bg-[#0E1733]/90 p-2.5 text-[11px] leading-snug text-slate-300">
+            <div className="rounded-[var(--arvl-radius-sm)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#0E1733]/90 p-2.5 text-[11px] leading-snug text-slate-300">
               <strong className="font-semibold text-white">
                 {t.tipLabel}
               </strong>{" "}

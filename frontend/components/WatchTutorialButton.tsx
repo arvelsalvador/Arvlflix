@@ -411,14 +411,14 @@ export default function WatchTutorialButton({
         onClick={handleOpen}
         title="How to use ArvlFlix tutorial"
         aria-label="Open ArvlFlix tutorial"
-        className={`group relative inline-flex items-center gap-1.5 rounded-[12px] border border-[#1E2D52] bg-[#0A1330] text-slate-100 hover:border-[#6D9BFF] hover:bg-[#2459DB] hover:text-white hover:ring-4 hover:ring-[#2459DB]/30 transition-all duration-200 cursor-pointer ${className}`}
+        className={`group relative inline-flex items-center gap-1.5 rounded-[var(--arvl-radius-sm)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#0A1330] text-slate-100 hover:border-transparent hover:bg-[#3568FF] hover:text-white transition-all duration-200 cursor-pointer ${className}`}
       >
         <span className="relative flex size-2 shrink-0" aria-hidden="true">
           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#60A5FA] opacity-85" />
           <span className="relative inline-flex size-2 rounded-full bg-[#93C5FD] shadow-[0_0_8px_#60A5FA]" />
         </span>
         <span>{t.trigger}</span>
-        <span className="ml-0.5 rounded-[6px] bg-[#2F6BFF] px-1.5 py-0.5 text-[9.5px] font-bold tracking-wide text-white">
+        <span className="ml-0.5 rounded-[var(--arvl-radius-tag)] bg-[#3568FF] px-1.5 py-0.5 text-[9.5px] font-bold tracking-wide text-white">
           {lang === "tl" ? "Pindutin" : "Click me"}
         </span>
       </button>
@@ -435,7 +435,7 @@ export default function WatchTutorialButton({
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="animate-arvl-popover-in my-auto w-full max-w-[740px] max-h-[90dvh] flex flex-col overflow-hidden rounded-2xl border border-[#2B3D70]/75 bg-[#0B1228] text-white shadow-[0_28px_90px_rgba(0,0,0,0.85)]"
+              className="animate-arvl-popover-in my-auto w-full max-w-[740px] max-h-[90dvh] flex flex-col overflow-hidden rounded-[var(--arvl-radius-lg)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#0B1228] text-white shadow-[0_28px_90px_rgba(0,0,0,0.85)]"
             >
               {/* Header */}
               <div className="flex items-start justify-between gap-2.5 px-4 pt-3.5 pb-2 sm:px-5 sm:pt-4 sm:pb-2.5">
@@ -456,15 +456,15 @@ export default function WatchTutorialButton({
                   <div
                     role="group"
                     aria-label="Tutorial language"
-                    className="inline-flex items-center rounded-[10px] border border-white/15 bg-white/[0.04] p-1 text-[10.5px] font-semibold"
+                    className="inline-flex items-center rounded-[var(--arvl-radius-sm)] border-[1.7px] border-[var(--arvl-outline-color)] bg-white/[0.04] p-1 text-[10.5px] font-semibold"
                   >
                     <button
                       type="button"
                       onClick={() => handleSetLang("en")}
                       aria-pressed={lang === "en"}
-                      className={`rounded-[7px] px-2.5 py-0.5 transition cursor-pointer ${
+                      className={`rounded-[var(--arvl-radius-xs)] border-[1.7px] border-transparent px-2.5 py-0.5 transition cursor-pointer ${
                         lang === "en"
-                          ? "bg-[#2F6BFF] text-white shadow-[0_0_12px_rgba(47,107,255,0.45)]"
+                          ? "bg-[#3568FF] text-white"
                           : "text-slate-300 hover:text-white"
                       }`}
                     >
@@ -474,9 +474,9 @@ export default function WatchTutorialButton({
                       type="button"
                       onClick={() => handleSetLang("tl")}
                       aria-pressed={lang === "tl"}
-                      className={`rounded-[7px] px-2.5 py-0.5 transition cursor-pointer ${
+                      className={`rounded-[var(--arvl-radius-xs)] border-[1.7px] border-transparent px-2.5 py-0.5 transition cursor-pointer ${
                         lang === "tl"
-                          ? "bg-[#2F6BFF] text-white shadow-[0_0_12px_rgba(47,107,255,0.45)]"
+                          ? "bg-[#3568FF] text-white"
                           : "text-slate-300 hover:text-white"
                       }`}
                     >
@@ -488,7 +488,7 @@ export default function WatchTutorialButton({
                     type="button"
                     onClick={handleClose}
                     aria-label="Close tutorial"
-                    className="shrink-0 flex size-7 sm:size-8 items-center justify-center rounded-[10px] border border-white/15 bg-white/[0.04] text-slate-300 transition hover:bg-white/[0.12] hover:text-white cursor-pointer"
+                    className="shrink-0 flex size-7 sm:size-8 items-center justify-center rounded-[var(--arvl-radius-sm)] border-[1.7px] border-[var(--arvl-outline-color)] bg-white/[0.04] text-slate-300 transition hover:bg-white/[0.12] hover:text-white cursor-pointer"
                   >
                     <svg
                       className="h-3.5 w-3.5"
@@ -528,10 +528,10 @@ export default function WatchTutorialButton({
                             setDownloadSubStep(-1);
                           }
                         }}
-                        className={`rounded-[10px] px-3 py-1.5 sm:px-3.5 text-[11px] sm:text-xs font-semibold transition cursor-pointer ${
+                        className={`rounded-[var(--arvl-radius-sm)] border-[1.7px] px-3 py-1.5 sm:px-3.5 text-[11px] sm:text-xs font-semibold transition cursor-pointer ${
                           active
-                            ? "bg-[#2F6BFF] text-white shadow-[0_0_18px_rgba(47,107,255,0.5)]"
-                            : "border border-white/12 bg-white/[0.03] text-slate-300 hover:border-white/25 hover:bg-white/[0.07] hover:text-white"
+                            ? "border-transparent bg-[#3568FF] text-white"
+                            : "border-[var(--arvl-outline-color)] bg-white/[0.03] text-slate-300 hover:bg-white/[0.07] hover:text-white"
                         }`}
                       >
                         {t.tabs[idx]}
@@ -569,7 +569,7 @@ export default function WatchTutorialButton({
                 {step === 0 && (
                   <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-start">
                     {/* Left Visual Card */}
-                    <div className="md:col-span-7 rounded-xl border border-white/[0.08] bg-[#0E1733]/75 p-2.5 sm:p-3 space-y-2">
+                    <div className="md:col-span-7 rounded-[var(--arvl-radius-md)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#0E1733]/75 p-2.5 sm:p-3 space-y-2">
                       {/* Mini Player Preview (controls bar only) */}
                       <div className="relative overflow-hidden rounded-lg border border-white/[0.08] bg-gradient-to-br from-[#071a14] via-[#0b331b] to-[#06101d] p-2.5">
                         {/* Scrubber */}
@@ -845,7 +845,7 @@ export default function WatchTutorialButton({
                 {step === 1 && (
                   <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-start">
                     {/* Left Visual Card */}
-                    <div className="md:col-span-7 rounded-xl border border-white/[0.08] bg-[#0E1733]/75 p-2.5 sm:p-3 space-y-2">
+                    <div className="md:col-span-7 rounded-[var(--arvl-radius-md)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#0E1733]/75 p-2.5 sm:p-3 space-y-2">
                       {/* Top-right of player preview */}
                       <div className="relative overflow-hidden rounded-lg border border-white/[0.08] bg-gradient-to-br from-[#061812] via-[#0b331b] to-[#06101d] p-2.5 min-h-[76px] flex flex-col justify-between">
                         <div className="flex items-start justify-between gap-2">
@@ -933,7 +933,7 @@ export default function WatchTutorialButton({
                         ))}
                       </ol>
 
-                      <div className="rounded-lg border border-[#2B3D70]/80 bg-[#0E1733]/90 p-2.5 text-[11px] leading-snug text-slate-300">
+                      <div className="rounded-[var(--arvl-radius-sm)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#0E1733]/90 p-2.5 text-[11px] leading-snug text-slate-300">
                         <strong className="font-semibold text-white">
                           {t.tipLabel}
                         </strong>{" "}
@@ -946,7 +946,7 @@ export default function WatchTutorialButton({
                 {step === 2 && (
                   <div className="space-y-2.5">
                     {/* Real control bar preview */}
-                    <div className="rounded-xl border border-white/[0.08] bg-[#090F22] p-3 space-y-2">
+                    <div className="rounded-[var(--arvl-radius-md)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#090F22] p-3 space-y-2">
                       <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
                         <span className="inline-flex items-center gap-1">
                           <svg className="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -973,7 +973,7 @@ export default function WatchTutorialButton({
                             key={name}
                             className={`rounded-md px-2 py-0.5 text-[10px] font-semibold ${
                               idx === 0
-                                ? "bg-[#2F6BFF] text-white shadow-[0_0_10px_rgba(47,107,255,0.45)]"
+                                ? "bg-[#3568FF] text-white"
                                 : "bg-white/[0.07] text-slate-300"
                             }`}
                           >
@@ -1000,7 +1000,7 @@ export default function WatchTutorialButton({
 
                     {/* Two comparison cards */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      <div className="rounded-xl border border-[#4F8BFF]/35 bg-[#0E1733]/75 p-3">
+                      <div className="rounded-[var(--arvl-radius-md)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#0E1733]/75 p-3">
                         <h3 className="text-xs font-bold text-white">
                           Multi-Server
                         </h3>
@@ -1008,7 +1008,7 @@ export default function WatchTutorialButton({
                           {t.multiServerDesc}
                         </p>
                       </div>
-                      <div className="rounded-xl border border-emerald-400/35 bg-[#0C1D28]/60 p-3">
+                      <div className="rounded-[var(--arvl-radius-md)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#0C1D28]/60 p-3">
                         <h3 className="text-xs font-bold text-white">Direct</h3>
                         <p className="mt-1 text-[11px] leading-snug text-slate-400">
                           {t.directDesc}
@@ -1038,11 +1038,11 @@ export default function WatchTutorialButton({
               </div>
 
               {/* Footer */}
-              <div className="flex items-center justify-between gap-2.5 border-t border-white/[0.08] px-4 py-2.5 sm:px-5 sm:py-3">
+              <div className="flex items-center justify-between gap-2.5 border-t-[1.7px] border-[var(--arvl-outline-color)] px-4 py-2.5 sm:px-5 sm:py-3">
                 <button
                   type="button"
                   onClick={handleBack}
-                  className="rounded-[10px] border border-white/15 bg-white/[0.03] hover:bg-white/[0.09] px-4 py-1.5 text-xs font-semibold text-slate-200 transition cursor-pointer"
+                  className="rounded-[var(--arvl-radius-sm)] border-[1.7px] border-[var(--arvl-outline-color)] bg-white/[0.03] hover:bg-white/[0.09] px-4 py-1.5 text-xs font-semibold text-slate-200 transition cursor-pointer"
                 >
                   {isFirst ? t.skip : t.back}
                 </button>
@@ -1060,7 +1060,7 @@ export default function WatchTutorialButton({
                       aria-label={`Go to ${t.tabs[idx]}`}
                       className={`h-1.5 rounded-full transition-all cursor-pointer ${
                         idx === step
-                          ? "w-5 bg-[#2F6BFF] shadow-[0_0_10px_rgba(47,107,255,0.65)]"
+                          ? "w-5 bg-[#3568FF]"
                           : "w-1.5 bg-white/20 hover:bg-white/40"
                       }`}
                     />
@@ -1070,7 +1070,7 @@ export default function WatchTutorialButton({
                 <button
                   type="button"
                   onClick={handleNext}
-                  className="rounded-[10px] bg-[#2F6BFF] hover:bg-[#3B7BFF] px-5 py-1.5 text-xs font-semibold text-white shadow-[0_0_18px_rgba(47,107,255,0.5)] transition cursor-pointer"
+                  className="rounded-[var(--arvl-radius-sm)] border-[1.7px] border-transparent bg-[#3568FF] hover:bg-[#4778FF] px-5 py-1.5 text-xs font-semibold text-white transition cursor-pointer"
                 >
                   {isLast ? t.done : t.next}
                 </button>

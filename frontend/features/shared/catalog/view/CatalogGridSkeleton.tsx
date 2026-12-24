@@ -15,7 +15,7 @@ export default function CatalogGridSkeleton({
     <div className="grid grid-cols-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-x-2.5 gap-y-4 sm:gap-x-5 sm:gap-y-8">
       {Array.from({ length: count }).map((_, i) => (
         <div key={i}>
-          <div className="relative aspect-[2/3] w-full rounded-md overflow-hidden arvl-shimmer border border-white/[0.08]">
+          <div className="relative aspect-[2/3] w-full rounded-[var(--arvl-radius-md)] overflow-hidden arvl-shimmer">
             <div className="absolute top-2.5 left-2.5 h-4 w-12 rounded-full bg-white/[0.08]" />
           </div>
           <div className="mt-3 space-y-2 px-0.5">

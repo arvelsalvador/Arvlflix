@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { pushUrlHistory } from "@/lib/historyNavigation";
 import type { AnimeShow } from "@/types/anime";
 import type { Movie } from "@/types/movie";
 import type { SeriesShow } from "@/types/series";
@@ -73,13 +74,13 @@ function CatalogListRow({ item }: { item: MobileCatalogItem }) {
   const href = getMobileWatchHref(item.kind, item.id);
 
   return (
-    <div className="apk-card flex items-center gap-3 rounded-[16px] p-2.5">
+    <div className="flex items-center gap-3 rounded-[var(--apk-radius-md)] bg-gradient-to-b from-[#0c153a] to-[#080e26] p-2.5">
       <Link
         href={href}
         className="flex min-w-0 flex-1 items-center gap-3 active:opacity-85"
       >
         <div
-          className="relative h-[86px] w-[58px] shrink-0 overflow-hidden rounded-[12px]"
+          className="relative h-[86px] w-[58px] shrink-0 overflow-hidden rounded-[var(--apk-radius-sm)]"
           style={{ background: getPosterFallbackGradient(item.title, item.id) }}
         >
           {item.poster && !imgFailed ? (
@@ -114,7 +115,7 @@ function CatalogListRow({ item }: { item: MobileCatalogItem }) {
                 {item.rating.toFixed(1)}
               </span>
             )}
-            <span className="rounded-[6px] border border-white/15 bg-[#0A1024]/90 px-1.5 py-0.5 text-[10px] font-bold text-white">
+            <span className="rounded-[6px] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#0A1024]/90 px-1.5 py-0.5 text-[10px] font-bold text-white">
               {item.quality || "HD"}
             </span>
           </div>
@@ -126,7 +127,7 @@ function CatalogListRow({ item }: { item: MobileCatalogItem }) {
         onClick={() => toggleSaved(item)}
         aria-pressed={saved}
         aria-label={saved ? `Remove ${item.title}` : `Save ${item.title}`}
-        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] transition-colors cursor-pointer ${
+        className={`flex h-9 w-9 shrink-0 items-center justify-center transition-colors cursor-pointer ${
           saved ? "apk-card-bookmark-saved" : "apk-card-bookmark"
         }`}
       >
@@ -157,27 +158,73 @@ export default function MobileCatalogView({ kind }: MobileCatalogViewProps) {
 
   const genres = kind === "anime" ? ANIME_GENRES : MOVIE_SERIES_GENRES;
 
-  const sortOptions: { id: SortKey; label: string }[] =
-    kind === "anime"
-      ? [
-          { id: "popular", label: t("popular") },
-          { id: "airing", label: t("airing") },
-          { id: "latest", label: t("newest") },
-          { id: "top_rated", label: t("topRated") },
-        ]
-      : kind === "series"
+  const sortOptions: { id: SortKey; label: string }[] = useMemo(
+    () =>
+      kind === "anime"
         ? [
             { id: "popular", label: t("popular") },
+            { id: "airing", label: t("airing") },
             { id: "latest", label: t("newest") },
             { id: "top_rated", label: t("topRated") },
-            { id: "decent_rated", label: t("decent") },
           ]
-        : [
-            { id: "popular", label: t("popular") },
-            { id: "latest", label: t("latest") },
-            { id: "top_rated", label: t("topRated") },
-            { id: "decent_rated", label: t("decent") },
-          ];
+        : kind === "series"
+          ? [
+              { id: "popular", label: t("popular") },
+              { id: "latest", label: t("newest") },
+              { id: "top_rated", label: t("topRated") },
+              { id: "decent_rated", label: t("decent") },
+            ]
+          : [
+              { id: "popular", label: t("popular") },
+              { id: "latest", label: t("latest") },
+              { id: "top_rated", label: t("topRated") },
+              { id: "decent_rated", label: t("decent") },
+            ],
+    [kind, t]
+  );
+
+  const catalogBasePath =
+    kind === "movie"
+      ? "/mobile/movies"
+      : kind === "series"
+        ? "/mobile/series"
+        : "/mobile/anime";
+
+  const buildHistoryUrl = useCallback(
+    (nextGenre: string, nextSort: SortKey, nextPage: number) => {
+      const params = new URLSearchParams();
+      if (nextGenre && nextGenre !== "All") params.set("genre", nextGenre);
+      if (nextSort && nextSort !== "popular") params.set("sort", nextSort);
+      if (nextPage > 1) params.set("page", String(nextPage));
+      const qs = params.toString();
+      return qs ? `${catalogBasePath}?${qs}` : catalogBasePath;
+    },
+    [catalogBasePath]
+  );
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const validSorts = new Set<string>(sortOptions.map((o) => o.id));
+    const syncFromLocation = () => {
+      const params = new URLSearchParams(window.location.search);
+      const rawGenre = params.get("genre") || "All";
+      const nextGenre = (genres as readonly string[]).includes(rawGenre) ? rawGenre : "All";
+      const rawSort = params.get("sort") || "popular";
+      const nextSort = validSorts.has(rawSort) ? (rawSort as SortKey) : "popular";
+      const rawPage = Number(params.get("page") || "1");
+      const nextPage = Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1;
+
+      setGenre(nextGenre);
+      setSort(nextSort);
+      setPage(nextPage);
+      setError(null);
+      setLoading(true);
+    };
+
+    syncFromLocation();
+    window.addEventListener("popstate", syncFromLocation);
+    return () => window.removeEventListener("popstate", syncFromLocation);
+  }, [genres, sortOptions]);
 
   const activeSortLabel =
     sortOptions.find((o) => o.id === sort)?.label ?? t("popular");
@@ -270,6 +317,7 @@ export default function MobileCatalogView({ kind }: MobileCatalogViewProps) {
     setPage(1);
     setError(null);
     setLoading(true);
+    pushUrlHistory(buildHistoryUrl(genre, nextSort, 1));
   };
 
   const handleSelectGenre = (nextGenre: string) => {
@@ -278,6 +326,7 @@ export default function MobileCatalogView({ kind }: MobileCatalogViewProps) {
     setPage(1);
     setError(null);
     setLoading(true);
+    pushUrlHistory(buildHistoryUrl(nextGenre, sort, 1));
   };
 
   const handleRetry = () => {
@@ -291,6 +340,7 @@ export default function MobileCatalogView({ kind }: MobileCatalogViewProps) {
     setPage(nextPage);
     setError(null);
     setLoading(true);
+    pushUrlHistory(buildHistoryUrl(genre, sort, nextPage));
     if (scrollTop && typeof window !== "undefined") {
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
@@ -348,17 +398,17 @@ export default function MobileCatalogView({ kind }: MobileCatalogViewProps) {
         <div
           role="group"
           aria-label="Layout view"
-          className="inline-flex items-center rounded-[14px] border border-white/[0.12] bg-[#0B122C]/90 p-1"
+          className="inline-flex items-center rounded-[var(--apk-radius-sm)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[var(--apk-btn-fill)] p-1"
         >
           <button
             type="button"
             onClick={() => setViewMode("grid")}
             aria-pressed={viewMode === "grid"}
             aria-label="Grid view"
-            className={`flex h-9 w-10 items-center justify-center rounded-[10px] transition-colors cursor-pointer ${
+            className={`flex h-9 w-10 items-center justify-center rounded-[var(--apk-radius-xs)] transition-colors cursor-pointer ${
               viewMode === "grid"
                 ? "bg-[#3568FF] text-white"
-                : "text-[#8E9EC9] active:text-white"
+                : "text-[var(--apk-btn-text)] active:text-white"
             }`}
           >
             <GridIcon className="h-[17px] w-[17px]" />
@@ -368,10 +418,10 @@ export default function MobileCatalogView({ kind }: MobileCatalogViewProps) {
             onClick={() => setViewMode("list")}
             aria-pressed={viewMode === "list"}
             aria-label="List view"
-            className={`flex h-9 w-10 items-center justify-center rounded-[10px] transition-colors cursor-pointer ${
+            className={`flex h-9 w-10 items-center justify-center rounded-[var(--apk-radius-xs)] transition-colors cursor-pointer ${
               viewMode === "list"
                 ? "bg-[#3568FF] text-white"
-                : "text-[#8E9EC9] active:text-white"
+                : "text-[var(--apk-btn-text)] active:text-white"
             }`}
           >
             <MenuIcon className="h-[17px] w-[17px]" />
@@ -390,7 +440,7 @@ export default function MobileCatalogView({ kind }: MobileCatalogViewProps) {
               setFiltersOpen(false);
             }}
             aria-expanded={sortMenuOpen}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[12px] bg-[#14B87A] px-3.5 text-[13px] font-extrabold text-[#041810] active:bg-[#10A16A] transition-colors cursor-pointer"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[var(--apk-radius-sm)] border-[1.7px] border-transparent bg-[#14B87A] px-3.5 text-[13px] font-extrabold text-[#041810] active:bg-[#10A16A] transition-colors cursor-pointer"
           >
             <span>{activeSortLabel}</span>
             <ChevronDownIcon
@@ -401,7 +451,7 @@ export default function MobileCatalogView({ kind }: MobileCatalogViewProps) {
           </button>
 
           {sortMenuOpen && (
-            <div className="absolute left-0 top-[46px] z-30 min-w-[156px] overflow-hidden rounded-[14px] border border-[#2C3E78] bg-[#0B1333] p-1 shadow-2xl">
+            <div className="absolute left-0 top-[46px] z-30 min-w-[156px] overflow-hidden rounded-[var(--apk-radius-md)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#0B1333] p-1.5 shadow-2xl">
               {sortOptions.map((opt) => {
                 const active = opt.id === sort;
                 return (
@@ -409,7 +459,7 @@ export default function MobileCatalogView({ kind }: MobileCatalogViewProps) {
                     key={opt.id}
                     type="button"
                     onClick={() => handleSelectSort(opt.id)}
-                    className={`flex w-full items-center justify-between rounded-[10px] px-3 py-2 text-left text-[13px] font-bold transition-colors cursor-pointer ${
+                    className={`flex w-full items-center justify-between rounded-[var(--apk-radius-xs)] px-3 py-2 text-left text-[13px] font-bold transition-colors cursor-pointer ${
                       active
                         ? "bg-[#3568FF] text-white"
                         : "text-[#CBD6F2] active:bg-white/10"
@@ -431,16 +481,16 @@ export default function MobileCatalogView({ kind }: MobileCatalogViewProps) {
             setSortMenuOpen(false);
           }}
           aria-expanded={filtersOpen}
-          className={`inline-flex min-h-[40px] items-center gap-2 rounded-[12px] border px-3.5 text-[13px] font-bold transition-colors cursor-pointer ${
+          className={`inline-flex min-h-[40px] items-center gap-2 rounded-[var(--apk-radius-sm)] px-3.5 text-[13px] font-bold transition-colors cursor-pointer ${
             filtersOpen || activeFilterCount > 0
-              ? "border-[#3568FF]/60 bg-[#121F4E] text-white"
-              : "border-white/[0.12] bg-[#0D1638] text-[#DCE6FF]"
+              ? "border-[1.7px] border-transparent bg-[#3568FF] text-white"
+              : "apk-neutral-btn"
           }`}
         >
-          <SlidersIcon className="h-4 w-4 text-[#A7B5D8]" />
+          <SlidersIcon className="h-4 w-4" />
           <span>Filters</span>
           {activeFilterCount > 0 && (
-            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#3568FF] px-1 text-[10.5px] font-extrabold text-white">
+            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-white/20 px-1 text-[10.5px] font-extrabold text-white">
               {activeFilterCount}
             </span>
           )}
@@ -453,10 +503,10 @@ export default function MobileCatalogView({ kind }: MobileCatalogViewProps) {
             setYearFilter((prev) => (prev === "2026" ? "all" : "2026"))
           }
           aria-pressed={yearFilter === "2026"}
-          className={`inline-flex min-h-[40px] items-center rounded-[12px] border px-3.5 text-[13px] font-bold transition-colors cursor-pointer ${
+          className={`inline-flex min-h-[40px] items-center rounded-[var(--apk-radius-sm)] px-3.5 text-[13px] font-bold transition-colors cursor-pointer ${
             yearFilter === "2026"
-              ? "border-[#3568FF] bg-[#162763] text-white"
-              : "border-white/[0.12] bg-[#0D1638] text-[#DCE6FF]"
+              ? "border-[1.7px] border-transparent bg-[#3568FF] text-white"
+              : "apk-neutral-btn"
           }`}
         >
           {yearFilter === "all" ? "2026" : yearFilter}
@@ -465,7 +515,7 @@ export default function MobileCatalogView({ kind }: MobileCatalogViewProps) {
 
       {/* Expandable Filter Panel */}
       {filtersOpen && (
-        <div className="apk-card mt-2.5 space-y-3 rounded-[16px] p-3.5">
+        <div className="apk-card mt-2.5 space-y-3 rounded-[var(--apk-radius-lg)] p-3.5">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wider text-[#8E9FC9]">
               Release Year
@@ -484,10 +534,10 @@ export default function MobileCatalogView({ kind }: MobileCatalogViewProps) {
                   key={y.id}
                   type="button"
                   onClick={() => setYearFilter(y.id)}
-                  className={`min-h-[34px] rounded-[10px] border px-3 text-xs font-bold cursor-pointer ${
+                  className={`min-h-[34px] rounded-[var(--apk-radius-xs)] px-3 text-xs font-bold cursor-pointer ${
                     yearFilter === y.id
-                      ? "border-[#3568FF] bg-[#3568FF] text-white"
-                      : "border-white/[0.1] bg-[#09112D] text-[#B6C7EF]"
+                      ? "border-[1.7px] border-transparent bg-[#3568FF] text-white"
+                      : "apk-neutral-btn"
                   }`}
                 >
                   {y.label}
@@ -513,10 +563,10 @@ export default function MobileCatalogView({ kind }: MobileCatalogViewProps) {
                     key={r.id}
                     type="button"
                     onClick={() => setRatingFilter(r.id)}
-                    className={`min-h-[34px] rounded-[10px] border px-3 text-xs font-bold cursor-pointer ${
+                    className={`min-h-[34px] rounded-[var(--apk-radius-xs)] px-3 text-xs font-bold cursor-pointer ${
                       ratingFilter === r.id
-                        ? "border-[#3568FF] bg-[#3568FF] text-white"
-                        : "border-white/[0.1] bg-[#09112D] text-[#B6C7EF]"
+                        ? "border-[1.7px] border-transparent bg-[#3568FF] text-white"
+                        : "apk-neutral-btn"
                     }`}
                   >
                     {r.label}
@@ -533,7 +583,7 @@ export default function MobileCatalogView({ kind }: MobileCatalogViewProps) {
                   setRatingFilter("any");
                   handleSelectGenre("All");
                 }}
-                className="self-end min-h-[34px] rounded-[10px] border border-white/15 px-3 text-xs font-bold text-[#93A4CE] active:text-white cursor-pointer"
+                className="apk-neutral-btn self-end min-h-[34px] rounded-[var(--apk-radius-xs)] px-3 text-xs font-bold cursor-pointer"
               >
                 {t("clear")}
               </button>
@@ -552,10 +602,10 @@ export default function MobileCatalogView({ kind }: MobileCatalogViewProps) {
               type="button"
               onClick={() => handleSelectGenre(g)}
               aria-pressed={active}
-              className={`min-h-[38px] shrink-0 rounded-[12px] border px-3.5 text-[12.5px] transition-colors cursor-pointer ${
+              className={`min-h-[38px] shrink-0 rounded-[var(--apk-radius-sm)] px-3.5 text-[12.5px] transition-colors cursor-pointer ${
                 active
-                  ? "border-[#3568FF] bg-[#132258] font-bold text-white"
-                  : "border-white/[0.1] bg-[#0B122E] font-semibold text-[#CBD6F2] active:text-white"
+                  ? "border-[1.7px] border-transparent bg-[#3568FF] font-bold text-white"
+                  : "apk-neutral-btn font-semibold"
               }`}
             >
               {g === "All" ? t("all") : g}
@@ -566,12 +616,12 @@ export default function MobileCatalogView({ kind }: MobileCatalogViewProps) {
 
       {/* Error State */}
       {error && (
-        <div className="mt-4 flex items-center justify-between gap-3 rounded-[16px] border border-red-500/30 bg-red-950/30 px-4 py-3 text-sm text-red-200">
+        <div className="mt-4 flex items-center justify-between gap-3 rounded-[var(--apk-radius-md)] border border-red-500/30 bg-red-950/30 px-4 py-3 text-sm text-red-200">
           <span>{error}</span>
           <button
             type="button"
             onClick={handleRetry}
-            className="shrink-0 rounded-[10px] bg-[#3568FF] px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
+            className="shrink-0 rounded-[var(--apk-radius-sm)] border-[1.7px] border-transparent bg-[#3568FF] px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
           >
             {t("retry")}
           </button>
@@ -597,14 +647,14 @@ export default function MobileCatalogView({ kind }: MobileCatalogViewProps) {
         <div className="mt-3.5 grid grid-cols-3 gap-2.5">
           {Array.from({ length: CATALOG_PAGE_SIZE }).map((_, idx) => (
             <div key={idx}>
-              <div className="aspect-[2/3] w-full rounded-[16px] bg-[#111B42] animate-pulse" />
+              <div className="aspect-[2/3] w-full rounded-[var(--apk-radius-md)] bg-[#111B42] animate-pulse" />
               <div className="mt-2 h-3.5 w-4/5 rounded bg-[#162456] animate-pulse" />
               <div className="mt-1 h-2.5 w-3/5 rounded bg-[#111B42] animate-pulse" />
             </div>
           ))}
         </div>
       ) : visibleItems.length === 0 ? (
-        <div className="apk-card mt-6 rounded-[20px] p-8 text-center">
+        <div className="apk-card mt-6 rounded-[var(--apk-radius-lg)] p-8 text-center">
           <p className="text-sm font-bold text-white">{t("noResults")}</p>
           <button
             type="button"
@@ -617,7 +667,7 @@ export default function MobileCatalogView({ kind }: MobileCatalogViewProps) {
               setError(null);
               setLoading(true);
             }}
-            className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-[12px] bg-[#3568FF] px-5 text-sm font-bold text-white cursor-pointer"
+            className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-[var(--apk-radius-sm)] border-[1.7px] border-transparent bg-[#3568FF] px-5 text-sm font-bold text-white cursor-pointer"
           >
             {t("all")}
           </button>

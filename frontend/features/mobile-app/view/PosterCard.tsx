@@ -72,10 +72,10 @@ export default function PosterCard({
       <Link
         href={href}
         onClick={cachePreview}
-        className="block focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4B82FF] rounded-[16px] active:opacity-85 transition-opacity"
+        className="block focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4B82FF] rounded-[var(--apk-radius-md)] active:opacity-85 transition-opacity"
       >
         <div
-          className="relative aspect-[2/3] w-full overflow-hidden rounded-[16px] shadow-[0_8px_20px_rgba(0,0,0,0.45)]"
+          className="relative aspect-[2/3] w-full overflow-hidden rounded-[var(--apk-radius-md)] shadow-[0_8px_20px_rgba(0,0,0,0.45)]"
           style={{ background: fallbackBg }}
         >
           {hasPoster ? (
@@ -97,19 +97,19 @@ export default function PosterCard({
           )}
 
           {showRating && item.rating > 0 && (
-            <span className="absolute top-2 left-2 rounded-[7px] bg-[#0A1024]/88 border border-[#F5B724]/35 px-1.5 py-0.5 text-[10px] font-extrabold leading-tight text-[#F5B724]">
+            <span className="absolute top-2 left-2 rounded-[6px] bg-[#0A1024]/88 border border-[#F5B724]/35 px-1.5 py-0.5 text-[10px] font-extrabold leading-tight text-[#F5B724]">
               {item.rating.toFixed(1)}
             </span>
           )}
 
           {showQualityBadge && !showKindBadge && (
-            <span className="absolute bottom-2 left-2 rounded-[6px] bg-[#0A1024]/85 border border-white/15 px-1.5 py-0.5 text-[9.5px] font-bold leading-tight text-white">
+            <span className="absolute bottom-2 left-2 rounded-[6px] bg-[#0A1024]/85 border-[1.7px] border-[var(--apk-outline-neutral)] px-1.5 py-0.5 text-[9.5px] font-bold leading-tight text-white">
               {item.quality || "HD"}
             </span>
           )}
 
           {showKindBadge && (
-            <span className="absolute bottom-2 left-2 rounded-md bg-[#060B22]/90 border border-[#2E6BFF]/50 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[#B6CCFF]">
+            <span className="absolute bottom-2 left-2 rounded-[6px] bg-[#060B22]/90 border-[1.7px] border-[var(--apk-outline-neutral)] px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[#B6CCFF]">
               {item.kind}
             </span>
           )}
@@ -156,7 +156,7 @@ export default function PosterCard({
             onRemove();
           }}
           aria-label={`${removeLabel} ${item.title}`}
-          className="absolute top-2 right-2 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-[#060B22]/85 border border-white/20 text-white active:bg-red-600/80 transition-colors cursor-pointer"
+          className="apk-card-bookmark absolute top-2 right-2 z-10 flex h-8 w-8 items-center justify-center active:bg-red-600/80 transition-colors cursor-pointer"
         >
           <span className="text-xs font-bold leading-none" aria-hidden="true">
             ×

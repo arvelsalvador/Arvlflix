@@ -21,7 +21,7 @@ interface SearchAutosuggestProps {
 
 const KIND_BADGE_CLASS: Record<SearchSuggestion["kind"], string> = {
   movie: "bg-white/[0.08] text-slate-300",
-  series: "bg-[#2F6BFF]/25 text-[#9AB5FF]",
+  series: "bg-[#3568FF]/25 text-[#9AB5FF]",
   anime: "bg-violet-500/25 text-violet-200",
 };
 
@@ -189,7 +189,7 @@ export default function SearchAutosuggest({
         placeholder={placeholder}
         className={
           inputClassName ??
-          "min-w-0 w-full h-10 sm:h-[42px] rounded-[12px] bg-white/[0.06] border border-white/[0.08] px-3 sm:px-4 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-[#2F6BFF]/70"
+          "min-w-0 w-full h-10 sm:h-[42px] rounded-[var(--arvl-radius-sm)] bg-white/[0.06] border-[1.7px] border-[var(--arvl-outline-color)] px-3 sm:px-4 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-[#3568FF]"
         }
       />
       {expanded && (
@@ -197,12 +197,12 @@ export default function SearchAutosuggest({
           id={listboxId}
           role="listbox"
           aria-label="Search suggestions"
-          className="absolute left-0 right-0 top-[calc(100%+8px)] z-50 max-h-96 overflow-y-auto rounded-xl border border-white/[0.12] bg-[#0D1224] p-1.5 shadow-[0_16px_45px_rgba(0,0,0,0.65)]"
+          className="absolute left-0 right-0 top-[calc(100%+8px)] z-50 max-h-96 overflow-y-auto rounded-[var(--arvl-radius-md)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#0D1224] p-1.5 shadow-[0_16px_45px_rgba(0,0,0,0.65)]"
         >
           {loading && visibleSuggestions.length === 0 ? (
             <div className="space-y-1.5 p-1" aria-busy="true">
               {Array.from({ length: 3 }).map((_, i) => (
-                <div key={i} className="h-12 rounded-lg arvl-shimmer" />
+                <div key={i} className="h-12 rounded-[var(--arvl-radius-xs)] arvl-shimmer" />
               ))}
             </div>
           ) : error ? (
@@ -224,13 +224,13 @@ export default function SearchAutosuggest({
                   onMouseEnter={() => setActiveIndex(index)}
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => selectResult(result)}
-                  className={`flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2 ${
+                  className={`flex cursor-pointer items-center gap-3 rounded-[var(--arvl-radius-xs)] px-2 py-2 ${
                     index === activeIndex
-                      ? "bg-[#2F6BFF]/20"
+                      ? "bg-[#3568FF]/20"
                       : "hover:bg-white/[0.06]"
                   }`}
                 >
-                  <div className="h-12 w-9 shrink-0 overflow-hidden rounded-md bg-[#151B30]">
+                  <div className="h-12 w-9 shrink-0 overflow-hidden rounded-[var(--arvl-radius-tag)] bg-[#151B30]">
                     {result.poster ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
@@ -246,7 +246,7 @@ export default function SearchAutosuggest({
                     </p>
                     <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-slate-400">
                       <span
-                        className={`px-1.5 py-0.2 rounded text-[9px] font-bold uppercase tracking-wide ${KIND_BADGE_CLASS[result.kind]}`}
+                        className={`px-1.5 py-0.2 rounded-[var(--arvl-radius-tag)] text-[9px] font-bold uppercase tracking-wide ${KIND_BADGE_CLASS[result.kind]}`}
                       >
                         {result.typeLabel}
                       </span>

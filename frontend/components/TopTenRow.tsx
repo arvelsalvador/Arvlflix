@@ -196,7 +196,7 @@ function TopTenRow({
           <div
             role="tablist"
             aria-label="Top 10 category"
-            className="inline-flex items-center rounded-[16px] border border-blue-300/15 bg-[#111c43]/75 p-1 backdrop-blur-md"
+            className="inline-flex items-center rounded-[var(--arvl-radius-md)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#111c43]/75 p-1 backdrop-blur-md"
           >
             {(["movies", "series", "anime"] as const).map((category) => (
               <button
@@ -205,9 +205,9 @@ function TopTenRow({
                 role="tab"
                 aria-selected={activeCategory === category}
                 onClick={() => handleSwitchCategory(category)}
-                className={`rounded-[12px] px-3 py-1.5 text-[11px] font-semibold capitalize transition-all duration-200 sm:px-5 sm:py-2 sm:text-[13px] ${
+                className={`rounded-[var(--arvl-radius-sm)] border-[1.7px] border-transparent px-3 py-1.5 text-[11px] font-semibold capitalize transition-all duration-200 sm:px-5 sm:py-2 sm:text-[13px] ${
                   activeCategory === category
-                    ? "bg-[#2f6bff] text-white shadow-[0_4px_18px_rgba(47,107,255,0.45)]"
+                    ? "bg-[#3568FF] text-white"
                     : "text-slate-400 hover:text-white"
                 }`}
               >
@@ -222,7 +222,7 @@ function TopTenRow({
               onClick={() => scrollByAmount("left")}
               aria-label="Scroll Top 10 left"
               disabled={!canScrollLeft}
-              className="flex h-10 w-10 items-center justify-center rounded-[12px] border border-blue-300/15 bg-[#111c43]/65 text-slate-300 transition-all duration-200 hover:bg-blue-500/20 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+              className="flex h-10 w-10 items-center justify-center rounded-[var(--arvl-radius-sm)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#111c43]/65 text-slate-300 transition-all duration-200 hover:border-transparent hover:bg-[#3568FF] hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
             >
               <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="m15 18-6-6 6-6" />
@@ -233,7 +233,7 @@ function TopTenRow({
               onClick={() => scrollByAmount("right")}
               aria-label="Scroll Top 10 right"
               disabled={!canScrollRight}
-              className="flex h-10 w-10 items-center justify-center rounded-[12px] border border-blue-300/20 bg-[#2f6bff] text-white shadow-[0_5px_18px_rgba(47,107,255,0.35)] transition-all duration-200 hover:bg-[#4b7eff] disabled:cursor-not-allowed disabled:opacity-40"
+              className="flex h-10 w-10 items-center justify-center rounded-[var(--arvl-radius-sm)] border-[1.7px] border-transparent bg-[#3568FF] text-white transition-all duration-200 hover:bg-[#4778FF] disabled:cursor-not-allowed disabled:opacity-40"
             >
               <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="m9 18 6-6-6-6" />
@@ -247,7 +247,7 @@ function TopTenRow({
         <div className="flex items-start gap-3.5 sm:gap-6 overflow-hidden py-2 sm:py-3">
           {Array.from({ length: 5 }).map((_, index) => (
             <div key={index} className="w-[144px] shrink-0 sm:w-[240px]">
-              <div className="arvl-shimmer aspect-[3/4] w-full rounded-xl sm:rounded-2xl border border-white/10" />
+              <div className="arvl-shimmer aspect-[3/4] w-full rounded-[var(--arvl-radius-md)]" />
               <div className="mt-3 sm:mt-4 pl-[40px] sm:pl-[74px]">
                 <div className="flex items-center justify-between gap-2">
                   <div className="h-3.5 sm:h-4 w-20 sm:w-28 rounded bg-white/10" />
@@ -262,7 +262,7 @@ function TopTenRow({
           ))}
         </div>
       ) : !hasItems ? (
-        <div className="rounded-2xl border border-white/[0.08] bg-[#101424]/80 px-6 py-10 text-center text-sm text-slate-400">
+        <div className="rounded-[var(--arvl-radius-lg)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#101424]/80 px-6 py-10 text-center text-sm text-slate-400">
           {activeCategory === "movies"
             ? "No top movies available right now."
             : activeCategory === "series"
@@ -299,7 +299,7 @@ function TopTenRow({
                       className="tv-top-ten-card group relative w-[144px] shrink-0 transition-transform duration-300 ease-out hover:-translate-y-1.5 sm:w-[240px]"
                     >
                       {/* Uniform Poster Container */}
-                      <div className="arvl-poster-hover relative aspect-[3/4] w-full overflow-hidden rounded-xl sm:rounded-2xl border border-white/10 bg-[#0d142b]">
+                      <div className="arvl-poster-hover relative aspect-[3/4] w-full overflow-hidden rounded-[var(--arvl-radius-md)] bg-[#0d142b]">
                         <PosterImage
                           src={movie.medium_cover_image || movie.large_cover_image || ""}
                           alt={movie.title_english}
@@ -315,7 +315,7 @@ function TopTenRow({
                           disabled={!canPlay || streamLoading}
                           onClick={() => onPlayMovie(movie)}
                           aria-label={`Play ${movie.title_english}`}
-                          className="absolute inset-0 z-10 cursor-pointer rounded-xl sm:rounded-2xl focus-visible:outline-none disabled:cursor-default"
+                          className="absolute inset-0 z-10 cursor-pointer rounded-[var(--arvl-radius-md)] focus-visible:outline-none disabled:cursor-default"
                         >
                           <span className="sr-only">Play {movie.title_english}</span>
                         </button>
@@ -325,10 +325,10 @@ function TopTenRow({
                           type="button"
                           onClick={() => onToggleMyList(movie)}
                           aria-label={saved ? "Remove from My List" : "Add to My List"}
-                          className={`absolute right-2 top-2 sm:right-3 sm:top-3 z-20 flex h-7 w-7 sm:h-9 sm:w-9 cursor-pointer items-center justify-center rounded-[12px] border backdrop-blur-md transition-all duration-200 hover:scale-105 ${
+                          className={`absolute right-2 top-2 sm:right-3 sm:top-3 z-20 flex h-7 w-7 sm:h-9 sm:w-9 cursor-pointer items-center justify-center rounded-[var(--arvl-radius-sm)] border-[1.7px] backdrop-blur-md transition-all duration-200 hover:scale-105 ${
                             saved
-                              ? "border-blue-300/60 bg-[#2f6bff] text-white shadow-[0_4px_14px_rgba(47,107,255,0.5)]"
-                              : "border-white/15 bg-[#0a1024]/65 text-white/90 hover:border-white/30 hover:bg-[#0a1024]/90"
+                              ? "border-transparent bg-[#3568FF] text-white"
+                              : "border-[var(--arvl-outline-color)] bg-[#0a1024]/75 text-white/90 hover:bg-[#0a1024]/95"
                           }`}
                         >
                           <BookmarkIcon saved={saved} />
@@ -388,7 +388,7 @@ function TopTenRow({
                       className="tv-top-ten-card group relative w-[144px] shrink-0 transition-transform duration-300 ease-out hover:-translate-y-1.5 sm:w-[240px]"
                     >
                       {/* Uniform Poster Container */}
-                      <div className="arvl-poster-hover relative aspect-[3/4] w-full overflow-hidden rounded-xl sm:rounded-2xl border border-white/10 bg-[#0d142b]">
+                      <div className="arvl-poster-hover relative aspect-[3/4] w-full overflow-hidden rounded-[var(--arvl-radius-md)] bg-[#0d142b]">
                         {show.poster ? (
                           <PosterImage
                             src={show.poster}
@@ -407,12 +407,12 @@ function TopTenRow({
                           type="button"
                           onClick={() => openShow(show.id)}
                           aria-label={`Open ${show.name}`}
-                          className="absolute inset-0 z-10 cursor-pointer rounded-xl sm:rounded-2xl focus-visible:outline-none"
+                          className="absolute inset-0 z-10 cursor-pointer rounded-[var(--arvl-radius-md)] focus-visible:outline-none"
                         >
                           <span className="sr-only">Open {show.name}</span>
                         </button>
 
-                        <span className="pointer-events-none absolute right-2 top-2 sm:right-3 sm:top-3 z-20 rounded-full border border-white/15 bg-[#0a1024]/65 px-2 py-0.5 sm:px-2.5 sm:py-1 text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider text-white/95 backdrop-blur-md">
+                        <span className="pointer-events-none absolute right-2 top-2 sm:right-3 sm:top-3 z-20 rounded-[var(--arvl-radius-tag)] bg-[#0a1024]/75 px-2 py-0.5 sm:px-2.5 sm:py-1 text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider text-white/95 backdrop-blur-md">
                           {isAnime ? "Anime" : "TV"}                        </span>
 
                         {/* Hover Play Button */}

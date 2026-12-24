@@ -158,10 +158,10 @@ export default function MobileInstructionsView() {
               type="button"
               onClick={() => setActiveTab(tab.id)}
               aria-pressed={active}
-              className={`min-h-[40px] shrink-0 rounded-[14px] border px-4 text-[13px] font-bold transition-all cursor-pointer ${
+              className={`min-h-[40px] shrink-0 rounded-[var(--apk-radius-sm)] border-[1.7px] px-4 text-[13px] font-bold transition-all cursor-pointer ${
                 active
-                  ? "border-[#7EA9FF]/45 bg-gradient-to-b from-[#558BFF] to-[#3264FA] text-white"
-                  : "border-white/[0.12] bg-[#111936]/90 text-[#D0DCF8] active:bg-[#1A264F]"
+                  ? "border-transparent bg-[#3568FF] text-white"
+                  : "border-[var(--apk-outline-neutral)] bg-[var(--apk-btn-fill)] text-[var(--apk-btn-text)] active:bg-[#1A264F]"
               }`}
             >
               {tab.label}
@@ -174,9 +174,9 @@ export default function MobileInstructionsView() {
       {activeTab === "streaming" && (
         <div className="mt-4 space-y-3.5">
           {/* Quick Server Switching Overview */}
-          <section className="apk-card rounded-[20px] p-4 space-y-3">
+          <section className="apk-card rounded-[var(--apk-radius-lg)] p-4 space-y-3">
             <div className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#11225A] text-[#4B82FF]">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--apk-radius-sm)] bg-[#11225A] text-[#4B82FF]">
                 <ServerIcon className="h-4.5 w-4.5" />
               </span>
               <h2 className="text-[15px] font-extrabold text-white">
@@ -221,18 +221,18 @@ export default function MobileInstructionsView() {
             {SERVER_GUIDES.map((guide) => (
               <article
                 key={guide.name}
-                className="apk-card overflow-hidden rounded-[20px] p-3.5"
+                className="apk-card overflow-hidden rounded-[var(--apk-radius-lg)] p-3.5"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="rounded-[9px] bg-[#2E6BFF] px-2.5 py-1 text-[11px] font-extrabold text-white shadow">
+                  <span className="rounded-[6px] border-[1.7px] border-transparent bg-[#3568FF] px-2.5 py-1 text-[11px] font-extrabold text-white shadow">
                     {guide.name}
                   </span>
-                  <span className="rounded-[9px] border border-white/15 bg-[#070E2A]/90 px-2.5 py-1 text-[10.5px] font-bold text-[#D7E4FF]">
+                  <span className="rounded-[6px] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#070E2A]/90 px-2.5 py-1 text-[10.5px] font-bold text-[#D7E4FF]">
                     {guide.tag}
                   </span>
                 </div>
 
-                <div className="mt-3 overflow-hidden rounded-[12px] border border-white/[0.1] bg-black">
+                <div className="mt-3 overflow-hidden rounded-[var(--apk-radius-sm)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-black">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={guide.image}
@@ -254,9 +254,9 @@ export default function MobileInstructionsView() {
       {/* Tab 2: Download Movies on Phone */}
       {activeTab === "download" && (
         <div className="mt-4 space-y-3">
-          <div className="apk-hero-card rounded-[20px] p-4">
+          <div className="apk-hero-card rounded-[var(--apk-radius-lg)] p-4">
             <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0B2E22] text-[#19CC88]">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--apk-radius-sm)] bg-[#0B2E22] text-[#19CC88]">
                 <DownloadIcon className="h-5 w-5" />
               </span>
               <div>
@@ -278,9 +278,9 @@ export default function MobileInstructionsView() {
             {downloadSteps.map((step, idx) => (
               <li
                 key={step.title}
-                className="apk-card flex items-start gap-3 rounded-[18px] p-4"
+                className="apk-card flex items-start gap-3 rounded-[var(--apk-radius-lg)] p-4"
               >
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#2E6BFF] text-xs font-extrabold text-white">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#3568FF] text-xs font-extrabold text-white">
                   {idx + 1}
                 </span>
                 <div className="min-w-0 flex-1">
@@ -300,8 +300,8 @@ export default function MobileInstructionsView() {
       {/* Tab 3: App Tips & Performance */}
       {activeTab === "tips" && (
         <div className="mt-4 space-y-3">
-          <article className="apk-card flex items-start gap-3 rounded-[18px] p-4">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0B2E22] text-[#19CC88]">
+          <article className="apk-card flex items-start gap-3 rounded-[var(--apk-radius-lg)] p-4">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--apk-radius-sm)] bg-[#0B2E22] text-[#19CC88]">
               <BoltIcon className="h-5 w-5" />
             </span>
             <div>
@@ -316,8 +316,8 @@ export default function MobileInstructionsView() {
             </div>
           </article>
 
-          <article className="apk-card flex items-start gap-3 rounded-[18px] p-4">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#11225A] text-[#4B82FF]">
+          <article className="apk-card flex items-start gap-3 rounded-[var(--apk-radius-lg)] p-4">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--apk-radius-sm)] bg-[#11225A] text-[#4B82FF]">
               <SubtitlesIcon className="h-5 w-5" />
             </span>
             <div>
@@ -332,8 +332,8 @@ export default function MobileInstructionsView() {
             </div>
           </article>
 
-          <article className="apk-card flex items-start gap-3 rounded-[18px] p-4">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#11225A] text-[#4B82FF]">
+          <article className="apk-card flex items-start gap-3 rounded-[var(--apk-radius-lg)] p-4">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--apk-radius-sm)] bg-[#11225A] text-[#4B82FF]">
               <InfoIcon className="h-5 w-5" />
             </span>
             <div>

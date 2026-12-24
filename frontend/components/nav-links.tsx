@@ -44,7 +44,7 @@ function NavLinksList({
                 onSelectTab(id);
               }
             }}
-            className={`relative inline-flex items-center gap-1.5 py-6 text-sm transition-colors after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-blue-500 after:transition-opacity ${
+            className={`relative inline-flex items-center gap-1.5 py-6 text-sm transition-colors after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-[#3568FF] after:transition-opacity ${
               on
                 ? "text-white after:opacity-100"
                 : "text-zinc-400 after:opacity-0 hover:text-white"

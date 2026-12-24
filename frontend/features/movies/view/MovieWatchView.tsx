@@ -447,41 +447,41 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                 router.push("/movies");
               }
             }}
-            className="inline-flex items-center justify-center h-10 sm:h-[42px] px-5 sm:px-6 rounded-[12px] bg-[#0A1330] hover:bg-[#2459DB] border border-[#1E2D52] hover:border-[#6D9BFF] text-sm sm:text-[15px] font-semibold text-slate-100 hover:text-white transition cursor-pointer"
+            className="inline-flex items-center justify-center h-10 sm:h-[42px] px-5 sm:px-6 rounded-[var(--arvl-radius-sm)] bg-[#0A1330] hover:bg-[#3568FF] border-[1.7px] border-[var(--arvl-outline-color)] hover:border-transparent text-sm sm:text-[15px] font-semibold text-slate-100 hover:text-white transition cursor-pointer"
           >
             <span>Back</span>
           </button>
           <div className="flex items-center gap-2">
             <WatchTutorialButton
               variant="movie"
-              className="rounded-xl px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs sm:text-sm font-semibold backdrop-blur-md"
+              className="px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs sm:text-sm font-semibold backdrop-blur-md"
             />
             <WatchHelpButton
               variant="movie"
-              className="rounded-xl px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs sm:text-sm font-semibold backdrop-blur-md"
+              className="px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs sm:text-sm font-semibold backdrop-blur-md"
             />
           </div>
         </div>
         {loadingMovie && !movie ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div className="lg:col-span-8 xl:col-span-9 space-y-4">
-              <div className="aspect-video w-full rounded-2xl arvl-shimmer border border-white/[0.08]" />
-              <div className="h-12 w-full rounded-xl arvl-shimmer border border-white/[0.06]" />
+              <div className="aspect-video w-full rounded-[var(--arvl-radius-lg)] arvl-shimmer border-[1.7px] border-[var(--arvl-outline-color)]" />
+              <div className="h-12 w-full rounded-[var(--arvl-radius-md)] arvl-shimmer border-[1.7px] border-[var(--arvl-outline-color)]" />
             </div>
             <div className="lg:col-span-4 xl:col-span-3 space-y-4">
               <div className="h-5 w-48 rounded arvl-shimmer" />
-              <div className="h-[520px] w-full rounded-2xl arvl-shimmer border border-white/[0.08]" />
+              <div className="h-[520px] w-full rounded-[var(--arvl-radius-lg)] arvl-shimmer border-[1.7px] border-[var(--arvl-outline-color)]" />
             </div>
           </div>
         ) : movieError || !movie ? (
-          <div className="max-w-xl mx-auto mt-12 rounded-2xl bg-[#101424] border border-white/[0.08] p-8 text-center">
+          <div className="max-w-xl mx-auto mt-12 rounded-[var(--arvl-radius-lg)] bg-[#101424] border-[1.7px] border-[var(--arvl-outline-color)] p-8 text-center">
             <h1 className="text-2xl font-bold text-white">Movie unavailable</h1>
             <p className="mt-2 text-sm text-slate-400">
               {movieError || "We couldn't find that movie right now."}
             </p>
             <Link
               href="/"
-              className="mt-6 inline-flex items-center gap-2 px-5 py-2.5 rounded-[12px] bg-[#2F6BFF] hover:bg-[#2558DB] text-sm font-semibold text-white transition"
+              className="mt-6 inline-flex items-center gap-2 px-5 py-2.5 rounded-[var(--arvl-radius-sm)] border-[1.7px] border-transparent bg-[#3568FF] hover:bg-[#4778FF] text-sm font-semibold text-white transition"
             >
               ← Back to Home
             </Link>
@@ -497,7 +497,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                 }`}
               >
                 {/* 16:9 Player Frame */}
-                <div className="relative aspect-video w-full rounded-2xl overflow-hidden bg-black border border-white/[0.1] shadow-[0_24px_70px_rgba(0,0,0,0.75)]">
+                <div className="relative aspect-video w-full rounded-[var(--arvl-radius-lg)] overflow-hidden bg-black border-[1.7px] border-[var(--arvl-outline-color)] shadow-[0_24px_70px_rgba(0,0,0,0.75)]">
                   {embedUrl ? (
                     <>
                       <iframe
@@ -548,14 +548,14 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                             onCancel={handleCancelStream}
                           />
                         ) : streamError ? (
-                          <div className="flex flex-col items-center gap-3 rounded-2xl bg-black/75 backdrop-blur-md border border-red-500/35 px-6 py-5 max-w-md">
+                          <div className="flex flex-col items-center gap-3 rounded-[var(--arvl-radius-lg)] bg-black/75 backdrop-blur-md border-[1.7px] border-red-500/35 px-6 py-5 max-w-md">
                             <p className="text-sm text-red-300">
                               {streamError}
                             </p>
                             <button
                               type="button"
                               onClick={() => handlePlay(movie)}
-                              className="px-5 py-2 rounded-[12px] bg-[#2F6BFF] hover:bg-[#2558DB] text-xs font-semibold text-white transition cursor-pointer"
+                              className="px-5 py-2 rounded-[var(--arvl-radius-sm)] border-[1.7px] border-transparent bg-[#3568FF] hover:bg-[#4778FF] text-xs font-semibold text-white transition cursor-pointer"
                             >
                               Try Again
                             </button>
@@ -564,7 +564,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                           <div
                             role="status"
                             aria-live="polite"
-                            className="flex flex-col items-center gap-3 rounded-2xl bg-black/75 backdrop-blur-md border border-red-500/30 px-6 py-5 max-w-md shadow-[0_18px_50px_rgba(0,0,0,0.65)]"
+                            className="flex flex-col items-center gap-3 rounded-[var(--arvl-radius-lg)] bg-black/75 backdrop-blur-md border-[1.7px] border-red-500/30 px-6 py-5 max-w-md shadow-[0_18px_50px_rgba(0,0,0,0.65)]"
                           >
                             <span className="h-14 w-14 sm:h-16 sm:w-16 rounded-full bg-red-500/15 border border-red-400/35 text-red-400 flex items-center justify-center shadow-[0_0_30px_rgba(239,68,68,0.22)]">
                               <svg
@@ -614,7 +614,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                             onClick={() => handlePlay(movie)}
                             className="group flex flex-col items-center gap-3 focus:outline-none cursor-pointer"
                           >
-                            <span className="h-16 w-16 sm:h-20 sm:w-20 rounded-full bg-[#2F6BFF] group-hover:bg-[#3B7BFF] group-hover:scale-105 text-white flex items-center justify-center shadow-[0_0_45px_rgba(47,107,255,0.65)] ring-4 ring-white/15 transition-all duration-200">
+                            <span className="h-16 w-16 sm:h-20 sm:w-20 rounded-full bg-[#3568FF] group-hover:bg-[#4778FF] group-hover:scale-105 text-white flex items-center justify-center shadow-[0_0_45px_rgba(53,104,255,0.65)] ring-4 ring-white/15 transition-all duration-200">
                               <svg
                                 className="h-7 w-7 sm:h-9 sm:w-9 fill-current ml-1"
                                 viewBox="0 0 24 24"
@@ -651,17 +651,17 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                 </div>
 
                 {/* Player Utility & Server Control Bar */}
-                <div className="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl bg-[#101424]/85 border border-white/[0.08] px-4 py-3">
+                <div className="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-[var(--arvl-radius-lg)] bg-[#101424]/85 border-[1.7px] border-[var(--arvl-outline-color)] px-4 py-3">
                   <div className="flex flex-col gap-2.5 flex-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                     {/* Focus Mode */}
                     <button
                       type="button"
                       onClick={() => setFocusMode((v) => !v)}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] text-xs font-medium transition cursor-pointer ${
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--arvl-radius-xs)] border-[1.7px] text-xs font-medium transition cursor-pointer ${
                         focusMode
-                          ? "bg-[#2F6BFF] text-white"
-                          : "text-slate-300 hover:bg-white/[0.07] hover:text-white"
+                          ? "border-transparent bg-[#3568FF] text-white"
+                          : "border-[var(--arvl-outline-color)] bg-white/[0.03] text-slate-300 hover:bg-white/[0.08] hover:text-white"
                       }`}
                     >
                       <svg
@@ -680,10 +680,10 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                     <button
                       type="button"
                       onClick={handleToggleAutoPlay}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] text-xs font-medium transition cursor-pointer ${
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--arvl-radius-xs)] border-[1.7px] text-xs font-medium transition cursor-pointer ${
                         autoPlay
-                          ? "bg-white/[0.12] text-white"
-                          : "text-slate-400 hover:bg-white/[0.07] hover:text-white"
+                          ? "border-transparent bg-[#3568FF] text-white"
+                          : "border-[var(--arvl-outline-color)] bg-white/[0.03] text-slate-400 hover:bg-white/[0.08] hover:text-white"
                       }`}
                     >
                       <svg
@@ -752,12 +752,12 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                                   setSelectedServerOverride(index);
                                   void startEmbed(movie, index);
                                 }}
-                                className={`px-2.5 py-1 rounded-[8px] text-[11px] font-semibold transition cursor-pointer disabled:opacity-50 ${
+                                className={`px-2.5 py-1 rounded-[var(--arvl-radius-xs)] border-[1.7px] text-[11px] font-semibold transition cursor-pointer disabled:opacity-50 ${
                                   isSelected
-                                    ? "bg-[#2F6BFF] text-white shadow-[0_0_12px_rgba(47,107,255,0.4)]"
+                                    ? "border-transparent bg-[#3568FF] text-white"
                                     : isMain
-                                      ? "bg-emerald-500/15 text-emerald-200 border border-emerald-400/25 hover:bg-emerald-500/25 hover:text-white"
-                                      : "bg-amber-500/10 text-amber-200/90 border border-amber-400/20 hover:bg-amber-500/20 hover:text-white"
+                                      ? "bg-emerald-500/15 text-emerald-200 border-emerald-400/30 hover:bg-emerald-500/25 hover:text-white"
+                                      : "bg-amber-500/10 text-amber-200/90 border-amber-400/25 hover:bg-amber-500/20 hover:text-white"
                                 }`}
                               >
                                 {serverName}
@@ -811,7 +811,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
               {/* RIGHT: Movie Info Sidebar + Share Card */}
               <aside className="lg:col-span-4 xl:col-span-3 flex flex-col gap-3">
                 {/* Movie Details Card */}
-                <div className="relative flex-1 rounded-2xl bg-[#111524] border border-white/[0.08] overflow-hidden shadow-[0_18px_50px_rgba(0,0,0,0.45)]">
+                <div className="relative flex-1 rounded-[var(--arvl-radius-lg)] bg-[#111524] border-[1.7px] border-[var(--arvl-outline-color)] overflow-hidden shadow-[0_18px_50px_rgba(0,0,0,0.45)]">
                   {/* Subtle blurred backdrop glow at the top of the card */}
                   {backdropUrl && (
                     <div
@@ -831,7 +831,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                   <div className="relative p-5 space-y-4">
                     {/* Poster + Title + Add to My List + Badges */}
                     <div className="flex gap-4">
-                      <div className="shrink-0 w-24 sm:w-[104px] aspect-[2/3] rounded-xl overflow-hidden bg-[#181E34] border border-white/10 shadow-lg">
+                      <div className="shrink-0 w-24 sm:w-[104px] aspect-[2/3] rounded-[var(--arvl-radius-md)] overflow-hidden bg-[#181E34] shadow-lg">
                         {posterUrl && (
                           /* eslint-disable-next-line @next/next/no-img-element */
                           <img
@@ -850,10 +850,10 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                         <button
                           type="button"
                           onClick={() => toggleMyList(movie)}
-                          className={`mt-2.5 self-start inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[12px] text-xs font-semibold border transition cursor-pointer ${
+                          className={`mt-2.5 self-start inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--arvl-radius-sm)] text-xs font-semibold border-[1.7px] transition cursor-pointer ${
                             saved
-                              ? "bg-[#2F6BFF]/25 border-[#2F6BFF]/60 text-[#9AB5FF]"
-                              : "bg-white/[0.07] border-white/15 text-slate-200 hover:bg-white/[0.14] hover:text-white"
+                              ? "bg-[#3568FF] border-transparent text-white hover:bg-[#4778FF]"
+                              : "bg-white/[0.06] border-[var(--arvl-outline-color)] text-slate-200 hover:bg-white/[0.12] hover:text-white"
                           }`}
                         >
                           <svg
@@ -912,7 +912,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                     </p>
 
                     {/* Structured Metadata Table */}
-                    <dl className="space-y-3 border-t border-white/[0.07] pt-4 text-xs sm:text-[13px]">
+                    <dl className="space-y-3 border-t-[1.7px] border-[var(--arvl-outline-color)] pt-4 text-xs sm:text-[13px]">
                       {movie.genres && movie.genres.length > 0 && (
                         <div className="grid grid-cols-[84px_1fr] items-start gap-3">
                           <dt className="text-slate-500 pt-0.5">Genres</dt>
@@ -921,7 +921,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                               <Link
                                 key={g}
                                 href={`/?genre=${encodeURIComponent(g)}`}
-                                className="px-2.5 py-0.5 rounded-[8px] bg-white/[0.06] hover:bg-[#2F6BFF]/25 border border-white/10 hover:border-[#2F6BFF]/50 text-[11px] font-medium text-slate-200 transition"
+                                className="px-2.5 py-0.5 rounded-[var(--arvl-radius-tag)] bg-white/[0.06] hover:bg-[#3568FF] border-[1.7px] border-[var(--arvl-outline-color)] hover:border-transparent text-[11px] font-medium text-slate-200 hover:text-white transition"
                               >
                                 {g}
                               </Link>
@@ -972,7 +972,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
 
                     {/* Rating Bar Footer */}
                     {movie.rating > 0 && (
-                      <div className="border-t border-white/[0.07] pt-4 flex items-center gap-3">
+                      <div className="border-t-[1.7px] border-[var(--arvl-outline-color)] pt-4 flex items-center gap-3">
                         <div className="flex items-center gap-1 shrink-0">
                           <span className="text-amber-400 text-sm">★</span>
                           <span className="text-sm font-bold text-white">
@@ -985,7 +985,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
 
                         <div className="flex-1 h-1.5 rounded-full bg-white/[0.08] overflow-hidden">
                           <div
-                            className="h-full rounded-full bg-gradient-to-r from-[#2F6BFF] to-[#60A5FA]"
+                            className="h-full rounded-full bg-[#3568FF]"
                             style={{ width: `${ratingPct}%` }}
                           />
                         </div>
@@ -1012,7 +1012,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
 
                 {/* Download Torrent Card */}
                 {downloadableTorrents.length > 0 && (
-                  <div className="rounded-2xl bg-[#111524] border border-white/[0.08] px-3 py-2.5 space-y-2">
+                  <div className="rounded-[var(--arvl-radius-lg)] bg-[#111524] border-[1.7px] border-[var(--arvl-outline-color)] px-3 py-2.5 space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5">
                         <svg
@@ -1058,7 +1058,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                             target={directUrl ? "_blank" : undefined}
                             rel={directUrl ? "noreferrer" : undefined}
                             title={`Download ${qualityLabel}${typeLabel ? ` ${typeLabel}` : ""}${t.size ? ` · ${t.size}` : ""}${typeof t.seeds === "number" ? ` · ${t.seeds} seeds` : ""}`}
-                            className="group flex flex-col justify-between rounded-lg bg-white/[0.05] hover:bg-emerald-500/15 border border-white/[0.08] hover:border-emerald-400/40 px-2.5 py-1 text-left transition"
+                            className="group flex flex-col justify-between rounded-[var(--arvl-radius-xs)] bg-white/[0.05] hover:bg-emerald-500/15 border-[1.7px] border-[var(--arvl-outline-color)] hover:border-emerald-400/40 px-2.5 py-1 text-left transition"
                           >
                             <div className="flex items-center justify-between gap-1 leading-tight">
                               <span className="text-[11px] font-bold text-white group-hover:text-emerald-200">

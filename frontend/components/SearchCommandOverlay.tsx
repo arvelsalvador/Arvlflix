@@ -13,7 +13,7 @@ interface SearchCommandOverlayProps {
 
 const KIND_BADGE_CLASS: Record<SearchSuggestion["kind"], string> = {
   movie: "bg-white/[0.08] text-slate-300",
-  series: "bg-[#2F6BFF]/25 text-[#9AB5FF]",
+  series: "bg-[#3568FF]/25 text-[#9AB5FF]",
   anime: "bg-violet-500/25 text-violet-200",
 };
 
@@ -165,10 +165,10 @@ function SearchCommandDialog({ onClose }: { onClose: () => void }) {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="animate-arvl-popover-in w-full max-w-xl rounded-2xl bg-[#0D1224]/95 border border-white/[0.12] shadow-[0_24px_70px_rgba(0,0,0,0.75)] overflow-hidden"
+        className="animate-arvl-popover-in w-full max-w-xl rounded-[var(--arvl-radius-lg)] bg-[#0D1224]/95 border-[1.7px] border-[var(--arvl-outline-color)] shadow-[0_24px_70px_rgba(0,0,0,0.75)] overflow-hidden"
       >
         {/* Search Input Row */}
-        <div className="flex items-center gap-2.5 sm:gap-3 px-3.5 py-3 sm:px-4 sm:py-3.5 border-b border-white/[0.08]">
+        <div className="flex items-center gap-2.5 sm:gap-3 px-3.5 py-3 sm:px-4 sm:py-3.5 border-b-[1.7px] border-[var(--arvl-outline-color)]">
           <svg
             className="h-4 w-4 shrink-0 text-[#4F8BFF]"
             viewBox="0 0 24 24"
@@ -224,7 +224,7 @@ function SearchCommandDialog({ onClose }: { onClose: () => void }) {
           <button
             type="button"
             onClick={onClose}
-            className="shrink-0 rounded-md bg-white/[0.06] border border-white/[0.1] px-1.5 py-0.5 text-[10px] font-semibold text-slate-400 hover:text-white transition cursor-pointer"
+            className="shrink-0 rounded-[var(--arvl-radius-xs)] bg-white/[0.06] border-[1.7px] border-[var(--arvl-outline-color)] px-2 py-0.5 text-[10px] font-semibold text-slate-400 hover:text-white transition cursor-pointer"
           >
             ESC
           </button>
@@ -244,7 +244,7 @@ function SearchCommandDialog({ onClose }: { onClose: () => void }) {
           ) : loading && results.length === 0 ? (
             <div className="space-y-1.5 p-1" aria-busy="true" aria-label="Loading suggestions">
               {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="h-14 rounded-xl arvl-shimmer" />
+                <div key={i} className="h-14 rounded-[var(--arvl-radius-sm)] arvl-shimmer" />
               ))}
             </div>
           ) : error ? (
@@ -256,7 +256,7 @@ function SearchCommandDialog({ onClose }: { onClose: () => void }) {
                   setSearchState({ query: "", items: [], error: null });
                   setRetryCount((c) => c + 1);
                 }}
-                className="mt-3 inline-flex items-center rounded-[12px] bg-[#2F6BFF] hover:bg-[#3B76FF] px-3 py-1.5 text-xs font-semibold text-white transition cursor-pointer"
+                className="mt-3 inline-flex items-center rounded-[var(--arvl-radius-sm)] border-[1.7px] border-transparent bg-[#3568FF] hover:bg-[#4778FF] px-3 py-1.5 text-xs font-semibold text-white transition cursor-pointer"
               >
                 Try again
               </button>
@@ -285,13 +285,13 @@ function SearchCommandDialog({ onClose }: { onClose: () => void }) {
                       type="button"
                       onMouseEnter={() => setActiveIndex(idx)}
                       onClick={() => handleSelect(item)}
-                      className={`w-full flex items-center gap-3 px-2.5 py-2 rounded-xl text-left transition cursor-pointer ${
+                      className={`w-full flex items-center gap-3 px-2.5 py-2 rounded-[var(--arvl-radius-sm)] text-left transition cursor-pointer ${
                         isActive
-                          ? "bg-[#2F6BFF]/20 border border-[#2F6BFF]/40"
-                          : "border border-transparent hover:bg-white/[0.06]"
+                          ? "bg-[#3568FF]/20"
+                          : "hover:bg-white/[0.06]"
                       }`}
                     >
-                      <div className="h-12 w-9 shrink-0 rounded-lg overflow-hidden bg-[#151B30] border border-white/[0.08]">
+                      <div className="h-12 w-9 shrink-0 rounded-[var(--arvl-radius-tag)] overflow-hidden bg-[#151B30]">
                         {item.poster ? (
                           /* eslint-disable-next-line @next/next/no-img-element */
                           <img
@@ -312,7 +312,7 @@ function SearchCommandDialog({ onClose }: { onClose: () => void }) {
                         </p>
                         <div className="flex items-center gap-2 mt-0.5 text-[11px] text-slate-400">
                           <span
-                            className={`px-1.5 py-0.2 rounded text-[9px] font-bold uppercase tracking-wide ${KIND_BADGE_CLASS[item.kind]}`}
+                            className={`px-1.5 py-0.2 rounded-[var(--arvl-radius-tag)] text-[9px] font-bold uppercase tracking-wide ${KIND_BADGE_CLASS[item.kind]}`}
                           >
                             {item.typeLabel}
                           </span>
@@ -333,23 +333,23 @@ function SearchCommandDialog({ onClose }: { onClose: () => void }) {
         </div>
 
         {/* Footer keyboard hints */}
-        <div className="hidden sm:flex items-center justify-between px-4 py-2.5 border-t border-white/[0.07] bg-white/[0.02] text-[11px] text-slate-500">
+        <div className="hidden sm:flex items-center justify-between px-4 py-2.5 border-t-[1.7px] border-[var(--arvl-outline-color)] bg-white/[0.02] text-[11px] text-slate-500">
           <div className="flex items-center gap-3">
             <span>
-              <kbd className="px-1.5 py-0.5 rounded bg-white/[0.07] text-slate-300 font-sans text-[10px]">
+              <kbd className="px-1.5 py-0.5 rounded-[var(--arvl-radius-tag)] bg-white/[0.07] text-slate-300 font-sans text-[10px]">
                 ↑↓
               </kbd>{" "}
               Navigate
             </span>
             <span>
-              <kbd className="px-1.5 py-0.5 rounded bg-white/[0.07] text-slate-300 font-sans text-[10px]">
+              <kbd className="px-1.5 py-0.5 rounded-[var(--arvl-radius-tag)] bg-white/[0.07] text-slate-300 font-sans text-[10px]">
                 ↵
               </kbd>{" "}
               Open
             </span>
           </div>
           <span>
-            <kbd className="px-1.5 py-0.5 rounded bg-white/[0.07] text-slate-300 font-sans text-[10px]">
+            <kbd className="px-1.5 py-0.5 rounded-[var(--arvl-radius-tag)] bg-white/[0.07] text-slate-300 font-sans text-[10px]">
               Ctrl K
             </kbd>{" "}
             Quick Search

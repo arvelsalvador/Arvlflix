@@ -389,7 +389,7 @@ export default function DeviceFlowRouter() {
         className={`${backdropAnim} fixed inset-0 z-[150] flex items-center justify-center bg-black/70 backdrop-blur-[2px] p-4 touch-none overscroll-none`}
       >
         <div
-          className={`${modalAnim} relative w-full max-w-[360px] rounded-[28px] border border-white/[0.12] bg-[#0C1224] p-6 text-left text-white shadow-[0_24px_70px_rgba(0,0,0,0.85)]`}
+          className={`${modalAnim} relative w-full max-w-[360px] rounded-[var(--arvl-radius-lg)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#0C1224] p-6 text-left text-white shadow-[0_24px_70px_rgba(0,0,0,0.85)]`}
         >
           <div className="flex items-start justify-between gap-3">
             <Image
@@ -404,7 +404,7 @@ export default function DeviceFlowRouter() {
               type="button"
               onClick={closeMobilePrompt}
               aria-label="Close app download pop-up"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/[0.08] text-slate-300 transition hover:bg-white/[0.15] hover:text-white focus:outline-none cursor-pointer"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--arvl-radius-sm)] border-[1.7px] border-[var(--arvl-outline-color)] bg-white/[0.08] text-slate-300 transition hover:bg-white/[0.15] hover:text-white focus:outline-none cursor-pointer"
             >
               <svg
                 className="h-4 w-4"
@@ -433,7 +433,7 @@ export default function DeviceFlowRouter() {
           <ul className="mt-6 space-y-4">
             {FEATURES.map((feature) => (
               <li key={feature.title} className="flex items-center gap-3.5">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#19223A] text-[#7BA8FF]">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--arvl-radius-sm)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#19223A] text-[#7BA8FF]">
                   <FeatureIcon kind={feature.icon} />
                 </div>
                 <div className="min-w-0">
@@ -454,7 +454,7 @@ export default function DeviceFlowRouter() {
               href={PHONE_APK_HREF}
               download={PHONE_APK_FILENAME}
               onClick={closeMobilePrompt}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#3478FF] px-5 py-3.5 text-[15px] font-semibold text-white transition hover:bg-[#4685FF] active:scale-[0.99] focus:outline-none cursor-pointer"
+              className="flex w-full items-center justify-center gap-2 rounded-[var(--arvl-radius-sm)] border-[1.7px] border-transparent bg-[#3568FF] px-5 py-3.5 text-[15px] font-semibold text-white transition hover:bg-[#4778FF] active:scale-[0.99] focus:outline-none cursor-pointer"
             >
               <DownloadArrowIcon />
               <span>Download app</span>
@@ -464,13 +464,13 @@ export default function DeviceFlowRouter() {
               ref={continueButtonRef}
               type="button"
               onClick={closeMobilePrompt}
-              className="mt-2.5 flex w-full items-center justify-center rounded-2xl px-4 py-2.5 text-sm font-medium text-slate-300 transition hover:text-white focus:outline-none cursor-pointer"
+              className="mt-2.5 flex w-full items-center justify-center rounded-[var(--arvl-radius-sm)] border-[1.7px] border-[var(--arvl-outline-color)] px-4 py-2.5 text-sm font-medium text-slate-300 transition hover:text-white focus:outline-none cursor-pointer"
             >
               Continue on website
             </button>
           </div>
 
-          <div className="mt-3 border-t border-white/[0.08] pt-4 flex items-center justify-center">
+          <div className="mt-3 border-t-[1.7px] border-[var(--arvl-outline-color)] pt-4 flex items-center justify-center">
             <label className="inline-flex items-center gap-2.5 text-sm text-slate-400 select-none cursor-pointer">
               <input
                 type="checkbox"
@@ -480,10 +480,10 @@ export default function DeviceFlowRouter() {
               />
               <span
                 aria-hidden="true"
-                className={`flex h-5 w-5 items-center justify-center rounded-[6px] border transition ${
+                className={`flex h-5 w-5 items-center justify-center rounded-[var(--arvl-radius-tag)] border-[1.7px] transition ${
                   dontShowAgain
-                    ? "border-[#3478FF] bg-[#3478FF] text-white"
-                    : "border-slate-500/70 bg-transparent text-transparent"
+                    ? "border-transparent bg-[#3568FF] text-white"
+                    : "border-[var(--arvl-outline-color)] bg-transparent text-transparent"
                 }`}
               >
                 <svg
@@ -515,14 +515,14 @@ export default function DeviceFlowRouter() {
       className={`${backdropAnim} fixed inset-0 z-[150] flex items-center justify-center bg-black/70 backdrop-blur-[2px] p-6 touch-none overscroll-none`}
     >
       <div
-        className={`${modalAnim} relative w-full max-w-[820px] rounded-[28px] border border-white/[0.12] bg-[#0F1528] px-8 py-9 text-left text-white shadow-[0_28px_80px_rgba(0,0,0,0.85)] sm:px-12 sm:py-11`}
+        className={`${modalAnim} relative w-full max-w-[820px] rounded-[var(--arvl-radius-lg)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#0F1528] px-8 py-9 text-left text-white shadow-[0_28px_80px_rgba(0,0,0,0.85)] sm:px-12 sm:py-11`}
       >
         <button
           ref={tvCloseButtonRef}
           type="button"
           onClick={dismissForSession}
           aria-label="Close TV app download pop-up"
-          className="absolute top-5 right-5 flex h-10 w-10 items-center justify-center rounded-full bg-white/[0.08] text-slate-300 transition hover:bg-white/[0.15] hover:text-white focus:outline-none focus:bg-white/[0.2] focus:text-white focus:scale-105 cursor-pointer"
+          className="absolute top-5 right-5 flex h-10 w-10 items-center justify-center rounded-[var(--arvl-radius-sm)] border-[1.7px] border-[var(--arvl-outline-color)] bg-white/[0.08] text-slate-300 transition hover:bg-white/[0.15] hover:text-white focus:outline-none focus:border-transparent focus:bg-[#3568FF] focus:text-white focus:scale-105 cursor-pointer"
         >
           <svg
             className="h-4 w-4"
@@ -564,7 +564,7 @@ export default function DeviceFlowRouter() {
             <ul className="mt-6 space-y-4">
               {FEATURES.map((feature) => (
                 <li key={feature.title} className="flex items-center gap-4">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#1A233D] text-[#7BA8FF]">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--arvl-radius-sm)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#1A233D] text-[#7BA8FF]">
                     <FeatureIcon kind={feature.icon} />
                   </div>
                   <div className="min-w-0">
@@ -588,7 +588,7 @@ export default function DeviceFlowRouter() {
                 href={TV_APK_HREF}
                 download={TV_APK_FILENAME}
                 onClick={dismissForSession}
-                className="flex w-full items-center justify-center gap-2.5 rounded-2xl bg-[#3478FF] px-6 py-4 text-base font-semibold text-white transition hover:bg-[#4685FF] focus:outline-none focus:bg-[#4C8BFF] focus:scale-[1.02] cursor-pointer"
+                className="flex w-full items-center justify-center gap-2.5 rounded-[var(--arvl-radius-sm)] border-[1.7px] border-transparent bg-[#3568FF] px-6 py-4 text-base font-semibold text-white transition hover:bg-[#4778FF] focus:outline-none focus:bg-[#4778FF] focus:scale-[1.02] cursor-pointer"
               >
                 <DownloadArrowIcon />
                 <span>Download TV app</span>
@@ -598,7 +598,7 @@ export default function DeviceFlowRouter() {
                 ref={continueButtonRef}
                 type="button"
                 onClick={dismissForSession}
-                className="flex w-full items-center justify-center rounded-2xl bg-[#1A233C] px-6 py-4 text-base font-semibold text-slate-200 transition hover:bg-[#232F4F] hover:text-white focus:outline-none focus:bg-[#2A385E] focus:text-white focus:scale-[1.02] cursor-pointer"
+                className="flex w-full items-center justify-center rounded-[var(--arvl-radius-sm)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#1A233C] px-6 py-4 text-base font-semibold text-slate-200 transition hover:bg-[#232F4F] hover:text-white focus:outline-none focus:border-transparent focus:bg-[#3568FF] focus:text-white focus:scale-[1.02] cursor-pointer"
               >
                 Continue on website
               </button>
@@ -607,7 +607,7 @@ export default function DeviceFlowRouter() {
                 ref={dontShowAgainButtonRef}
                 type="button"
                 onClick={dismissPermanently}
-                className="flex w-full items-center justify-center rounded-2xl px-6 py-2.5 text-sm font-medium text-slate-400 transition hover:text-slate-200 focus:outline-none focus:bg-white/[0.08] focus:text-white focus:scale-[1.02] cursor-pointer"
+                className="flex w-full items-center justify-center rounded-[var(--arvl-radius-sm)] border-[1.7px] border-transparent px-6 py-2.5 text-sm font-medium text-slate-400 transition hover:text-slate-200 focus:outline-none focus:bg-white/[0.08] focus:text-white focus:scale-[1.02] cursor-pointer"
               >
                 Don&apos;t show this again
               </button>

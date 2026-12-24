@@ -61,7 +61,7 @@ function ContinueWatchingRow({
                   router.push(item.href);
                 }
               }}
-              className="tv-continue-card group relative shrink-0 snap-start w-[205px] sm:w-[296px] h-[122px] sm:h-[168px] rounded-md overflow-hidden bg-[#101424] border border-white/[0.1] will-change-transform shadow-[0_14px_34px_rgba(0,0,0,0.5)] hover:shadow-[0_24px_48px_rgba(0,0,0,0.8)] transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1.5 hover:scale-[1.02] cursor-pointer"
+              className="tv-continue-card group relative shrink-0 snap-start w-[205px] sm:w-[296px] h-[122px] sm:h-[168px] rounded-[var(--arvl-radius-md)] overflow-hidden bg-[#101424] will-change-transform shadow-[0_14px_34px_rgba(0,0,0,0.5)] hover:shadow-[0_24px_48px_rgba(0,0,0,0.8)] transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1.5 hover:scale-[1.02] cursor-pointer"
             >
               {thumb && (
                 /* eslint-disable-next-line @next/next/no-img-element */
@@ -93,7 +93,7 @@ function ContinueWatchingRow({
                   }}
                   aria-label={`Remove ${item.title} from Continue Watching`}
                   title="Remove from Continue Watching"
-                  className="h-6 w-6 rounded-[8px] bg-black/55 backdrop-blur-md border border-white/15 text-slate-200 hover:bg-black/85 hover:text-white flex items-center justify-center opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 transition cursor-pointer"
+                  className="h-6 w-6 rounded-[var(--arvl-radius-xs)] bg-black/55 backdrop-blur-md border-[1.7px] border-[var(--arvl-outline-color)] text-slate-200 hover:bg-black/85 hover:text-white flex items-center justify-center opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 transition cursor-pointer"
                 >
                   <svg
                     className="h-3 w-3"
@@ -120,7 +120,7 @@ function ContinueWatchingRow({
                   </p>
                 </div>
 
-                <span className="h-9 w-9 shrink-0 rounded-full bg-[#2F6BFF] group-hover:bg-[#3f77ff] text-white flex items-center justify-center shadow-[0_0_20px_rgba(47,107,255,0.55)] transition">
+                <span className="h-9 w-9 shrink-0 rounded-full bg-[#3568FF] group-hover:bg-[#4778FF] text-white flex items-center justify-center shadow-[0_0_20px_rgba(53,104,255,0.55)] transition">
                   <svg
                     className="h-3.5 w-3.5 fill-current ml-0.5"
                     viewBox="0 0 24 24"
@@ -133,7 +133,7 @@ function ContinueWatchingRow({
               {/* Progress bar */}
               <div className="absolute inset-x-0 bottom-0 z-10 h-1.5 bg-white/15">
                 <div
-                  className="h-full bg-[#2F6BFF] shadow-[0_0_10px_rgba(47,107,255,0.8)] transition-all duration-300"
+                  className="h-full bg-[#3568FF] shadow-[0_0_10px_rgba(53,104,255,0.8)] transition-all duration-300"
                   style={{ width: `${progress}%` }}
                 />
               </div>

@@ -8,7 +8,7 @@ export default function CatalogErrorBanner({
   return (
     <div
       role="alert"
-      className="rounded-2xl bg-red-500/10 border border-red-500/25 px-5 py-4 text-sm text-red-300 mb-6"
+      className="rounded-[var(--arvl-radius-lg)] bg-red-500/10 border-[1.7px] border-red-500/30 px-5 py-4 text-sm text-red-300 mb-6"
     >
       {message}
     </div>

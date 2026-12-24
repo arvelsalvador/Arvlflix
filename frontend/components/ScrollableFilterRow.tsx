@@ -64,7 +64,7 @@ export default function ScrollableFilterRow({
             type="button"
             onClick={() => scrollByAmount(-220)}
             aria-label="Scroll filters left"
-            className="pointer-events-auto flex h-7 w-7 items-center justify-center rounded-full border border-white/15 bg-[#0e1936]/95 text-white/90 shadow-md transition hover:border-[#4F8BFF]/50 hover:bg-[#1a2c5a] cursor-pointer"
+            className="pointer-events-auto flex h-7 w-7 items-center justify-center rounded-full border-[1.7px] border-[var(--arvl-outline-color)] bg-[#0e1936]/95 text-white/90 shadow-md transition hover:border-transparent hover:bg-[#3568FF] cursor-pointer"
           >
             <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
               <path d="m15 18-6-6 6-6" />
@@ -80,7 +80,7 @@ export default function ScrollableFilterRow({
             type="button"
             onClick={() => scrollByAmount(220)}
             aria-label="Scroll filters right"
-            className="pointer-events-auto flex h-7 w-7 items-center justify-center rounded-full border border-[#4F8BFF]/40 bg-[#0e1936]/95 text-[#9AB8FF] shadow-md transition hover:border-[#4F8BFF]/70 hover:bg-[#1a2c5a] hover:text-white cursor-pointer"
+            className="pointer-events-auto flex h-7 w-7 items-center justify-center rounded-full border-[1.7px] border-[var(--arvl-outline-color)] bg-[#0e1936]/95 text-[#9AB8FF] shadow-md transition hover:border-transparent hover:bg-[#3568FF] hover:text-white cursor-pointer"
           >
             <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
               <path d="m9 18 6-6-6-6" />
