@@ -9,8 +9,10 @@ const DEFAULT_TRACKERS = [
   "http://tracker.opentrackr.org:1337/announce",
 ];
 
-const UNPLAYABLE_MOVIE_RE =
-  /\b(cam|hdcam|ts|telesync|hdts|tc|telecine|dvdscr|screener|workprint|r5|3d|sbs|hsbs|remux)\b/i;
+const UNPLAYABLE_MOVIE_RE = /\b(3d|sbs|hsbs|remux)\b/i;
+
+const CAM_QUALITY_RE =
+  /\b(cam|camrip|hdcam|ts|telesync|hdts|tc|telecine|dvdscr|screener|workprint|r5)\b/i;
 
 const FOREIGN_ONLY_RE =
   /\b(rus|russian|ukr|ukrainian|ita|italian|french|vff|truefrench|german|spanish|castellano|latino|hindi|tamil|telugu|polish|turkish)\b/i;
@@ -62,6 +64,7 @@ function extractSizeLabel(raw: string): string | undefined {
 }
 
 function extractQuality(text: string): string {
+  if (CAM_QUALITY_RE.test(text)) return "CAM";
   if (/\b(2160p|4k|uhd)\b/i.test(text)) return "2160p";
   if (/\b1080p\b/i.test(text)) return "1080p";
   if (/\b720p\b/i.test(text)) return "720p";
@@ -95,6 +98,7 @@ function scoreMovieStream(
   if (quality === "1080p") score += 35;
   else if (quality === "720p") score += 25;
   else if (quality === "2160p") score += 10;
+  else if (quality === "CAM") score -= 45;
 
   // Prefer stream-friendly file sizes (< 6 GB) over huge 25 GB+ rips
   const gb = sizeBytes / 1024 ** 3;

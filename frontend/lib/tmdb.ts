@@ -395,6 +395,18 @@ async function hasAvailableDigitalRelease(
   return available;
 }
 
+export function resolveRecentReleaseQuality(
+  daysSinceRelease: number | null,
+  hasDigital: boolean | null
+): "CAM" | undefined {
+  if (hasDigital === true) return undefined;
+  if (hasDigital === false) return "CAM";
+  if (daysSinceRelease !== null && daysSinceRelease >= THEATRICAL_FALLBACK_BUFFER_DAYS) {
+    return undefined;
+  }
+  return "CAM";
+}
+
 async function filterAvailableTmdbMovies(
   rawItems: TmdbMovieListItem[] | undefined,
   options?: { minVotes?: number; now?: Date }
@@ -409,19 +421,18 @@ async function filterAvailableTmdbMovies(
       if (verdict === "reject") return null;
       if (verdict === "accept") return normalizeTmdbListItem(raw);
 
-      // Recently released (< 45 days): verify it has an actual Digital/Physical/TV release
-      // so cinema-only movies with no streaming resources yet are excluded.
-      if (typeof raw.id === "number" && raw.id > 0) {
-        const hasDigital = await hasAvailableDigitalRelease(raw.id, todayIso);
-        if (hasDigital === true) return normalizeTmdbListItem(raw);
-        if (hasDigital === false) return null;
-      }
+      // Recently released (< 45 days): keep theatrical-only releases visible and
+      // tag them as CAM until a Digital/Physical/TV release is available.
+      const normalized = normalizeTmdbListItem(raw);
+      if (!normalized) return null;
 
-      const days = daysSinceReleaseDate(raw.release_date, now);
-      if (days !== null && days >= THEATRICAL_FALLBACK_BUFFER_DAYS) {
-        return normalizeTmdbListItem(raw);
+      let hasDigital: boolean | null = null;
+      if (typeof raw.id === "number" && raw.id > 0) {
+        hasDigital = await hasAvailableDigitalRelease(raw.id, todayIso);
       }
-      return null;
+      const days = daysSinceReleaseDate(raw.release_date, now);
+      const quality = resolveRecentReleaseQuality(days, hasDigital);
+      return quality ? { ...normalized, quality } : normalized;
     })
   );
 
@@ -581,9 +592,7 @@ export async function fetchTmdbTrendingMoviesPage(
         `/trending/movie/${window}`,
         { language: "en-US", page: String(tmdbPage) }
       );
-      const items = await filterAvailableTmdbMovies(data?.results, {
-        minVotes: 15,
-      });
+      const items = await filterAvailableTmdbMovies(data?.results);
       return { items, totalPages: Number(data?.total_pages) || 1 };
     },
     page,
@@ -603,9 +612,8 @@ export async function fetchTmdbNowPlayingMoviesPage(
   const todayIso = getTodayIsoDate();
   const result = await fetchTmdbSlice(
     async (tmdbPage) => {
-      // Use /discover/movie filtered to Digital/Physical/TV releases (types 4|5|6)
-      // instead of /movie/now_playing so cinema-only and upcoming movies without
-      // streaming resources yet are never shown.
+      // No release-type or vote-count restrictions so all newly released theatrical
+      // and CAM movies appear (tagged CAM via filterAvailableTmdbMovies until digital drops).
       const data = await fetchTmdbJson<TmdbPagedResponse<TmdbMovieListItem>>(
         "/discover/movie",
         {
@@ -613,21 +621,11 @@ export async function fetchTmdbNowPlayingMoviesPage(
           page: String(tmdbPage),
           sort_by: "primary_release_date.desc",
           include_adult: "false",
-          "vote_count.gte": "15",
-          with_release_type: "4|5|6",
           "release_date.lte": todayIso,
           "primary_release_date.lte": todayIso,
         }
       );
-      const items = Array.isArray(data?.results)
-        ? data.results
-            .filter(
-              (raw) =>
-                classifyTmdbMovieAvailability(raw, { minVotes: 15 }) !== "reject"
-            )
-            .map(normalizeTmdbListItem)
-            .filter((m): m is Movie => Boolean(m))
-        : [];
+      const items = await filterAvailableTmdbMovies(data?.results);
       return { items, totalPages: Number(data?.total_pages) || 1 };
     },
     page,
@@ -657,21 +655,14 @@ export async function fetchTmdbMoviesByGenrePage(
         with_genres: String(genreId),
         sort_by: sortBy,
         include_adult: "false",
-        with_release_type: "4|5|6",
         "release_date.lte": todayIso,
         "primary_release_date.lte": todayIso,
-        "vote_count.gte": sortBy === "primary_release_date.desc" ? "20" : "10",
       };
       const data = await fetchTmdbJson<TmdbPagedResponse<TmdbMovieListItem>>(
         "/discover/movie",
         params
       );
-      const items = Array.isArray(data?.results)
-        ? data.results
-            .filter((raw) => classifyTmdbMovieAvailability(raw) !== "reject")
-            .map(normalizeTmdbListItem)
-            .filter((m): m is Movie => Boolean(m))
-        : [];
+      const items = await filterAvailableTmdbMovies(data?.results);
       return { items, totalPages: Number(data?.total_pages) || 1 };
     },
     page,
@@ -704,7 +695,6 @@ export async function fetchTmdbRatedMoviesPage(
         sort_by: "vote_average.desc",
         "vote_count.gte": "200",
         include_adult: "false",
-        with_release_type: "4|5|6",
         "release_date.lte": todayIso,
         "primary_release_date.lte": todayIso,
       };
@@ -721,12 +711,7 @@ export async function fetchTmdbRatedMoviesPage(
         "/discover/movie",
         params
       );
-      const items = Array.isArray(data?.results)
-        ? data.results
-            .filter((raw) => classifyTmdbMovieAvailability(raw) !== "reject")
-            .map(normalizeTmdbListItem)
-            .filter((m): m is Movie => Boolean(m))
-        : [];
+      const items = await filterAvailableTmdbMovies(data?.results);
       return { items, totalPages: Number(data?.total_pages) || 1 };
     },
     page,
@@ -757,9 +742,7 @@ export async function searchTmdbMovies(
           page: String(tmdbPage),
         }
       );
-      const items = await filterAvailableTmdbMovies(data?.results, {
-        minVotes: 1,
-      });
+      const items = await filterAvailableTmdbMovies(data?.results);
       return { items, totalPages: Number(data?.total_pages) || 1 };
     },
     page,
@@ -1384,6 +1367,15 @@ export async function fetchTmdbMovieDetails(
     videos.find((v) => v.site === "YouTube" && v.type === "Trailer" && v.key) ||
     videos.find((v) => v.site === "YouTube" && v.key);
 
+  let detailQuality: string | undefined;
+  if (classifyTmdbMovieAvailability(data) === "needs_digital_check") {
+    const hasDigital = await hasAvailableDigitalRelease(tmdbId, getTodayIsoDate());
+    detailQuality = resolveRecentReleaseQuality(
+      daysSinceReleaseDate(data.release_date),
+      hasDigital
+    );
+  }
+
   const movie: Movie = {
     ...base,
     imdb_code: imdbCode || String(tmdbId),
@@ -1394,6 +1386,7 @@ export async function fetchTmdbMovieDetails(
     genres,
     cast,
     yt_trailer_code: trailer?.key || undefined,
+    quality: detailQuality,
   };
 
   // If this movie belongs to a franchise collection, fetch available sequels/parts

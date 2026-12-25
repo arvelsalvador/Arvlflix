@@ -369,8 +369,8 @@ export async function GET(request: Request) {
           return out;
         };
 
-        const topTen = takeUnused([...weekly, ...daily, ...nowPlaying], 10);
-        const trending = takeUnused([...daily, ...weekly, ...nowPlaying], 6);
+        const topTen = takeUnused([...daily, ...weekly, ...nowPlaying], 10);
+        const trending = takeUnused([...weekly, ...daily, ...nowPlaying], 6);
         const newReleases = takeUnused([...nowPlaying, ...daily, ...weekly], 18);
 
         const [enrichedTopTen, enrichedTrending, enrichedNewReleases] =

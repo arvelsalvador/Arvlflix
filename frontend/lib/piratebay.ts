@@ -20,8 +20,11 @@ const TPB_TRACKERS = [
   "wss://tracker.webtorrent.dev",
 ];
 
-const LOW_QUALITY_OR_UNPLAYABLE_RE =
-  /\b(cam|camrip|hdcam|ts|hdts|telesync|telecine|workprint|wp|screener|scr|dvdscr|r5|iso|bdmv|dvd-?r|rar|zip|vob|3d|hsbs|sbs|half-?sbs|sample)\b/i;
+const UNPLAYABLE_ARCHIVE_RE =
+  /\b(iso|bdmv|dvd-?r|rar|zip|vob|3d|hsbs|sbs|half-?sbs|sample)\b/i;
+
+const CAM_QUALITY_RE =
+  /\b(cam|camrip|hdcam|ts|hdts|telesync|telecine|workprint|wp|screener|scr|dvdscr|r5)\b/i;
 
 const MULTI_MOVIE_PACK_RE =
   /\b(trilogy|quadrilogy|pentalogy|anthology|collection|complete\s+(?:series|saga|set)|movie\s*pack|\d+\s*-\s*\d+\s*pack|1-\d+\s+pack)\b/i;
@@ -65,6 +68,7 @@ function getCandidateHosts(): string[] {
 }
 
 function extractQuality(title: string): string {
+  if (CAM_QUALITY_RE.test(title)) return "CAM";
   if (/\b(2160p|4k|uhd)\b/i.test(title)) return "2160p";
   if (/\b1080p\b/i.test(title)) return "1080p";
   if (/\b720p\b/i.test(title)) return "720p";
@@ -158,10 +162,11 @@ function scoreTpbMovieTorrent(
     score += 45;
   }
 
-  // Quality sweet spot for streaming
+  // Quality sweet spot for streaming (HD/4K preferred over CAM when both exist)
   if (quality === "720p") score += 25;
   else if (quality === "1080p") score += 22;
   else if (quality === "2160p") score -= 25;
+  else if (quality === "CAM") score -= 45;
 
   // Browser-hostile codecs & surround-only audio tracks
   if (/\b(x265|h\.?265|hevc|10[- ]?bit|10bit)\b/i.test(name)) score -= 55;
@@ -255,8 +260,8 @@ function filterAndRankItems(
     const sizeBytes = Number(item.size) || 0;
     if (seeds <= 0) continue;
 
-    // Skip CAMs, RAR packs, ISOs, 3D, etc.
-    if (LOW_QUALITY_OR_UNPLAYABLE_RE.test(name)) continue;
+    // Skip unplayable archives, ISOs, 3D, samples (CAM releases are allowed)
+    if (UNPLAYABLE_ARCHIVE_RE.test(name)) continue;
 
     // Skip multi-movie packs (e.g. "Matrix 1-4 Pack") unless the title itself mentions it
     if (!allowPacks && MULTI_MOVIE_PACK_RE.test(name)) continue;

@@ -7,6 +7,7 @@ import {
   fetchTmdbSlice,
   hasDigitalReleaseOnOrBefore,
   orderTmdbCollectionParts,
+  resolveRecentReleaseQuality,
   tmdbIdToMovieId,
 } from "./tmdb.ts";
 
@@ -93,6 +94,13 @@ test("hasDigitalReleaseOnOrBefore distinguishes cinema-only from digital/physica
     hasDigitalReleaseOnOrBefore(streamingOriginal, "2026-12-09"),
     true
   );
+});
+
+test("resolveRecentReleaseQuality tags theatrical-only recent movies as CAM and digital releases as undefined", () => {
+  assert.equal(resolveRecentReleaseQuality(7, false), "CAM");
+  assert.equal(resolveRecentReleaseQuality(7, null), "CAM");
+  assert.equal(resolveRecentReleaseQuality(7, true), undefined);
+  assert.equal(resolveRecentReleaseQuality(35, null), undefined);
 });
 
 test("fetchTmdbSlice tops up across multiple filtered TMDB pages to fill limit", async () => {
