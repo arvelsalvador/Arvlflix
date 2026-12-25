@@ -232,6 +232,7 @@ export default function MobileWatchView({
   );
 
   const playerTopRef = useRef<HTMLDivElement | null>(null);
+  const embedIframeRef = useRef<HTMLIFrameElement | null>(null);
   const downloadsRef = useRef<HTMLDivElement | null>(null);
   const serverSectionRef = useRef<HTMLDivElement | null>(null);
   const autoSwitchedCountRef = useRef<number>(0);
@@ -249,6 +250,7 @@ export default function MobileWatchView({
           if (!res.ok) throw new Error("Movie not found");
           const data = (await res.json()) as MovieDetailResponse;
           if (!active) return;
+          setCamFailoverActive(false);
           setMovieDetail(data.movie);
           const initialSuggestions = (data.suggestions ?? [])
             .map(movieToMobileItem)
@@ -592,6 +594,7 @@ export default function MobileWatchView({
     embedUrl,
     activeServerIndex: serverIdx,
     orderedServers: camFailoverOrder,
+    iframeRef: embedIframeRef,
     onFailover: (nextIdx) => {
       autoSwitchedCountRef.current += 1;
       beginStreamLoad();
@@ -1307,6 +1310,7 @@ export default function MobileWatchView({
                 ) : (
                   /* LIVE STREAM EMBED */
                   <iframe
+                    ref={embedIframeRef}
                     key={`${embedUrl}-${reloadNonce}`}
                     src={embedUrl}
                     title={catalogItem?.title || "Stream Player"}

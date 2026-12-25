@@ -1037,6 +1037,14 @@ test("parseTvResolutionTier, resolveTvItemResolution, and extractTvItemYear clas
 
 test("isTvCamTitle and buildCamUniversalPlayerQuery only activate CAM scan for CAM titles", () => {
   assert.equal(tv.isTvCamTitle("movie", { quality: "CAM" }, null), true);
+  assert.equal(
+    tv.isTvCamTitle("movie", { quality: "CAM", torrents: [{ quality: "1080p", type: "torrentio", title: "Jumanji.2026.1080p" }] }, null),
+    true
+  );
+  assert.equal(
+    tv.isTvCamTitle("movie", { quality: "CAM", torrents: [{ quality: "1080p", type: "web", title: "Movie.2026.1080p.WEB-DL" }] }, { quality: "CAM" }),
+    false
+  );
   assert.equal(tv.isTvCamTitle("movie", {}, { quality: "CAM" }), true);
   assert.equal(tv.isTvCamTitle("movie", { quality: "4K" }, null), false);
   assert.equal(tv.isTvCamTitle("series", { quality: "CAM" }, null), true);

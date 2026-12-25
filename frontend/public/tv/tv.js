@@ -1979,7 +1979,12 @@
 
   function isTvCamTitle(kind, item, previewItem) {
     if (kind !== "movie" && kind !== "series" && kind !== "anime") return false;
-    if (item && resolveTvItemResolution(kind, item) === "CAM") return true;
+    if (item && typeof item === "object") {
+      if (resolveTvItemResolution(kind, item) === "CAM") return true;
+      var explicitItemTier = parseTvResolutionTier(item.quality);
+      if (explicitItemTier === "4K") return false;
+      if (hasVerifiedNonCamHdTorrentTv(item.torrents)) return false;
+    }
     if (previewItem && resolveTvItemResolution(kind, previewItem) === "CAM") return true;
     return false;
   }
@@ -2494,6 +2499,22 @@
     return best;
   }
 
+  function hasVerifiedNonCamHdTorrentTv(torrents) {
+    if (!Array.isArray(torrents) || torrents.length === 0) return false;
+    for (var vi = 0; vi < torrents.length; vi++) {
+      var vtor = torrents[vi];
+      if (!vtor) continue;
+      var vCombined = ((vtor.quality || "") + " " + (vtor.type || "") + " " + (vtor.title || "")).trim();
+      if (!vCombined || TV_RES_CAM_RE.test(vCombined)) continue;
+      if (parseTvResolutionTier(vCombined) !== "4K") continue;
+      var vType = String(vtor.type || "").trim().toLowerCase();
+      if (vType === "yts" || vType === "bluray" || vType === "web" || TV_VERIFIED_DIGITAL_RE.test(vCombined)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   function resolveTvItemResolution(kind, raw) {
     if (!raw || typeof raw !== "object") return "";
     if (kind === "fixture" || kind === "sports") {
@@ -2517,18 +2538,7 @@
     var explicitQuality = parseTvResolutionTier(raw.quality);
     if (Array.isArray(raw.torrents) && raw.torrents.length > 0) {
       if (explicitQuality === "CAM") {
-        for (var vi = 0; vi < raw.torrents.length; vi++) {
-          var vtor = raw.torrents[vi];
-          if (!vtor) continue;
-          var vCombined = ((vtor.quality || "") + " " + (vtor.type || "") + " " + (vtor.title || "")).trim();
-          if (!vCombined || TV_RES_CAM_RE.test(vCombined)) continue;
-          if (parseTvResolutionTier(vCombined) !== "4K") continue;
-          var vType = String(vtor.type || "").trim().toLowerCase();
-          if (vType === "yts" || vType === "bluray" || vType === "web" || TV_VERIFIED_DIGITAL_RE.test(vCombined)) {
-            return "4K";
-          }
-        }
-        return "CAM";
+        return hasVerifiedNonCamHdTorrentTv(raw.torrents) ? "4K" : "CAM";
       }
       var torrentTiers = [];
       for (var ti = 0; ti < raw.torrents.length; ti++) {
@@ -9427,6 +9437,7 @@
     var guidePausedVideo = false;
     var guideSuspendedEmbedUrl = "";
     var guideSuspendedEmbedFallback = null;
+    var guideSuspendedCamServerIdx = -1;
     var activePlayerEl = null;
     var activeHlsInstance = null;
     var serversList = [];
@@ -10004,8 +10015,10 @@
       if (guideSuspendedEmbedUrl) {
         var resumeUrl = guideSuspendedEmbedUrl;
         var resumeCb = guideSuspendedEmbedFallback;
+        var resumeCamIdx = guideSuspendedCamServerIdx;
         guideSuspendedEmbedUrl = "";
         guideSuspendedEmbedFallback = null;
+        guideSuspendedCamServerIdx = -1;
         if (savedEmbedSeconds >= 5) {
           pendingResume = {
             target: Math.floor(savedEmbedSeconds),
@@ -10015,6 +10028,9 @@
           };
         }
         mountEmbed(resumeUrl, resumeCb, true);
+        if (resumeCamIdx >= 0 && resumeCb) {
+          watchCamServerTelemetry(resumeCamIdx, resumeCb);
+        }
         return;
       }
       if (!activePlayerEl) return;
@@ -10580,6 +10596,101 @@
         camTelemetryCleanup();
         camTelemetryCleanup = null;
       }
+    }
+
+    function watchCamServerTelemetry(expectedIdx, onFailover) {
+      clearCamTelemetryWatch();
+      var camReadyEvents = {
+        playing: true,
+        loadeddata: true,
+        canplay: true,
+        loadedmetadata: true,
+      };
+      var camNumericEvents = {
+        duration: true,
+        time: true,
+        timeupdate: true,
+      };
+      var camErrorEvents = {
+        error: true,
+        fatal: true,
+        not_found: true,
+        unavailable: true,
+        no_sources: true,
+        nosources: true,
+        no_streaming_sources: true,
+        media_error: true,
+        stream_error: true,
+        playback_error: true,
+        load_error: true,
+      };
+      var camEmitsTelemetry =
+        kind === "anime" ? expectedIdx === 1 : expectedIdx === 0 || expectedIdx === 3;
+      var camTelemetryTimer = null;
+      var onCamMessage = function (ev) {
+        if (token !== renderToken || currentServerIdx !== expectedIdx) {
+          clearCamTelemetryWatch();
+          return;
+        }
+        if (activePlayerEl && activePlayerEl.contentWindow && ev.source !== activePlayerEl.contentWindow) {
+          return;
+        }
+        var payload = ev.data;
+        if (typeof payload === "string") {
+          try {
+            payload = JSON.parse(payload);
+          } catch (_e) {
+            return;
+          }
+        }
+        if (!payload || typeof payload !== "object") return;
+        var evName = "";
+        var numVal = NaN;
+        if (payload.source === "bingeapi_player" && typeof payload.event === "string") {
+          evName = payload.event.toLowerCase();
+          numVal = Number(payload.info);
+        } else if (payload.type === "PLAYER_EVENT" && payload.data && typeof payload.data.event === "string") {
+          evName = payload.data.event.toLowerCase();
+          numVal = Number(
+            payload.data.duration !== undefined
+              ? payload.data.duration
+              : payload.data.currentTime !== undefined
+                ? payload.data.currentTime
+                : payload.data.time
+          );
+        } else if (typeof payload.event === "string") {
+          evName = payload.event.toLowerCase();
+        }
+        if (!evName) return;
+        if (camErrorEvents[evName]) {
+          clearCamTelemetryWatch();
+          if (onFailover) onFailover();
+        } else if (camNumericEvents[evName]) {
+          if (isFinite(numVal) && numVal > 0) {
+            clearCamTelemetryWatch();
+          }
+        } else if (camReadyEvents[evName]) {
+          clearCamTelemetryWatch();
+        }
+      };
+      window.addEventListener("message", onCamMessage);
+      if (camEmitsTelemetry) {
+        camTelemetryTimer = setTimeout(function () {
+          if (token !== renderToken || serverGuideOpen || currentServerIdx !== expectedIdx) {
+            clearCamTelemetryWatch();
+            return;
+          }
+          clearCamTelemetryWatch();
+          if (onFailover) onFailover();
+        }, 4500);
+      }
+      camTelemetryCleanup = function () {
+        window.removeEventListener("message", onCamMessage);
+        if (camTelemetryTimer) {
+          clearTimeout(camTelemetryTimer);
+          camTelemetryTimer = null;
+        }
+      };
     }
 
     function clearEmbedLoadTimer() {
@@ -11161,13 +11272,14 @@
       }
     }
 
-    function loadServer(idx, manual, preserveResume) {
+    function loadServer(idx, manual, preserveResume, camFailoverCb) {
       if (token !== renderToken) return;
       clearEmbedLoadTimer();
       clearServerGuideAutoTimer();
       hidePlayReminder();
       guideSuspendedEmbedUrl = "";
       guideSuspendedEmbedFallback = null;
+      guideSuspendedCamServerIdx = -1;
       if (!preserveResume) {
         pendingResume = null;
         savedEmbedSeconds = 0;
@@ -11259,7 +11371,7 @@
               kind === "movie" || kind === "series" || kind === "anime"
                 ? getServerGuideConfig(activeLabel)
                 : null;
-            var embedFallbackCb = function () {
+            var embedFallbackCb = camFailoverCb || function () {
               fallbackFromServer(currentServerIdx, activeLabel);
             };
             if (activeGuideCfg && !preserveResume) {
@@ -11268,6 +11380,7 @@
               currentEmbedUrl = data.url;
               guideSuspendedEmbedUrl = data.url;
               guideSuspendedEmbedFallback = embedFallbackCb;
+              guideSuspendedCamServerIdx = camFailoverCb ? currentServerIdx : -1;
               mediaSlot.innerHTML = "";
               activePlayerEl = null;
               syncServerGuideForActiveServer(activeLabel, true);
@@ -11275,8 +11388,12 @@
             } else {
               guideSuspendedEmbedUrl = "";
               guideSuspendedEmbedFallback = null;
+              guideSuspendedCamServerIdx = -1;
               mountEmbed(data.url, embedFallbackCb);
               syncServerGuideForActiveServer(activeLabel, false);
+              if (camFailoverCb) {
+                watchCamServerTelemetry(currentServerIdx, embedFallbackCb);
+              }
             }
             return;
           }
@@ -11346,7 +11463,7 @@
             var embedFallbackCb = function () {
               var nextCam = pickNextCamServer();
               if (nextCam !== -1) {
-                loadServer(nextCam, true, preserveResume);
+                loadServer(nextCam, true, preserveResume, embedFallbackCb);
               } else {
                 fallbackFromServer(resolvedIdx, currentSrvLabel);
               }
@@ -11355,6 +11472,7 @@
               currentEmbedUrl = data.url;
               guideSuspendedEmbedUrl = data.url;
               guideSuspendedEmbedFallback = embedFallbackCb;
+              guideSuspendedCamServerIdx = resolvedIdx;
               mediaSlot.innerHTML = "";
               activePlayerEl = null;
               syncServerGuideForActiveServer(currentSrvLabel, true);
@@ -11362,103 +11480,10 @@
             } else {
               guideSuspendedEmbedUrl = "";
               guideSuspendedEmbedFallback = null;
+              guideSuspendedCamServerIdx = -1;
               mountEmbed(data.url, embedFallbackCb);
               syncServerGuideForActiveServer(currentSrvLabel, false);
-
-              // Monitor live iframe playback telemetry for CAM titles so a silent/empty
-              // SPA shell (e.g. BingeAPI/VidLink without a stream) auto-fails over.
-              clearCamTelemetryWatch();
-              var camReadyEvents = {
-                playing: true,
-                loadeddata: true,
-                canplay: true,
-                loadedmetadata: true,
-              };
-              var camNumericEvents = {
-                duration: true,
-                time: true,
-                timeupdate: true,
-              };
-              var camErrorEvents = {
-                error: true,
-                fatal: true,
-                not_found: true,
-                unavailable: true,
-                no_sources: true,
-                nosources: true,
-                no_streaming_sources: true,
-                media_error: true,
-                stream_error: true,
-                playback_error: true,
-                load_error: true,
-              };
-              var camEmitsTelemetry =
-                kind === "anime" ? resolvedIdx === 1 : resolvedIdx === 0 || resolvedIdx === 3;
-              var camTelemetryTimer = null;
-              var onCamMessage = function (ev) {
-                if (token !== renderToken || currentServerIdx !== resolvedIdx) {
-                  clearCamTelemetryWatch();
-                  return;
-                }
-                if (activePlayerEl && activePlayerEl.contentWindow && ev.source !== activePlayerEl.contentWindow) {
-                  return;
-                }
-                var payload = ev.data;
-                if (typeof payload === "string") {
-                  try {
-                    payload = JSON.parse(payload);
-                  } catch (_e) {
-                    return;
-                  }
-                }
-                if (!payload || typeof payload !== "object") return;
-                var evName = "";
-                var numVal = NaN;
-                if (payload.source === "bingeapi_player" && typeof payload.event === "string") {
-                  evName = payload.event.toLowerCase();
-                  numVal = Number(payload.info);
-                } else if (payload.type === "PLAYER_EVENT" && payload.data && typeof payload.data.event === "string") {
-                  evName = payload.data.event.toLowerCase();
-                  numVal = Number(
-                    payload.data.duration !== undefined
-                      ? payload.data.duration
-                      : payload.data.currentTime !== undefined
-                        ? payload.data.currentTime
-                        : payload.data.time
-                  );
-                } else if (typeof payload.event === "string") {
-                  evName = payload.event.toLowerCase();
-                }
-                if (!evName) return;
-                if (camErrorEvents[evName]) {
-                  clearCamTelemetryWatch();
-                  embedFallbackCb();
-                } else if (camNumericEvents[evName]) {
-                  if (isFinite(numVal) && numVal > 0) {
-                    clearCamTelemetryWatch();
-                  }
-                } else if (camReadyEvents[evName]) {
-                  clearCamTelemetryWatch();
-                }
-              };
-              window.addEventListener("message", onCamMessage);
-              if (camEmitsTelemetry) {
-                camTelemetryTimer = setTimeout(function () {
-                  if (token !== renderToken || serverGuideOpen || currentServerIdx !== resolvedIdx) {
-                    clearCamTelemetryWatch();
-                    return;
-                  }
-                  clearCamTelemetryWatch();
-                  embedFallbackCb();
-                }, 4500);
-              }
-              camTelemetryCleanup = function () {
-                window.removeEventListener("message", onCamMessage);
-                if (camTelemetryTimer) {
-                  clearTimeout(camTelemetryTimer);
-                  camTelemetryTimer = null;
-                }
-              };
+              watchCamServerTelemetry(resolvedIdx, embedFallbackCb);
             }
             return;
           }
