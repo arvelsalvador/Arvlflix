@@ -17,6 +17,7 @@ import {
   fetchTmdbMovieDetails,
   movieIdToTmdbId,
 } from "@/lib/tmdb";
+import { resolveTorrentsResolution } from "@/lib/mediaQuality";
 import type { Movie, Torrent } from "@/types/movie";
 
 const YTS_TIMEOUT_MS = 2200;
@@ -387,11 +388,17 @@ async function handleTmdbMovieRequest(tmdbId: number, numericId: number, lite = 
     const mergedTorrents = mergeUniqueTorrents(primaryTorrents, nyaaTorrents);
     const combinedSuggestions =
       tmdbSuggestions.length > 0 ? tmdbSuggestions : fallbackSuggestions;
+    const torrentTier = resolveTorrentsResolution(mergedTorrents);
+    const resolvedQuality =
+      torrentTier === "4K"
+        ? "4K"
+        : tmdbMovie.quality || torrentTier || undefined;
 
     return {
       movie: {
         ...tmdbMovie,
         id: numericId,
+        quality: resolvedQuality,
         yt_trailer_code: tmdbMovie.yt_trailer_code || ytsMovie?.yt_trailer_code,
         large_screenshot_image1: ytsMovie?.large_screenshot_image1,
         large_screenshot_image2: ytsMovie?.large_screenshot_image2,

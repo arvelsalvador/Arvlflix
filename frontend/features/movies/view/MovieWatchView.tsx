@@ -24,9 +24,11 @@ import {
 } from "@/lib/torrent";
 import type { SourceAvailability } from "@/lib/useEmbedAvailability";
 import {
+  getCamMainServerOrder,
   isCamMovie,
   selectBestCamEmbedServer,
 } from "@/lib/camServerSelection";
+import { useCamServerFailover } from "@/lib/useCamServerFailover";
 import { useEmbedReloadResume } from "@/lib/useEmbedReloadResume";
 import type {
   Movie,
@@ -122,6 +124,10 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
     `Connecting to ${EMBED_SERVERS[0]}...`,
   );
   const [streamError, setStreamError] = useState<string | null>(null);
+  const [camFailoverActive, setCamFailoverActive] = useState(false);
+  const [camFailoverOrder, setCamFailoverOrder] = useState<readonly number[]>(
+    () => getCamMainServerOrder("movie"),
+  );
 
   // UI controls
   const [focusMode, setFocusMode] = useState(false);
@@ -235,7 +241,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
   }, []);
 
   const startEmbed = useCallback(
-    async (targetMovie: Movie, serverIndex?: number) => {
+    async (targetMovie: Movie, serverIndex?: number, fromCamFailover = false) => {
       const imdbId = targetMovie.imdb_code?.trim();
       if (!imdbId) {
         setStreamError("No IMDB ID is available for this movie.");
@@ -243,11 +249,21 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
       }
 
       const isManualPick =
+        !fromCamFailover &&
         typeof serverIndex === "number" &&
         serverIndex >= 0 &&
         serverIndex < EMBED_SERVERS.length;
-      const useCamScan = !isManualPick && isCamMovie(targetMovie);
-      const targetIdx = isManualPick ? serverIndex : 0;
+      const useCamScan = !isManualPick && !fromCamFailover && isCamMovie(targetMovie);
+      const targetIdx =
+        typeof serverIndex === "number" &&
+        serverIndex >= 0 &&
+        serverIndex < EMBED_SERVERS.length
+          ? serverIndex
+          : 0;
+
+      if (isManualPick) {
+        setCamFailoverActive(false);
+      }
 
       setEmbedUrl(null);
       setStreamError(null);
@@ -271,6 +287,15 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
             );
             return;
           }
+          const mainOrder = Array.isArray(camData.availableServerIndices)
+            ? camData.availableServerIndices.filter(
+                (i) => i >= 0 && i < MAIN_EMBED_SERVER_COUNT,
+              )
+            : [];
+          setCamFailoverOrder(
+            mainOrder.length > 0 ? mainOrder : getCamMainServerOrder("movie"),
+          );
+          setCamFailoverActive(true);
           setSelectedServerOverride(
             typeof camData.serverIndex === "number" ? camData.serverIndex : 0,
           );
@@ -312,6 +337,19 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
     },
     [],
   );
+
+  useCamServerFailover({
+    enabled: camFailoverActive,
+    type: "movie",
+    resetKey: `movie:${movieId}`,
+    embedUrl,
+    activeServerIndex: selectedServer,
+    orderedServers: camFailoverOrder,
+    iframeRef: embedIframeRef,
+    onFailover: (nextIdx) => {
+      if (movie) void startEmbed(movie, nextIdx, true);
+    },
+  });
 
   const handlePlay = useCallback(
     (targetMovie: Movie) => {

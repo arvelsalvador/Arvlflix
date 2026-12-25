@@ -2495,10 +2495,9 @@
 
   function resolveTvItemResolution(kind, raw) {
     if (!raw || typeof raw !== "object") return "";
-    var explicit = parseTvResolutionTier(raw.quality);
-    if (explicit) return explicit;
-
     if (kind === "fixture" || kind === "sports") {
+      var explicitSp = parseTvResolutionTier(raw.quality);
+      if (explicitSp) return explicitSp;
       var streams = Array.isArray(raw.embed_streams)
         ? raw.embed_streams
         : Array.isArray(raw.mirrors)
@@ -2524,8 +2523,14 @@
         );
       }
       var fromTorrents = pickHighestTvResolution(torrentTiers);
+      if (fromTorrents === "4K") return "4K";
+      var explicitWithTorrents = parseTvResolutionTier(raw.quality);
+      if (explicitWithTorrents) return explicitWithTorrents;
       if (fromTorrents) return fromTorrents;
     }
+
+    var explicit = parseTvResolutionTier(raw.quality);
+    if (explicit) return explicit;
 
     return "4K";
   }
@@ -10349,6 +10354,7 @@
     var currentAudioPref = kind === "anime" ? getAnimeAudioPref() : "sub";
     var triedServers = {};
     var embedLoadTimer = null;
+    var camTelemetryCleanup = null;
     var currentEmbedUrl = "";
     var savedEmbedSeconds = 0;
     var savedEmbedDuration = 0;
@@ -10554,8 +10560,16 @@
       embedPlayTimers = [];
     }
 
+    function clearCamTelemetryWatch() {
+      if (camTelemetryCleanup) {
+        camTelemetryCleanup();
+        camTelemetryCleanup = null;
+      }
+    }
+
     function clearEmbedLoadTimer() {
       clearEmbedPlayTimers();
+      clearCamTelemetryWatch();
       if (embedLoadTimer) {
         clearTimeout(embedLoadTimer);
         embedLoadTimer = null;
@@ -11300,8 +11314,27 @@
               setAnimeAudioPref(currentAudioPref);
             }
             var activeGuideCfg = getServerGuideConfig(currentSrvLabel);
+            var camMainCount = kind === "anime" ? ANIME_MAIN_SERVER_COUNT : MOVIE_TV_MAIN_SERVER_COUNT;
+            var camFailoverOrder =
+              Array.isArray(data.availableServerIndices) && data.availableServerIndices.length > 0
+                ? data.availableServerIndices.filter(function (si) { return si >= 0 && si < camMainCount; })
+                : kind === "anime"
+                  ? (currentAudioPref === "dub" ? [4, 1, 3, 2, 0] : [0, 1, 3, 2, 4])
+                  : [0, 2, 3, 1];
+            var pickNextCamServer = function () {
+              for (var ci = 0; ci < camFailoverOrder.length; ci++) {
+                var candIdx = camFailoverOrder[ci];
+                if (!triedServers[candIdx] && serversList[candIdx]) return candIdx;
+              }
+              return -1;
+            };
             var embedFallbackCb = function () {
-              fallbackFromServer(resolvedIdx, currentSrvLabel);
+              var nextCam = pickNextCamServer();
+              if (nextCam !== -1) {
+                loadServer(nextCam, true, preserveResume);
+              } else {
+                fallbackFromServer(resolvedIdx, currentSrvLabel);
+              }
             };
             if (activeGuideCfg && !preserveResume) {
               currentEmbedUrl = data.url;
@@ -11316,6 +11349,84 @@
               guideSuspendedEmbedFallback = null;
               mountEmbed(data.url, embedFallbackCb);
               syncServerGuideForActiveServer(currentSrvLabel, false);
+
+              // Monitor live iframe playback telemetry for CAM titles so a silent/empty
+              // SPA shell (e.g. BingeAPI/VidLink without a stream) auto-fails over.
+              clearCamTelemetryWatch();
+              var camReadyEvents = {
+                duration: true,
+                time: true,
+                timeupdate: true,
+                play: true,
+                playing: true,
+                loadeddata: true,
+                canplay: true,
+                loadedmetadata: true,
+              };
+              var camErrorEvents = {
+                error: true,
+                fatal: true,
+                not_found: true,
+                unavailable: true,
+                media_error: true,
+                stream_error: true,
+                playback_error: true,
+                load_error: true,
+              };
+              var camEmitsTelemetry =
+                kind === "anime" ? resolvedIdx === 1 : resolvedIdx === 0 || resolvedIdx === 3;
+              var camTelemetryTimer = null;
+              var onCamMessage = function (ev) {
+                if (token !== renderToken || currentServerIdx !== resolvedIdx) {
+                  clearCamTelemetryWatch();
+                  return;
+                }
+                if (activePlayerEl && activePlayerEl.contentWindow && ev.source !== activePlayerEl.contentWindow) {
+                  return;
+                }
+                var payload = ev.data;
+                if (typeof payload === "string") {
+                  try {
+                    payload = JSON.parse(payload);
+                  } catch (_e) {
+                    return;
+                  }
+                }
+                if (!payload || typeof payload !== "object") return;
+                var evName = "";
+                if (payload.source === "bingeapi_player" && typeof payload.event === "string") {
+                  evName = payload.event.toLowerCase();
+                } else if (payload.type === "PLAYER_EVENT" && payload.data && typeof payload.data.event === "string") {
+                  evName = payload.data.event.toLowerCase();
+                } else if (typeof payload.event === "string") {
+                  evName = payload.event.toLowerCase();
+                }
+                if (!evName) return;
+                if (camReadyEvents[evName]) {
+                  clearCamTelemetryWatch();
+                } else if (camErrorEvents[evName]) {
+                  clearCamTelemetryWatch();
+                  embedFallbackCb();
+                }
+              };
+              window.addEventListener("message", onCamMessage);
+              if (camEmitsTelemetry) {
+                camTelemetryTimer = setTimeout(function () {
+                  if (token !== renderToken || serverGuideOpen || currentServerIdx !== resolvedIdx) {
+                    clearCamTelemetryWatch();
+                    return;
+                  }
+                  clearCamTelemetryWatch();
+                  embedFallbackCb();
+                }, 6500);
+              }
+              camTelemetryCleanup = function () {
+                window.removeEventListener("message", onCamMessage);
+                if (camTelemetryTimer) {
+                  clearTimeout(camTelemetryTimer);
+                  camTelemetryTimer = null;
+                }
+              };
             }
             return;
           }

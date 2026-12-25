@@ -56,9 +56,11 @@ export function resolveMovieResolution(
   movie?: Pick<Movie, "quality" | "torrents"> | null
 ): ResolutionTier | null {
   if (!movie) return null;
+  const fromTorrents = resolveTorrentsResolution(movie.torrents);
+  // Verified non-CAM HD/4K torrents override a stale TMDB theatrical "CAM" flag
+  if (fromTorrents === "4K") return "4K";
   const explicit = parseResolutionTier(movie.quality);
   if (explicit) return explicit;
-  const fromTorrents = resolveTorrentsResolution(movie.torrents);
   if (fromTorrents) return fromTorrents;
   return "4K";
 }

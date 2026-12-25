@@ -10,7 +10,44 @@ import {
 export const MAIN_MOVIE_TV_SERVER_COUNT = 4;
 export const MAIN_ANIME_SERVER_COUNT = 5;
 
-export type CamDetectedQuality = "4K" | "HD" | "CAM" | "UNKNOWN";
+/**
+ * Preferred scan/failover order across main servers for CAM titles:
+ * - Movies/TV: BingeAPI (0, live telemetry) -> EmbedWave (2, autoplays) ->
+ *   VidLink (3, PLAYER_EVENT telemetry) -> VidPro (1, manual click-play).
+ * - Anime Sub: MegaPlay Sub (0) -> BingeAPI (1) -> EmbedWave (3) -> VidPro (2) -> MegaPlay Dub (4).
+ * - Anime Dub: MegaPlay Dub (4) -> BingeAPI (1) -> EmbedWave (3) -> VidPro (2) -> MegaPlay Sub (0).
+ */
+export const CAM_MOVIE_TV_SERVER_ORDER = [0, 2, 3, 1] as const;
+export const CAM_ANIME_SUB_SERVER_ORDER = [0, 1, 3, 2, 4] as const;
+export const CAM_ANIME_DUB_SERVER_ORDER = [4, 1, 3, 2, 0] as const;
+
+export function getCamMainServerOrder(
+  type: "movie" | "tv" | "anime",
+  preferAnimeAudio?: "sub" | "dub"
+): readonly number[] {
+  if (type === "anime") {
+    return preferAnimeAudio === "dub"
+      ? CAM_ANIME_DUB_SERVER_ORDER
+      : CAM_ANIME_SUB_SERVER_ORDER;
+  }
+  return CAM_MOVIE_TV_SERVER_ORDER;
+}
+
+/**
+ * Main server indices whose iframe reliably emits postMessage playback/ready
+ * telemetry when a stream loads, so silence past timeout means no stream loaded.
+ */
+export function serverEmitsPlaybackTelemetry(
+  type: "movie" | "tv" | "anime",
+  serverIndex: number
+): boolean {
+  if (type === "anime") {
+    // BingeAPI is index 1 in ANIME_SERVERS
+    return serverIndex === 1;
+  }
+  // BingeAPI (0) and VidLink (3) in MOVIE_SERVERS / TV_SERVERS
+  return serverIndex === 0 || serverIndex === 3;
+}
 
 export interface CamProbeInput {
   ok: boolean;
@@ -18,26 +55,24 @@ export interface CamProbeInput {
   html: string;
   isMissing: boolean;
   serverIndex: number;
+  priorityRank: number;
   latencyMs: number;
-  serverName?: string;
-  preferAnimeAudio?: "sub" | "dub";
 }
 
 export interface CamProbeScore {
   working: boolean;
   score: number;
-  detectedQuality: CamDetectedQuality;
 }
 
 export interface CamServerCandidate {
   serverIndex: number;
+  priorityRank: number;
   serverName: string;
   serverUrl: string;
   url: string;
   supportsSubtitles: boolean;
   working: boolean;
   score: number;
-  detectedQuality: CamDetectedQuality;
 }
 
 export interface CamServerSelectRequest {
@@ -58,20 +93,12 @@ export interface CamServerSelectResult {
   availableServerIndices?: number[];
   deadServerIndices?: number[];
   supportsSubtitles?: boolean;
-  detectedQuality?: CamDetectedQuality;
   camAutoSelected?: boolean;
   error?: string;
 }
 
 const BOT_BLOCK_RE =
   /<title[^>]*>[^<]*(?:just a moment|attention required|access denied|ddos-guard|checking your browser)[^<]*<\/title>|cf-error-details|cf-browser-verification/i;
-const CAM_SIGNAL_RE =
-  /\b(cam|camrip|hdcam|hd-?ts|telesync|telecine|workprint|dvdscr|screener)\b/i;
-const FOUR_K_SIGNAL_RE = /\b(2160p|4k|uhd|ultra\s*hd)\b/i;
-const FULL_HD_SIGNAL_RE = /\b(1080p|fhd|full\s*hd)\b/i;
-const HD_SIGNAL_RE = /\b(720p|hdrip|web-?dl|bluray|blu-ray|\bhd\b)\b/i;
-const PLAYER_STREAM_SIGNAL_RE =
-  /(\.m3u8|hls\.js|jwplayer|artplayer|plyr|video\.js|videojs|<video\b|"sources"\s*:|playlist|stream)/i;
 
 export function isCamMovie(
   movie?: Pick<Movie, "quality" | "torrents"> | null
@@ -97,9 +124,10 @@ export function isBotChallengeHtml(html: string): boolean {
 }
 
 /**
- * Score an embed server probe response for CAM playback.
- * Prioritizes verified working servers with the highest detected HD/4K quality,
- * demoting CAM-labeled streams when a cleaner HD stream is available.
+ * Evaluate server-side reachability for an embed URL without trusting static
+ * SPA template keywords (which falsely favor shells mentioning 4K/1080p even
+ * when the title shows "Not available yet"). Reachable servers are ranked by
+ * CAM priority order (BingeAPI -> EmbedWave -> VidLink -> VidPro).
  */
 export function scoreCamServerProbe(input: CamProbeInput): CamProbeScore {
   if (
@@ -109,77 +137,140 @@ export function scoreCamServerProbe(input: CamProbeInput): CamProbeScore {
     input.isMissing ||
     isBotChallengeHtml(input.html)
   ) {
-    return { working: false, score: -1, detectedQuality: "UNKNOWN" };
+    return { working: false, score: -1 };
   }
 
-  let score = 100;
-  let detectedQuality: CamDetectedQuality = "UNKNOWN";
-  const text = input.html || "";
-
-  const hasCamSignal = CAM_SIGNAL_RE.test(text);
-  const has4kSignal = FOUR_K_SIGNAL_RE.test(text);
-  const has1080Signal = FULL_HD_SIGNAL_RE.test(text);
-  const has720Signal = HD_SIGNAL_RE.test(text);
-
-  if (has4kSignal && !hasCamSignal) {
-    score += 45;
-    detectedQuality = "4K";
-  } else if (has1080Signal && !hasCamSignal) {
-    score += 35;
-    detectedQuality = "HD";
-  } else if (has720Signal && !hasCamSignal) {
-    score += 22;
-    detectedQuality = "HD";
-  } else if (hasCamSignal) {
-    score -= 25;
-    detectedQuality = "CAM";
-  }
-
-  if (PLAYER_STREAM_SIGNAL_RE.test(text)) {
-    score += 15;
-  }
-
-  if (input.preferAnimeAudio && input.serverName) {
-    const isDub = /\bdub\b/i.test(input.serverName);
-    if (
-      (input.preferAnimeAudio === "dub" && isDub) ||
-      (input.preferAnimeAudio === "sub" && !isDub)
-    ) {
-      score += 12;
-    }
-  }
-
-  // Gentle priority order and latency tie-breakers
-  score += Math.max(0, 6 - input.serverIndex) * 3;
-  if (input.latencyMs > 0 && input.latencyMs < 900) {
-    score += 5;
-  } else if (input.latencyMs > 0 && input.latencyMs < 1800) {
-    score += 2;
-  }
-
-  return { working: true, score, detectedQuality };
+  // Strictly honor CAM priority rank so SPA HTML boilerplate never overrides order.
+  const score = 1000 - input.priorityRank * 50;
+  return { working: true, score };
 }
 
 /**
- * Pick the best working main server candidate by score (tie-breaking by index).
- * Falls back to the first buildable candidate if all server-side probes were blocked.
+ * Pick the highest-priority working main server candidate.
+ * Falls back to the first buildable candidate in CAM priority order if all
+ * server-side probes were blocked.
  */
-export function pickBestCamCandidate<T extends Pick<CamServerCandidate, "serverIndex" | "working" | "score" | "url">>(
-  candidates: readonly T[]
-): T | null {
+export function pickBestCamCandidate<
+  T extends Pick<CamServerCandidate, "serverIndex" | "priorityRank" | "working" | "score" | "url">,
+>(candidates: readonly T[]): T | null {
   const working = candidates
     .filter((c) => c.working && Boolean(c.url))
-    .sort((a, b) => b.score - a.score || a.serverIndex - b.serverIndex);
+    .sort((a, b) => b.score - a.score || a.priorityRank - b.priorityRank);
   if (working.length > 0) return working[0];
 
-  const fallback = candidates.find((c) => Boolean(c.url));
-  return fallback ?? null;
+  const fallback = [...candidates]
+    .filter((c) => Boolean(c.url))
+    .sort((a, b) => a.priorityRank - b.priorityRank);
+  return fallback[0] ?? null;
+}
+
+const READY_EVENTS = new Set([
+  "play",
+  "playing",
+  "time",
+  "timeupdate",
+  "duration",
+  "seek",
+  "canplay",
+  "loadeddata",
+  "loadedmetadata",
+  "ready",
+  "loaded",
+]);
+
+const ERROR_EVENTS = new Set([
+  "error",
+  "media_error",
+  "player_error",
+  "not_found",
+  "notfound",
+  "unavailable",
+  "no_sources",
+  "nosources",
+  "failed",
+  "fatal",
+]);
+
+/**
+ * Classify cross-origin embed iframe postMessage payloads for client-side CAM
+ * health monitoring & automatic failover.
+ */
+export function parseCamEmbedHealthEvent(rawData: unknown): "ready" | "error" | null {
+  let payload: unknown = rawData;
+  if (typeof payload === "string") {
+    const trimmed = payload.trim();
+    if (!trimmed) return null;
+    if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
+      try {
+        payload = JSON.parse(trimmed);
+      } catch {
+        return null;
+      }
+    } else {
+      const lower = trimmed.toLowerCase();
+      if (ERROR_EVENTS.has(lower)) return "error";
+      if (READY_EVENTS.has(lower)) return "ready";
+      return null;
+    }
+  }
+
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return null;
+  }
+
+  const record = payload as Record<string, unknown>;
+  const nested =
+    record.data && typeof record.data === "object" && !Array.isArray(record.data)
+      ? (record.data as Record<string, unknown>)
+      : null;
+
+  const eventCandidates = [
+    record.event,
+    record.type,
+    record.status,
+    nested?.event,
+    nested?.type,
+    nested?.state,
+    nested?.status,
+  ];
+
+  for (const ev of eventCandidates) {
+    if (typeof ev !== "string") continue;
+    const norm = ev.trim().toLowerCase();
+    if (ERROR_EVENTS.has(norm)) return "error";
+  }
+
+  // BingeAPI official player protocol
+  if (record.source === "bingeapi_player" && typeof record.event === "string") {
+    const ev = record.event.trim().toLowerCase();
+    if (ERROR_EVENTS.has(ev)) return "error";
+    if (ev === "duration" || ev === "time" || ev === "seek") {
+      const val = Number(record.info);
+      return Number.isFinite(val) && val > 0 ? "ready" : null;
+    }
+    if (READY_EVENTS.has(ev)) return "ready";
+  }
+
+  // Generic PLAYER_EVENT (VidLink / VidFast / etc.)
+  if (record.type === "PLAYER_EVENT" && nested) {
+    const ev = typeof nested.event === "string" ? nested.event.trim().toLowerCase() : "";
+    if (ERROR_EVENTS.has(ev)) return "error";
+    if (READY_EVENTS.has(ev)) return "ready";
+  }
+
+  for (const ev of eventCandidates) {
+    if (typeof ev !== "string") continue;
+    const norm = ev.trim().toLowerCase();
+    if (READY_EVENTS.has(norm)) return "ready";
+  }
+
+  return null;
 }
 
 /**
  * Separate client-side server-selection function used ONLY for CAM titles.
  * Scans all available main servers via `/api/universal?cam=1&server=auto`
- * and returns the best working, highest-quality server.
+ * and returns the highest-priority reachable server plus failover order.
  */
 export async function selectBestCamEmbedServer(
   req: CamServerSelectRequest

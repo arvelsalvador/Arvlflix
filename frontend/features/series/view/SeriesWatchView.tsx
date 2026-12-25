@@ -23,9 +23,11 @@ import {
 import { formatBytes } from "@/lib/series";
 import type { SourceAvailability } from "@/lib/useEmbedAvailability";
 import {
+  getCamMainServerOrder,
   isCamSeries,
   selectBestCamEmbedServer,
 } from "@/lib/camServerSelection";
+import { useCamServerFailover } from "@/lib/useCamServerFailover";
 import { useEmbedReloadResume } from "@/lib/useEmbedReloadResume";
 import { useEmbedAutoNext } from "@/lib/useEmbedAutoNext";
 import type {
@@ -101,6 +103,10 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
   );
   const [streamLoading, setStreamLoading] = useState(false);
   const [streamError, setStreamError] = useState<string | null>(null);
+  const [camFailoverActive, setCamFailoverActive] = useState(false);
+  const [camFailoverOrder, setCamFailoverOrder] = useState<readonly number[]>(
+    () => getCamMainServerOrder("tv")
+  );
 
   const [focusMode, setFocusMode] = useState(false);
   const [autoPlay, setAutoPlay] = useState<boolean>(() => {
@@ -241,7 +247,7 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
   );
 
   const startEpisodeEmbed = useCallback(
-    async (episode: SeriesEpisode, serverIndex?: number) => {
+    async (episode: SeriesEpisode, serverIndex?: number, fromCamFailover = false) => {
       const imdbId = show?.imdb_id;
       if (!imdbId) {
         setStreamError(
@@ -251,11 +257,21 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
       }
 
       const isManualPick =
+        !fromCamFailover &&
         typeof serverIndex === "number" &&
         serverIndex >= 0 &&
         serverIndex < TV_EMBED_SERVERS.length;
-      const useCamScan = !isManualPick && isCamSeries(show);
-      const targetIdx = isManualPick ? serverIndex : 0;
+      const useCamScan = !isManualPick && !fromCamFailover && isCamSeries(show);
+      const targetIdx =
+        typeof serverIndex === "number" &&
+        serverIndex >= 0 &&
+        serverIndex < TV_EMBED_SERVERS.length
+          ? serverIndex
+          : 0;
+
+      if (isManualPick) {
+        setCamFailoverActive(false);
+      }
 
       setSelectedEpisode(episode);
       setEmbedUrl(null);
@@ -281,6 +297,15 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
             );
             return;
           }
+          const mainOrder = Array.isArray(camData.availableServerIndices)
+            ? camData.availableServerIndices.filter(
+                (i) => i >= 0 && i < MAIN_TV_EMBED_SERVER_COUNT
+              )
+            : [];
+          setCamFailoverOrder(
+            mainOrder.length > 0 ? mainOrder : getCamMainServerOrder("tv")
+          );
+          setCamFailoverActive(true);
           setSelectedServerOverride(
             typeof camData.serverIndex === "number" ? camData.serverIndex : 0
           );
@@ -324,6 +349,19 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
     },
     [show]
   );
+
+  useCamServerFailover({
+    enabled: camFailoverActive,
+    type: "tv",
+    resetKey: `series:${seriesId}:s${selectedEpisode?.season ?? 0}:e${selectedEpisode?.number ?? 0}`,
+    embedUrl,
+    activeServerIndex: selectedServer,
+    orderedServers: camFailoverOrder,
+    iframeRef: embedIframeRef,
+    onFailover: (nextIdx) => {
+      if (selectedEpisode) void startEpisodeEmbed(selectedEpisode, nextIdx, true);
+    },
+  });
 
   const handlePlayEpisode = useCallback(
     (episode: SeriesEpisode) => {

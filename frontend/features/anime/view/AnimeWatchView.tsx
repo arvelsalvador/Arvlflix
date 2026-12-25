@@ -22,9 +22,11 @@ import {
 } from "@/lib/continueWatchingRoutes";
 import type { SourceAvailability } from "@/lib/useEmbedAvailability";
 import {
+  getCamMainServerOrder,
   isCamAnime,
   selectBestCamEmbedServer,
 } from "@/lib/camServerSelection";
+import { useCamServerFailover } from "@/lib/useCamServerFailover";
 import { useEmbedReloadResume } from "@/lib/useEmbedReloadResume";
 import { useEmbedAutoNext } from "@/lib/useEmbedAutoNext";
 import type {
@@ -100,6 +102,10 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
     `Connecting to ${ANIME_EMBED_SERVERS[0]}...`
   );
   const [streamError, setStreamError] = useState<string | null>(null);
+  const [camFailoverActive, setCamFailoverActive] = useState(false);
+  const [camFailoverOrder, setCamFailoverOrder] = useState<readonly number[]>(
+    () => getCamMainServerOrder("anime")
+  );
 
   const [focusMode, setFocusMode] = useState(false);
   const [autoPlay, setAutoPlay] = useState<boolean>(() => {
@@ -218,7 +224,7 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
   }, []);
 
   const startEmbed = useCallback(
-    async (episode: AnimeEpisode | null, serverIndex?: number) => {
+    async (episode: AnimeEpisode | null, serverIndex?: number, fromCamFailover = false) => {
       if (!anime?.id) {
         setStreamError(
           "Embed playback is unavailable for this anime."
@@ -234,11 +240,21 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
         anime.type?.toLowerCase() === "movie" ? 1 : (episode?.number ?? 1);
 
       const isManualPick =
+        !fromCamFailover &&
         typeof serverIndex === "number" &&
         serverIndex >= 0 &&
         serverIndex < ANIME_EMBED_SERVERS.length;
-      const useCamScan = !isManualPick && isCamAnime(anime);
-      const targetIdx = isManualPick ? serverIndex : 0;
+      const useCamScan = !isManualPick && !fromCamFailover && isCamAnime(anime);
+      const targetIdx =
+        typeof serverIndex === "number" &&
+        serverIndex >= 0 &&
+        serverIndex < ANIME_EMBED_SERVERS.length
+          ? serverIndex
+          : 0;
+
+      if (isManualPick) {
+        setCamFailoverActive(false);
+      }
 
       setStreamStatusText(
         useCamScan
@@ -254,6 +270,15 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
             episode: epNum,
           });
           if (camData.success && camData.url) {
+            const mainOrder = Array.isArray(camData.availableServerIndices)
+              ? camData.availableServerIndices.filter(
+                  (i) => i >= 0 && i < MAIN_ANIME_EMBED_SERVER_COUNT
+                )
+              : [];
+            setCamFailoverOrder(
+              mainOrder.length > 0 ? mainOrder : getCamMainServerOrder("anime")
+            );
+            setCamFailoverActive(true);
             const resolvedIdx =
               typeof camData.serverIndex === "number" ? camData.serverIndex : 0;
             setSelectedServerOverride(resolvedIdx);
@@ -301,6 +326,19 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
     },
     [anime]
   );
+
+  useCamServerFailover({
+    enabled: camFailoverActive,
+    type: "anime",
+    resetKey: `anime:${animeId}:e${selectedEpisode?.number ?? 0}`,
+    embedUrl,
+    activeServerIndex: selectedServerOverride ?? 0,
+    orderedServers: camFailoverOrder,
+    iframeRef: embedIframeRef,
+    onFailover: (nextIdx) => {
+      void startEmbed(selectedEpisode, nextIdx, true);
+    },
+  });
 
   const handleSelectEpisode = (ep: AnimeEpisode) => {
     setSelectedEpisode(ep);

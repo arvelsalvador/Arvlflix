@@ -1,11 +1,11 @@
 // frontend/app/api/universal/route.ts
 import { NextResponse } from 'next/server';
 import {
+  getCamMainServerOrder,
   MAIN_ANIME_SERVER_COUNT,
   MAIN_MOVIE_TV_SERVER_COUNT,
   pickBestCamCandidate,
   scoreCamServerProbe,
-  type CamDetectedQuality,
   type CamServerCandidate,
 } from '@/lib/camServerSelection';
 
@@ -596,7 +596,6 @@ interface CamSelectionPayload {
   availableServerIndices: number[];
   deadServerIndices: number[];
   supportsSubtitles: boolean;
-  detectedQuality: CamDetectedQuality;
   camAutoSelected: true;
 }
 
@@ -631,19 +630,19 @@ async function readCappedText(res: Response, maxBytes = CAM_PROBE_MAX_BYTES): Pr
 async function probeMainServerForCam(
   entry: EmbedServer,
   serverIndex: number,
-  url: string,
-  preferAnimeAudio?: 'sub' | 'dub'
+  priorityRank: number,
+  url: string
 ): Promise<CamServerCandidate> {
   if (!url) {
     return {
       serverIndex,
+      priorityRank,
       serverName: entry.name,
       serverUrl: entry.url,
       url: '',
       supportsSubtitles: Boolean(entry.subtitleParam),
       working: false,
       score: -1,
-      detectedQuality: 'UNKNOWN',
     };
   }
 
@@ -666,30 +665,29 @@ async function probeMainServerForCam(
       html,
       isMissing: isMissingMediaHtml(html),
       serverIndex,
+      priorityRank,
       latencyMs,
-      serverName: entry.name,
-      preferAnimeAudio,
     });
     return {
       serverIndex,
+      priorityRank,
       serverName: entry.name,
       serverUrl: entry.url,
       url,
       supportsSubtitles: Boolean(entry.subtitleParam),
       working: scored.working,
       score: scored.score,
-      detectedQuality: scored.detectedQuality,
     };
   } catch {
     return {
       serverIndex,
+      priorityRank,
       serverName: entry.name,
       serverUrl: entry.url,
       url,
       supportsSubtitles: Boolean(entry.subtitleParam),
       working: false,
       score: -1,
-      detectedQuality: 'UNKNOWN',
     };
   }
 }
@@ -743,8 +741,13 @@ async function selectBestCamServer(options: {
     tmdbId = await resolveTmdbId(imdbId, type);
   }
 
+  const priorityOrder = getCamMainServerOrder(type, preferAnimeAudio).filter(
+    (idx) => idx >= 0 && idx < mainCount
+  );
+
   const candidates = await Promise.all(
-    mainServers.map((entry, index) => {
+    priorityOrder.map((serverIndex, priorityRank) => {
+      const entry = mainServers[serverIndex];
       const builtUrl = buildServerUrl(
         entry,
         imdbId,
@@ -756,7 +759,7 @@ async function selectBestCamServer(options: {
         subLang,
         animeMapping
       );
-      return probeMainServerForCam(entry, index, builtUrl, preferAnimeAudio);
+      return probeMainServerForCam(entry, serverIndex, priorityRank, builtUrl);
     })
   );
 
@@ -767,8 +770,8 @@ async function selectBestCamServer(options: {
   const buildableIndices = candidates.filter((c) => Boolean(c.url)).map((c) => c.serverIndex);
   const alternativeIndices = servers.slice(mainCount).map((_, i) => mainCount + i);
 
-  // If at least one main server verified working, mark non-working main servers dead;
-  // otherwise keep all buildable main servers available so client fallback still works.
+  // Preserve CAM priority order in availableServerIndices so client-side failover
+  // steps cleanly through BingeAPI -> EmbedWave -> VidLink -> VidPro.
   const availableMain = workingIndices.length > 0 ? workingIndices : buildableIndices;
   const deadMain =
     workingIndices.length > 0
@@ -783,7 +786,6 @@ async function selectBestCamServer(options: {
     availableServerIndices: [...availableMain, ...alternativeIndices],
     deadServerIndices: deadMain,
     supportsSubtitles: best.supportsSubtitles,
-    detectedQuality: best.detectedQuality,
     camAutoSelected: true,
   };
 

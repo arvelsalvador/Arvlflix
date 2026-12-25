@@ -35,7 +35,11 @@ import MobileShell from "./MobileShell";
 import PosterCard from "./PosterCard";
 import ResolutionBadge from "@/components/ResolutionBadge";
 import { parseResolutionTier } from "@/lib/mediaQuality";
-import { selectBestCamEmbedServer } from "@/lib/camServerSelection";
+import {
+  getCamMainServerOrder,
+  selectBestCamEmbedServer,
+} from "@/lib/camServerSelection";
+import { useCamServerFailover } from "@/lib/useCamServerFailover";
 
 const MOVIE_TV_MAIN_COUNT = 4;
 const MOVIE_TV_SERVERS = [
@@ -222,6 +226,10 @@ export default function MobileWatchView({
   const [streamLoading, setStreamLoading] = useState<boolean>(autoplayParam);
   const [streamError, setStreamError] = useState<string | null>(null);
   const [reloadNonce, setReloadNonce] = useState<number>(0);
+  const [camFailoverActive, setCamFailoverActive] = useState<boolean>(false);
+  const [camFailoverOrder, setCamFailoverOrder] = useState<readonly number[]>(
+    () => getCamMainServerOrder(kind === "series" ? "tv" : kind)
+  );
 
   const playerTopRef = useRef<HTMLDivElement | null>(null);
   const downloadsRef = useRef<HTMLDivElement | null>(null);
@@ -394,6 +402,7 @@ export default function MobileWatchView({
           success?: boolean;
           url?: string;
           serverIndex?: number;
+          availableServerIndices?: number[];
           supportsSubtitles?: boolean;
           error?: string;
         } | null = null;
@@ -431,6 +440,7 @@ export default function MobileWatchView({
             success?: boolean;
             url?: string;
             serverIndex?: number;
+            availableServerIndices?: number[];
             supportsSubtitles?: boolean;
             error?: string;
           };
@@ -439,13 +449,25 @@ export default function MobileWatchView({
 
         if (data?.success && data.url) {
           autoSwitchedCountRef.current = 0;
-          if (
-            useCamScan &&
-            typeof data.serverIndex === "number" &&
-            data.serverIndex !== serverIdx
-          ) {
-            skipNextServerFetchRef.current = true;
-            setServerIdx(data.serverIndex);
+          if (useCamScan) {
+            const mainOrder = Array.isArray(data.availableServerIndices)
+              ? data.availableServerIndices.filter(
+                  (i) => i >= 0 && i < mainServerCount
+                )
+              : [];
+            setCamFailoverOrder(
+              mainOrder.length > 0
+                ? mainOrder
+                : getCamMainServerOrder(kind === "series" ? "tv" : kind)
+            );
+            setCamFailoverActive(true);
+            if (
+              typeof data.serverIndex === "number" &&
+              data.serverIndex !== serverIdx
+            ) {
+              skipNextServerFetchRef.current = true;
+              setServerIdx(data.serverIndex);
+            }
           }
           setEmbedUrl(data.url);
           setStreamError(null);
@@ -550,6 +572,7 @@ export default function MobileWatchView({
   const handleSelectServer = (idx: number) => {
     autoSwitchedCountRef.current = 0;
     manualServerPickRef.current = true;
+    setCamFailoverActive(false);
     setServerIdx(idx);
     setShowServers(false);
     if (isWatching) {
@@ -559,6 +582,22 @@ export default function MobileWatchView({
       setIsWatching(true);
     }
   };
+
+  useCamServerFailover({
+    enabled: camFailoverActive && isWatching,
+    type: kind === "series" ? "tv" : kind,
+    resetKey: `${kind}:${mediaId}:s${selectedSeriesEp?.season ?? 0}:e${
+      kind === "series" ? (selectedSeriesEp?.number ?? 0) : selectedAnimeEp
+    }`,
+    embedUrl,
+    activeServerIndex: serverIdx,
+    orderedServers: camFailoverOrder,
+    onFailover: (nextIdx) => {
+      autoSwitchedCountRef.current += 1;
+      beginStreamLoad();
+      setServerIdx(nextIdx);
+    },
+  });
 
   const handleSwitchNextServer = () => {
     const nextIdx = (serverIdx + 1) % servers.length;
