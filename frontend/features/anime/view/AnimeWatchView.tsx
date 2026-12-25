@@ -21,6 +21,7 @@ import {
   selectAnimeEpisodeForResume,
 } from "@/lib/continueWatchingRoutes";
 import type { SourceAvailability } from "@/lib/useEmbedAvailability";
+import { resolveAnimeResolution } from "@/lib/mediaQuality";
 import {
   getCamMainServerOrder,
   isCamAnime,
@@ -422,6 +423,7 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
       ? "MOVIE"
       : `EP ${selectedEpisode.number}`
     : "ANIME";
+  const activeQualityLabel = resolveAnimeResolution(anime) ?? "4K";
 
   const handleToggleAutoPlay = () => {
     const next = !autoPlay;
@@ -680,6 +682,7 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                       ) : streamLoading ? (
                         <StreamLoader
                           label={streamStatusText}
+                          sublabel={activeQualityLabel}
                           onCancel={handleCancelStream}
                         />
                       ) : streamError ? (
@@ -778,7 +781,12 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                           <span className="h-1.5 w-1.5 rounded-full bg-red-400" />
                           <span>Not Available</span>
                         </span>
-                      ) : null}
+                      ) : (
+                        <span className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/70 backdrop-blur-md border border-amber-400/35 text-xs font-semibold text-amber-300">
+                          <span>★</span>
+                          <span>{activeQualityLabel}</span>
+                        </span>
+                      )}
                     </div>
                   </>
                 )}
@@ -1148,6 +1156,9 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                             </span>
                           </span>
                         )}
+                        <span className="px-1.5 py-0.5 rounded bg-white/[0.08] border border-white/10 text-slate-200 font-semibold leading-none">
+                          {activeQualityLabel}
+                        </span>
                         <span className="px-1.5 py-0.5 rounded bg-white/[0.08] border border-white/10 text-slate-200 font-semibold leading-none">
                           {anime.type}
                         </span>

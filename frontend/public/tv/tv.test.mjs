@@ -1068,3 +1068,48 @@ test("isTvCamTitle and buildCamUniversalPlayerQuery only activate CAM scan for C
   assert.equal(animeQ.get("cam"), "1");
   assert.equal(animeQ.get("audio"), "dub");
 });
+
+test("resolveTvDetailResolution syncs detail badge with detected resolution across movies, series, and anime", () => {
+  // 4K movie where 720p torrent is ordered first for fast startup must still display 4K
+  assert.equal(
+    tv.resolveTvDetailResolution(
+      "movie",
+      {
+        torrents: [
+          { quality: "720p", type: "yts" },
+          { quality: "1080p", type: "yts" },
+          { quality: "2160p", type: "yts" },
+        ],
+      },
+      null
+    ),
+    "4K"
+  );
+  // Explicit CAM movie stays CAM when no verified non-CAM digital/disc release exists
+  assert.equal(
+    tv.resolveTvDetailResolution("movie", { quality: "CAM", torrents: [] }, null),
+    "CAM"
+  );
+  // Preview CAM flag carries over if detail lacks verified digital torrents
+  assert.equal(
+    tv.resolveTvDetailResolution("movie", { torrents: [] }, { quality: "CAM" }),
+    "CAM"
+  );
+  // Verified digital release overrides CAM preview
+  assert.equal(
+    tv.resolveTvDetailResolution(
+      "movie",
+      {
+        quality: "CAM",
+        torrents: [{ quality: "2160p", type: "web", title: "Movie.2026.2160p.WEB-DL" }],
+      },
+      { quality: "CAM" }
+    ),
+    "4K"
+  );
+  // Series and Anime resolve to 4K (not hardcoded HD) and honor CAM
+  assert.equal(tv.resolveTvDetailResolution("series", { id: 1, name: "Show" }, null), "4K");
+  assert.equal(tv.resolveTvDetailResolution("series", { id: 1, quality: "CAM" }, null), "CAM");
+  assert.equal(tv.resolveTvDetailResolution("anime", { id: 2, title: "Anime" }, null), "4K");
+  assert.equal(tv.resolveTvDetailResolution("anime", { id: 2, quality: "CAM" }, null), "CAM");
+});

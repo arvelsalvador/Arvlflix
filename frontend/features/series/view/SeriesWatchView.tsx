@@ -21,6 +21,7 @@ import {
   selectSeriesEpisodeForResume,
 } from "@/lib/continueWatchingRoutes";
 import { formatBytes } from "@/lib/series";
+import { resolveSeriesResolution } from "@/lib/mediaQuality";
 import type { SourceAvailability } from "@/lib/useEmbedAvailability";
 import {
   getCamMainServerOrder,
@@ -514,6 +515,7 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
   const epCode = selectedEpisode
     ? `S${String(selectedEpisode.season).padStart(2, "0")}E${String(selectedEpisode.number).padStart(2, "0")}`
     : "";
+  const activeQualityLabel = resolveSeriesResolution(show) ?? "4K";
 
   return (
     <div
@@ -695,6 +697,7 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
                       ) : streamLoading ? (
                         <StreamLoader
                           label={streamStatusText}
+                          sublabel={activeQualityLabel}
                           onCancel={handleCancelStream}
                         />
                       ) : streamError ? (
@@ -801,7 +804,12 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
                           <span className="h-1.5 w-1.5 rounded-full bg-red-400" />
                           <span>Not Available</span>
                         </span>
-                      ) : null}
+                      ) : (
+                        <span className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/70 backdrop-blur-md border border-amber-400/35 text-xs font-semibold text-amber-300">
+                          <span>★</span>
+                          <span>{activeQualityLabel}</span>
+                        </span>
+                      )}
                     </div>
                   </>
                 )}
@@ -1164,6 +1172,10 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
                             </span>
                           </span>
                         )}
+
+                        <span className="px-1.5 py-0.5 rounded bg-white/[0.08] border border-white/10 text-slate-200 font-semibold leading-none">
+                          {activeQualityLabel}
+                        </span>
 
                         {show.year > 0 && (
                           <span className="px-1.5 py-0.5 rounded bg-white/[0.08] border border-white/10 text-slate-300 leading-none">

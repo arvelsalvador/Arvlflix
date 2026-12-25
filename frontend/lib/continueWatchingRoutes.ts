@@ -68,6 +68,7 @@ export function createSeriesContinueWatchingEntry(
     poster: show.poster,
     backdrop: show.backdrop || show.poster,
     year: show.year,
+    quality: show.quality,
     genre: show.genres[0],
     rating: show.rating,
     href: `/series/${show.id}?season=${episode.season}&episode=${episode.number}`,
@@ -99,6 +100,7 @@ export function createAnimeContinueWatchingEntry(
     poster: anime.poster,
     backdrop: anime.backdrop || anime.poster,
     year: anime.year,
+    quality: anime.quality,
     genre: anime.genres[0],
     rating: anime.rating,
     href: episode

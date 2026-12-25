@@ -20,8 +20,8 @@ import {
   getDownloadableTorrents,
   getMagnetLink,
   getTorrentDownloadUrl,
-  pickBestTorrent,
 } from "@/lib/torrent";
+import { resolveMovieResolution } from "@/lib/mediaQuality";
 import type { SourceAvailability } from "@/lib/useEmbedAvailability";
 import {
   getCamMainServerOrder,
@@ -374,6 +374,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
         poster: movie.large_cover_image || movie.medium_cover_image || "",
         backdrop: movie.background_image || movie.large_cover_image,
         year: movie.year,
+        quality: resolveMovieResolution(movie) ?? undefined,
         genre: movie.genres?.[0],
         rating: movie.rating,
         href: `/movie/${movie.id}`,
@@ -470,8 +471,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
   const ratingPct = movie?.rating
     ? Math.min(100, Math.max(0, (movie.rating / 10) * 100))
     : 0;
-  const bestTorrent = pickBestTorrent(movie?.torrents);
-  const activeQualityLabel = bestTorrent?.quality || "HD";
+  const activeQualityLabel = resolveMovieResolution(movie) ?? "4K";
 
   return (
     <div

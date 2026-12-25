@@ -932,6 +932,7 @@ html[data-low-end-mode="true"] .tv-nav-tab:focus {
 .tv-poster-card {
   width: 11.2rem;
   height: 16.5rem;
+  aspect-ratio: 11.2 / 16.5;
   border-radius: var(--tv-radius-md);
   border: var(--tv-outline-width) solid transparent;
   background-color: #0e1a36;
@@ -1852,13 +1853,28 @@ html[data-low-end-mode="true"] .tv-nav-tab:focus {
 }
 
 .tv-grid-posters {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(7, 11.2rem);
+  justify-content: space-between;
+  row-gap: 1.45rem;
+  column-gap: 1.1rem;
 }
 
+.tv-grid-posters .tv-poster-tile {
+  width: 11.2rem;
+}
+
+.tv-grid-posters .tv-poster-card,
 .tv-grid-posters .tv-card {
-  width: 100%;
-  height: auto;
-  aspect-ratio: 2 / 3;
+  width: 11.2rem;
+  height: 16.5rem;
+  aspect-ratio: 11.2 / 16.5;
+}
+
+@media (max-width: 1120px) {
+  .tv-grid-posters {
+    grid-template-columns: repeat(auto-fill, 11.2rem);
+    justify-content: start;
+  }
 }
 
 .tv-grid-sports {
@@ -4479,8 +4495,9 @@ html[data-low-end-mode="true"] .tv-play-reminder {
 }
 
 .tv-grid-posters .tv-skel-grid-card {
-  width: 100%;
-  aspect-ratio: 2 / 3;
+  width: 11.2rem;
+  height: 16.5rem;
+  aspect-ratio: 11.2 / 16.5;
 }
 
 .tv-grid-sports .tv-skel-grid-card {

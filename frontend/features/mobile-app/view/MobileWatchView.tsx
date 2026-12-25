@@ -489,6 +489,7 @@ export default function MobileWatchView({
               poster: catalogItem.poster,
               backdrop: catalogItem.backdrop,
               year: catalogItem.year,
+              quality: catalogItem.quality,
               rating: catalogItem.rating,
               href: getMobileWatchHref(kind, catalogItem.id, {
                 autoplay: true,

@@ -18,8 +18,8 @@
 
   var HOME_ROW_LIMIT = 10;
   var LOW_END_HOME_ROW_LIMIT = 6;
-  var POSTER_PAGE_SIZE = 30;
-  var LOW_END_POSTER_PAGE_SIZE = 18;
+  var POSTER_PAGE_SIZE = 28;
+  var LOW_END_POSTER_PAGE_SIZE = 21;
   var SPORTS_PAGE_SIZE = 15;
   var LOW_END_SPORTS_PAGE_SIZE = 10;
   var SEARCH_DEBOUNCE_MS = 300;
@@ -2564,6 +2564,14 @@
     return "4K";
   }
 
+  function resolveTvDetailResolution(kind, item, previewItem) {
+    if (kind !== "movie" && kind !== "series" && kind !== "anime") {
+      return resolveTvItemResolution(kind, item) || resolveTvItemResolution(kind, previewItem) || "";
+    }
+    if (isTvCamTitle(kind, item, previewItem)) return "CAM";
+    return resolveTvItemResolution(kind, item) || resolveTvItemResolution(kind, previewItem) || "4K";
+  }
+
   function extractTvItemYear(kind, raw) {
     if (!raw || typeof raw !== "object") return "";
     var candidates =
@@ -2596,6 +2604,7 @@
     module.exports = {
       parseTvResolutionTier: parseTvResolutionTier,
       resolveTvItemResolution: resolveTvItemResolution,
+      resolveTvDetailResolution: resolveTvDetailResolution,
       extractTvItemYear: extractTvItemYear,
       formatTvResumeTime: formatTvResumeTime,
       parseTvEmbedMessage: parseTvEmbedMessage,
@@ -5260,7 +5269,14 @@
     var grid = el("div", "tv-grid " + (isSports ? "tv-grid-sports" : "tv-grid-posters"));
     grid.setAttribute("aria-hidden", "true");
     for (var i = 0; i < count; i++) {
-      grid.appendChild(el("div", "tv-skel-box tv-skel-grid-card"));
+      if (isSports) {
+        grid.appendChild(el("div", "tv-skel-box tv-skel-grid-card"));
+      } else {
+        var tile = el("div", "tv-skel-poster-tile");
+        tile.appendChild(el("div", "tv-skel-box tv-skel-poster"));
+        tile.appendChild(el("div", "tv-skel-bar tv-skel-caption"));
+        grid.appendChild(tile);
+      }
     }
     return grid;
   }
@@ -6717,7 +6733,7 @@
     };
     var label = titles[kind] || uiText("browse");
     var isSports = kind === "sports";
-    var cols = isSports ? 3 : 6;
+    var cols = isSports ? 3 : 7;
     var lowEndPage = getLowEndMode();
     var pageSize = isSports ? getSportsPageSize(lowEndPage) : getPosterPageSize(lowEndPage);
     var activeGenre = genre || "All";
@@ -6938,11 +6954,12 @@
             var line = [];
             for (var j = i; j < Math.min(i + cols, items.length); j++) {
               var norm = normalizeItem(itemKind, items[j]);
-              var card = isSports ? makeSportsCard(norm) : makeMediaCard(norm, "tv-card", false);
-              grid.appendChild(card.el);
-              if (animatePager && card.el && card.el.classList) {
-                card.el.classList.add("tv-card-enter");
-                card.el.style.animationDelay = Math.min(j, 8) * 15 + "ms";
+              var card = isSports ? makeSportsCard(norm) : makeHomePosterTile(norm);
+              var cardNode = isSports ? card.el : card.tileEl;
+              grid.appendChild(cardNode);
+              if (animatePager && cardNode && cardNode.classList) {
+                cardNode.classList.add("tv-card-enter");
+                cardNode.style.animationDelay = Math.min(j, 8) * 15 + "ms";
               }
               line.push(card);
             }
@@ -7532,12 +7549,12 @@
       appEl.appendChild(el("div", "tv-status", uiText("noSavedYet")));
     } else {
       var grid = el("div", "tv-grid tv-grid-posters");
-      for (var i = 0; i < saved.length; i += 6) {
+      for (var i = 0; i < saved.length; i += 7) {
         var line = [];
-        for (var j = i; j < Math.min(i + 6, saved.length); j++) {
+        for (var j = i; j < Math.min(i + 7, saved.length); j++) {
           var kind = saved[j]._tvKind || "movie";
-          var card = makeMediaCard(normalizeItem(kind, saved[j]), "tv-card", false);
-          grid.appendChild(card.el);
+          var card = makeHomePosterTile(normalizeItem(kind, saved[j]));
+          grid.appendChild(card.tileEl);
           line.push(card);
         }
         allRows.push(line);
@@ -8605,11 +8622,8 @@
         });
       } else {
         if (item.rating > 0) badges.push({ text: "★ " + Number(item.rating).toFixed(1), cls: "tv-badge-accent" });
-        var quality =
-          kind === "movie" && Array.isArray(item.torrents) && item.torrents[0] && item.torrents[0].quality
-            ? item.torrents[0].quality
-            : "HD";
-        badges.push({ text: quality, cls: "" });
+        var quality = resolveTvDetailResolution(kind, item, preview);
+        if (quality) badges.push({ text: quality, cls: "" });
         if (item.year) badges.push({ text: String(item.year), cls: "" });
         if (item.runtime) badges.push({ text: item.runtime + " min", cls: "" });
         else if (item.duration) badges.push({ text: String(item.duration), cls: "" });
