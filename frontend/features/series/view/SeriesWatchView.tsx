@@ -22,6 +22,10 @@ import {
 } from "@/lib/continueWatchingRoutes";
 import { formatBytes } from "@/lib/series";
 import type { SourceAvailability } from "@/lib/useEmbedAvailability";
+import {
+  isCamSeries,
+  selectBestCamEmbedServer,
+} from "@/lib/camServerSelection";
 import { useEmbedReloadResume } from "@/lib/useEmbedReloadResume";
 import { useEmbedAutoNext } from "@/lib/useEmbedAutoNext";
 import type {
@@ -246,22 +250,44 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
         return;
       }
 
-      const targetIdx =
+      const isManualPick =
         typeof serverIndex === "number" &&
         serverIndex >= 0 &&
-        serverIndex < TV_EMBED_SERVERS.length
-          ? serverIndex
-          : 0;
+        serverIndex < TV_EMBED_SERVERS.length;
+      const useCamScan = !isManualPick && isCamSeries(show);
+      const targetIdx = isManualPick ? serverIndex : 0;
 
       setSelectedEpisode(episode);
       setEmbedUrl(null);
       setStreamError(null);
       setStreamLoading(true);
       setStreamStatusText(
-        `Connecting to ${TV_EMBED_SERVERS[targetIdx] || "server"}...`
+        useCamScan
+          ? "Scanning main servers for best stream..."
+          : `Connecting to ${TV_EMBED_SERVERS[targetIdx] || "server"}...`
       );
 
       try {
+        if (useCamScan) {
+          const camData = await selectBestCamEmbedServer({
+            id: imdbId,
+            type: "tv",
+            season: episode.season,
+            episode: episode.number,
+          });
+          if (!camData.success || !camData.url) {
+            setStreamError(
+              camData.error || "Embed server failed. Please try another server."
+            );
+            return;
+          }
+          setSelectedServerOverride(
+            typeof camData.serverIndex === "number" ? camData.serverIndex : 0
+          );
+          setEmbedUrl(camData.url);
+          return;
+        }
+
         const params = new URLSearchParams({
           id: imdbId,
           type: "tv",
@@ -296,7 +322,7 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
         setStreamStatusText(`Connecting to ${TV_EMBED_SERVERS[0]}...`);
       }
     },
-    [show?.imdb_id]
+    [show]
   );
 
   const handlePlayEpisode = useCallback(

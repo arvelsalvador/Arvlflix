@@ -1034,3 +1034,29 @@ test("parseTvResolutionTier, resolveTvItemResolution, and extractTvItemYear clas
   assert.equal(tv.extractTvItemYear("series", { premiered: "2025-04-01" }), "2025");
   assert.equal(tv.extractTvItemYear("movie", {}), "");
 });
+
+test("isTvCamTitle and buildCamUniversalPlayerQuery only activate CAM scan for CAM titles", () => {
+  assert.equal(tv.isTvCamTitle("movie", { quality: "CAM" }, null), true);
+  assert.equal(tv.isTvCamTitle("movie", {}, { quality: "CAM" }), true);
+  assert.equal(tv.isTvCamTitle("movie", { quality: "4K" }, null), false);
+  assert.equal(tv.isTvCamTitle("series", { quality: "CAM" }, null), true);
+  assert.equal(tv.isTvCamTitle("anime", { quality: "CAM" }, null), true);
+  assert.equal(tv.isTvCamTitle("fixture", { quality: "CAM" }, null), false);
+
+  const movieQ = new URLSearchParams(
+    tv.buildCamUniversalPlayerQuery("movie", "tt1234567", 0, 0, "en")
+  );
+  assert.equal(movieQ.get("id"), "tt1234567");
+  assert.equal(movieQ.get("type"), "movie");
+  assert.equal(movieQ.get("server"), "auto");
+  assert.equal(movieQ.get("cam"), "1");
+  assert.equal(movieQ.get("sub"), "en");
+
+  const animeQ = new URLSearchParams(
+    tv.buildCamUniversalPlayerQuery("anime", "21", 0, 3, "tl", "dub")
+  );
+  assert.equal(animeQ.get("type"), "anime");
+  assert.equal(animeQ.get("episode"), "3");
+  assert.equal(animeQ.get("cam"), "1");
+  assert.equal(animeQ.get("audio"), "dub");
+});

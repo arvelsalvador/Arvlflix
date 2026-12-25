@@ -21,6 +21,10 @@ import {
   selectAnimeEpisodeForResume,
 } from "@/lib/continueWatchingRoutes";
 import type { SourceAvailability } from "@/lib/useEmbedAvailability";
+import {
+  isCamAnime,
+  selectBestCamEmbedServer,
+} from "@/lib/camServerSelection";
 import { useEmbedReloadResume } from "@/lib/useEmbedReloadResume";
 import { useEmbedAutoNext } from "@/lib/useEmbedAutoNext";
 import type {
@@ -229,18 +233,39 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
       const epNum =
         anime.type?.toLowerCase() === "movie" ? 1 : (episode?.number ?? 1);
 
-      const targetIdx =
+      const isManualPick =
         typeof serverIndex === "number" &&
         serverIndex >= 0 &&
-        serverIndex < ANIME_EMBED_SERVERS.length
-          ? serverIndex
-          : 0;
+        serverIndex < ANIME_EMBED_SERVERS.length;
+      const useCamScan = !isManualPick && isCamAnime(anime);
+      const targetIdx = isManualPick ? serverIndex : 0;
 
       setStreamStatusText(
-        `Connecting to ${ANIME_EMBED_SERVERS[targetIdx] || "server"}...`
+        useCamScan
+          ? "Scanning main servers for best stream..."
+          : `Connecting to ${ANIME_EMBED_SERVERS[targetIdx] || "server"}...`
       );
 
       try {
+        if (useCamScan) {
+          const camData = await selectBestCamEmbedServer({
+            id: String(anime.id),
+            type: "anime",
+            episode: epNum,
+          });
+          if (camData.success && camData.url) {
+            const resolvedIdx =
+              typeof camData.serverIndex === "number" ? camData.serverIndex : 0;
+            setSelectedServerOverride(resolvedIdx);
+            setEmbedUrl(camData.url);
+            return;
+          }
+          setStreamError(
+            camData.error || "Embed server failed. Please try another server."
+          );
+          return;
+        }
+
         const params = new URLSearchParams({
           id: String(anime.id),
           type: "anime",

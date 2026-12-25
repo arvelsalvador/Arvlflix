@@ -23,6 +23,10 @@ import {
   pickBestTorrent,
 } from "@/lib/torrent";
 import type { SourceAvailability } from "@/lib/useEmbedAvailability";
+import {
+  isCamMovie,
+  selectBestCamEmbedServer,
+} from "@/lib/camServerSelection";
 import { useEmbedReloadResume } from "@/lib/useEmbedReloadResume";
 import type {
   Movie,
@@ -238,21 +242,42 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
         return;
       }
 
-      const targetIdx =
+      const isManualPick =
         typeof serverIndex === "number" &&
         serverIndex >= 0 &&
-        serverIndex < EMBED_SERVERS.length
-          ? serverIndex
-          : 0;
+        serverIndex < EMBED_SERVERS.length;
+      const useCamScan = !isManualPick && isCamMovie(targetMovie);
+      const targetIdx = isManualPick ? serverIndex : 0;
 
       setEmbedUrl(null);
       setStreamError(null);
       setStreamLoading(true);
       setStreamStatusText(
-        `Connecting to ${EMBED_SERVERS[targetIdx] || "server"}...`,
+        useCamScan
+          ? "Scanning main servers for best stream..."
+          : `Connecting to ${EMBED_SERVERS[targetIdx] || "server"}...`,
       );
 
       try {
+        if (useCamScan) {
+          const camData = await selectBestCamEmbedServer({
+            id: imdbId,
+            type: "movie",
+          });
+          if (!camData.success || !camData.url) {
+            setStreamError(
+              camData.error ||
+                "Server failed to load. Please try another server.",
+            );
+            return;
+          }
+          setSelectedServerOverride(
+            typeof camData.serverIndex === "number" ? camData.serverIndex : 0,
+          );
+          setEmbedUrl(camData.url);
+          return;
+        }
+
         const params = new URLSearchParams({
           id: imdbId,
           type: "movie",

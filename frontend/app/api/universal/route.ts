@@ -1,5 +1,13 @@
 // frontend/app/api/universal/route.ts
 import { NextResponse } from 'next/server';
+import {
+  MAIN_ANIME_SERVER_COUNT,
+  MAIN_MOVIE_TV_SERVER_COUNT,
+  pickBestCamCandidate,
+  scoreCamServerProbe,
+  type CamDetectedQuality,
+  type CamServerCandidate,
+} from '@/lib/camServerSelection';
 
 interface AnimeExternalMapping {
   tmdbId: string | null;
@@ -575,6 +583,222 @@ async function verifyVidsrcShAvailability(
   }
 }
 
+const CAM_PROBE_TIMEOUT_MS = 2800;
+const CAM_PROBE_MAX_BYTES = 64 * 1024;
+const CAM_CACHE_TTL_MS = 5 * 60 * 1000;
+const MAX_CAM_CACHE_ENTRIES = 200;
+
+interface CamSelectionPayload {
+  url: string;
+  server: string;
+  serverIndex: number;
+  serverName: string;
+  availableServerIndices: number[];
+  deadServerIndices: number[];
+  supportsSubtitles: boolean;
+  detectedQuality: CamDetectedQuality;
+  camAutoSelected: true;
+}
+
+const CAM_SELECTION_CACHE = new Map<
+  string,
+  { payload: CamSelectionPayload; expiresAt: number }
+>();
+
+async function readCappedText(res: Response, maxBytes = CAM_PROBE_MAX_BYTES): Promise<string> {
+  if (!res.body) return (await res.text().catch(() => '')).slice(0, maxBytes);
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let out = '';
+  let received = 0;
+  try {
+    while (received < maxBytes) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (value) {
+        received += value.byteLength;
+        out += decoder.decode(value, { stream: true });
+      }
+    }
+  } catch {
+    // Ignore truncated stream reads
+  } finally {
+    void reader.cancel().catch(() => {});
+  }
+  return out.slice(0, maxBytes);
+}
+
+async function probeMainServerForCam(
+  entry: EmbedServer,
+  serverIndex: number,
+  url: string,
+  preferAnimeAudio?: 'sub' | 'dub'
+): Promise<CamServerCandidate> {
+  if (!url) {
+    return {
+      serverIndex,
+      serverName: entry.name,
+      serverUrl: entry.url,
+      url: '',
+      supportsSubtitles: Boolean(entry.subtitleParam),
+      working: false,
+      score: -1,
+      detectedQuality: 'UNKNOWN',
+    };
+  }
+
+  const startedAt = Date.now();
+  try {
+    const res = await fetch(url, {
+      headers: {
+        'User-Agent': PROBE_USER_AGENT,
+        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+      },
+      redirect: 'follow',
+      cache: 'no-store',
+      signal: AbortSignal.timeout(CAM_PROBE_TIMEOUT_MS),
+    });
+    const html = res.ok ? await readCappedText(res) : '';
+    const latencyMs = Date.now() - startedAt;
+    const scored = scoreCamServerProbe({
+      ok: res.ok,
+      status: res.status,
+      html,
+      isMissing: isMissingMediaHtml(html),
+      serverIndex,
+      latencyMs,
+      serverName: entry.name,
+      preferAnimeAudio,
+    });
+    return {
+      serverIndex,
+      serverName: entry.name,
+      serverUrl: entry.url,
+      url,
+      supportsSubtitles: Boolean(entry.subtitleParam),
+      working: scored.working,
+      score: scored.score,
+      detectedQuality: scored.detectedQuality,
+    };
+  } catch {
+    return {
+      serverIndex,
+      serverName: entry.name,
+      serverUrl: entry.url,
+      url,
+      supportsSubtitles: Boolean(entry.subtitleParam),
+      working: false,
+      score: -1,
+      detectedQuality: 'UNKNOWN',
+    };
+  }
+}
+
+/**
+ * Separate server-selection path exclusively for CAM Movies, Series, and Anime.
+ * Scans all available main servers in parallel and selects the best working,
+ * highest-quality stream without affecting normal non-CAM single-server flow.
+ */
+async function selectBestCamServer(options: {
+  servers: EmbedServer[];
+  imdbId: string;
+  type: 'movie' | 'tv' | 'anime';
+  season?: string | null;
+  episode?: string | null;
+  subLang: string;
+  preferAnimeAudio?: 'sub' | 'dub';
+}): Promise<CamSelectionPayload | null> {
+  const { servers, imdbId, type, season, episode, subLang, preferAnimeAudio } = options;
+  const mainCount = Math.min(
+    servers.length,
+    type === 'anime' ? MAIN_ANIME_SERVER_COUNT : MAIN_MOVIE_TV_SERVER_COUNT
+  );
+  const mainServers = servers.slice(0, mainCount);
+
+  const cacheKey = `${type}:${imdbId}:${season || ''}:${episode || ''}:${subLang}:${preferAnimeAudio || ''}`;
+  const cached = CAM_SELECTION_CACHE.get(cacheKey);
+  if (cached && Date.now() < cached.expiresAt) {
+    return cached.payload;
+  }
+
+  // Resolve shared IDs once across all main servers
+  let malId: number | null = null;
+  let tmdbId: string | null = null;
+  let animeMapping: AnimeExternalMapping | null = null;
+
+  if (type === 'anime') {
+    const needsMal = mainServers.some((s) => s.needsMalId);
+    const needsMap = mainServers.some((s) => s.needsAnimeMapping);
+    const [animeCheck, resolvedMapping] = await Promise.all([
+      needsMal
+        ? verifyAnimeEpisodeAvailability(imdbId, episode)
+        : Promise.resolve({ available: true, malId: null }),
+      needsMap
+        ? resolveAnimeExternalMapping(imdbId, episode)
+        : Promise.resolve(null),
+    ]);
+    animeMapping = resolvedMapping;
+    malId = animeCheck.malId ?? resolvedMapping?.malId ?? null;
+  } else {
+    tmdbId = await resolveTmdbId(imdbId, type);
+  }
+
+  const candidates = await Promise.all(
+    mainServers.map((entry, index) => {
+      const builtUrl = buildServerUrl(
+        entry,
+        imdbId,
+        type,
+        season,
+        episode,
+        malId,
+        tmdbId,
+        subLang,
+        animeMapping
+      );
+      return probeMainServerForCam(entry, index, builtUrl, preferAnimeAudio);
+    })
+  );
+
+  const best = pickBestCamCandidate(candidates);
+  if (!best || !best.url) return null;
+
+  const workingIndices = candidates.filter((c) => c.working).map((c) => c.serverIndex);
+  const buildableIndices = candidates.filter((c) => Boolean(c.url)).map((c) => c.serverIndex);
+  const alternativeIndices = servers.slice(mainCount).map((_, i) => mainCount + i);
+
+  // If at least one main server verified working, mark non-working main servers dead;
+  // otherwise keep all buildable main servers available so client fallback still works.
+  const availableMain = workingIndices.length > 0 ? workingIndices : buildableIndices;
+  const deadMain =
+    workingIndices.length > 0
+      ? candidates.filter((c) => !c.working).map((c) => c.serverIndex)
+      : candidates.filter((c) => !c.url).map((c) => c.serverIndex);
+
+  const payload: CamSelectionPayload = {
+    url: best.url,
+    server: best.serverUrl,
+    serverIndex: best.serverIndex,
+    serverName: best.serverName,
+    availableServerIndices: [...availableMain, ...alternativeIndices],
+    deadServerIndices: deadMain,
+    supportsSubtitles: best.supportsSubtitles,
+    detectedQuality: best.detectedQuality,
+    camAutoSelected: true,
+  };
+
+  if (CAM_SELECTION_CACHE.size >= MAX_CAM_CACHE_ENTRIES && !CAM_SELECTION_CACHE.has(cacheKey)) {
+    const oldestKey = CAM_SELECTION_CACHE.keys().next().value;
+    if (oldestKey !== undefined) CAM_SELECTION_CACHE.delete(oldestKey);
+  }
+  CAM_SELECTION_CACHE.set(cacheKey, {
+    payload,
+    expiresAt: Date.now() + CAM_CACHE_TTL_MS,
+  });
+
+  return payload;
+}
+
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const imdbId = searchParams.get('id')?.trim();
@@ -582,6 +806,10 @@ export async function GET(request: Request) {
   const type: 'movie' | 'tv' | 'anime' =
     rawType === 'tv' ? 'tv' : rawType === 'anime' ? 'anime' : 'movie';
   const serverParam = searchParams.get('server');
+  const isCamScan = searchParams.get('cam') === '1';
+  const rawAudio = searchParams.get('audio')?.trim().toLowerCase();
+  const preferAnimeAudio: 'sub' | 'dub' | undefined =
+    rawAudio === 'dub' ? 'dub' : rawAudio === 'sub' ? 'sub' : undefined;
   const checkOnly = searchParams.get('check') === '1';
   const season = searchParams.get('season')?.trim();
   const episode = searchParams.get('episode')?.trim();
@@ -598,7 +826,40 @@ export async function GET(request: Request) {
         ? ANIME_SERVERS
         : MOVIE_SERVERS;
 
-  // Serve the requested server directly (defaulting to index 0) with no server scanning.
+  // Dedicated CAM path: scan main servers only when cam=1 and no explicit manual server index was picked
+  const isExplicitServer =
+    serverParam !== null && serverParam !== '' && serverParam !== 'auto';
+  if (isCamScan && !checkOnly && !isExplicitServer) {
+    const camResult = await selectBestCamServer({
+      servers,
+      imdbId,
+      type,
+      season,
+      episode,
+      subLang,
+      preferAnimeAudio,
+    });
+    if (!camResult) {
+      return NextResponse.json(
+        { success: false, available: false, error: 'No working server found for this CAM title.' },
+        { status: 404 }
+      );
+    }
+    return NextResponse.json(
+      {
+        success: true,
+        available: true,
+        ...camResult,
+      },
+      {
+        headers: {
+          'Cache-Control': 'public, s-maxage=120, stale-while-revalidate=300',
+        },
+      }
+    );
+  }
+
+  // Regular non-CAM path: serve the requested server directly (defaulting to index 0) with no scanning.
   const parsedIdx =
     serverParam !== null && serverParam !== '' && serverParam !== 'auto'
       ? Number.parseInt(serverParam, 10)

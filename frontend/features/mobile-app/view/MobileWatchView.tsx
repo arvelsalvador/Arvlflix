@@ -34,6 +34,8 @@ import {
 import MobileShell from "./MobileShell";
 import PosterCard from "./PosterCard";
 import ResolutionBadge from "@/components/ResolutionBadge";
+import { parseResolutionTier } from "@/lib/mediaQuality";
+import { selectBestCamEmbedServer } from "@/lib/camServerSelection";
 
 const MOVIE_TV_MAIN_COUNT = 4;
 const MOVIE_TV_SERVERS = [
@@ -225,6 +227,8 @@ export default function MobileWatchView({
   const downloadsRef = useRef<HTMLDivElement | null>(null);
   const serverSectionRef = useRef<HTMLDivElement | null>(null);
   const autoSwitchedCountRef = useRef<number>(0);
+  const manualServerPickRef = useRef<boolean>(false);
+  const skipNextServerFetchRef = useRef<boolean>(false);
 
   // Load media detail payload
   useEffect(() => {
@@ -372,37 +376,77 @@ export default function MobileWatchView({
     if (!isWatching) return;
     if (kind === "series" && !selectedSeriesEp) return;
     if (!universalId) return;
+    if (skipNextServerFetchRef.current) {
+      skipNextServerFetchRef.current = false;
+      return;
+    }
 
     let active = true;
+    const isCamTitle = parseResolutionTier(catalogItem?.quality) === "CAM";
+    const useCamScan =
+      isCamTitle &&
+      !manualServerPickRef.current &&
+      autoSwitchedCountRef.current === 0;
 
     async function fetchStream() {
-      const params = new URLSearchParams({
-        id: universalId,
-        type: kind === "series" ? "tv" : kind,
-        server: String(serverIdx),
-      });
-      if (kind === "series" && selectedSeriesEp) {
-        params.set("season", String(selectedSeriesEp.season));
-        params.set("episode", String(selectedSeriesEp.number));
-      } else if (kind === "anime") {
-        params.set("episode", String(selectedAnimeEp));
-      }
-      if (subLang) {
-        params.set("sub", subLang);
-      }
-
       try {
-        const res = await fetch(`/api/universal?${params.toString()}`);
-        const data = (await res.json()) as {
+        let data: {
           success?: boolean;
           url?: string;
+          serverIndex?: number;
           supportsSubtitles?: boolean;
           error?: string;
-        };
+        } | null = null;
+
+        if (useCamScan) {
+          data = await selectBestCamEmbedServer({
+            id: universalId,
+            type: kind === "series" ? "tv" : kind,
+            season: kind === "series" ? selectedSeriesEp?.season : undefined,
+            episode:
+              kind === "series"
+                ? selectedSeriesEp?.number
+                : kind === "anime"
+                  ? selectedAnimeEp
+                  : undefined,
+            subLang,
+          });
+        } else {
+          const params = new URLSearchParams({
+            id: universalId,
+            type: kind === "series" ? "tv" : kind,
+            server: String(serverIdx),
+          });
+          if (kind === "series" && selectedSeriesEp) {
+            params.set("season", String(selectedSeriesEp.season));
+            params.set("episode", String(selectedSeriesEp.number));
+          } else if (kind === "anime") {
+            params.set("episode", String(selectedAnimeEp));
+          }
+          if (subLang) {
+            params.set("sub", subLang);
+          }
+          const res = await fetch(`/api/universal?${params.toString()}`);
+          data = (await res.json()) as {
+            success?: boolean;
+            url?: string;
+            serverIndex?: number;
+            supportsSubtitles?: boolean;
+            error?: string;
+          };
+        }
         if (!active) return;
 
         if (data?.success && data.url) {
           autoSwitchedCountRef.current = 0;
+          if (
+            useCamScan &&
+            typeof data.serverIndex === "number" &&
+            data.serverIndex !== serverIdx
+          ) {
+            skipNextServerFetchRef.current = true;
+            setServerIdx(data.serverIndex);
+          }
           setEmbedUrl(data.url);
           setStreamError(null);
           setSupportsSubtitles(Boolean(data.supportsSubtitles));
@@ -498,12 +542,14 @@ export default function MobileWatchView({
 
   const handleStartWatching = () => {
     autoSwitchedCountRef.current = 0;
+    manualServerPickRef.current = false;
     beginStreamLoad();
     setIsWatching(true);
   };
 
   const handleSelectServer = (idx: number) => {
     autoSwitchedCountRef.current = 0;
+    manualServerPickRef.current = true;
     setServerIdx(idx);
     setShowServers(false);
     if (isWatching) {

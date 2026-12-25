@@ -238,6 +238,7 @@
       todayAt: "TODAY · {time}",
       matchFallback: "Match",
       findingFastest: "Loading player...",
+      scanningCamServers: "Scanning main servers for best stream...",
       servers: "Servers",
       serverColon: "Server: {label}",
       subPrefix: "Sub: {label}",
@@ -616,6 +617,7 @@
       todayAt: "NGAYON · {time}",
       matchFallback: "Laban",
       findingFastest: "Nilo-load ang player...",
+      scanningCamServers: "Sinusuri ang mga pangunahing server para sa pinakamalinaw na stream...",
       servers: "Mga Server",
       serverColon: "Server: {label}",
       subPrefix: "Sub: {label}",
@@ -1975,6 +1977,33 @@
     return params.toString();
   }
 
+  function isTvCamTitle(kind, item, previewItem) {
+    if (kind !== "movie" && kind !== "series" && kind !== "anime") return false;
+    if (item && resolveTvItemResolution(kind, item) === "CAM") return true;
+    if (previewItem && resolveTvItemResolution(kind, previewItem) === "CAM") return true;
+    return false;
+  }
+
+  function buildCamUniversalPlayerQuery(kind, universalId, season, episode, subLang, animeAudioPref) {
+    var params = new URLSearchParams({
+      id: String(universalId || ""),
+      type: kind === "series" ? "tv" : String(kind || "movie"),
+      server: "auto",
+      cam: "1",
+    });
+    if (kind === "series") {
+      params.set("season", String(season || 1));
+      params.set("episode", String(episode || 1));
+    } else if (kind === "anime") {
+      params.set("episode", String(episode || 1));
+      if (animeAudioPref === "sub" || animeAudioPref === "dub") {
+        params.set("audio", animeAudioPref);
+      }
+    }
+    params.set("sub", normalizeTvSubtitleLang(subLang));
+    return params.toString();
+  }
+
   // Preferred server (last server that actually played) per kind, so a
   // manually chosen working server is tried first on the next play
   // instead of re-probing from server 0 every time.
@@ -2572,6 +2601,8 @@
       normalizeTvSubtitleLang: normalizeTvSubtitleLang,
       getTvSubtitleLabel: getTvSubtitleLabel,
       buildUniversalPlayerQuery: buildUniversalPlayerQuery,
+      isTvCamTitle: isTvCamTitle,
+      buildCamUniversalPlayerQuery: buildCamUniversalPlayerQuery,
       getPreferredTvServer: getPreferredTvServer,
       setPreferredTvServer: setPreferredTvServer,
       tvServerSupportsSubtitles: tvServerSupportsSubtitles,
@@ -11229,6 +11260,73 @@
         });
     }
 
+    // Separate server-selection path exclusively for CAM titles: scans main servers
+    // and plays the best working, highest-quality stream. Regular titles use loadServer directly.
+    function loadBestCamServer(fallbackIdx, fallbackExplicit, preserveResume) {
+      statusBox.style.display = "block";
+      statusBox.textContent = uiText("scanningCamServers");
+
+      var camQueryStr = buildCamUniversalPlayerQuery(
+        kind,
+        universalId,
+        season,
+        episode,
+        currentSubLang,
+        kind === "anime" ? currentAudioPref : undefined
+      );
+
+      fetch("/api/universal?" + camQueryStr)
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          if (token !== renderToken) return;
+          if (data && data.success && data.url) {
+            var resolvedIdx =
+              typeof data.serverIndex === "number" && serversList[data.serverIndex]
+                ? data.serverIndex
+                : 0;
+            currentServerIdx = resolvedIdx;
+            triedServers[resolvedIdx] = true;
+            var currentSrvLabel = serversList[resolvedIdx] ? serversList[resolvedIdx].label : "Server";
+            updateButtonText(btnServers, uiText("serverColon", { label: currentSrvLabel }));
+            btnServers.title = uiText("serverColon", { label: currentSrvLabel });
+            if (Array.isArray(data.availableServerIndices)) availableServerIdx = data.availableServerIndices;
+            if (Array.isArray(data.deadServerIndices)) deadServerIdx = data.deadServerIndices;
+            supportsSubtitlesCurrent =
+              typeof data.supportsSubtitles === "boolean"
+                ? data.supportsSubtitles
+                : tvServerSupportsSubtitles(currentSrvLabel);
+            if (kind === "anime" && serversList[resolvedIdx]) {
+              currentAudioPref = isAnimeDubServer(currentSrvLabel) ? "dub" : "sub";
+              setAnimeAudioPref(currentAudioPref);
+            }
+            var activeGuideCfg = getServerGuideConfig(currentSrvLabel);
+            var embedFallbackCb = function () {
+              fallbackFromServer(resolvedIdx, currentSrvLabel);
+            };
+            if (activeGuideCfg && !preserveResume) {
+              currentEmbedUrl = data.url;
+              guideSuspendedEmbedUrl = data.url;
+              guideSuspendedEmbedFallback = embedFallbackCb;
+              mediaSlot.innerHTML = "";
+              activePlayerEl = null;
+              syncServerGuideForActiveServer(currentSrvLabel, true);
+              syncApkContext(false);
+            } else {
+              guideSuspendedEmbedUrl = "";
+              guideSuspendedEmbedFallback = null;
+              mountEmbed(data.url, embedFallbackCb);
+              syncServerGuideForActiveServer(currentSrvLabel, false);
+            }
+            return;
+          }
+          loadServer(fallbackIdx, fallbackExplicit, preserveResume);
+        })
+        .catch(function () {
+          if (token !== renderToken) return;
+          loadServer(fallbackIdx, fallbackExplicit, preserveResume);
+        });
+    }
+
     fetchDetailPayload(kind, id)
       .then(function (payload) {
         if (token !== renderToken) return;
@@ -11318,8 +11416,10 @@
           return;
         }
 
+        var isCurrentTitleCam = false;
         if (kind === "movie") {
           var mv = (payload && payload.movie) || cache.itemPreview[kind + ":" + id] || {};
+          isCurrentTitleCam = isTvCamTitle("movie", payload && payload.movie, cache.itemPreview[kind + ":" + id]);
           universalId = mv.imdb_code || String(mv.id || id);
           serversList = MOVIE_TV_SERVERS.map(function (name) { return { label: name }; });
           cwMeta = {
@@ -11335,6 +11435,7 @@
           };
         } else if (kind === "series") {
           var sh = (payload && payload.show) || cache.itemPreview[kind + ":" + id] || {};
+          isCurrentTitleCam = isTvCamTitle("series", payload && payload.show, cache.itemPreview[kind + ":" + id]);
           universalId = sh.imdb_id || String(sh.id || id);
           serversList = MOVIE_TV_SERVERS.map(function (name) { return { label: name }; });
           var sNum = season || 1;
@@ -11354,6 +11455,7 @@
           };
         } else {
           var an = (payload && payload.anime) || cache.itemPreview[kind + ":" + id] || {};
+          isCurrentTitleCam = isTvCamTitle("anime", payload && payload.anime, cache.itemPreview[kind + ":" + id]);
           universalId = String(id);
           serversList = ANIME_SERVERS.map(function (name) { return { label: name }; });
           var aEp = episode || 1;
@@ -11440,7 +11542,11 @@
           preferredServerIdx > 0;
         triedServers = {};
         startPlaybackWhenReady(function () {
-          loadServer(preferredServerIdx, useExplicitServer, resumeFromSaved);
+          if (isCurrentTitleCam) {
+            loadBestCamServer(preferredServerIdx, useExplicitServer, resumeFromSaved);
+          } else {
+            loadServer(preferredServerIdx, useExplicitServer, resumeFromSaved);
+          }
         });
       })
       .catch(function () {
