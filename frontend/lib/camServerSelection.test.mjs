@@ -10,17 +10,25 @@ import {
   scoreCamServerProbe,
 } from "./camServerSelection.ts";
 
-test("isCamMovie / isCamSeries / isCamAnime detect only CAM titles and override stale CAM when HD torrents exist", () => {
+test("isCamMovie / isCamSeries / isCamAnime detect only CAM titles and require verified digital HD torrents to override CAM", () => {
   assert.equal(isCamMovie({ quality: "CAM", torrents: [] }), true);
   assert.equal(
     isCamMovie({ torrents: [{ hash: "a", url: "", quality: "HDCAM" }] }),
     true
   );
-  // Verified 1080p/4K torrent overrides stale CAM tag (e.g. Werwulf with 1080p Torrentio)
+  // Unverified bare "1080p" Torrentio/PirateBay rip must NOT override TMDB's CAM tag (e.g. Jumanji CAM rips)
   assert.equal(
     isCamMovie({
       quality: "CAM",
-      torrents: [{ hash: "a", url: "", quality: "1080p" }],
+      torrents: [{ hash: "a", url: "", quality: "1080p", type: "torrentio", title: "Jumanji.2026.1080p.x264" }],
+    }),
+    true
+  );
+  // Verified digital/disc HD torrent (WEB-DL / BluRay / YTS) upgrades stale CAM tag
+  assert.equal(
+    isCamMovie({
+      quality: "CAM",
+      torrents: [{ hash: "a", url: "", quality: "1080p", type: "web", title: "Movie.2026.1080p.WEB-DL" }],
     }),
     false
   );
@@ -95,7 +103,7 @@ test("getCamMainServerOrder prioritizes BingeAPI -> EmbedWave -> VidLink -> VidP
   assert.deepEqual([...getCamMainServerOrder("anime", "dub")], [4, 1, 3, 2, 0]);
 });
 
-test("parseCamEmbedHealthEvent detects ready and error postMessages cleanly", () => {
+test("parseCamEmbedHealthEvent detects real playback readiness and errors without false shell-ready positives", () => {
   assert.equal(
     parseCamEmbedHealthEvent({ source: "bingeapi_player", event: "duration", info: 5400 }),
     "ready"
@@ -104,8 +112,17 @@ test("parseCamEmbedHealthEvent detects ready and error postMessages cleanly", ()
     parseCamEmbedHealthEvent({ source: "bingeapi_player", event: "duration", info: 0 }),
     null
   );
+  // Shell init events ("ready", "loaded", "play") must not cancel failover on empty players
+  assert.equal(
+    parseCamEmbedHealthEvent({ source: "bingeapi_player", event: "ready" }),
+    null
+  );
   assert.equal(
     parseCamEmbedHealthEvent({ type: "PLAYER_EVENT", data: { event: "play" } }),
+    null
+  );
+  assert.equal(
+    parseCamEmbedHealthEvent({ type: "PLAYER_EVENT", data: { event: "playing" } }),
     "ready"
   );
   assert.equal(

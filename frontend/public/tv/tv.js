@@ -2467,9 +2467,10 @@
     return "All";
   }
 
-  var TV_RES_CAM_RE = /\b(cam|camrip|hdcam|ts|hdts|telesync|telecine|workprint|scr|dvdscr|screener)\b/i;
+  var TV_RES_CAM_RE = /\b(cam|camrip|hd-?cam|hq-?cam|ts|hd-?ts|telesync|tc|hd-?tc|telecine|workprint|scr|dvdscr|screener|pre-?dvd|r5|1xbet|parimatch|korsub|hcsub|clean\s*audio)\b/i;
   var TV_RES_4K_RE = /\b(2160p?|4k|uhd|ultra\s*hd)\b/i;
   var TV_RES_HD_RE = /\b(1080p?|720p?|fhd|full\s*hd|hd|bluray|blu-ray|web-?dl|webrip|web|hdtv|hdrip)\b/i;
+  var TV_VERIFIED_DIGITAL_RE = /\b(web-?dl|webrip|bluray|blu-ray|bdrip|brrip|hdrip|remux)\b/i;
   var TV_RES_RANK = { CAM: 1, "4K": 2 };
 
   function parseTvResolutionTier(raw) {
@@ -2513,7 +2514,22 @@
       return pickHighestTvResolution(streamTiers);
     }
 
+    var explicitQuality = parseTvResolutionTier(raw.quality);
     if (Array.isArray(raw.torrents) && raw.torrents.length > 0) {
+      if (explicitQuality === "CAM") {
+        for (var vi = 0; vi < raw.torrents.length; vi++) {
+          var vtor = raw.torrents[vi];
+          if (!vtor) continue;
+          var vCombined = ((vtor.quality || "") + " " + (vtor.type || "") + " " + (vtor.title || "")).trim();
+          if (!vCombined || TV_RES_CAM_RE.test(vCombined)) continue;
+          if (parseTvResolutionTier(vCombined) !== "4K") continue;
+          var vType = String(vtor.type || "").trim().toLowerCase();
+          if (vType === "yts" || vType === "bluray" || vType === "web" || TV_VERIFIED_DIGITAL_RE.test(vCombined)) {
+            return "4K";
+          }
+        }
+        return "CAM";
+      }
       var torrentTiers = [];
       for (var ti = 0; ti < raw.torrents.length; ti++) {
         var tor = raw.torrents[ti];
@@ -2524,8 +2540,7 @@
       }
       var fromTorrents = pickHighestTvResolution(torrentTiers);
       if (fromTorrents === "4K") return "4K";
-      var explicitWithTorrents = parseTvResolutionTier(raw.quality);
-      if (explicitWithTorrents) return explicitWithTorrents;
+      if (explicitQuality) return explicitQuality;
       if (fromTorrents) return fromTorrents;
     }
 
@@ -11354,20 +11369,24 @@
               // SPA shell (e.g. BingeAPI/VidLink without a stream) auto-fails over.
               clearCamTelemetryWatch();
               var camReadyEvents = {
-                duration: true,
-                time: true,
-                timeupdate: true,
-                play: true,
                 playing: true,
                 loadeddata: true,
                 canplay: true,
                 loadedmetadata: true,
+              };
+              var camNumericEvents = {
+                duration: true,
+                time: true,
+                timeupdate: true,
               };
               var camErrorEvents = {
                 error: true,
                 fatal: true,
                 not_found: true,
                 unavailable: true,
+                no_sources: true,
+                nosources: true,
+                no_streaming_sources: true,
                 media_error: true,
                 stream_error: true,
                 playback_error: true,
@@ -11394,19 +11413,32 @@
                 }
                 if (!payload || typeof payload !== "object") return;
                 var evName = "";
+                var numVal = NaN;
                 if (payload.source === "bingeapi_player" && typeof payload.event === "string") {
                   evName = payload.event.toLowerCase();
+                  numVal = Number(payload.info);
                 } else if (payload.type === "PLAYER_EVENT" && payload.data && typeof payload.data.event === "string") {
                   evName = payload.data.event.toLowerCase();
+                  numVal = Number(
+                    payload.data.duration !== undefined
+                      ? payload.data.duration
+                      : payload.data.currentTime !== undefined
+                        ? payload.data.currentTime
+                        : payload.data.time
+                  );
                 } else if (typeof payload.event === "string") {
                   evName = payload.event.toLowerCase();
                 }
                 if (!evName) return;
-                if (camReadyEvents[evName]) {
-                  clearCamTelemetryWatch();
-                } else if (camErrorEvents[evName]) {
+                if (camErrorEvents[evName]) {
                   clearCamTelemetryWatch();
                   embedFallbackCb();
+                } else if (camNumericEvents[evName]) {
+                  if (isFinite(numVal) && numVal > 0) {
+                    clearCamTelemetryWatch();
+                  }
+                } else if (camReadyEvents[evName]) {
+                  clearCamTelemetryWatch();
                 }
               };
               window.addEventListener("message", onCamMessage);
@@ -11418,7 +11450,7 @@
                   }
                   clearCamTelemetryWatch();
                   embedFallbackCb();
-                }, 6500);
+                }, 4500);
               }
               camTelemetryCleanup = function () {
                 window.removeEventListener("message", onCamMessage);

@@ -164,29 +164,35 @@ export function pickBestCamCandidate<
   return fallback[0] ?? null;
 }
 
-const READY_EVENTS = new Set([
-  "play",
+// Only actual media playback/metadata events prove a video source loaded.
+// Generic shell events like "ready", "loaded", or "play" are excluded so an
+// empty player showing "No streaming sources available" never cancels failover.
+const MEDIA_PLAYBACK_EVENTS = new Set([
   "playing",
-  "time",
-  "timeupdate",
-  "duration",
-  "seek",
   "canplay",
   "loadeddata",
   "loadedmetadata",
-  "ready",
-  "loaded",
+]);
+
+const NUMERIC_PROGRESS_EVENTS = new Set([
+  "time",
+  "timeupdate",
+  "duration",
 ]);
 
 const ERROR_EVENTS = new Set([
   "error",
   "media_error",
   "player_error",
+  "stream_error",
+  "playback_error",
+  "load_error",
   "not_found",
   "notfound",
   "unavailable",
   "no_sources",
   "nosources",
+  "no_streaming_sources",
   "failed",
   "fatal",
 ]);
@@ -209,7 +215,7 @@ export function parseCamEmbedHealthEvent(rawData: unknown): "ready" | "error" | 
     } else {
       const lower = trimmed.toLowerCase();
       if (ERROR_EVENTS.has(lower)) return "error";
-      if (READY_EVENTS.has(lower)) return "ready";
+      if (MEDIA_PLAYBACK_EVENTS.has(lower)) return "ready";
       return null;
     }
   }
@@ -244,24 +250,30 @@ export function parseCamEmbedHealthEvent(rawData: unknown): "ready" | "error" | 
   if (record.source === "bingeapi_player" && typeof record.event === "string") {
     const ev = record.event.trim().toLowerCase();
     if (ERROR_EVENTS.has(ev)) return "error";
-    if (ev === "duration" || ev === "time" || ev === "seek") {
+    if (NUMERIC_PROGRESS_EVENTS.has(ev)) {
       const val = Number(record.info);
       return Number.isFinite(val) && val > 0 ? "ready" : null;
     }
-    if (READY_EVENTS.has(ev)) return "ready";
+    if (MEDIA_PLAYBACK_EVENTS.has(ev)) return "ready";
+    return null;
   }
 
   // Generic PLAYER_EVENT (VidLink / VidFast / etc.)
   if (record.type === "PLAYER_EVENT" && nested) {
     const ev = typeof nested.event === "string" ? nested.event.trim().toLowerCase() : "";
     if (ERROR_EVENTS.has(ev)) return "error";
-    if (READY_EVENTS.has(ev)) return "ready";
+    if (NUMERIC_PROGRESS_EVENTS.has(ev)) {
+      const val = Number(nested.duration ?? nested.currentTime ?? nested.time);
+      return Number.isFinite(val) && val > 0 ? "ready" : null;
+    }
+    if (MEDIA_PLAYBACK_EVENTS.has(ev)) return "ready";
+    return null;
   }
 
   for (const ev of eventCandidates) {
     if (typeof ev !== "string") continue;
     const norm = ev.trim().toLowerCase();
-    if (READY_EVENTS.has(norm)) return "ready";
+    if (MEDIA_PLAYBACK_EVENTS.has(norm)) return "ready";
   }
 
   return null;

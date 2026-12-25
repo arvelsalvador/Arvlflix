@@ -24,7 +24,7 @@ const UNPLAYABLE_ARCHIVE_RE =
   /\b(iso|bdmv|dvd-?r|rar|zip|vob|3d|hsbs|sbs|half-?sbs|sample)\b/i;
 
 const CAM_QUALITY_RE =
-  /\b(cam|camrip|hdcam|ts|hdts|telesync|telecine|workprint|wp|screener|scr|dvdscr|r5)\b/i;
+  /\b(cam|camrip|hd-?cam|hq-?cam|ts|hd-?ts|telesync|tc|hd-?tc|telecine|workprint|wp|screener|scr|dvdscr|pre-?dvd|r5|1xbet|parimatch|korsub|hcsub|clean\s*audio)\b/i;
 
 const MULTI_MOVIE_PACK_RE =
   /\b(trilogy|quadrilogy|pentalogy|anthology|collection|complete\s+(?:series|saga|set)|movie\s*pack|\d+\s*-\s*\d+\s*pack|1-\d+\s+pack)\b/i;

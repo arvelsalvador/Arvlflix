@@ -12,6 +12,8 @@ import {
 test("parseResolutionTier classifies CAM, maps HD to 4K, and rejects unknown/SD", () => {
   assert.equal(parseResolutionTier("CAM"), "CAM");
   assert.equal(parseResolutionTier("HDCAM 1080p"), "CAM");
+  assert.equal(parseResolutionTier("1080p HDTC"), "CAM");
+  assert.equal(parseResolutionTier("1080p 1XBET"), "CAM");
   assert.equal(parseResolutionTier("TS"), "CAM");
   assert.equal(parseResolutionTier("Telesync"), "CAM");
   assert.equal(parseResolutionTier("HD"), "4K");
@@ -44,6 +46,20 @@ test("resolveMovieResolution picks highest tier across torrents and respects exp
       torrents: [{ hash: "a", url: "", quality: "HDCAM", title: "Movie HDCAM" }],
     }),
     "CAM"
+  );
+  assert.equal(
+    resolveMovieResolution({
+      quality: "CAM",
+      torrents: [{ hash: "a", url: "", quality: "1080p", type: "torrentio", title: "Movie.2026.1080p" }],
+    }),
+    "CAM"
+  );
+  assert.equal(
+    resolveMovieResolution({
+      quality: "CAM",
+      torrents: [{ hash: "a", url: "", quality: "1080p", type: "torrentio", title: "Movie.2026.1080p.WEB-DL" }],
+    }),
+    "4K"
   );
   assert.equal(resolveMovieResolution({ torrents: [] }), "4K");
 });

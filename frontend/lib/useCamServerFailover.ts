@@ -7,7 +7,7 @@ import {
   serverEmitsPlaybackTelemetry,
 } from "@/lib/camServerSelection";
 
-const TELEMETRY_FAILOVER_TIMEOUT_MS = 6500;
+const TELEMETRY_FAILOVER_TIMEOUT_MS = 4500;
 
 interface UseCamServerFailoverOptions {
   enabled: boolean;

@@ -12,7 +12,7 @@ const DEFAULT_TRACKERS = [
 const UNPLAYABLE_MOVIE_RE = /\b(3d|sbs|hsbs|remux)\b/i;
 
 const CAM_QUALITY_RE =
-  /\b(cam|camrip|hdcam|ts|telesync|hdts|tc|telecine|dvdscr|screener|workprint|r5)\b/i;
+  /\b(cam|camrip|hd-?cam|hq-?cam|ts|telesync|hd-?ts|tc|hd-?tc|telecine|dvdscr|screener|workprint|pre-?dvd|r5|1xbet|parimatch|korsub|hcsub|clean\s*audio)\b/i;
 
 const FOREIGN_ONLY_RE =
   /\b(rus|russian|ukr|ukrainian|ita|italian|french|vff|truefrench|german|spanish|castellano|latino|hindi|tamil|telugu|polish|turkish)\b/i;

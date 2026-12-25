@@ -375,7 +375,7 @@ function isMissingMediaHtml(html: string): boolean {
     return true;
   }
   if (
-    /\b(?:no (?:sources?|episodes?) found|404\s+not\s+found|this media is unavailable|we\s+couldn'?t\s+find|please\s+check\s+back\s+another\s+time)\b/i.test(
+    /\b(?:no (?:streaming\s+)?(?:sources?|streams?|episodes?)\s+(?:found|available)|not available yet|404\s+not\s+found|this media is unavailable|we\s+couldn'?t\s+find|please\s+check\s+back\s+another\s+time)\b/i.test(
       trimmed
     )
   ) {

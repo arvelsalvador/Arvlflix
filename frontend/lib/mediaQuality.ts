@@ -6,10 +6,12 @@ import type { SportplusEmbedStream, SportplusFixture } from "@/lib/sportplus";
 export type ResolutionTier = "CAM" | "4K";
 
 const CAM_RE =
-  /\b(cam|camrip|hdcam|ts|hdts|telesync|telecine|workprint|scr|dvdscr|screener)\b/i;
+  /\b(cam|camrip|hd-?cam|hq-?cam|ts|hd-?ts|telesync|tc|hd-?tc|telecine|workprint|scr|dvdscr|screener|pre-?dvd|r5|1xbet|parimatch|korsub|hcsub|clean\s*audio)\b/i;
 const FOUR_K_RE = /\b(2160p?|4k|uhd|ultra\s*hd)\b/i;
 const HD_RE =
   /\b(1080p?|720p?|fhd|full\s*hd|hd|bluray|blu-ray|web-?dl|webrip|web|hdtv|hdrip)\b/i;
+const VERIFIED_DIGITAL_RELEASE_RE =
+  /\b(web-?dl|webrip|bluray|blu-ray|bdrip|brrip|hdrip|remux)\b/i;
 
 const TIER_RANK: Record<ResolutionTier, number> = {
   CAM: 1,
@@ -52,14 +54,39 @@ export function resolveTorrentsResolution(
   );
 }
 
+/**
+ * True only when at least one torrent represents a verified non-CAM digital/disc
+ * HD/4K release (WEB-DL, WEBRip, BluRay, YTS, etc.). Prevents mislabeled or
+ * upscaled Torrentio/PirateBay "1080p"/"HD" CAM rips from overriding TMDB's CAM tag.
+ */
+export function hasVerifiedNonCamHdTorrent(
+  torrents?: readonly Pick<Torrent, "quality" | "type" | "title">[] | null
+): boolean {
+  if (!Array.isArray(torrents) || torrents.length === 0) return false;
+  return torrents.some((t) => {
+    const combined = `${t?.quality ?? ""} ${t?.type ?? ""} ${t?.title ?? ""}`.trim();
+    if (!combined || CAM_RE.test(combined)) return false;
+    const tier = parseResolutionTier(combined);
+    if (tier !== "4K") return false;
+    const typeLower = (t?.type ?? "").trim().toLowerCase();
+    if (typeLower === "yts" || typeLower === "bluray" || typeLower === "web") {
+      return true;
+    }
+    return VERIFIED_DIGITAL_RELEASE_RE.test(combined);
+  });
+}
+
 export function resolveMovieResolution(
   movie?: Pick<Movie, "quality" | "torrents"> | null
 ): ResolutionTier | null {
   if (!movie) return null;
-  const fromTorrents = resolveTorrentsResolution(movie.torrents);
-  // Verified non-CAM HD/4K torrents override a stale TMDB theatrical "CAM" flag
-  if (fromTorrents === "4K") return "4K";
   const explicit = parseResolutionTier(movie.quality);
+  if (explicit === "CAM") {
+    // Only a verified digital/disc HD/4K torrent overrides an explicit CAM tag
+    return hasVerifiedNonCamHdTorrent(movie.torrents) ? "4K" : "CAM";
+  }
+  const fromTorrents = resolveTorrentsResolution(movie.torrents);
+  if (fromTorrents === "4K") return "4K";
   if (explicit) return explicit;
   if (fromTorrents) return fromTorrents;
   return "4K";
