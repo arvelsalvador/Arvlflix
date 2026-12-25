@@ -614,6 +614,7 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                       onReload={handleReload}
                       resumeLabel={resumeLabel}
                       embedKey={`${embedUrl}::${reloadNonce}`}
+                      isCam={isCamAnime(anime)}
                       onSelectServer={(index) => {
                         setSelectedServerOverride(index);
                         void startEmbed(selectedEpisode, index);

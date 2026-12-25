@@ -16,6 +16,7 @@ interface EmbedServerHintProps {
   resumeLabel?: string | null;
   disabled?: boolean;
   embedKey?: string;
+  isCam?: boolean;
 }
 
 export default function EmbedServerHint({
@@ -28,8 +29,11 @@ export default function EmbedServerHint({
   resumeLabel = null,
   disabled = false,
   embedKey,
+  isCam = false,
 }: EmbedServerHintProps) {
   const anchorRef = useRef<HTMLSpanElement | null>(null);
+  const serverBtnRef = useRef<HTMLButtonElement | null>(null);
+  const camTooltipRef = useRef<HTMLDivElement | null>(null);
   const controlsHoveredRef = useRef(false);
   const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [playerWidth, setPlayerWidth] = useState(0);
@@ -37,6 +41,8 @@ export default function EmbedServerHint({
   const [pickerOpen, setPickerOpen] = useState(false);
   const [showButtonCallout, setShowButtonCallout] = useState(false);
   const [calloutDismissed, setCalloutDismissed] = useState(false);
+  const [camTooltipDismissed, setCamTooltipDismissed] = useState(false);
+  const [camArrowLeft, setCamArrowLeft] = useState<number | null>(null);
   const [showBingeGuide, setShowBingeGuide] = useState(false);
   const [bingeGuideDismissed, setBingeGuideDismissed] = useState(false);
   const [vidProStarted, setVidProStarted] = useState(false);
@@ -196,7 +202,7 @@ export default function EmbedServerHint({
 
   // Periodically pop up the helper callout next to the Switch Server button
   useEffect(() => {
-    if (pickerOpen || calloutDismissed) return;
+    if (pickerOpen || calloutDismissed || (isCam && !camTooltipDismissed)) return;
 
     let hideTimer: ReturnType<typeof setTimeout> | null = null;
     let nextTimer: ReturnType<typeof setTimeout> | null = null;
@@ -221,7 +227,31 @@ export default function EmbedServerHint({
       if (hideTimer) clearTimeout(hideTimer);
       if (nextTimer) clearTimeout(nextTimer);
     };
-  }, [pickerOpen, calloutDismissed, selectedServer, isBingeApi]);
+  }, [pickerOpen, calloutDismissed, selectedServer, isBingeApi, isCam, camTooltipDismissed]);
+
+  const showCamTooltip = isCam && !pickerOpen && !camTooltipDismissed;
+
+  // Align the CAM tooltip upward arrow directly beneath the Switch Server button
+  useEffect(() => {
+    if (!showCamTooltip) return;
+    const alignArrow = () => {
+      const btn = serverBtnRef.current;
+      const tip = camTooltipRef.current;
+      if (!btn || !tip) return;
+      const btnRect = btn.getBoundingClientRect();
+      const tipRect = tip.getBoundingClientRect();
+      if (tipRect.width <= 0) return;
+      const rawLeft = btnRect.left + btnRect.width / 2 - tipRect.left;
+      const clamped = Math.max(16, Math.min(tipRect.width - 16, Math.round(rawLeft)));
+      setCamArrowLeft(clamped);
+    };
+    const rafId = window.requestAnimationFrame(alignArrow);
+    window.addEventListener("resize", alignArrow);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", alignArrow);
+    };
+  }, [showCamTooltip, playerWidth, selectedServer, resumeLabel]);
 
   if (usableServers.length === 0) return null;
 
@@ -263,7 +293,8 @@ export default function EmbedServerHint({
     }
   };
 
-  const isBarVisible = controlsVisible || (showButtonCallout && !calloutDismissed);
+  const isBarVisible =
+    controlsVisible || showCamTooltip || (showButtonCallout && !calloutDismissed);
 
   return (
     <>
@@ -376,9 +407,11 @@ export default function EmbedServerHint({
             )}
 
             <button
+              ref={serverBtnRef}
               type="button"
               onClick={() => {
                 setShowButtonCallout(false);
+                setCamTooltipDismissed(true);
                 setPickerOpen(true);
               }}
               title="Switch server"
@@ -403,7 +436,66 @@ export default function EmbedServerHint({
             </button>
           </div>
 
-          {showButtonCallout && !calloutDismissed && (
+          {showCamTooltip && (
+            <div
+              ref={camTooltipRef}
+              role="status"
+              aria-live="polite"
+              className="pointer-events-auto relative flex items-center gap-1.5 rounded-[var(--arvl-radius-sm)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#0E1630]/95 px-2.5 py-1.5 text-left shadow-[0_10px_24px_rgba(0,0,0,0.7)] backdrop-blur-md animate-[fadeIn_200ms_ease-out] sm:px-3 sm:py-1.5"
+            >
+              {/* Upward-pointing arrow directed at the Switch Server button */}
+              <span
+                aria-hidden="true"
+                style={
+                  camArrowLeft !== null
+                    ? { left: `${camArrowLeft}px` }
+                    : { right: "44px" }
+                }
+                className={`pointer-events-none absolute -top-[5px] h-2.5 w-2.5 rotate-45 border-l-[1.7px] border-t-[1.7px] border-[var(--arvl-outline-color)] bg-[#0E1630] ${
+                  camArrowLeft !== null ? "-translate-x-1/2" : ""
+                }`}
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  setCamTooltipDismissed(true);
+                  setShowButtonCallout(false);
+                  setPickerOpen(true);
+                }}
+                className="flex items-center gap-1.5 text-left cursor-pointer"
+              >
+                <span className="text-[10.5px] leading-snug text-slate-200 sm:text-[11.5px]">
+                  No video showing or no stream?{" "}
+                  <strong className="font-semibold text-[#7CA8FF] underline decoration-[#7CA8FF]/50 underline-offset-2">
+                    Click here to switch servers.
+                  </strong>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setCamTooltipDismissed(true)}
+                aria-label="Dismiss tip"
+                className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded text-slate-400 transition hover:bg-white/10 hover:text-white cursor-pointer sm:h-5 sm:w-5"
+              >
+                <svg
+                  className="h-2.5 w-2.5 sm:h-3 sm:w-3"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M18 6 6 18" />
+                  <path d="m6 6 12 12" />
+                </svg>
+              </button>
+            </div>
+          )}
+
+          {!showCamTooltip && showButtonCallout && !calloutDismissed && (
             <div className="pointer-events-auto relative flex items-center gap-1.5 rounded-[var(--arvl-radius-sm)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#0E1630]/95 px-2 py-1 text-left shadow-[0_10px_24px_rgba(0,0,0,0.65)] backdrop-blur-md animate-[fadeIn_200ms_ease-out] sm:px-2.5 sm:py-1.5">
               {/* Upward-pointing caret aimed at the centered controls */}
               <span

@@ -239,6 +239,8 @@
       matchFallback: "Match",
       findingFastest: "Loading player...",
       scanningCamServers: "Scanning main servers for best stream...",
+      camServerTipLead: "No video showing or no stream?",
+      camServerTipAction: "Click here to switch servers.",
       servers: "Servers",
       serverColon: "Server: {label}",
       subPrefix: "Sub: {label}",
@@ -618,6 +620,8 @@
       matchFallback: "Laban",
       findingFastest: "Nilo-load ang player...",
       scanningCamServers: "Sinusuri ang mga pangunahing server para sa pinakamalinaw na stream...",
+      camServerTipLead: "Walang lumalabas na video o stream?",
+      camServerTipAction: "Pindutin dito para magpalit ng server.",
       servers: "Mga Server",
       serverColon: "Server: {label}",
       subPrefix: "Sub: {label}",
@@ -9113,6 +9117,7 @@
       btnServers.addEventListener("click", function (ev) {
         ev.preventDefault();
         ev.stopPropagation();
+        dismissCamServerTip();
         closeServerGuide();
         if (menuMode === "server") {
           closeMenu();
@@ -9218,6 +9223,96 @@
       playReminderEl.appendChild(arrow);
       playReminderEl.style.display = "flex";
     }
+
+    // Dismissible CAM-only pop-up tooltip directed upward at the top floating Server button
+    var camServerTipDismissed = false;
+    var camServerTipVisible = false;
+    var camServerTipEl = el("div", "tv-cam-server-tip");
+    camServerTipEl.style.display = "none";
+    camServerTipEl.setAttribute("role", "status");
+    camServerTipEl.setAttribute("aria-live", "polite");
+    var camServerTipArrow = el("span", "tv-cam-server-tip-arrow");
+    camServerTipArrow.setAttribute("aria-hidden", "true");
+    var camServerTipBody = el("button", "tv-cam-server-tip-body");
+    camServerTipBody.type = "button";
+    var camServerTipClose = el("button", "tv-cam-server-tip-close", "✕");
+    camServerTipClose.type = "button";
+    camServerTipClose.setAttribute("aria-label", uiText("close"));
+    camServerTipEl.appendChild(camServerTipArrow);
+    camServerTipEl.appendChild(camServerTipBody);
+    camServerTipEl.appendChild(camServerTipClose);
+    stage.appendChild(camServerTipEl);
+
+    function positionCamServerTip() {
+      if (!camServerTipVisible || token !== renderToken) return;
+      var btnRect = btnServers.getBoundingClientRect();
+      if (!btnRect || (btnRect.width === 0 && btnRect.height === 0)) return;
+      var tipW = camServerTipEl.offsetWidth || 360;
+      var vw = window.innerWidth || 1280;
+      var btnCenterX = btnRect.left + btnRect.width / 2;
+      var margin = 16;
+      var left = Math.max(margin, Math.min(vw - tipW - margin, Math.round(btnCenterX - tipW / 2)));
+      var top = Math.round(btnRect.bottom + 12);
+      camServerTipEl.style.left = left + "px";
+      camServerTipEl.style.top = top + "px";
+      var arrowLeft = Math.max(20, Math.min(tipW - 20, Math.round(btnCenterX - left)));
+      camServerTipArrow.style.left = arrowLeft + "px";
+    }
+
+    function hideCamServerTip() {
+      camServerTipVisible = false;
+      camServerTipEl.style.display = "none";
+      window.removeEventListener("resize", positionCamServerTip);
+    }
+
+    function dismissCamServerTip() {
+      camServerTipDismissed = true;
+      hideCamServerTip();
+      if (!cursorOnly && !menuMode && !serverGuideOpen) {
+        scheduleHudHide();
+      }
+    }
+
+    function showCamServerTip() {
+      if (camServerTipDismissed || serverGuideOpen || menuMode === "server" || token !== renderToken) {
+        return;
+      }
+      camServerTipBody.innerHTML = "";
+      camServerTipBody.appendChild(document.createTextNode(uiText("camServerTipLead") + " "));
+      var actionStrong = document.createElement("strong");
+      actionStrong.className = "tv-cam-server-tip-action";
+      actionStrong.textContent = uiText("camServerTipAction");
+      camServerTipBody.appendChild(actionStrong);
+      camServerTipClose.setAttribute("aria-label", uiText("close"));
+
+      if (cursorOnly && cursorActions) {
+        cursorActions.classList.remove("tv-cursor-player-actions-hidden");
+      } else if (!cursorOnly) {
+        hudVisible = true;
+        topbar.classList.remove("tv-player-topbar-hidden");
+        if (hudTimer) {
+          clearTimeout(hudTimer);
+          hudTimer = null;
+        }
+      }
+
+      camServerTipVisible = true;
+      camServerTipEl.style.display = "flex";
+      window.addEventListener("resize", positionCamServerTip);
+      requestAnimationFrame(positionCamServerTip);
+    }
+
+    camServerTipBody.addEventListener("click", function (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      dismissCamServerTip();
+      openServerMenu();
+    });
+    camServerTipClose.addEventListener("click", function (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      dismissCamServerTip();
+    });
 
     // Pre-play instructions: shown before any server/media is loaded.
     // Playback only starts when the user confirms with the Watch button.
@@ -9652,7 +9747,7 @@
     }
 
     function hideHudNow() {
-      if (cursorOnly || menuMode || serverGuideOpen || token !== renderToken) return;
+      if (cursorOnly || menuMode || serverGuideOpen || camServerTipVisible || token !== renderToken) return;
       hudVisible = false;
       topbar.classList.add("tv-player-topbar-hidden");
       bottombar.classList.add("tv-player-bottombar-hidden");
@@ -9670,7 +9765,7 @@
 
     function scheduleHudHide() {
       if (hudTimer) clearTimeout(hudTimer);
-      if (cursorOnly || menuMode || serverGuideOpen) return;
+      if (cursorOnly || menuMode || serverGuideOpen || camServerTipVisible) return;
       hudTimer = setTimeout(hideHudNow, PLAYER_HUD_HIDE_MS);
     }
 
@@ -10030,6 +10125,7 @@
         mountEmbed(resumeUrl, resumeCb, true);
         if (resumeCamIdx >= 0 && resumeCb) {
           watchCamServerTelemetry(resumeCamIdx, resumeCb);
+          showCamServerTip();
         }
         return;
       }
@@ -10294,6 +10390,7 @@
       if (!guide || token !== renderToken) return;
       clearServerGuideAutoTimer();
       hidePlayReminder();
+      hideCamServerTip();
       if (menuMode) closeMenu();
       activeServerGuide = guide;
       serverGuideOpen = true;
@@ -10696,6 +10793,7 @@
     function clearEmbedLoadTimer() {
       clearEmbedPlayTimers();
       clearCamTelemetryWatch();
+      hideCamServerTip();
       if (embedLoadTimer) {
         clearTimeout(embedLoadTimer);
         embedLoadTimer = null;
@@ -10748,6 +10846,7 @@
 
     function openServerMenu() {
       if (serversList.length === 0) return;
+      dismissCamServerTip();
       menuMode = "server";
       if (cursorOnly) {
         if (cursorActionsTimer) {
@@ -11081,6 +11180,7 @@
       if (cursorActionsDelayTimer) clearTimeout(cursorActionsDelayTimer);
       clearServerGuideAutoTimer();
       hidePlayReminder();
+      hideCamServerTip();
       clearEmbedLoadTimer();
       if (activeHlsInstance) {
         try {
@@ -11277,6 +11377,7 @@
       clearEmbedLoadTimer();
       clearServerGuideAutoTimer();
       hidePlayReminder();
+      hideCamServerTip();
       guideSuspendedEmbedUrl = "";
       guideSuspendedEmbedFallback = null;
       guideSuspendedCamServerIdx = -1;
@@ -11393,6 +11494,7 @@
               syncServerGuideForActiveServer(activeLabel, false);
               if (camFailoverCb) {
                 watchCamServerTelemetry(currentServerIdx, embedFallbackCb);
+                showCamServerTip();
               }
             }
             return;
@@ -11484,6 +11586,7 @@
               mountEmbed(data.url, embedFallbackCb);
               syncServerGuideForActiveServer(currentSrvLabel, false);
               watchCamServerTelemetry(resolvedIdx, embedFallbackCb);
+              showCamServerTip();
             }
             return;
           }

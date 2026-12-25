@@ -620,6 +620,7 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
                       onReload={handleReload}
                       resumeLabel={resumeLabel}
                       embedKey={`${embedUrl}::${reloadNonce}`}
+                      isCam={isCamSeries(show)}
                       onSelectServer={(index) => {
                         setSelectedServerOverride(index);
                         if (selectedEpisode) {

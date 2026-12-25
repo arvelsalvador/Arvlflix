@@ -227,6 +227,7 @@ export default function MobileWatchView({
   const [streamError, setStreamError] = useState<string | null>(null);
   const [reloadNonce, setReloadNonce] = useState<number>(0);
   const [camFailoverActive, setCamFailoverActive] = useState<boolean>(false);
+  const [camTooltipDismissed, setCamTooltipDismissed] = useState<boolean>(false);
   const [camFailoverOrder, setCamFailoverOrder] = useState<readonly number[]>(
     () => getCamMainServerOrder(kind === "series" ? "tv" : kind)
   );
@@ -251,6 +252,7 @@ export default function MobileWatchView({
           const data = (await res.json()) as MovieDetailResponse;
           if (!active) return;
           setCamFailoverActive(false);
+          setCamTooltipDismissed(false);
           setMovieDetail(data.movie);
           const initialSuggestions = (data.suggestions ?? [])
             .map(movieToMobileItem)
@@ -280,6 +282,8 @@ export default function MobileWatchView({
           if (!res.ok) throw new Error("Series not found");
           const data = (await res.json()) as SeriesDetailResponse;
           if (!active) return;
+          setCamFailoverActive(false);
+          setCamTooltipDismissed(false);
           setSeriesDetail(data.show);
           const eps = Array.isArray(data.episodes) ? data.episodes : [];
           const seasons = Array.isArray(data.seasons) ? data.seasons : [];
@@ -323,6 +327,8 @@ export default function MobileWatchView({
           if (!res.ok) throw new Error("Anime not found");
           const data = (await res.json()) as AnimeDetailResponse;
           if (!active) return;
+          setCamFailoverActive(false);
+          setCamTooltipDismissed(false);
           setAnimeDetail(data.anime);
           const eps = Array.isArray(data.episodes) ? data.episodes : [];
           setAnimeEpisodes(eps);
@@ -575,6 +581,7 @@ export default function MobileWatchView({
     autoSwitchedCountRef.current = 0;
     manualServerPickRef.current = true;
     setCamFailoverActive(false);
+    setCamTooltipDismissed(true);
     setServerIdx(idx);
     setShowServers(false);
     if (isWatching) {
@@ -608,6 +615,7 @@ export default function MobileWatchView({
   };
 
   const handleOpenServerPicker = () => {
+    setCamTooltipDismissed(true);
     setShowServers(true);
     window.requestAnimationFrame(() => {
       serverSectionRef.current?.scrollIntoView({
@@ -883,6 +891,9 @@ export default function MobileWatchView({
   const activeServerTag = activeIsMain
     ? SERVER_DESCRIPTORS[activeServerName]?.tag || "Online"
     : "Backup";
+  const isCamCatalogTitle = parseResolutionTier(catalogItem?.quality) === "CAM";
+  const showMobileCamTooltip =
+    isCamCatalogTitle && isWatching && !showServers && !camTooltipDismissed;
 
   const episodesSection =
     kind === "series" && seriesSeasons.length > 0 ? (
@@ -1396,7 +1407,10 @@ export default function MobileWatchView({
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => setShowServers((v) => !v)}
+                    onClick={() => {
+                      setCamTooltipDismissed(true);
+                      setShowServers((v) => !v);
+                    }}
                     aria-expanded={showServers}
                     aria-label={`Server: ${activeServerName}`}
                     className="flex min-w-0 flex-1 items-center gap-3 rounded-[var(--apk-radius-sm)] px-2.5 py-1.5 text-left transition-colors active:bg-white/[0.04] cursor-pointer"
@@ -1486,6 +1500,53 @@ export default function MobileWatchView({
                     <RefreshIcon className="h-[19px] w-[19px]" />
                   </button>
                 </div>
+
+                {/* CAM Server Switcher Pop-up Tooltip (upward arrow directed at Server button) */}
+                {showMobileCamTooltip && (
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className="relative mt-2 flex items-center gap-2 rounded-[var(--apk-radius-sm)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#0E1630]/95 px-3 py-2 text-left shadow-[0_10px_24px_rgba(0,0,0,0.65)] backdrop-blur-md"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -top-[5px] left-8 h-2.5 w-2.5 rotate-45 border-l-[1.7px] border-t-[1.7px] border-[var(--apk-outline-neutral)] bg-[#0E1630]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCamTooltipDismissed(true);
+                        setShowServers(true);
+                      }}
+                      className="min-w-0 flex-1 text-left text-[11.5px] leading-snug text-slate-200 cursor-pointer"
+                    >
+                      No video showing or no stream?{" "}
+                      <strong className="font-semibold text-[#7CA8FF] underline decoration-[#7CA8FF]/50 underline-offset-2">
+                        Click here to switch servers.
+                      </strong>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCamTooltipDismissed(true)}
+                      aria-label="Dismiss tip"
+                      className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-slate-400 active:bg-white/10 active:text-white cursor-pointer"
+                    >
+                      <svg
+                        className="h-3.5 w-3.5"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M18 6 6 18" />
+                        <path d="m6 6 12 12" />
+                      </svg>
+                    </button>
+                  </div>
+                )}
 
                 {/* Expanded Server Picker ("Choose server" list + Auto-switch toggle) */}
                 {showServers && (

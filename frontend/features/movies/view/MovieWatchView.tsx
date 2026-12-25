@@ -581,6 +581,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                         onReload={handleReload}
                         resumeLabel={resumeLabel}
                         embedKey={`${embedUrl}::${reloadNonce}`}
+                        isCam={isCamMovie(movie)}
                         onSelectServer={(index) => {
                           setSelectedServerOverride(index);
                           void startEmbed(movie, index);

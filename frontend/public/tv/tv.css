@@ -4307,6 +4307,77 @@ html[data-low-end-mode="true"] .tv-play-reminder {
   }
 }
 
+.tv-cam-server-tip {
+  position: fixed;
+  top: 4.5rem;
+  left: 50%;
+  z-index: 140;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  max-width: min(90vw, 28rem);
+  padding: 0.55rem 0.7rem 0.55rem 0.9rem;
+  border-radius: var(--tv-radius-sm);
+  background-color: rgba(14, 22, 48, 0.96);
+  border: var(--tv-outline);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.72);
+  pointer-events: auto;
+}
+
+.tv-cam-server-tip-arrow {
+  position: absolute;
+  top: -0.35rem;
+  left: 50%;
+  width: 0.65rem;
+  height: 0.65rem;
+  transform: translateX(-50%) rotate(45deg);
+  background-color: rgba(14, 22, 48, 0.96);
+  border-left: var(--tv-outline);
+  border-top: var(--tv-outline);
+  pointer-events: none;
+}
+
+.tv-cam-server-tip-body {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  color: #e2e8f0;
+  font-size: 0.88rem;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tv-cam-server-tip-action {
+  color: #7ca8ff;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.tv-cam-server-tip-close {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.65rem;
+  height: 1.65rem;
+  border-radius: 0.35rem;
+  border: 0;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tv-cam-server-tip-close:hover,
+.tv-cam-server-tip-close:focus {
+  background-color: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
 .tv-server-item-alt:not(.tv-server-item-active):not(:hover):not(.tv-focused):not(:focus) {
   border-color: rgba(251, 191, 36, 0.4);
 }
