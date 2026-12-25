@@ -47,6 +47,7 @@ export interface SeriesShow {
   poster: string;
   backdrop: string;
   cast?: SeriesCastMember[];
+  quality?: string;
 }
 
 export interface SeriesDetailResponse {

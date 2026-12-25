@@ -944,31 +944,180 @@ html[data-low-end-mode="true"] .tv-nav-tab:focus {
   font-family: inherit;
 }
 
+.tv-poster-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+  min-width: 0;
+  padding: 0 0.15rem;
+}
+
 .tv-poster-caption {
   font-size: 0.96rem;
   font-weight: 700;
   color: #ffffff;
-  opacity: 0.8;
+  opacity: 0.88;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  padding: 0 0.15rem;
   transition:
     opacity var(--tv-dur-fast) var(--tv-ease-out),
     transform var(--tv-dur-fast) var(--tv-ease-out);
 }
 
-.tv-poster-card.tv-focused + .tv-poster-caption,
-.tv-poster-card:focus + .tv-poster-caption {
+.tv-poster-card.tv-focused + .tv-poster-info .tv-poster-caption,
+.tv-poster-card:focus + .tv-poster-info .tv-poster-caption {
   opacity: 1;
-  transform: translateY(2px);
+  transform: translateY(1px);
+}
+
+/* Uniform borderless dark navy resolution badge */
+.tv-res-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 0.16rem 0.44rem;
+  border-radius: 0.34rem;
+  border: none;
+  background-color: #0b132b;
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.05;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.tv-res-badge-poster {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  z-index: 2;
+  padding: 0.32rem 0.68rem;
+  background-color: rgba(11, 19, 43, 0.92);
+  color: #ffffff;
+  font-size: 0.88rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  border: none;
+  border-radius: 0.45rem;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+
+.tv-card-meta-line2 {
+  margin-top: 0.16rem;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: #8b9bc4;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tv-card-meta-line3 {
+  margin-top: 0.2rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  font-size: 0.78rem;
+  line-height: 1.1;
+}
+
+.tv-meta-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22rem;
+  font-weight: 700;
+  color: #f5b942;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.tv-meta-star {
+  font-size: 0.82rem;
+  line-height: 1;
+}
+
+.tv-meta-na {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #647499;
+}
+
+.tv-meta-seeds {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: #8b9bc4;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.tv-meta-seed-dot {
+  width: 0.38rem;
+  height: 0.38rem;
+  border-radius: 999rem;
+  background-color: #34d399;
+  box-shadow: 0 0 6px rgba(52, 211, 153, 0.7);
+  flex-shrink: 0;
+}
+
+.tv-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  margin-top: 0.28rem;
+}
+
+.tv-poster-meta {
+  margin-top: 0;
+}
+
+.tv-sports-card-meta {
+  margin-top: auto;
+  padding-top: 0.45rem;
+}
+
+.tv-card-year {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #8b9bc4;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.tv-fixture-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  margin-top: 0.12rem;
+}
+
+.tv-fixture-meta-row .tv-fixture-channel-tag {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Sleek landscape card (Search results & More like this) */
 .tv-card-wide {
   flex: 0 0 auto;
   width: 15.5rem;
-  height: 9.8rem;
+  height: 11.4rem;
   border-radius: var(--tv-radius-md);
   border: var(--tv-outline-width) solid transparent;
   background-color: #0e1a36;
@@ -1012,6 +1161,7 @@ html[data-low-end-mode="true"] .tv-nav-tab:focus {
 }
 
 .tv-poster-wrap {
+  position: relative;
   flex: 1 1 auto;
   width: 100%;
   min-height: 0;
@@ -6688,9 +6838,17 @@ html[data-low-end-mode="true"] .tv-sports-list-row:focus {
 }
 
 .tv-sports-list-league {
-  margin-top: 0.2rem;
+  margin-top: 0.25rem;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
   font-size: 0.8rem;
   color: #8b9bc4;
+}
+
+.tv-sports-list-league-text {
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -6819,10 +6977,18 @@ html[data-low-end-mode="true"] .tv-sports-list-row:focus {
 }
 
 .tv-continue-sub {
-  margin-top: 0.14rem;
+  margin-top: 0.22rem;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
   font-size: 0.76rem;
   font-weight: 500;
   color: #8f9fc6;
+}
+
+.tv-continue-sub-text {
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

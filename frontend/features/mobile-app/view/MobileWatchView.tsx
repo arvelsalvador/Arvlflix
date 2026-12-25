@@ -33,6 +33,7 @@ import {
 } from "./MobileIcons";
 import MobileShell from "./MobileShell";
 import PosterCard from "./PosterCard";
+import ResolutionBadge from "@/components/ResolutionBadge";
 
 const MOVIE_TV_MAIN_COUNT = 4;
 const MOVIE_TV_SERVERS = [
@@ -1090,9 +1091,7 @@ export default function MobileWatchView({
                     </>
                   )}
 
-                  <span className="rounded-[6px] border-[1.7px] border-[var(--apk-outline-neutral)] bg-white/[0.06] px-1.5 py-0.5 text-[10.5px] font-bold leading-none text-white">
-                    {catalogItem.quality || "HD"}
-                  </span>
+                  <ResolutionBadge quality={catalogItem.quality} size="sm" />
                 </div>
 
                 {catalogItem.genres.length > 0 && (
@@ -1140,9 +1139,11 @@ export default function MobileWatchView({
                     )}
 
                     {/* Top-right Quality pill */}
-                    <span className="absolute top-3 right-3 rounded-[6px] border-[1.7px] border-[var(--apk-outline-neutral)] bg-black/55 px-2.5 py-1 text-[11px] font-bold text-white">
-                      {catalogItem?.quality || "HD"}
-                    </span>
+                    <ResolutionBadge
+                      quality={catalogItem?.quality}
+                      size="sm"
+                      className="absolute top-3 right-3 backdrop-blur-md"
+                    />
 
                     {/* Center Circular Play CTA */}
                     <span className="relative z-10 flex h-16 w-16 items-center justify-center rounded-full bg-[#3568FF] text-white ring-8 ring-[#3568FF]/20 transition-transform group-active:scale-95">
@@ -1165,9 +1166,7 @@ export default function MobileWatchView({
                             {formatClock(resumeItem.currentTime)} /{" "}
                             {formatClock(resumeItem.duration)}
                           </span>
-                          <span className="rounded border-[1.7px] border-[var(--apk-outline-neutral)] bg-black/45 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                            {catalogItem?.quality || "HD"}
-                          </span>
+                          <ResolutionBadge quality={catalogItem?.quality} size="xs" />
                         </div>
                       </div>
                     )}

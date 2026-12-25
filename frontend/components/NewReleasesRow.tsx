@@ -3,8 +3,10 @@
 import { memo } from "react";
 import type { Movie } from "@/types/movie";
 import { pickBestTorrent } from "@/lib/torrent";
+import { resolveMovieResolution } from "@/lib/mediaQuality";
 import { shouldActivateTvCard } from "@/lib/tvNavigation";
 import PosterImage from "@/components/PosterImage";
+import ResolutionBadge from "@/components/ResolutionBadge";
 import Link from "next/link";
 
 interface NewReleasesRowProps {
@@ -72,10 +74,16 @@ function NewReleasesRow({
 
       <div className="tv-new-release-grid grid grid-cols-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-x-2.5 gap-y-5 sm:gap-x-5 sm:gap-y-8">
         {movies.map((movie) => {
-          const canPlay = Boolean(
-            movie.imdb_code || pickBestTorrent(movie.torrents)
-          );
+          const bestTorrent = pickBestTorrent(movie.torrents);
+          const seeds = bestTorrent?.seeds;
+          const canPlay = Boolean(movie.imdb_code || bestTorrent);
           const canActivate = canPlay && !streamLoading;
+          const yearGenre = [
+            movie.year > 0 ? String(movie.year) : null,
+            movie.genres?.[0] || null,
+          ]
+            .filter(Boolean)
+            .join(" · ");
 
           return (
             <article
@@ -101,6 +109,13 @@ function NewReleasesRow({
                   className="h-full w-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-106"
                 />
 
+                <ResolutionBadge
+                  quality={resolveMovieResolution(movie)}
+                  variant="poster"
+                  size="sm"
+                  className="pointer-events-none absolute right-2 top-2 sm:right-2.5 sm:top-2.5 z-10"
+                />
+
                 <span
                   aria-hidden="true"
                   className="arvl-play-disc pointer-events-none absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 scale-90 opacity-0 transition-all duration-300 ease-out group-hover:scale-100 group-hover:opacity-100"
@@ -117,19 +132,23 @@ function NewReleasesRow({
                 />
               </div>
 
-              {/* Clean metadata below poster */}
-              <div className="mt-2 sm:mt-3">
-                <h3 className="text-xs sm:text-sm font-medium text-white/95 group-hover:text-white leading-snug truncate transition-colors">
+              {/* 3-row left-aligned metadata below poster */}
+              <div className="mt-2 sm:mt-2.5 text-left">
+                <h3
+                  title={movie.title_english}
+                  className="text-xs sm:text-sm font-bold text-white/95 group-hover:text-white leading-snug truncate transition-colors"
+                >
                   {movie.title_english}
                 </h3>
 
-                <div className="mt-1 sm:mt-1.5 flex items-center justify-between gap-1.5 sm:gap-2 text-[11px] sm:text-xs">
-                  <span className="text-slate-400 tabular-nums">
-                    {movie.year > 0 ? movie.year : "—"}
-                  </span>
+                {yearGenre && (
+                  <p className="mt-0.5 truncate text-[11px] sm:text-xs font-medium text-slate-400 tabular-nums">
+                    {yearGenre}
+                  </p>
+                )}
 
-                  {/* Gold star rating */}
-                  {movie.rating > 0 && (
+                <div className="mt-1 flex items-center gap-2 text-[11px] sm:text-xs">
+                  {movie.rating > 0 ? (
                     <span className="inline-flex items-center gap-1 text-[#F5B942] font-semibold tabular-nums shrink-0">
                       <svg
                         className="h-3 w-3 fill-current"
@@ -138,6 +157,15 @@ function NewReleasesRow({
                         <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
                       </svg>
                       <span>{movie.rating.toFixed(1)}</span>
+                    </span>
+                  ) : (
+                    <span className="text-[10px] font-semibold text-slate-500">N/A</span>
+                  )}
+
+                  {typeof seeds === "number" && seeds > 0 && (
+                    <span className="inline-flex items-center gap-1.5 text-slate-400 tabular-nums shrink-0">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.7)]" />
+                      {seeds} seeds
                     </span>
                   )}
                 </div>

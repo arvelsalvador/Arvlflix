@@ -2438,9 +2438,102 @@
     return "All";
   }
 
+  var TV_RES_CAM_RE = /\b(cam|camrip|hdcam|ts|hdts|telesync|telecine|workprint|scr|dvdscr|screener)\b/i;
+  var TV_RES_4K_RE = /\b(2160p?|4k|uhd|ultra\s*hd)\b/i;
+  var TV_RES_HD_RE = /\b(1080p?|720p?|fhd|full\s*hd|hd|bluray|blu-ray|web-?dl|webrip|web|hdtv|hdrip)\b/i;
+  var TV_RES_RANK = { CAM: 1, "4K": 2 };
+
+  function parseTvResolutionTier(raw) {
+    if (!raw || typeof raw !== "string") return "";
+    var text = raw.trim();
+    if (!text) return "";
+    if (TV_RES_CAM_RE.test(text)) return "CAM";
+    if (TV_RES_4K_RE.test(text) || TV_RES_HD_RE.test(text)) return "4K";
+    return "";
+  }
+
+  function pickHighestTvResolution(list) {
+    var best = "";
+    for (var i = 0; i < list.length; i++) {
+      var tier = list[i];
+      if (!tier) continue;
+      if (!best || TV_RES_RANK[tier] > TV_RES_RANK[best]) {
+        best = tier;
+      }
+    }
+    return best;
+  }
+
+  function resolveTvItemResolution(kind, raw) {
+    if (!raw || typeof raw !== "object") return "";
+    var explicit = parseTvResolutionTier(raw.quality);
+    if (explicit) return explicit;
+
+    if (kind === "fixture" || kind === "sports") {
+      var streams = Array.isArray(raw.embed_streams)
+        ? raw.embed_streams
+        : Array.isArray(raw.mirrors)
+          ? raw.mirrors
+          : [];
+      if (streams.length === 0) return "";
+      var streamTiers = [];
+      for (var si = 0; si < streams.length; si++) {
+        var st = streams[si];
+        if (!st) continue;
+        streamTiers.push(parseTvResolutionTier((st.quality || "") + " " + (st.label || st.name || "")));
+      }
+      return pickHighestTvResolution(streamTiers);
+    }
+
+    if (Array.isArray(raw.torrents) && raw.torrents.length > 0) {
+      var torrentTiers = [];
+      for (var ti = 0; ti < raw.torrents.length; ti++) {
+        var tor = raw.torrents[ti];
+        if (!tor) continue;
+        torrentTiers.push(
+          parseTvResolutionTier((tor.quality || "") + " " + (tor.type || "") + " " + (tor.title || ""))
+        );
+      }
+      var fromTorrents = pickHighestTvResolution(torrentTiers);
+      if (fromTorrents) return fromTorrents;
+    }
+
+    return "4K";
+  }
+
+  function extractTvItemYear(kind, raw) {
+    if (!raw || typeof raw !== "object") return "";
+    var candidates =
+      kind === "fixture" || kind === "sports"
+        ? [raw.year, raw.start, raw.starts_at]
+        : [raw.year, raw.release_date, raw.premiered];
+    for (var i = 0; i < candidates.length; i++) {
+      var val = candidates[i];
+      if (typeof val === "number") {
+        if (val >= 1900 && val <= 2099) return String(Math.floor(val));
+        continue;
+      }
+      if (typeof val !== "string" || !val.trim()) continue;
+      var trimmed = val.trim();
+      var iso = /^(19\d{2}|20\d{2})\b/.exec(trimmed);
+      if (iso) return iso[1];
+      var ms = Date.parse(trimmed);
+      if (!isNaN(ms)) {
+        var yr = new Date(ms).getUTCFullYear();
+        if (yr >= 1900 && yr <= 2099) return String(yr);
+      }
+      var any = /\b(19\d{2}|20\d{2})\b/.exec(trimmed);
+      if (any) return any[1];
+    }
+    return "";
+  }
+
   // Export pure helpers when loaded in Node for testing
   if (typeof module !== "undefined" && module.exports) {
     module.exports = {
+      parseTvResolutionTier: parseTvResolutionTier,
+      resolveTvItemResolution: resolveTvItemResolution,
+      extractTvItemYear: extractTvItemYear,
       formatTvResumeTime: formatTvResumeTime,
       parseTvEmbedMessage: parseTvEmbedMessage,
       parseContinueWatchingEpisode: parseContinueWatchingEpisode,
@@ -4984,7 +5077,22 @@
     return { header: header, topRow: topRow };
   }
 
+  function extractTvBestSeeds(raw) {
+    if (!raw || !Array.isArray(raw.torrents) || raw.torrents.length === 0) return 0;
+    var best = 0;
+    for (var i = 0; i < raw.torrents.length; i++) {
+      var s = Number(raw.torrents[i] && raw.torrents[i].seeds);
+      if (isFinite(s) && s > best) best = Math.floor(s);
+    }
+    return best;
+  }
+
   function normalizeItem(kind, raw) {
+    var resolution = resolveTvItemResolution(kind, raw);
+    var yearStr = extractTvItemYear(kind, raw);
+    var primaryGenre = Array.isArray(raw && raw.genres) && raw.genres[0] ? String(raw.genres[0]) : "";
+    var ratingNum = Number((raw && (raw.rating || raw.vote_average)) || 0);
+    if (!isFinite(ratingNum) || ratingNum < 0) ratingNum = 0;
     if (kind === "movie") {
       var title = raw.title_english || raw.title || uiText("untitled");
       var poster = toSmallPoster(raw.medium_cover_image || raw.large_cover_image || "");
@@ -4993,7 +5101,7 @@
       if (raw.year) parts.push(String(raw.year));
       if (raw.rating) parts.push(formatRating(raw.rating));
       if (raw.genres && raw.genres.length) parts.push(raw.genres.slice(0, 2).join(", "));
-      return { kind: "movie", raw: raw, title: title, subtitle: parts.join(" · "), poster: poster, backdrop: backdrop };
+      return { kind: "movie", raw: raw, title: title, subtitle: parts.join(" · "), poster: poster, backdrop: backdrop, resolution: resolution, year: yearStr, genre: primaryGenre, rating: ratingNum, seeds: extractTvBestSeeds(raw) };
     }
     if (kind === "series") {
       var sTitle = raw.name || uiText("untitledSeries");
@@ -5003,7 +5111,7 @@
       if (raw.year) sParts.push(String(raw.year));
       if (raw.rating) sParts.push(formatRating(raw.rating));
       if (raw.genres && raw.genres.length) sParts.push(raw.genres.slice(0, 2).join(", "));
-      return { kind: "series", raw: raw, title: sTitle, subtitle: sParts.join(" · "), poster: sPoster, backdrop: sBackdrop };
+      return { kind: "series", raw: raw, title: sTitle, subtitle: sParts.join(" · "), poster: sPoster, backdrop: sBackdrop, resolution: resolution, year: yearStr, genre: primaryGenre, rating: ratingNum, seeds: 0 };
     }
     if (kind === "anime") {
       var aTitle = raw.title_english || raw.title || uiText("untitledAnime");
@@ -5013,7 +5121,7 @@
       if (raw.year) aParts.push(String(raw.year));
       if (raw.rating) aParts.push(formatRating(raw.rating));
       if (raw.episodes_count) aParts.push(uiText("epsCount", { count: raw.episodes_count }));
-      return { kind: "anime", raw: raw, title: aTitle, subtitle: aParts.join(" · "), poster: aPoster, backdrop: aBackdrop };
+      return { kind: "anime", raw: raw, title: aTitle, subtitle: aParts.join(" · "), poster: aPoster, backdrop: aBackdrop, resolution: resolution, year: yearStr, genre: primaryGenre, rating: ratingNum, seeds: 0 };
     }
     if (kind === "fixture") {
       var homeName = (raw.home && raw.home.name) || "Home";
@@ -5030,6 +5138,8 @@
         raw: raw,
         title: fTitle,
         subtitle: fParts.join(" · "),
+        resolution: resolution,
+        year: yearStr,
       };
     }
     var spTitle = raw.title || (raw.home + " vs " + raw.away);
@@ -5042,6 +5152,8 @@
       timeLabel: spTime,
       isLive: raw.status === "in",
       league: raw.league || "SPORTS",
+      resolution: resolution,
+      year: yearStr,
     };
   }
 
@@ -5104,6 +5216,55 @@
     return main;
   }
 
+  function makeTvResolutionBadge(tier, isPosterOverlay) {
+    var parsed = parseTvResolutionTier(tier);
+    if (!parsed) return null;
+    var toneClass = parsed === "CAM" ? "tv-res-badge-cam" : "tv-res-badge-4k";
+    var badge = el(
+      "span",
+      "tv-res-badge " + toneClass + (isPosterOverlay ? " tv-res-badge-poster" : ""),
+      parsed
+    );
+    badge.setAttribute("aria-label", parsed + " quality");
+    return badge;
+  }
+
+  function makeTvCardMetaRow(resolution, yearStr, extraClass) {
+    var badge = makeTvResolutionBadge(resolution);
+    var hasYear = Boolean(yearStr);
+    if (!badge && !hasYear) return null;
+    var row = el("div", "tv-card-meta" + (extraClass ? " " + extraClass : ""));
+    if (badge) row.appendChild(badge);
+    if (hasYear) row.appendChild(el("span", "tv-card-year", String(yearStr)));
+    return row;
+  }
+
+  function appendTvThreeRowMeta(container, norm) {
+    var line2Parts = [];
+    if (norm.year) line2Parts.push(String(norm.year));
+    if (norm.genre) line2Parts.push(String(norm.genre));
+    if (line2Parts.length > 0) {
+      container.appendChild(el("div", "tv-card-meta-line2", line2Parts.join(" · ")));
+    }
+
+    var line3 = el("div", "tv-card-meta-line3");
+    if (norm.rating > 0) {
+      var rSpan = el("span", "tv-meta-rating");
+      rSpan.appendChild(el("span", "tv-meta-star", "★"));
+      rSpan.appendChild(el("span", "", norm.rating.toFixed(1)));
+      line3.appendChild(rSpan);
+    } else {
+      line3.appendChild(el("span", "tv-meta-na", "N/A"));
+    }
+    if (norm.seeds > 0) {
+      var sSpan = el("span", "tv-meta-seeds");
+      sSpan.appendChild(el("span", "tv-meta-seed-dot"));
+      sSpan.appendChild(el("span", "", norm.seeds + " seeds"));
+      line3.appendChild(sSpan);
+    }
+    container.appendChild(line3);
+  }
+
   function makeHomePosterTile(norm) {
     var tile = el("div", "tv-poster-tile");
     var btn = el("button", "tv-poster-card");
@@ -5124,9 +5285,14 @@
     } else {
       wrap.appendChild(el("div", "tv-poster-fallback", norm.title));
     }
+    var posterBadge = makeTvResolutionBadge(norm.resolution, true);
+    if (posterBadge) wrap.appendChild(posterBadge);
     btn.appendChild(wrap);
     tile.appendChild(btn);
-    tile.appendChild(el("div", "tv-poster-caption", norm.title));
+    var info = el("div", "tv-poster-info");
+    info.appendChild(el("div", "tv-poster-caption", norm.title));
+    appendTvThreeRowMeta(info, norm);
+    tile.appendChild(info);
     return {
       tileEl: tile,
       el: btn,
@@ -5183,7 +5349,13 @@
 
     var meta = el("div", "tv-continue-meta");
     meta.appendChild(el("div", "tv-continue-title", entry.title));
-    meta.appendChild(el("div", "tv-continue-sub", subText));
+    var continueSub = el("div", "tv-continue-sub");
+    var continueBadge = makeTvResolutionBadge(resolveTvItemResolution(entry.kind, entry));
+    if (continueBadge) continueSub.appendChild(continueBadge);
+    var continueYear = extractTvItemYear(entry.kind, entry);
+    if (continueYear) continueSub.appendChild(el("span", "tv-card-year", continueYear));
+    continueSub.appendChild(el("span", "tv-continue-sub-text", (continueYear ? "· " : "") + subText));
+    meta.appendChild(continueSub);
     btn.appendChild(meta);
 
     var playCircle = el("span", "tv-continue-play");
@@ -5272,8 +5444,11 @@
     } else {
       wrap.appendChild(el("div", "tv-poster-fallback", norm.title));
     }
+    var cardPosterBadge = makeTvResolutionBadge(norm.resolution, true);
+    if (cardPosterBadge) wrap.appendChild(cardPosterBadge);
     var footer = el("div", "tv-card-footer");
     footer.appendChild(el("div", "tv-card-title", norm.title));
+    appendTvThreeRowMeta(footer, norm);
     btn.appendChild(wrap);
     btn.appendChild(footer);
     return {
@@ -5446,6 +5621,9 @@
       btn.appendChild(el("div", "tv-sports-teams", norm.title));
     }
 
+    var spMetaRow = makeTvCardMetaRow(norm.resolution, norm.year, "tv-sports-card-meta");
+    if (spMetaRow) btn.appendChild(spMetaRow);
+
     return {
       el: btn,
       title: norm.title,
@@ -5582,7 +5760,16 @@
     body.appendChild(titleEl);
 
     var channelText = tourneyLabel || (hasStream ? uiText("liveStreamTag") : uiText("matchCenterTag"));
-    body.appendChild(el("div", "tv-fixture-channel-tag", channelText));
+    var fxRes = resolveTvItemResolution("fixture", fixture);
+    var fxYear = extractTvItemYear("fixture", fixture);
+    var fxMetaRow = el("div", "tv-fixture-meta-row");
+    var fxBadge = makeTvResolutionBadge(fxRes);
+    if (fxBadge) fxMetaRow.appendChild(fxBadge);
+    if (fxYear) fxMetaRow.appendChild(el("span", "tv-card-year", fxYear));
+    fxMetaRow.appendChild(
+      el("span", "tv-fixture-channel-tag", (fxYear ? "· " : "") + channelText)
+    );
+    body.appendChild(fxMetaRow);
     btn.appendChild(body);
 
     var leagueText = tourneyLabel ? sportLabel + " · " + tourneyLabel : sportLabel;
@@ -5989,7 +6176,10 @@
             metaTop.appendChild(el("span", "", part));
             metaTop.appendChild(el("i", "tv-hero-meta-sep", "|"));
           });
-          metaTop.appendChild(el("span", "tv-hero-hd", "HD"));
+          var heroResBadge = makeTvResolutionBadge(activeFeatured.resolution || "4K");
+          if (heroResBadge) {
+            metaTop.appendChild(heroResBadge);
+          }
           metaStack.appendChild(metaTop);
           var genreText = Array.isArray(activeFeaturedRaw.genres)
             ? activeFeaturedRaw.genres.slice(0, 3).join(", ")
@@ -6329,22 +6519,33 @@
 
     var meta = el("div", "tv-list-row-meta");
     meta.appendChild(el("div", "tv-list-row-title", norm.title));
-    var raw = norm.raw || {};
-    var yearVal = raw.year || (raw.release_date ? String(raw.release_date).slice(0, 4) : "");
-    var genresArr = Array.isArray(raw.genres) ? raw.genres.slice(0, 2) : [];
-    var subText = (yearVal ? String(yearVal) : "") + (genresArr.length ? (yearVal ? ", " : "") + genresArr.join(", ") : "");
+    var subParts = [];
+    if (norm.year) subParts.push(String(norm.year));
+    if (norm.genre) subParts.push(String(norm.genre));
+    var subText = subParts.join(" · ");
     if (subText) {
       meta.appendChild(el("div", "tv-list-row-sub", subText));
     }
 
     var badges = el("div", "tv-list-row-badges");
-    var ratingNum = Number(raw.rating || raw.vote_average || 0);
-    if (ratingNum > 0) {
-      var ratingPill = el("span", "tv-list-badge-rating");
-      ratingPill.innerHTML = '<span class="tv-list-star" aria-hidden="true">★</span><span>' + ratingNum.toFixed(1) + "</span>";
+    if (norm.rating > 0) {
+      var ratingPill = el("span", "tv-meta-rating");
+      ratingPill.appendChild(el("span", "tv-meta-star", "★"));
+      ratingPill.appendChild(el("span", "", norm.rating.toFixed(1)));
       badges.appendChild(ratingPill);
+    } else {
+      badges.appendChild(el("span", "tv-meta-na", "N/A"));
     }
-    badges.appendChild(el("span", "tv-list-badge-hd", raw.quality || "HD"));
+    if (norm.seeds > 0) {
+      var listSeeds = el("span", "tv-meta-seeds");
+      listSeeds.appendChild(el("span", "tv-meta-seed-dot"));
+      listSeeds.appendChild(el("span", "", norm.seeds + " seeds"));
+      badges.appendChild(listSeeds);
+    }
+    var listResBadge = makeTvResolutionBadge(norm.resolution);
+    if (listResBadge) {
+      badges.appendChild(listResBadge);
+    }
     meta.appendChild(badges);
 
     btn.appendChild(meta);
@@ -6400,7 +6601,19 @@
 
     var infoCol = el("div", "tv-sports-list-info");
     infoCol.appendChild(el("div", "tv-sports-list-title", displayTitle));
-    infoCol.appendChild(el("div", "tv-sports-list-league", tourneyLabel ? sportLabel + " · " + tourneyLabel : sportLabel));
+    var listLeagueRow = el("div", "tv-sports-list-league");
+    var fxListBadge = makeTvResolutionBadge(resolveTvItemResolution("fixture", fixture));
+    var fxListYear = extractTvItemYear("fixture", fixture);
+    if (fxListBadge) listLeagueRow.appendChild(fxListBadge);
+    if (fxListYear) listLeagueRow.appendChild(el("span", "tv-card-year", fxListYear));
+    listLeagueRow.appendChild(
+      el(
+        "span",
+        "tv-sports-list-league-text",
+        (fxListYear ? "· " : "") + (tourneyLabel ? sportLabel + " · " + tourneyLabel : sportLabel)
+      )
+    );
+    infoCol.appendChild(listLeagueRow);
     btn.appendChild(infoCol);
 
     if (hasScores) {

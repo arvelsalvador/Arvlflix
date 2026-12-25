@@ -3,6 +3,7 @@ import { fetchYtsMovies } from "@/lib/yts";
 import { searchFallbackMovieMetadata } from "@/lib/cinemeta";
 import { fetchPirateBayMovieTorrents } from "@/lib/piratebay";
 import { isTmdbConfigured, searchTmdbMovies } from "@/lib/tmdb";
+import { enrichMoviesWithQuality } from "@/lib/movieQualityEnrich";
 import type { Movie } from "@/types/movie";
 
 const FALLBACK_ENRICH_LIMIT = 6;
@@ -132,16 +133,19 @@ export async function GET(request: Request) {
       isSuggestion ? 6 : 24
     );
     if (tmdbSearch.movies.length > 0) {
-      return NextResponse.json(
-        isSuggestion ? tmdbSearch.movies.slice(0, 6) : tmdbSearch.movies,
-        {
-          headers: {
-            "X-Has-More": tmdbSearch.hasMore ? "true" : "false",
-            "X-Total-Pages": String(tmdbSearch.totalPages),
-            "Cache-Control": "public, s-maxage=180, stale-while-revalidate=300",
-          },
-        }
-      );
+      const slice = isSuggestion
+        ? tmdbSearch.movies.slice(0, 6)
+        : tmdbSearch.movies;
+      const enriched = await enrichMoviesWithQuality(slice, {
+        searchQuery: query,
+      });
+      return NextResponse.json(enriched, {
+        headers: {
+          "X-Has-More": tmdbSearch.hasMore ? "true" : "false",
+          "X-Total-Pages": String(tmdbSearch.totalPages),
+          "Cache-Control": "public, s-maxage=180, stale-while-revalidate=300",
+        },
+      });
     }
   }
 

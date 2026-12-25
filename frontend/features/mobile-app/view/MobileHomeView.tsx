@@ -2,7 +2,13 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import ResolutionBadge from "@/components/ResolutionBadge";
 import { useContinueWatching } from "@/lib/continueWatching";
+import {
+  extractYearFromDate,
+  parseResolutionTier,
+  resolveSportsResolution,
+} from "@/lib/mediaQuality";
 import type { AnimeShow } from "@/types/anime";
 import type { HomeFeedResponse, Movie } from "@/types/movie";
 import type { SeriesShow } from "@/types/series";
@@ -273,9 +279,19 @@ export default function MobileHomeView() {
                       <p className="truncate text-[13px] font-bold text-white">
                         {entry.title}
                       </p>
-                      <p className="mt-0.5 truncate text-[11px] font-medium text-[#93A4CE]">
-                        {entry.subtitle || entry.kind.toUpperCase()}
-                      </p>
+                      <div className="mt-1 flex items-center gap-1.5 min-w-0 text-[11px] font-medium text-[#93A4CE]">
+                        <ResolutionBadge
+                          quality={parseResolutionTier(entry.quality) ?? "4K"}
+                          size="xs"
+                        />
+                        {entry.year && entry.year > 0 ? (
+                          <span className="shrink-0 tabular-nums">{entry.year}</span>
+                        ) : null}
+                        <span className="truncate">
+                          {entry.year && entry.year > 0 ? "· " : ""}
+                          {entry.subtitle || entry.kind.toUpperCase()}
+                        </span>
+                      </div>
                     </div>
                   </Link>
 
@@ -408,11 +424,20 @@ export default function MobileHomeView() {
                   </div>
                 </div>
 
-                <div className="relative z-10 flex items-center justify-between border-t border-white/10 pt-2 text-[11.5px] font-bold">
-                  <span className="text-[#B8CAEE]">
-                    {match.sport_name || t("sports")}
-                  </span>
-                  <span className="text-[#19CC88]">
+                <div className="relative z-10 flex items-center justify-between gap-2 border-t border-white/10 pt-2 text-[11.5px] font-bold">
+                  <div className="flex min-w-0 items-center gap-1.5 text-[#B8CAEE]">
+                    <ResolutionBadge quality={resolveSportsResolution(match)} size="xs" />
+                    {extractYearFromDate(match.start) ? (
+                      <span className="shrink-0 tabular-nums">
+                        {extractYearFromDate(match.start)}
+                      </span>
+                    ) : null}
+                    <span className="truncate">
+                      {extractYearFromDate(match.start) ? "· " : ""}
+                      {match.sport_name || t("sports")}
+                    </span>
+                  </div>
+                  <span className="shrink-0 text-[#19CC88]">
                     {match.is_live ? `${t("watchLive")} →` : `${t("upcoming")} →`}
                   </span>
                 </div>

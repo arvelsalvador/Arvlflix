@@ -2,13 +2,13 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useMobileSaved } from "../model/mobileSaved";
+import ResolutionBadge from "@/components/ResolutionBadge";
+import { parseResolutionTier } from "@/lib/mediaQuality";
 import {
   getMobileWatchHref,
   getPosterFallbackGradient,
   type MobileCatalogItem,
 } from "../model/mobileTypes";
-import { BookmarkIcon } from "./MobileIcons";
 
 interface PosterCardProps {
   item: MobileCatalogItem;
@@ -26,22 +26,26 @@ interface PosterCardProps {
 export default function PosterCard({
   item,
   variant = "carousel",
-  showRating = false,
   showQualityBadge = false,
-  showGenreLine = false,
   showKindBadge = false,
-  showBookmark = true,
   fromGenre,
   onRemove,
   removeLabel = "Remove",
 }: PosterCardProps) {
   const [imgFailed, setImgFailed] = useState(false);
-  const { isSaved, toggleSaved } = useMobileSaved();
-  const saved = isSaved(item.id, item.kind);
   const href = getMobileWatchHref(item.kind, item.id, { genre: fromGenre });
   const fallbackBg = getPosterFallbackGradient(item.title, item.id);
   const initial = (item.title.trim()[0] || "A").toUpperCase();
   const hasPoster = Boolean(item.poster) && !imgFailed;
+  const resolution =
+    parseResolutionTier(item.quality) ??
+    (item.quality === "" ? null : showQualityBadge || item.kind ? "4K" : null);
+  const yearGenre = [
+    item.year > 0 ? String(item.year) : null,
+    item.genres[0] || null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   const cachePreview = () => {
     try {
@@ -98,16 +102,15 @@ export default function PosterCard({
             </div>
           )}
 
-          {showRating && item.rating > 0 && (
-            <span className="absolute top-2 left-2 rounded-[6px] bg-[#0A1024]/88 border border-[#F5B724]/35 px-1.5 py-0.5 text-[10px] font-extrabold leading-tight text-[#F5B724]">
-              {item.rating.toFixed(1)}
-            </span>
-          )}
-
-          {showQualityBadge && !showKindBadge && (
-            <span className="absolute bottom-2 left-2 rounded-[6px] bg-[#0A1024]/85 border-[1.7px] border-[var(--apk-outline-neutral)] px-1.5 py-0.5 text-[9.5px] font-bold leading-tight text-white">
-              {item.quality || "HD"}
-            </span>
+          {resolution && (
+            <ResolutionBadge
+              quality={resolution}
+              variant="poster"
+              size="xs"
+              className={`pointer-events-none absolute z-10 ${
+                onRemove ? "bottom-2 right-2" : "top-2 right-2"
+              }`}
+            />
           )}
 
           {showKindBadge && (
@@ -117,37 +120,37 @@ export default function PosterCard({
           )}
         </div>
 
-        <p className="mt-2 truncate text-[12.5px] font-bold leading-snug text-white">
-          {item.title}
-        </p>
-        {(item.year > 0 || (showGenreLine && item.genres.length > 0)) && (
-          <p className="mt-0.5 truncate text-[11px] font-medium leading-tight text-[#7F8FB8]">
-            {item.year > 0 ? item.year : ""}
-            {showGenreLine && item.genres.length > 0
-              ? `${item.year > 0 ? " · " : ""}${item.genres[0]}`
-              : ""}
+        {/* 3-row left-aligned metadata below poster */}
+        <div className="mt-2 text-left">
+          <p className="truncate text-[12.5px] font-bold leading-snug text-white">
+            {item.title}
           </p>
-        )}
-      </Link>
 
-      {/* Top-right circular bookmark toggle (hidden when onRemove is provided) */}
-      {showBookmark && !onRemove && (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            toggleSaved(item);
-          }}
-          aria-pressed={saved}
-          aria-label={saved ? `Remove ${item.title} from saved` : `Save ${item.title}`}
-          className={`absolute top-2 right-2 z-10 flex h-8 w-8 items-center justify-center transition-colors active:scale-95 cursor-pointer ${
-            saved ? "apk-card-bookmark-saved" : "apk-card-bookmark"
-          }`}
-        >
-          <BookmarkIcon filled={saved} className="h-[15px] w-[15px]" />
-        </button>
-      )}
+          {yearGenre && (
+            <p className="mt-0.5 truncate text-[11px] font-medium leading-tight text-[#7F8FB8] tabular-nums">
+              {yearGenre}
+            </p>
+          )}
+
+          <div className="mt-1 flex items-center gap-2 text-[11px] leading-tight">
+            {item.rating > 0 ? (
+              <span className="inline-flex shrink-0 items-center gap-0.5 font-bold text-[#F5B724] tabular-nums">
+                <span aria-hidden="true">★</span>
+                <span>{item.rating.toFixed(1)}</span>
+              </span>
+            ) : (
+              <span className="text-[10px] font-semibold text-[#647499]">N/A</span>
+            )}
+
+            {typeof item.seeds === "number" && item.seeds > 0 && (
+              <span className="inline-flex min-w-0 items-center gap-1 truncate text-[#8B9BC4] tabular-nums">
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_5px_rgba(52,211,153,0.7)]" />
+                <span className="truncate">{item.seeds} seeds</span>
+              </span>
+            )}
+          </div>
+        </div>
+      </Link>
 
       {onRemove && (
         <button

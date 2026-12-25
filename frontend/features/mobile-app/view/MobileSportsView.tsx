@@ -6,6 +6,8 @@ import {
   EmbedIframePlayer,
   HlsVideoPlayer,
 } from "@/components/sports/SportsPlayerModal";
+import ResolutionBadge from "@/components/ResolutionBadge";
+import { extractYearFromDate, resolveSportsResolution } from "@/lib/mediaQuality";
 import { useSportsStreamFailover } from "@/components/sports/useSportsStreamFailover";
 import { pushUrlHistory, useModalBackHistory } from "@/lib/historyNavigation";
 import { useLowEndMode } from "@/lib/lowEndMode";
@@ -572,9 +574,20 @@ function SportsStreamModal({
                       <p className="line-clamp-2 min-h-[36px] font-[family-name:var(--font-poppins)] text-[14px] font-extrabold leading-[1.3] text-white">
                         {relTitle}
                       </p>
-                      <p className="mt-1.5 truncate text-[12px] font-medium text-[#8B9BC2]">
-                        {relLeague}
-                      </p>
+                      <div className="mt-1.5 flex items-center gap-1.5 min-w-0 text-[12px] font-medium text-[#8B9BC2]">
+                        <ResolutionBadge quality={resolveSportsResolution(rel)} size="xs" />
+                        {extractYearFromDate(rel.start) ? (
+                          <span className="shrink-0 tabular-nums">
+                            {extractYearFromDate(rel.start)}
+                          </span>
+                        ) : null}
+                        {relLeague && (
+                          <span className="truncate">
+                            {extractYearFromDate(rel.start) ? "· " : ""}
+                            {relLeague}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </>
                 );
@@ -1094,7 +1107,13 @@ export default function MobileSportsView() {
                             <p className="line-clamp-2 font-[family-name:var(--font-poppins)] text-[16px] font-extrabold leading-[1.2] text-white">
                               {title}
                             </p>
-                            <p className="mt-1.5 flex items-center gap-2 text-[12px] font-semibold text-[#B8C7EA] tabular-nums">
+                            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[12px] font-semibold text-[#B8C7EA] tabular-nums">
+                              <ResolutionBadge quality={resolveSportsResolution(match)} size="xs" />
+                              {extractYearFromDate(match.start) ? (
+                                <span className="shrink-0">
+                                  {extractYearFromDate(match.start)}
+                                </span>
+                              ) : null}
                               {match.is_live ? (
                                 <>
                                   <span className="text-[#19CC88]">
@@ -1111,7 +1130,7 @@ export default function MobileSportsView() {
                                   {formatStartTime(match.start)}
                                 </span>
                               )}
-                            </p>
+                            </div>
                           </div>
 
                           {match.is_live ? (
@@ -1226,6 +1245,15 @@ export default function MobileSportsView() {
                                   {match.away_score}
                                 </span>
                               )}
+                            </div>
+                          )}
+
+                          {(resolveSportsResolution(match) || extractYearFromDate(match.start)) && (
+                            <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#8B9BC2] tabular-nums">
+                              <ResolutionBadge quality={resolveSportsResolution(match)} size="xs" />
+                              {extractYearFromDate(match.start) ? (
+                                <span>{extractYearFromDate(match.start)}</span>
+                              ) : null}
                             </div>
                           )}
                         </div>

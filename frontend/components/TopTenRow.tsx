@@ -5,7 +5,13 @@ import type { Movie } from "@/types/movie";
 import type { SeriesShow } from "@/types/series";
 import type { AnimeShow } from "@/types/anime";
 import { pickBestTorrent } from "@/lib/torrent";
+import {
+  resolveAnimeResolution,
+  resolveMovieResolution,
+  resolveSeriesResolution,
+} from "@/lib/mediaQuality";
 import PosterImage from "@/components/PosterImage";
+import ResolutionBadge from "@/components/ResolutionBadge";
 
 type TopTenCategory = "movies" | "series" | "anime";
 
@@ -23,18 +29,6 @@ interface TopTenRowProps {
   onPlayMovie: (movie: Movie) => void;
   onOpenSeries: (show: SeriesShow) => void;
   onToggleMyList: (movie: Movie) => void;
-}
-
-function BookmarkIcon({ saved }: { saved: boolean }) {
-  return saved ? (
-    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <path d="M5 4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v18l-7-4-7 4V4z" />
-    </svg>
-  ) : (
-    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-      <path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
-    </svg>
-  );
 }
 
 function PlayIcon() {
@@ -89,12 +83,11 @@ function TopTenRow({
   seriesLoading,
   playingMovieId,
   streamLoading,
-  isInMyList,
   onPlayMovie,
   onOpenSeries,
   anime = [],
   animeLoading = false,
-  onOpenAnime,  onToggleMyList,
+  onOpenAnime,
 }: TopTenRowProps) {
   const [activeCategory, setActiveCategory] = useState<TopTenCategory>("movies");
   const [canScrollLeft, setCanScrollLeft] = useState(false);
@@ -158,8 +151,17 @@ function TopTenRow({
         year: a.year,
         rating: a.rating,
         genres: a.genres,
+        resolution: resolveAnimeResolution(a),
       }))
-    : series;
+    : series.map((s) => ({
+        id: s.id,
+        name: s.name,
+        poster: s.poster,
+        year: s.year,
+        rating: s.rating,
+        genres: s.genres,
+        resolution: resolveSeriesResolution(s),
+      }));
   const openShow = (id: number) => {
     if (isAnime) {
       const found = anime.find((a) => a.id === id);
@@ -289,9 +291,17 @@ function TopTenRow({
             {activeCategory === "movies"
               ? movies.slice(0, 10).map((movie, index) => {
                   const rank = index + 1;
-                  const canPlay = Boolean(movie.imdb_code || pickBestTorrent(movie.torrents));
-                  const saved = isInMyList(movie.id);
+                  const bestTorrent = pickBestTorrent(movie.torrents);
+                  const seeds = bestTorrent?.seeds;
+                  const canPlay = Boolean(movie.imdb_code || bestTorrent);
                   const loadingThisMovie = streamLoading && playingMovieId === movie.id;
+                  const resolution = resolveMovieResolution(movie);
+                  const yearGenre = [
+                    movie.year > 0 ? String(movie.year) : null,
+                    movie.genres?.[0] || "Movie",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ");
 
                   return (
                     <article
@@ -320,19 +330,13 @@ function TopTenRow({
                           <span className="sr-only">Play {movie.title_english}</span>
                         </button>
 
-                        {/* Bookmark button */}
-                        <button
-                          type="button"
-                          onClick={() => onToggleMyList(movie)}
-                          aria-label={saved ? "Remove from My List" : "Add to My List"}
-                          className={`absolute right-2 top-2 sm:right-3 sm:top-3 z-20 flex h-7 w-7 sm:h-9 sm:w-9 cursor-pointer items-center justify-center rounded-[var(--arvl-radius-sm)] border-[1.7px] backdrop-blur-md transition-all duration-200 hover:scale-105 ${
-                            saved
-                              ? "border-transparent bg-[#3568FF] text-white"
-                              : "border-[var(--arvl-outline-color)] bg-[#0a1024]/75 text-white/90 hover:bg-[#0a1024]/95"
-                          }`}
-                        >
-                          <BookmarkIcon saved={saved} />
-                        </button>
+                        {/* Top-right resolution badge */}
+                        <ResolutionBadge
+                          quality={resolution}
+                          variant="poster"
+                          size="sm"
+                          className="pointer-events-none absolute right-2 top-2 sm:right-2.5 sm:top-2.5 z-20"
+                        />
 
                         {/* Hover Play Button */}
                         <span
@@ -350,30 +354,37 @@ function TopTenRow({
                         </span>
                       </div>
 
-                      {/* Rank + Metadata Row */}
+                      {/* Rank + 3-row left-aligned Metadata */}
                       <div className="mt-2.5 sm:mt-3.5 flex items-center gap-2 sm:gap-3">
                         <RankNumber rank={rank} compact />
-                        <div className="min-w-0 flex-1">
+                        <div className="min-w-0 flex-1 text-left">
                           <h3
                             title={movie.title_english}
-                            className="line-clamp-2 font-[family-name:var(--font-poppins)] text-[12.5px] font-bold leading-[1.25] tracking-[-0.015em] text-white transition-colors duration-200 group-hover:text-blue-200 sm:text-[15px]"
+                            className="truncate font-[family-name:var(--font-poppins)] text-[12.5px] font-bold leading-[1.25] tracking-[-0.015em] text-white transition-colors duration-200 group-hover:text-blue-200 sm:text-[15px]"
                           >
                             {movie.title_english}
                           </h3>
-                          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[10px] text-slate-400 sm:text-[12px]">
-                            {movie.year > 0 && <span>{movie.year}</span>}
-                            {movie.year > 0 && <span aria-hidden="true">&bull;</span>}
-                            <span className="truncate">{movie.genres?.[0] || "Movie"}</span>
-                            {movie.rating > 0 && (
-                              <>
-                                <span aria-hidden="true">&bull;</span>
-                                <span className="inline-flex items-center gap-1 font-bold text-white">
-                                  <span className="text-amber-400" aria-hidden="true">&#9733;</span>
-                                  {movie.rating.toFixed(1)}
-                                </span>
-                              </>
+                          {yearGenre && (
+                            <p className="mt-0.5 truncate text-[10px] font-medium text-slate-400 tabular-nums sm:text-[12px]">
+                              {yearGenre}
+                            </p>
+                          )}
+                          <div className="mt-0.5 flex items-center gap-2 text-[10px] sm:text-[12px]">
+                            {movie.rating > 0 ? (
+                              <span className="inline-flex items-center gap-1 font-bold text-white tabular-nums shrink-0">
+                                <span className="text-amber-400" aria-hidden="true">&#9733;</span>
+                                {movie.rating.toFixed(1)}
+                              </span>
+                            ) : (
+                              <span className="font-semibold text-slate-500">N/A</span>
                             )}
-                          </p>
+                            {typeof seeds === "number" && seeds > 0 && (
+                              <span className="inline-flex items-center gap-1 text-slate-400 tabular-nums shrink-0">
+                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.7)]" />
+                                {seeds} seeds
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
                     </article>
@@ -412,8 +423,12 @@ function TopTenRow({
                           <span className="sr-only">Open {show.name}</span>
                         </button>
 
-                        <span className="pointer-events-none absolute right-2 top-2 sm:right-3 sm:top-3 z-20 rounded-[var(--arvl-radius-tag)] bg-[#0a1024]/75 px-2 py-0.5 sm:px-2.5 sm:py-1 text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider text-white/95 backdrop-blur-md">
-                          {isAnime ? "Anime" : "TV"}                        </span>
+                        <ResolutionBadge
+                          quality={show.resolution}
+                          variant="poster"
+                          size="sm"
+                          className="pointer-events-none absolute right-2 top-2 sm:right-2.5 sm:top-2.5 z-20"
+                        />
 
                         {/* Hover Play Button */}
                         <span className="arvl-play-disc pointer-events-none absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 scale-90 opacity-0 transition-all duration-300 ease-out group-hover:scale-100 group-hover:opacity-100">
@@ -421,30 +436,34 @@ function TopTenRow({
                         </span>
                       </div>
 
-                      {/* Rank + Metadata Row */}
+                      {/* Rank + 3-row left-aligned Metadata */}
                       <div className="mt-2.5 sm:mt-3.5 flex items-center gap-2 sm:gap-3">
                         <RankNumber rank={rank} compact />
-                        <div className="min-w-0 flex-1">
+                        <div className="min-w-0 flex-1 text-left">
                           <h3
                             title={show.name}
-                            className="line-clamp-2 font-[family-name:var(--font-poppins)] text-[12.5px] font-bold leading-[1.25] tracking-[-0.015em] text-white transition-colors duration-200 group-hover:text-blue-200 sm:text-[15px]"
+                            className="truncate font-[family-name:var(--font-poppins)] text-[12.5px] font-bold leading-[1.25] tracking-[-0.015em] text-white transition-colors duration-200 group-hover:text-blue-200 sm:text-[15px]"
                           >
                             {show.name}
                           </h3>
-                          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[10px] text-slate-400 sm:text-[12px]">
-                            {show.year > 0 && <span>{show.year}</span>}
-                            {show.year > 0 && <span aria-hidden="true">&bull;</span>}
-                            <span className="truncate">{show.genres?.[0] || (isAnime ? "Anime" : "Series")}</span>
-                            {show.rating > 0 && (
-                              <>
-                                <span aria-hidden="true">&bull;</span>
-                                <span className="inline-flex items-center gap-1 font-bold text-white">
-                                  <span className="text-amber-400" aria-hidden="true">&#9733;</span>
-                                  {show.rating.toFixed(1)}
-                                </span>
-                              </>
-                            )}
+                          <p className="mt-0.5 truncate text-[10px] font-medium text-slate-400 tabular-nums sm:text-[12px]">
+                            {[
+                              show.year > 0 ? String(show.year) : null,
+                              show.genres?.[0] || (isAnime ? "Anime" : "Series"),
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
                           </p>
+                          <div className="mt-0.5 flex items-center gap-2 text-[10px] sm:text-[12px]">
+                            {show.rating > 0 ? (
+                              <span className="inline-flex items-center gap-1 font-bold text-white tabular-nums shrink-0">
+                                <span className="text-amber-400" aria-hidden="true">&#9733;</span>
+                                {show.rating.toFixed(1)}
+                              </span>
+                            ) : (
+                              <span className="font-semibold text-slate-500">N/A</span>
+                            )}
+                          </div>
                         </div>
                       </div>
                     </article>

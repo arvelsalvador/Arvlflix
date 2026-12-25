@@ -3,7 +3,9 @@
 import { memo } from "react";
 import { useRouter } from "next/navigation";
 import type { ContinueWatchingItem } from "@/lib/continueWatching";
+import { parseResolutionTier } from "@/lib/mediaQuality";
 import RatingBadge from "@/components/RatingBadge";
+import ResolutionBadge from "@/components/ResolutionBadge";
 
 interface ContinueWatchingRowProps {
   items: ContinueWatchingItem[];
@@ -114,10 +116,17 @@ function ContinueWatchingRow({
                   <h3 className="text-sm font-bold text-white leading-snug line-clamp-1 drop-shadow">
                     {item.title}
                   </h3>
-                  <p className="text-[11px] text-slate-200 mt-0.5 line-clamp-1">
-                    {item.subtitle || item.genre || (item.kind === "series" ? "Series" : "Movie")}
-                    {timeLeft ? ` · ${timeLeft}` : ` · ${item.progress}%`}
-                  </p>
+                  <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-slate-200 min-w-0">
+                    <ResolutionBadge quality={parseResolutionTier(item.quality) ?? "4K"} size="xs" />
+                    {item.year && item.year > 0 ? (
+                      <span className="shrink-0 tabular-nums text-slate-300">{item.year}</span>
+                    ) : null}
+                    <span className="truncate">
+                      {item.year && item.year > 0 ? "· " : ""}
+                      {item.subtitle || item.genre || (item.kind === "series" ? "Series" : "Movie")}
+                      {timeLeft ? ` · ${timeLeft}` : ` · ${item.progress}%`}
+                    </span>
+                  </div>
                 </div>
 
                 <span className="h-9 w-9 shrink-0 rounded-full bg-[#3568FF] group-hover:bg-[#4778FF] text-white flex items-center justify-center shadow-[0_0_20px_rgba(53,104,255,0.55)] transition">

@@ -45,6 +45,7 @@ export interface Movie {
   large_screenshot_image3?: string;
   cast?: CastMember[];
   torrents?: Torrent[];
+  quality?: string;
 }
 
 export interface StreamStats {

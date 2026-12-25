@@ -44,6 +44,7 @@ export interface AnimeShow {
   backdrop: string;
   trailer_youtube_id?: string | null;
   url?: string;
+  quality?: string;
 }
 
 export interface AnimeSeasonOption {

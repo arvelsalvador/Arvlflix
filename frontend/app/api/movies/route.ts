@@ -19,6 +19,7 @@ import {
   fetchTmdbTrendingMoviesPage,
   isTmdbConfigured,
 } from "@/lib/tmdb";
+import { enrichMoviesWithQuality } from "@/lib/movieQualityEnrich";
 import type { Movie } from "@/types/movie";
 
 async function safeFetchYtsMovies(params: YtsQueryParams): Promise<Movie[]> {
@@ -50,7 +51,8 @@ function dedupeById(movies: Movie[]): Movie[] {
 
 const CATALOG_CACHE_HEADER = "public, s-maxage=300, stale-while-revalidate=600";
 
-function jsonPaginated(movies: Movie[], hasMore: boolean, totalPages?: number) {
+async function jsonPaginated(movies: Movie[], hasMore: boolean, totalPages?: number) {
+  const enriched = await enrichMoviesWithQuality(movies);
   const headers: Record<string, string> = {
     "X-Has-More": hasMore ? "true" : "false",
     "Cache-Control": CATALOG_CACHE_HEADER,
@@ -58,7 +60,7 @@ function jsonPaginated(movies: Movie[], hasMore: boolean, totalPages?: number) {
   if (typeof totalPages === "number" && Number.isFinite(totalPages) && totalPages >= 1) {
     headers["X-Total-Pages"] = String(Math.floor(totalPages));
   }
-  return NextResponse.json(movies, { headers });
+  return NextResponse.json(enriched, { headers });
 }
 
 function slicePage(items: Movie[], page: number, limit: number) {
@@ -371,8 +373,19 @@ export async function GET(request: Request) {
         const trending = takeUnused([...daily, ...weekly, ...nowPlaying], 6);
         const newReleases = takeUnused([...nowPlaying, ...daily, ...weekly], 18);
 
+        const [enrichedTopTen, enrichedTrending, enrichedNewReleases] =
+          await Promise.all([
+            enrichMoviesWithQuality(topTen),
+            enrichMoviesWithQuality(trending),
+            enrichMoviesWithQuality(newReleases),
+          ]);
+
         return NextResponse.json(
-          { topTen, trending, newReleases },
+          {
+            topTen: enrichedTopTen,
+            trending: enrichedTrending,
+            newReleases: enrichedNewReleases,
+          },
           { headers: { "Cache-Control": CATALOG_CACHE_HEADER } }
         );
       }

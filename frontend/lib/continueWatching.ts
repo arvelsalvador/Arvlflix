@@ -8,6 +8,7 @@ export interface ContinueWatchingItem {
   poster: string;
   backdrop?: string;
   year?: number;
+  quality?: string;
   genre?: string;
   rating?: number;
   href: string;

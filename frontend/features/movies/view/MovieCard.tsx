@@ -1,66 +1,29 @@
 "use client";
 
 import { useMemo } from "react";
-import clsx from "clsx";
 import type { Movie } from "@/types/movie";
 import { pickBestTorrent } from "@/lib/torrent";
+import { resolveMovieResolution } from "@/lib/mediaQuality";
 import { useHoverPrefetch } from "@/features/movies/model/useHoverPrefetch";
 import { getCoverCandidates } from "@/features/movies/model/movieHelpers";
+import ResolutionBadge from "@/components/ResolutionBadge";
 import CatalogCardShell from "@/features/shared/catalog/view/CatalogCardShell";
 
 export interface MovieCardProps {
   movie: Movie;
-  saved: boolean;
+  saved?: boolean;
   isLoading: boolean;
   catalogLayout: boolean;
   onPlay: (movie: Movie) => void;
-  onToggleMyList: (movie: Movie) => void;
+  onToggleMyList?: (movie: Movie) => void;
   onPrefetch?: (movie: Movie) => void;
-}
-
-function BookmarkButton({
-  saved,
-  onToggle,
-}: {
-  saved: boolean;
-  onToggle: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={(e) => {
-        e.stopPropagation();
-        onToggle();
-      }}
-      aria-label={saved ? "Remove from My List" : "Add to My List"}
-      className={clsx(
-        "h-8 w-8 rounded-[var(--arvl-radius-sm)] backdrop-blur-md border-[1.7px] flex items-center justify-center transition cursor-pointer",
-        saved
-          ? "bg-[#3568FF] border-transparent text-white"
-          : "bg-black/55 border-[var(--arvl-outline-color)] text-white/90 hover:bg-black/80 hover:text-white"
-      )}
-    >
-      <svg
-        className="h-3.5 w-3.5"
-        viewBox="0 0 24 24"
-        fill={saved ? "currentColor" : "none"}
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinejoin="round"
-      >
-        <path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
-      </svg>
-    </button>
-  );
 }
 
 export default function MovieCard({
   movie,
-  saved,
   isLoading,
   catalogLayout,
   onPlay,
-  onToggleMyList,
   onPrefetch,
 }: MovieCardProps) {
   const coverCandidates = useMemo(() => getCoverCandidates(movie), [movie]);
@@ -68,6 +31,7 @@ export default function MovieCard({
 
   const torrent = pickBestTorrent(movie.torrents);
   const seeds = torrent?.seeds;
+  const resolution = resolveMovieResolution(movie);
 
   return (
     <CatalogCardShell
@@ -77,33 +41,15 @@ export default function MovieCard({
       rating={movie.rating}
       year={movie.year}
       genre={movie.genres?.[0]}
+      seeds={seeds}
       catalogLayout={catalogLayout}
       isLoading={isLoading}
       onSelect={() => onPlay(movie)}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
       topRightBadge={
-        <BookmarkButton saved={saved} onToggle={() => onToggleMyList(movie)} />
-      }
-      metaRight={
-        typeof seeds === "number" && seeds > 0 ? (
-          <span className="ml-auto inline-flex items-center gap-1.5 text-slate-400 tabular-nums shrink-0">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.7)]" />
-            {seeds} seeds
-          </span>
-        ) : undefined
-      }
-      metaExtra={
-        torrent?.quality ? (
-          <p
-            className={clsx(
-              "mt-1.5 text-slate-500 tabular-nums line-clamp-1",
-              catalogLayout ? "text-xs" : "text-[11px]"
-            )}
-          >
-            {torrent.quality}
-            {torrent.size ? ` – ${torrent.size}` : ""}
-          </p>
+        resolution ? (
+          <ResolutionBadge quality={resolution} variant="poster" size="sm" />
         ) : undefined
       }
     />

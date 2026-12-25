@@ -16,11 +16,10 @@ interface CatalogCardShellProps {
   rating?: number;
   year?: number;
   genre?: string;
+  seeds?: number;
   catalogLayout: boolean;
   isLoading?: boolean;
   topRightBadge?: ReactNode;
-  metaRight?: ReactNode;
-  metaExtra?: ReactNode;
   onSelect: () => void;
   onMouseEnter?: () => void;
   onMouseLeave?: () => void;
@@ -33,11 +32,10 @@ export default function CatalogCardShell({
   rating = 0,
   year,
   genre,
+  seeds,
   catalogLayout,
   isLoading = false,
   topRightBadge,
-  metaRight,
-  metaExtra,
   onSelect,
   onMouseEnter,
   onMouseLeave,
@@ -120,58 +118,57 @@ export default function CatalogCardShell({
         <CatalogPlayDisc isLoading={isLoading} />
       </div>
 
-      {/* Metadata below poster */}
-      <div className="mt-1.5 sm:mt-3 px-0.5">
-        <div className="flex items-start gap-1 sm:gap-2">
-          <h4
+      {/* 3-row left-aligned metadata below poster */}
+      <div className="mt-1.5 sm:mt-2.5 px-0.5 text-left">
+        {/* Line 1: Title */}
+        <h4
+          title={title}
+          className={clsx(
+            catalogLayout ? "text-xs sm:text-[15px]" : "text-xs sm:text-sm",
+            "truncate font-bold text-white leading-snug group-hover:text-[#7AA4FF] transition-colors"
+          )}
+        >
+          {title}
+        </h4>
+
+        {/* Line 2: Release Year · Genre */}
+        {(year && year > 0) || genre ? (
+          <p
             className={clsx(
-              catalogLayout ? "text-xs sm:text-base" : "text-xs sm:text-sm",
-              "min-w-0 flex-1 font-bold text-white leading-snug line-clamp-2 group-hover:text-[#7AA4FF] transition-colors"
+              "mt-0.5 truncate font-medium tabular-nums text-slate-400",
+              catalogLayout ? "text-[11px] sm:text-xs" : "text-[11px] sm:text-xs"
             )}
           >
-            {title}
-          </h4>
-          {year && year > 0 ? (
-            <span className="hidden sm:inline shrink-0 pt-0.5 text-xs font-medium tabular-nums text-slate-400">
-              {year}
+            {[year && year > 0 ? String(year) : null, genre || null]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        ) : null}
+
+        {/* Line 3: Star Rating + Seed Count (side by side, left-aligned) */}
+        <div
+          className={clsx(
+            "mt-1 flex min-h-5 items-center gap-2",
+            catalogLayout ? "text-[11px] sm:text-xs" : "text-[11px] sm:text-xs"
+          )}
+        >
+          {rating > 0 ? (
+            <RatingBadge rating={rating} size="sm" className="shrink-0" />
+          ) : (
+            <span
+              title="Rating not available"
+              aria-label="Rating not available"
+              className="inline-flex shrink-0 items-center rounded-full backdrop-blur-md border border-white/10 bg-slate-900/75 px-1.5 sm:px-2 py-0.5 text-[9px] sm:text-[10px] font-semibold leading-none whitespace-nowrap text-slate-400"
+            >
+              N/A
             </span>
-          ) : null}
-        </div>
-
-        <div className="mt-1 sm:mt-2">
-          <div
-            className={clsx(
-              "flex min-h-5 sm:min-h-6 items-center gap-1.5 sm:gap-2",
-              catalogLayout ? "text-[11px] sm:text-sm" : "text-[11px] sm:text-xs"
-            )}
-          >
-            <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-              {genre && (
-                <span
-                  className={clsx(
-                    "hidden sm:inline-block px-2 py-0.5 rounded-[var(--arvl-radius-tag)] bg-[#171D30] font-medium text-slate-300/90 truncate",
-                    catalogLayout ? "text-xs" : "text-[11px]"
-                  )}
-                >
-                  {genre}
-                </span>
-              )}
-              {rating > 0 ? (
-                <RatingBadge rating={rating} size="sm" className="shrink-0" />
-              ) : (
-                <span
-                  title="Rating not available"
-                  aria-label="Rating not available"
-                  className="inline-flex shrink-0 items-center rounded-full backdrop-blur-md border border-white/10 bg-slate-900/75 px-1.5 sm:px-2 py-0.5 text-[9px] sm:text-[10px] font-semibold leading-none whitespace-nowrap text-slate-400"
-                >
-                  N/A
-                </span>
-              )}
-            </div>
-            {metaRight}
-          </div>
-
-          {metaExtra}
+          )}
+          {typeof seeds === "number" && seeds > 0 && (
+            <span className="inline-flex items-center gap-1.5 text-slate-400 tabular-nums shrink-0">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.7)]" />
+              {seeds} seeds
+            </span>
+          )}
         </div>
       </div>
     </article>

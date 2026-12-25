@@ -1,6 +1,12 @@
 import type { AnimeShow } from "@/types/anime";
 import type { Movie } from "@/types/movie";
 import type { SeriesShow } from "@/types/series";
+import { pickBestTorrent } from "@/lib/torrent";
+import {
+  resolveAnimeResolution,
+  resolveMovieResolution,
+  resolveSeriesResolution,
+} from "@/lib/mediaQuality";
 
 export type MobileMediaKind = "movie" | "series" | "anime";
 
@@ -15,6 +21,7 @@ export interface MobileCatalogItem {
   genres: string[];
   summary?: string;
   quality?: string;
+  seeds?: number;
   episodesCount?: number | null;
   imdbCode?: string;
   raw?: Movie | SeriesShow | AnimeShow;
@@ -44,9 +51,8 @@ export function movieToMobileItem(movie: Movie): MobileCatalogItem {
     backdrop: distinctBackdrop,
     genres: Array.isArray(movie.genres) ? movie.genres : [],
     summary: movie.description_full || movie.summary || movie.description_intro || "",
-    quality: movie.torrents?.some((t) => /2160|4k/i.test(t.quality || ""))
-      ? "4K"
-      : "HD",
+    quality: resolveMovieResolution(movie) ?? undefined,
+    seeds: pickBestTorrent(movie.torrents)?.seeds,
     imdbCode: movie.imdb_code,
     raw: movie,
   };
@@ -63,7 +69,7 @@ export function seriesToMobileItem(show: SeriesShow): MobileCatalogItem {
     backdrop: show.backdrop || "",
     genres: Array.isArray(show.genres) ? show.genres : [],
     summary: show.summary || "",
-    quality: "HD",
+    quality: resolveSeriesResolution(show) ?? undefined,
     imdbCode: show.imdb_id ?? undefined,
     raw: show,
   };
@@ -80,7 +86,7 @@ export function animeToMobileItem(show: AnimeShow): MobileCatalogItem {
     backdrop: show.backdrop || "",
     genres: Array.isArray(show.genres) ? show.genres : [],
     summary: show.synopsis || "",
-    quality: "HD",
+    quality: resolveAnimeResolution(show) ?? undefined,
     episodesCount: show.episodes_count,
     raw: show,
   };

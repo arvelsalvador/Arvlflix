@@ -14,6 +14,8 @@ import {
   type SportplusSidebarSport,
 } from "@/lib/sportplus";
 import { SportsCardBackdrop } from "@/features/mobile-app/view/SportsMatchCardVisuals";
+import ResolutionBadge from "@/components/ResolutionBadge";
+import { extractYearFromDate, resolveSportsResolution } from "@/lib/mediaQuality";
 import { SportCategoryIcon, TrophyIcon } from "./sports/SportIcons";
 import { FixturePlayerModal } from "./sports/SportsPlayerModal";
 import {
@@ -78,6 +80,8 @@ function FeaturedSportsHeroCard({
   const displayTitle = getFixtureDisplayTitle(fixture);
   const leagueLabel = (fixture.tournament_name || "").trim();
   const sportLabel = (fixture.sport_name || "Sports").trim();
+  const resolution = resolveSportsResolution(fixture);
+  const year = extractYearFromDate(fixture.start);
   const hasScores =
     isLive &&
     fixture.home_score !== null &&
@@ -141,9 +145,12 @@ function FeaturedSportsHeroCard({
           {displayTitle}
         </h3>
 
-        <p className="mt-1.5 truncate text-[13px] font-medium text-slate-200/90 drop-shadow-[0_1px_6px_rgba(0,0,0,0.5)] tabular-nums">
-          {metaParts.join(" · ")}
-        </p>
+        <div className="mt-1.5 flex items-center gap-1.5 text-[13px] font-medium text-slate-200/90 drop-shadow-[0_1px_6px_rgba(0,0,0,0.5)] tabular-nums">
+          <ResolutionBadge quality={resolution} size="xs" />
+          {year ? <span className="shrink-0">{year}</span> : null}
+          {year && metaParts.length > 0 ? <span aria-hidden="true">·</span> : null}
+          <span className="truncate">{metaParts.join(" · ")}</span>
+        </div>
       </div>
 
       <div className="relative z-10 mt-5">
@@ -166,6 +173,8 @@ function SportsBentoCard({
 }) {
   const isLive = fixture.is_live;
   const displayTitle = getFixtureDisplayTitle(fixture);
+  const resolution = resolveSportsResolution(fixture);
+  const year = extractYearFromDate(fixture.start);
   const sportLabel = (
     fixture.tournament_name ||
     fixture.sport_name ||
@@ -241,9 +250,12 @@ function SportsBentoCard({
           <p className="truncate text-[14.5px] font-bold leading-snug text-white">
             {displayTitle}
           </p>
-          <p className="mt-0.5 truncate text-[12px] font-medium text-slate-400 tabular-nums">
-            {subtitleParts.join(" · ")}
-          </p>
+          <div className="mt-1 flex items-center gap-1.5 text-[12px] font-medium text-slate-400 tabular-nums">
+            <ResolutionBadge quality={resolution} size="xs" />
+            {year ? <span className="shrink-0">{year}</span> : null}
+            {year && subtitleParts.length > 0 ? <span aria-hidden="true">·</span> : null}
+            <span className="truncate">{subtitleParts.join(" · ")}</span>
+          </div>
         </div>
 
         {isLive ? (

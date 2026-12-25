@@ -1003,3 +1003,34 @@ test("resolveSeeMoreMoviesGenre retains active Movies genre filter or falls back
     "Action"
   );
 });
+
+test("parseTvResolutionTier, resolveTvItemResolution, and extractTvItemYear classify CAM/4K and year cleanly", () => {
+  assert.equal(tv.parseTvResolutionTier("CAM"), "CAM");
+  assert.equal(tv.parseTvResolutionTier("HDCAM 1080p"), "CAM");
+  assert.equal(tv.parseTvResolutionTier("1080p"), "4K");
+  assert.equal(tv.parseTvResolutionTier("HD"), "4K");
+  assert.equal(tv.parseTvResolutionTier("2160p"), "4K");
+  assert.equal(tv.parseTvResolutionTier("SD"), "");
+
+  assert.equal(
+    tv.resolveTvItemResolution("movie", { torrents: [{ quality: "2160p" }, { quality: "720p" }] }),
+    "4K"
+  );
+  assert.equal(tv.resolveTvItemResolution("movie", { quality: "CAM" }), "CAM");
+  assert.equal(tv.resolveTvItemResolution("movie", {}), "4K");
+  assert.equal(tv.resolveTvItemResolution("series", {}), "4K");
+  assert.equal(tv.resolveTvItemResolution("anime", { quality: "HD" }), "4K");
+  assert.equal(
+    tv.resolveTvItemResolution("fixture", { embed_streams: [{ quality: "SD" }, { quality: "HD" }] }),
+    "4K"
+  );
+  assert.equal(
+    tv.resolveTvItemResolution("fixture", { embed_streams: [{ quality: "SD" }] }),
+    ""
+  );
+
+  assert.equal(tv.extractTvItemYear("movie", { year: 2026 }), "2026");
+  assert.equal(tv.extractTvItemYear("fixture", { start: "2026-12-25T18:00:00.000Z" }), "2026");
+  assert.equal(tv.extractTvItemYear("series", { premiered: "2025-04-01" }), "2025");
+  assert.equal(tv.extractTvItemYear("movie", {}), "");
+});

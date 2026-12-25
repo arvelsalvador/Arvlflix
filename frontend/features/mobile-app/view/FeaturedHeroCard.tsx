@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import ResolutionBadge from "@/components/ResolutionBadge";
 import { useMobileLang } from "../model/mobileI18n";
 import { useMobileSaved } from "../model/mobileSaved";
 import {
@@ -378,12 +379,14 @@ export default function FeaturedHeroCard({
                   </span>
                 )}
                 <span>{kindLabel}</span>
-                <span className="text-white/30" aria-hidden="true">
-                  |
-                </span>
-                <span className="inline-flex items-center rounded-[6px] border-[1.7px] border-[var(--apk-outline-neutral)] px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
-                  {current.quality || "HD"}
-                </span>
+                {current.quality && (
+                  <>
+                    <span className="text-white/30" aria-hidden="true">
+                      |
+                    </span>
+                    <ResolutionBadge quality={current.quality} size="sm" />
+                  </>
+                )}
               </div>
             </div>
 

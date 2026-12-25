@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import ResolutionBadge from "@/components/ResolutionBadge";
 import { pushUrlHistory } from "@/lib/historyNavigation";
 import type { AnimeShow } from "@/types/anime";
 import type { Movie } from "@/types/movie";
@@ -105,25 +106,34 @@ function CatalogListRow({
           )}
         </div>
 
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 text-left">
           <p className="truncate text-[14px] font-bold text-white">
             {item.title}
           </p>
-          <p className="mt-0.5 truncate text-[11.5px] font-medium text-[#8B9BC4]">
-            {item.year > 0 ? item.year : ""}
-            {item.genres.length > 0
-              ? `${item.year > 0 ? " · " : ""}${item.genres.slice(0, 2).join(", ")}`
-              : ""}
+          <p className="mt-0.5 truncate text-[11.5px] font-medium text-[#8B9BC4] tabular-nums">
+            {[
+              item.year > 0 ? String(item.year) : null,
+              item.genres[0] || null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </p>
-          <div className="mt-2 flex items-center gap-1.5">
-            {item.rating > 0 && (
-              <span className="rounded-[6px] border border-[#F5B724]/35 bg-[#0A1024]/90 px-1.5 py-0.5 text-[10px] font-extrabold text-[#F5B724]">
-                {item.rating.toFixed(1)}
+          <div className="mt-1.5 flex items-center gap-2 text-[11.5px]">
+            {item.rating > 0 ? (
+              <span className="inline-flex shrink-0 items-center gap-0.5 font-bold text-[#F5B724] tabular-nums">
+                <span aria-hidden="true">★</span>
+                <span>{item.rating.toFixed(1)}</span>
+              </span>
+            ) : (
+              <span className="text-[10.5px] font-semibold text-[#647499]">N/A</span>
+            )}
+            {typeof item.seeds === "number" && item.seeds > 0 && (
+              <span className="inline-flex items-center gap-1.5 text-[#8B9BC4] tabular-nums shrink-0">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_5px_rgba(52,211,153,0.7)]" />
+                {item.seeds} seeds
               </span>
             )}
-            <span className="rounded-[6px] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#0A1024]/90 px-1.5 py-0.5 text-[10px] font-bold text-white">
-              {item.quality || "HD"}
-            </span>
+            <ResolutionBadge quality={item.quality} size="xs" />
           </div>
         </div>
       </Link>

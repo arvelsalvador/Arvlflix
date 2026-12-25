@@ -34,6 +34,7 @@ function getCandidateHosts(): { hosts: string[]; fromEnv: boolean } {
 export interface YtsQueryParams {
   query_term?: string;
   genre?: string;
+  quality?: string;
   sort_by?:
     | "title"
     | "year"
@@ -211,6 +212,7 @@ export async function fetchYtsMoviesPage(
   const searchParams = new URLSearchParams();
   if (params.query_term) searchParams.set("query_term", params.query_term);
   if (params.genre) searchParams.set("genre", params.genre);
+  if (params.quality) searchParams.set("quality", params.quality);
   if (params.sort_by) searchParams.set("sort_by", params.sort_by);
   if (params.order_by) searchParams.set("order_by", params.order_by);
   if (params.limit) searchParams.set("limit", String(params.limit));

@@ -7,6 +7,8 @@ import type {
   SportplusTeam,
 } from "@/lib/sportplus";
 import { PlaySignalIcon, SportCategoryIcon } from "./SportIcons";
+import ResolutionBadge from "@/components/ResolutionBadge";
+import { extractYearFromDate, resolveSportsResolution } from "@/lib/mediaQuality";
 import {
   formatCompactCountdown,
   formatTimeShort,
@@ -212,6 +214,8 @@ function LeagueMatchRow({
   const headToHead = isHeadToHeadFixture(fixture);
   const displayTitle = getFixtureDisplayTitle(fixture);
   const streams = getStreamSummary(fixture);
+  const resolution = resolveSportsResolution(fixture);
+  const year = extractYearFromDate(fixture.start);
   const hasScores =
     fixture.home_score !== null &&
     fixture.home_score !== undefined &&
@@ -292,6 +296,12 @@ function LeagueMatchRow({
                 </span>
               )}
             </div>
+            {(resolution || year) && (
+              <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-400 tabular-nums">
+                <ResolutionBadge quality={resolution} size="xs" />
+                {year ? <span>{year}</span> : null}
+              </div>
+            )}
           </div>
         ) : (
           <div className="flex items-center gap-2.5">
@@ -304,7 +314,9 @@ function LeagueMatchRow({
               <p className="truncate text-[14px] font-semibold text-white transition-colors group-hover:text-[#9ABFFF]">
                 {displayTitle}
               </p>
-              <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-slate-400">
+              <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-slate-400">
+                <ResolutionBadge quality={resolution} size="xs" />
+                {year ? <span className="tabular-nums">{year}</span> : null}
                 {streams.hasHls && (
                   <span className="font-semibold text-emerald-400">
                     Ad-Free HLS
@@ -315,7 +327,7 @@ function LeagueMatchRow({
                     {streams.total} {streams.total === 1 ? "stream" : "streams"}
                   </span>
                 )}
-              </p>
+              </div>
             </div>
           </div>
         )}

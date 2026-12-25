@@ -80,6 +80,7 @@ export interface SportplusFixture {
   away_color?: string | null;
   poster?: string | null;
   blurhash?: string | null;
+  quality?: string | null;
 }
 
 export interface SportplusBookmakerLink {

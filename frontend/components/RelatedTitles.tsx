@@ -10,6 +10,14 @@ import {
 import type { Movie } from "@/types/movie";
 import type { SeriesShow } from "@/types/series";
 import type { AnimeShow } from "@/types/anime";
+import { pickBestTorrent } from "@/lib/torrent";
+import {
+  resolveAnimeResolution,
+  resolveMovieResolution,
+  resolveSeriesResolution,
+  type ResolutionTier,
+} from "@/lib/mediaQuality";
+import ResolutionBadge from "@/components/ResolutionBadge";
 
 export type RelatedMediaType = "movie" | "series" | "anime";
 
@@ -19,7 +27,10 @@ interface RelatedCardItem {
   title: string;
   poster: string;
   year: number;
+  genre?: string;
   rating: number;
+  seeds?: number;
+  resolution: ResolutionTier | null;
   raw: Movie | SeriesShow | AnimeShow;
 }
 
@@ -85,7 +96,10 @@ function normalizeItems(
         title: m.title_english || m.title || "Untitled",
         poster: m.large_cover_image || m.medium_cover_image || "",
         year: m.year ?? 0,
+        genre: m.genres?.[0],
         rating: m.rating ?? 0,
+        seeds: pickBestTorrent(m.torrents)?.seeds,
+        resolution: resolveMovieResolution(m),
         raw: m,
       }));
   }
@@ -99,7 +113,9 @@ function normalizeItems(
         title: s.name || "Untitled",
         poster: s.poster || "",
         year: s.year ?? 0,
+        genre: s.genres?.[0],
         rating: s.rating ?? 0,
+        resolution: resolveSeriesResolution(s),
         raw: s,
       }));
   }
@@ -111,7 +127,9 @@ function normalizeItems(
       title: a.title || "Untitled",
       poster: a.poster || "",
       year: a.year ?? 0,
+      genre: a.genres?.[0],
       rating: a.rating ?? 0,
+      resolution: resolveAnimeResolution(a),
       raw: a,
     }));
 }
@@ -284,6 +302,7 @@ export default function RelatedTitles({
                 {popularRow.map((item) => (
                   <RelatedCard
                     key={item.id}
+                    type={type}
                     item={item}
                     href={appendGenreParam(
                       `${config.detailPrefix}/${item.id}`,
@@ -305,6 +324,7 @@ export default function RelatedTitles({
                 {latestRow.map((item) => (
                   <RelatedCard
                     key={item.id}
+                    type={type}
                     item={item}
                     href={appendGenreParam(
                       `${config.detailPrefix}/${item.id}`,
@@ -337,10 +357,18 @@ function RelatedCard({
   href,
   onClick,
 }: {
+  type?: RelatedMediaType;
   item: RelatedCardItem;
   href: string;
   onClick: () => void;
 }) {
+  const yearGenre = [
+    item.year > 0 ? String(item.year) : null,
+    item.genre || null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
     <Link
       href={href}
@@ -364,6 +392,13 @@ function RelatedCard({
           </div>
         )}
 
+        <ResolutionBadge
+          quality={item.resolution}
+          variant="poster"
+          size="sm"
+          className="pointer-events-none absolute right-2 top-2 sm:right-2.5 sm:top-2.5 z-10"
+        />
+
         <span
           aria-hidden="true"
           className="arvl-play-disc pointer-events-none absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 scale-90 opacity-0 transition-all duration-300 ease-out group-hover:scale-100 group-hover:opacity-100"
@@ -380,18 +415,23 @@ function RelatedCard({
         />
       </div>
 
-      {/* Clean metadata below poster */}
-      <div className="mt-2 sm:mt-3">
-        <h5 className="text-xs sm:text-sm font-medium text-white/95 group-hover:text-white leading-snug truncate transition-colors">
+      {/* 3-row left-aligned metadata below poster */}
+      <div className="mt-2 sm:mt-2.5 text-left">
+        <h5
+          title={item.title}
+          className="text-xs sm:text-sm font-bold text-white/95 group-hover:text-white leading-snug truncate transition-colors"
+        >
           {item.title}
         </h5>
 
-        <div className="mt-1 sm:mt-1.5 flex items-center justify-between gap-1.5 sm:gap-2 text-[11px] sm:text-xs">
-          <span className="text-slate-400 tabular-nums">
-            {item.year > 0 ? item.year : "—"}
-          </span>
+        {yearGenre && (
+          <p className="mt-0.5 truncate text-[11px] sm:text-xs font-medium text-slate-400 tabular-nums">
+            {yearGenre}
+          </p>
+        )}
 
-          {item.rating > 0 && (
+        <div className="mt-1 flex items-center gap-2 text-[11px] sm:text-xs">
+          {item.rating > 0 ? (
             <span className="inline-flex items-center gap-1 text-[#F5B942] font-semibold tabular-nums shrink-0">
               <svg
                 className="h-3 w-3 fill-current"
@@ -401,6 +441,15 @@ function RelatedCard({
                 <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
               </svg>
               <span>{item.rating.toFixed(1)}</span>
+            </span>
+          ) : (
+            <span className="text-[10px] font-semibold text-slate-500">N/A</span>
+          )}
+
+          {typeof item.seeds === "number" && item.seeds > 0 && (
+            <span className="inline-flex items-center gap-1.5 text-slate-400 tabular-nums shrink-0">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.7)]" />
+              {item.seeds} seeds
             </span>
           )}
         </div>

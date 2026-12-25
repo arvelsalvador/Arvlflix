@@ -1,6 +1,8 @@
 "use client";
 
 import type { SeriesShow } from "@/types/series";
+import { resolveSeriesResolution } from "@/lib/mediaQuality";
+import ResolutionBadge from "@/components/ResolutionBadge";
 import CatalogCardShell from "@/features/shared/catalog/view/CatalogCardShell";
 
 interface SeriesCardProps {
@@ -14,6 +16,8 @@ export default function SeriesCard({
   catalogLayout,
   onOpenSeries,
 }: SeriesCardProps) {
+  const resolution = resolveSeriesResolution(show);
+
   return (
     <CatalogCardShell
       id={show.id}
@@ -24,6 +28,11 @@ export default function SeriesCard({
       genre={show.genres?.[0]}
       catalogLayout={catalogLayout}
       onSelect={() => onOpenSeries(show)}
+      topRightBadge={
+        resolution ? (
+          <ResolutionBadge quality={resolution} variant="poster" size="sm" />
+        ) : undefined
+      }
     />
   );
 }

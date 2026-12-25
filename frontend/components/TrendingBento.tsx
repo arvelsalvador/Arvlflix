@@ -3,7 +3,9 @@
 import { memo, useRef, useState } from "react";
 import type { Movie } from "@/types/movie";
 import { formatRuntime, pickBestTorrent } from "@/lib/torrent";
+import { resolveMovieResolution } from "@/lib/mediaQuality";
 import RatingBadge from "@/components/RatingBadge";
+import ResolutionBadge from "@/components/ResolutionBadge";
 import PosterImage from "@/components/PosterImage";
 
 const YTS_BLURRED_BG_RE = /yts\.[a-z]+\/.*background\.jpg/i;
@@ -274,6 +276,7 @@ function TrendingBento({
                         </p>
                       )}
                       <div className="mt-2 sm:mt-3 flex flex-wrap items-center gap-2 sm:gap-2.5 text-[11px] sm:text-sm text-slate-200/90 font-medium">
+                        <ResolutionBadge quality={resolveMovieResolution(slideMovie)} size="sm" />
                         <span>{slideMeta}</span>
                         {slideMovie.rating > 0 && (
                           <RatingBadge rating={slideMovie.rating} size="sm" />
@@ -491,13 +494,14 @@ function TrendingBento({
                   </button>
                 </div>
 
-                {/* Bottom title + year */}
+                {/* Bottom title + resolution + year */}
                 <div className="absolute inset-x-0 bottom-0 z-10 p-3.5 flex items-end justify-between gap-2">
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-baseline gap-2">
-                      <h3 className="text-sm sm:text-[15px] font-bold text-white leading-snug line-clamp-1 drop-shadow">
-                        {movie.title_english}
-                      </h3>
+                    <h3 className="text-sm sm:text-[15px] font-bold text-white leading-snug line-clamp-1 drop-shadow">
+                      {movie.title_english}
+                    </h3>
+                    <div className="mt-1 flex items-center gap-1.5">
+                      <ResolutionBadge quality={resolveMovieResolution(movie)} size="xs" />
                       {movie.year > 0 && (
                         <span className="shrink-0 text-[11px] font-medium text-slate-300 tabular-nums">
                           {movie.year}
