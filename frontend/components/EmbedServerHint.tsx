@@ -17,6 +17,10 @@ interface EmbedServerHintProps {
   disabled?: boolean;
   embedKey?: string;
   isCam?: boolean;
+  /** True once the active iframe confirms playback (gates the BingeAPI quality tip). */
+  playbackConfirmed?: boolean;
+  /** Shows the switch-server prompt when automatic failover couldn't confirm a stream. */
+  showSwitchServerTip?: boolean;
 }
 
 export default function EmbedServerHint({
@@ -30,6 +34,8 @@ export default function EmbedServerHint({
   disabled = false,
   embedKey,
   isCam = false,
+  playbackConfirmed = true,
+  showSwitchServerTip = false,
 }: EmbedServerHintProps) {
   const anchorRef = useRef<HTMLSpanElement | null>(null);
   const serverBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -179,10 +185,10 @@ export default function EmbedServerHint({
       : servers.map((name, index) => ({ name, index }));
   }, [servers, deadServerIndices]);
 
-  // Show a glowing guide over BingeAPI's built-in server & resolution icon
+  // Show a glowing guide over BingeAPI's built-in server & resolution icon only
+  // once playback is confirmed (never over a "No streaming sources available" screen).
   useEffect(() => {
-    if (!isBingeApi || pickerOpen || bingeGuideDismissed) {
-      setShowBingeGuide(false);
+    if (!isBingeApi || !playbackConfirmed || pickerOpen || bingeGuideDismissed) {
       return;
     }
 
@@ -197,12 +203,15 @@ export default function EmbedServerHint({
     return () => {
       clearTimeout(showTimer);
       if (hideTimer) clearTimeout(hideTimer);
+      setShowBingeGuide(false);
     };
-  }, [isBingeApi, pickerOpen, bingeGuideDismissed, selectedServer]);
+  }, [isBingeApi, playbackConfirmed, pickerOpen, bingeGuideDismissed, selectedServer]);
+
+  const shouldPromptServerSwitch = isCam || showSwitchServerTip;
 
   // Periodically pop up the helper callout next to the Switch Server button
   useEffect(() => {
-    if (pickerOpen || calloutDismissed || (isCam && !camTooltipDismissed)) return;
+    if (pickerOpen || calloutDismissed || (shouldPromptServerSwitch && !camTooltipDismissed)) return;
 
     let hideTimer: ReturnType<typeof setTimeout> | null = null;
     let nextTimer: ReturnType<typeof setTimeout> | null = null;
@@ -227,9 +236,9 @@ export default function EmbedServerHint({
       if (hideTimer) clearTimeout(hideTimer);
       if (nextTimer) clearTimeout(nextTimer);
     };
-  }, [pickerOpen, calloutDismissed, selectedServer, isBingeApi, isCam, camTooltipDismissed]);
+  }, [pickerOpen, calloutDismissed, selectedServer, isBingeApi, shouldPromptServerSwitch, camTooltipDismissed]);
 
-  const showCamTooltip = isCam && !pickerOpen && !camTooltipDismissed;
+  const showCamTooltip = shouldPromptServerSwitch && !pickerOpen && !camTooltipDismissed;
 
   // Align the CAM tooltip upward arrow directly beneath the Switch Server button
   useEffect(() => {
@@ -547,7 +556,7 @@ export default function EmbedServerHint({
       )}
 
       {/* BingeAPI built-in server & resolution instruction tooltip */}
-      {isBingeApi && !pickerOpen && showBingeGuide && !bingeGuideDismissed && (
+      {isBingeApi && playbackConfirmed && !pickerOpen && showBingeGuide && !bingeGuideDismissed && (
         <div
           role="status"
           aria-live="polite"

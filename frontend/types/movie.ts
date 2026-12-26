@@ -46,6 +46,8 @@ export interface Movie {
   cast?: CastMember[];
   torrents?: Torrent[];
   quality?: string;
+  torrent_quality?: string;
+  embedded_quality?: string;
 }
 
 export interface StreamStats {

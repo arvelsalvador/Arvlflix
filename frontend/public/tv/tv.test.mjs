@@ -1004,25 +1004,40 @@ test("resolveSeeMoreMoviesGenre retains active Movies genre filter or falls back
   );
 });
 
-test("parseTvResolutionTier, resolveTvItemResolution, and extractTvItemYear classify CAM/4K and year cleanly", () => {
+test("parseTvResolutionTier, formatTvDualResolution, resolveTvItemResolution, and extractTvItemYear classify CAM/HD/4K cleanly", () => {
   assert.equal(tv.parseTvResolutionTier("CAM"), "CAM");
   assert.equal(tv.parseTvResolutionTier("HDCAM 1080p"), "CAM");
-  assert.equal(tv.parseTvResolutionTier("1080p"), "4K");
-  assert.equal(tv.parseTvResolutionTier("HD"), "4K");
+  assert.equal(tv.parseTvResolutionTier("1080p"), "HD");
+  assert.equal(tv.parseTvResolutionTier("HD"), "HD");
   assert.equal(tv.parseTvResolutionTier("2160p"), "4K");
   assert.equal(tv.parseTvResolutionTier("SD"), "");
+
+  assert.equal(tv.formatTvDualResolution("HD", "4K"), "HD/4K");
+  assert.equal(tv.formatTvDualResolution("CAM", "HD"), "CAM/HD");
+  assert.equal(tv.formatTvDualResolution("HD", "HD"), "HD");
+  assert.equal(tv.formatTvDualResolution("4K", "4K"), "4K");
+  assert.equal(tv.parseTvResolutionLabel("HD/HD"), "HD");
+  assert.equal(tv.parseTvResolutionLabel("HD/4K"), "HD/4K");
 
   assert.equal(
     tv.resolveTvItemResolution("movie", { torrents: [{ quality: "2160p" }, { quality: "720p" }] }),
     "4K"
   );
+  assert.equal(
+    tv.resolveTvItemResolution("movie", { torrents: [{ quality: "1080p" }] }, "4K"),
+    "HD/4K"
+  );
+  assert.equal(
+    tv.resolveTvItemResolution("movie", { torrents: [{ quality: "1080p" }] }, "HD"),
+    "HD"
+  );
   assert.equal(tv.resolveTvItemResolution("movie", { quality: "CAM" }), "CAM");
-  assert.equal(tv.resolveTvItemResolution("movie", {}), "4K");
-  assert.equal(tv.resolveTvItemResolution("series", {}), "4K");
-  assert.equal(tv.resolveTvItemResolution("anime", { quality: "HD" }), "4K");
+  assert.equal(tv.resolveTvItemResolution("movie", {}), "");
+  assert.equal(tv.resolveTvItemResolution("series", {}), "");
+  assert.equal(tv.resolveTvItemResolution("anime", { quality: "HD" }), "HD");
   assert.equal(
     tv.resolveTvItemResolution("fixture", { embed_streams: [{ quality: "SD" }, { quality: "HD" }] }),
-    "4K"
+    "HD"
   );
   assert.equal(
     tv.resolveTvItemResolution("fixture", { embed_streams: [{ quality: "SD" }] }),
@@ -1107,9 +1122,48 @@ test("resolveTvDetailResolution syncs detail badge with detected resolution acro
     ),
     "4K"
   );
-  // Series and Anime resolve to 4K (not hardcoded HD) and honor CAM
-  assert.equal(tv.resolveTvDetailResolution("series", { id: 1, name: "Show" }, null), "4K");
+  // Series and Anime honor explicit quality/CAM, dual-source torrents, and avoid fake 4K defaults
+  assert.equal(tv.resolveTvDetailResolution("series", { id: 1, name: "Show" }, null), "");
+  assert.equal(tv.resolveTvDetailResolution("series", { id: 1, quality: "HD" }, null), "HD");
+  assert.equal(
+    tv.resolveTvDetailResolution(
+      "series",
+      { id: 1, name: "Show", embedded_quality: "HD" },
+      null,
+      [{ quality: "2160p", title: "Show.S01E01.2160p" }]
+    ),
+    "4K/HD"
+  );
+  assert.equal(
+    tv.resolveTvDetailResolution(
+      "series",
+      { id: 1, name: "Show", embedded_quality: "HD" },
+      null,
+      [{ quality: "1080p", title: "Show.S01E01.1080p" }]
+    ),
+    "HD"
+  );
   assert.equal(tv.resolveTvDetailResolution("series", { id: 1, quality: "CAM" }, null), "CAM");
-  assert.equal(tv.resolveTvDetailResolution("anime", { id: 2, title: "Anime" }, null), "4K");
+  assert.equal(tv.resolveTvDetailResolution("anime", { id: 2, title: "Anime" }, null), "");
+  assert.equal(
+    tv.resolveTvDetailResolution(
+      "anime",
+      { id: 2, title: "Anime", embedded_quality: "HD" },
+      null,
+      [{ quality: "2160p", title: "Anime.01.2160p" }]
+    ),
+    "4K/HD"
+  );
   assert.equal(tv.resolveTvDetailResolution("anime", { id: 2, quality: "CAM" }, null), "CAM");
+
+  // Live TV embed postMessage resolution parser
+  assert.equal(
+    tv.parseTvEmbedResolutionEvent({ source: "bingeapi_player", event: "quality", info: "2160p" }),
+    "4K"
+  );
+  assert.equal(
+    tv.parseTvEmbedResolutionEvent({ type: "PLAYER_EVENT", data: { event: "loadedmetadata", videoHeight: 1080 } }),
+    "HD"
+  );
+  assert.equal(tv.parseTvEmbedResolutionEvent({ source: "bingeapi_player", event: "time", info: 42 }), "");
 });

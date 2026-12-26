@@ -3,7 +3,7 @@
 import { memo, useRef, useState } from "react";
 import type { Movie } from "@/types/movie";
 import { formatRuntime, pickBestTorrent } from "@/lib/torrent";
-import { resolveMovieResolution } from "@/lib/mediaQuality";
+import { resolveMovieResolutionSources } from "@/lib/mediaQuality";
 import RatingBadge from "@/components/RatingBadge";
 import ResolutionBadge from "@/components/ResolutionBadge";
 import PosterImage from "@/components/PosterImage";
@@ -276,7 +276,16 @@ function TrendingBento({
                         </p>
                       )}
                       <div className="mt-2 sm:mt-3 flex flex-wrap items-center gap-2 sm:gap-2.5 text-[11px] sm:text-sm text-slate-200/90 font-medium">
-                        <ResolutionBadge quality={resolveMovieResolution(slideMovie)} size="sm" />
+                        {(() => {
+                          const slideSources = resolveMovieResolutionSources(slideMovie);
+                          return (
+                            <ResolutionBadge
+                              torrentQuality={slideSources.torrent}
+                              embeddedQuality={slideSources.embedded}
+                              size="sm"
+                            />
+                          );
+                        })()}
                         <span>{slideMeta}</span>
                         {slideMovie.rating > 0 && (
                           <RatingBadge rating={slideMovie.rating} size="sm" />
@@ -501,7 +510,16 @@ function TrendingBento({
                       {movie.title_english}
                     </h3>
                     <div className="mt-1 flex items-center gap-1.5">
-                      <ResolutionBadge quality={resolveMovieResolution(movie)} size="xs" />
+                      {(() => {
+                        const cardSources = resolveMovieResolutionSources(movie);
+                        return (
+                          <ResolutionBadge
+                            torrentQuality={cardSources.torrent}
+                            embeddedQuality={cardSources.embedded}
+                            size="xs"
+                          />
+                        );
+                      })()}
                       {movie.year > 0 && (
                         <span className="shrink-0 text-[11px] font-medium text-slate-300 tabular-nums">
                           {movie.year}

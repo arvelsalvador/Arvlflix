@@ -12,10 +12,10 @@ import type { SeriesShow } from "@/types/series";
 import type { AnimeShow } from "@/types/anime";
 import { pickBestTorrent } from "@/lib/torrent";
 import {
-  resolveAnimeResolution,
-  resolveMovieResolution,
-  resolveSeriesResolution,
-  type ResolutionTier,
+  resolveAnimeResolutionSources,
+  resolveMovieResolutionSources,
+  resolveSeriesResolutionSources,
+  type ResolutionSources,
 } from "@/lib/mediaQuality";
 import ResolutionBadge from "@/components/ResolutionBadge";
 
@@ -30,7 +30,7 @@ interface RelatedCardItem {
   genre?: string;
   rating: number;
   seeds?: number;
-  resolution: ResolutionTier | null;
+  resolutionSources: ResolutionSources;
   raw: Movie | SeriesShow | AnimeShow;
 }
 
@@ -99,7 +99,7 @@ function normalizeItems(
         genre: m.genres?.[0],
         rating: m.rating ?? 0,
         seeds: pickBestTorrent(m.torrents)?.seeds,
-        resolution: resolveMovieResolution(m),
+        resolutionSources: resolveMovieResolutionSources(m),
         raw: m,
       }));
   }
@@ -115,7 +115,7 @@ function normalizeItems(
         year: s.year ?? 0,
         genre: s.genres?.[0],
         rating: s.rating ?? 0,
-        resolution: resolveSeriesResolution(s),
+        resolutionSources: resolveSeriesResolutionSources(s),
         raw: s,
       }));
   }
@@ -129,7 +129,7 @@ function normalizeItems(
       year: a.year ?? 0,
       genre: a.genres?.[0],
       rating: a.rating ?? 0,
-      resolution: resolveAnimeResolution(a),
+      resolutionSources: resolveAnimeResolutionSources(a),
       raw: a,
     }));
 }
@@ -393,7 +393,8 @@ function RelatedCard({
         )}
 
         <ResolutionBadge
-          quality={item.resolution}
+          torrentQuality={item.resolutionSources.torrent}
+          embeddedQuality={item.resolutionSources.embedded}
           variant="poster"
           size="sm"
           className="pointer-events-none absolute right-2 top-2 sm:right-2.5 sm:top-2.5 z-10"

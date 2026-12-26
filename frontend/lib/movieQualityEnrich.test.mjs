@@ -96,6 +96,94 @@ test("applyQualityIndexToMovies upgrades matched TMDB movies to 4K while preserv
   );
 
   assert.equal(enriched[0].quality, "4K");
+  assert.equal(enriched[0].torrent_quality, "4K");
   assert.equal(enriched[1].quality, undefined);
   assert.equal(enriched[2].quality, "CAM");
+});
+
+test("buildYtsQualityIndex distinguishes 4K vs HD YTS releases and preserves higher tier", () => {
+  const index = buildYtsQualityIndex(
+    [
+      {
+        id: 11,
+        imdb_code: "tt1111111",
+        title_english: "Anime Anthology",
+        year: 2026,
+        rating: 8.0,
+        large_cover_image: "",
+        torrents: [{ hash: "h1", url: "", quality: "1080p" }],
+      },
+      {
+        id: 12,
+        imdb_code: "tt2222222",
+        title_english: "Blockbuster",
+        year: 2026,
+        rating: 8.2,
+        large_cover_image: "",
+        torrents: [
+          { hash: "h2", url: "", quality: "1080p" },
+          { hash: "h3", url: "", quality: "2160p" },
+        ],
+      },
+    ],
+    "HD"
+  );
+
+  const enriched = applyQualityIndexToMovies(
+    [
+      {
+        id: 2000011,
+        imdb_code: "tt1111111",
+        title_english: "Anime Anthology",
+        year: 2026,
+        rating: 8.0,
+        large_cover_image: "",
+        torrents: [],
+      },
+      {
+        id: 2000012,
+        imdb_code: "tt2222222",
+        title_english: "Blockbuster",
+        year: 2026,
+        rating: 8.2,
+        large_cover_image: "",
+        torrents: [],
+      },
+    ],
+    index
+  );
+
+  assert.equal(enriched[0].quality, "HD");
+  assert.equal(enriched[0].torrent_quality, "HD");
+  assert.equal(enriched[1].quality, "4K");
+  assert.equal(enriched[1].torrent_quality, "4K");
+
+  // TMDB movies with embedded_quality="HD" combine cleanly into dual labels (4K/HD) or dedupe (HD)
+  const dualEnriched = applyQualityIndexToMovies(
+    [
+      {
+        id: 2000013,
+        imdb_code: "tt1111111",
+        title_english: "Anime Anthology",
+        year: 2026,
+        rating: 8.0,
+        large_cover_image: "",
+        embedded_quality: "HD",
+        torrents: [],
+      },
+      {
+        id: 2000014,
+        imdb_code: "tt2222222",
+        title_english: "Blockbuster",
+        year: 2026,
+        rating: 8.2,
+        large_cover_image: "",
+        embedded_quality: "HD",
+        torrents: [],
+      },
+    ],
+    index
+  );
+  assert.equal(dualEnriched[0].quality, "HD");
+  assert.equal(dualEnriched[1].quality, "4K/HD");
 });

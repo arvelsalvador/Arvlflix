@@ -2,10 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   getCamMainServerOrder,
+  getStandardMainServerOrder,
   isCamAnime,
   isCamMovie,
   isCamSeries,
   parseCamEmbedHealthEvent,
+  parseEmbedResolutionEvent,
   pickBestCamCandidate,
   scoreCamServerProbe,
 } from "./camServerSelection.ts";
@@ -96,11 +98,39 @@ test("scoreCamServerProbe rejects 404, missing media, and bot challenges, and ig
   assert.equal(picked?.serverIndex, 0);
 });
 
-test("getCamMainServerOrder prioritizes BingeAPI -> EmbedWave -> VidLink -> VidPro for movies/tv", () => {
+test("getCamMainServerOrder and getStandardMainServerOrder prioritize main servers properly", () => {
   assert.deepEqual([...getCamMainServerOrder("movie")], [0, 2, 3, 1]);
   assert.deepEqual([...getCamMainServerOrder("tv")], [0, 2, 3, 1]);
   assert.deepEqual([...getCamMainServerOrder("anime", "sub")], [0, 1, 3, 2, 4]);
   assert.deepEqual([...getCamMainServerOrder("anime", "dub")], [4, 1, 3, 2, 0]);
+
+  assert.deepEqual([...getStandardMainServerOrder("movie")], [0, 3, 2, 1]);
+  assert.deepEqual([...getStandardMainServerOrder("tv")], [0, 3, 2, 1]);
+  assert.deepEqual([...getStandardMainServerOrder("anime", "sub")], [0, 1, 3, 2, 4]);
+});
+
+test("parseEmbedResolutionEvent extracts 4K and HD resolution tiers from player telemetry", () => {
+  assert.equal(
+    parseEmbedResolutionEvent({ source: "bingeapi_player", event: "quality", info: "2160p" }),
+    "4K"
+  );
+  assert.equal(
+    parseEmbedResolutionEvent({ type: "PLAYER_EVENT", data: { event: "qualityChange", quality: "1080p" } }),
+    "HD"
+  );
+  assert.equal(
+    parseEmbedResolutionEvent({ type: "PLAYER_EVENT", data: { event: "loadedmetadata", videoHeight: 2160 } }),
+    "4K"
+  );
+  assert.equal(
+    parseEmbedResolutionEvent(JSON.stringify({ height: 1080 })),
+    "HD"
+  );
+  assert.equal(
+    parseEmbedResolutionEvent({ source: "bingeapi_player", event: "time", info: 120 }),
+    null
+  );
+  assert.equal(parseEmbedResolutionEvent({ unrelated: true }), null);
 });
 
 test("parseCamEmbedHealthEvent detects real playback readiness and errors without false shell-ready positives", () => {

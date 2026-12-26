@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import ResolutionBadge from "@/components/ResolutionBadge";
-import { parseResolutionTier } from "@/lib/mediaQuality";
+import { parseResolutionLabel } from "@/lib/mediaQuality";
 import {
   getMobileWatchHref,
   getPosterFallbackGradient,
@@ -26,7 +26,6 @@ interface PosterCardProps {
 export default function PosterCard({
   item,
   variant = "carousel",
-  showQualityBadge = false,
   showKindBadge = false,
   fromGenre,
   onRemove,
@@ -37,9 +36,9 @@ export default function PosterCard({
   const fallbackBg = getPosterFallbackGradient(item.title, item.id);
   const initial = (item.title.trim()[0] || "A").toUpperCase();
   const hasPoster = Boolean(item.poster) && !imgFailed;
-  const resolution =
-    parseResolutionTier(item.quality) ??
-    (item.quality === "" ? null : showQualityBadge || item.kind ? "4K" : null);
+  const hasDualSources =
+    item.torrentQuality !== undefined || item.embeddedQuality !== undefined;
+  const resolution = parseResolutionLabel(item.quality);
   const yearGenre = [
     item.year > 0 ? String(item.year) : null,
     item.genres[0] || null,
@@ -102,9 +101,11 @@ export default function PosterCard({
             </div>
           )}
 
-          {resolution && (
+          {(hasDualSources || resolution) && (
             <ResolutionBadge
-              quality={resolution}
+              quality={hasDualSources ? undefined : resolution}
+              torrentQuality={hasDualSources ? item.torrentQuality : undefined}
+              embeddedQuality={hasDualSources ? item.embeddedQuality : undefined}
               variant="poster"
               size="xs"
               className={`pointer-events-none absolute z-10 ${

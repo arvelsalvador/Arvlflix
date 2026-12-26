@@ -21,10 +21,16 @@ import {
   getMagnetLink,
   getTorrentDownloadUrl,
 } from "@/lib/torrent";
-import { resolveMovieResolution } from "@/lib/mediaQuality";
+import {
+  formatResolutionTooltip,
+  parseResolutionTier,
+  resolveMovieResolutionSources,
+  type ResolutionTier,
+} from "@/lib/mediaQuality";
 import type { SourceAvailability } from "@/lib/useEmbedAvailability";
 import {
   getCamMainServerOrder,
+  getStandardMainServerOrder,
   isCamMovie,
   selectBestCamEmbedServer,
 } from "@/lib/camServerSelection";
@@ -126,8 +132,28 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
   const [streamError, setStreamError] = useState<string | null>(null);
   const [camFailoverActive, setCamFailoverActive] = useState(false);
   const [camFailoverOrder, setCamFailoverOrder] = useState<readonly number[]>(
-    () => getCamMainServerOrder("movie"),
+    () => getStandardMainServerOrder("movie"),
   );
+  const [embedTelemetry, setEmbedTelemetry] = useState<{
+    key: string;
+    confirmed: boolean;
+    exhausted: boolean;
+    resolution: ResolutionTier | null | undefined;
+  }>({
+    key: `movie:${movieId}`,
+    confirmed: false,
+    exhausted: false,
+    resolution: undefined,
+  });
+  const embedTelemetryKey = `movie:${movieId}`;
+  const embedPlaybackConfirmed =
+    embedTelemetry.key === embedTelemetryKey && embedTelemetry.confirmed;
+  const embedFailoverExhausted =
+    embedTelemetry.key === embedTelemetryKey && embedTelemetry.exhausted;
+  const detectedEmbedResolution =
+    embedTelemetry.key === embedTelemetryKey
+      ? embedTelemetry.resolution
+      : undefined;
 
   // UI controls
   const [focusMode, setFocusMode] = useState(false);
@@ -261,8 +287,35 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
           ? serverIndex
           : 0;
 
+      const activeKey = `movie:${targetMovie.id}`;
       if (isManualPick) {
         setCamFailoverActive(false);
+        setEmbedTelemetry({
+          key: activeKey,
+          confirmed: false,
+          exhausted: false,
+          resolution: undefined,
+        });
+      } else if (!fromCamFailover) {
+        setCamFailoverOrder(
+          useCamScan
+            ? getCamMainServerOrder("movie")
+            : getStandardMainServerOrder("movie"),
+        );
+        setCamFailoverActive(true);
+        setEmbedTelemetry((prev) => ({
+          key: activeKey,
+          confirmed: false,
+          exhausted: false,
+          resolution: prev.key === activeKey ? prev.resolution : undefined,
+        }));
+      } else {
+        setEmbedTelemetry((prev) => ({
+          key: activeKey,
+          confirmed: false,
+          exhausted: false,
+          resolution: prev.key === activeKey ? prev.resolution : undefined,
+        }));
       }
 
       setEmbedUrl(null);
@@ -303,31 +356,50 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
           return;
         }
 
-        const params = new URLSearchParams({
-          id: imdbId,
-          type: "movie",
-          server: String(targetIdx),
-        });
-        const res = await fetch(`/api/universal?${params.toString()}`);
-        const data = (await res.json()) as {
-          success?: boolean;
-          url?: string;
-          serverIndex?: number;
-          error?: string;
-        };
+        const stdOrder = getStandardMainServerOrder("movie");
+        const startPos = stdOrder.indexOf(targetIdx);
+        const attemptIndices =
+          !isManualPick && startPos >= 0 ? stdOrder.slice(startPos) : [targetIdx];
 
-        if (!res.ok || !data?.success || !data?.url) {
-          setStreamError(
-            data?.error ||
-              "Server failed to load. Please try another server.",
+        let lastError: string | undefined;
+        for (const attemptIdx of attemptIndices) {
+          setStreamStatusText(
+            `Connecting to ${EMBED_SERVERS[attemptIdx] || "server"}...`,
           );
-          return;
+          const params = new URLSearchParams({
+            id: imdbId,
+            type: "movie",
+            server: String(attemptIdx),
+          });
+          const res = await fetch(`/api/universal?${params.toString()}`);
+          const data = (await res.json()) as {
+            success?: boolean;
+            url?: string;
+            serverIndex?: number;
+            error?: string;
+          };
+
+          if (res.ok && data?.success && data?.url) {
+            setSelectedServerOverride(
+              typeof data.serverIndex === "number" ? data.serverIndex : attemptIdx,
+            );
+            setEmbedUrl(data.url);
+            return;
+          }
+          lastError = data?.error;
         }
 
-        setSelectedServerOverride(
-          typeof data.serverIndex === "number" ? data.serverIndex : targetIdx,
+        if (!isManualPick) {
+          setEmbedTelemetry({
+            key: activeKey,
+            confirmed: false,
+            exhausted: true,
+            resolution: null,
+          });
+        }
+        setStreamError(
+          lastError || "Server failed to load. Please try another server.",
         );
-        setEmbedUrl(data.url);
       } catch {
         setStreamError("Network error while fetching embed server.");
       } finally {
@@ -338,6 +410,8 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
     [],
   );
 
+  const isMovieCam = isCamMovie(movie);
+
   useCamServerFailover({
     enabled: camFailoverActive,
     type: "movie",
@@ -346,8 +420,38 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
     activeServerIndex: selectedServer,
     orderedServers: camFailoverOrder,
     iframeRef: embedIframeRef,
+    timeoutMs: isMovieCam ? 4500 : 6000,
     onFailover: (nextIdx) => {
       if (movie) void startEmbed(movie, nextIdx, true);
+    },
+    onPlaybackReady: (detectedTier) => {
+      setEmbedTelemetry((prev) => ({
+        key: embedTelemetryKey,
+        confirmed: true,
+        exhausted: false,
+        resolution:
+          detectedTier ??
+          (prev.key === embedTelemetryKey ? prev.resolution : undefined) ??
+          (isMovieCam
+            ? "CAM"
+            : parseResolutionTier(movie?.embedded_quality) ?? "HD"),
+      }));
+    },
+    onResolutionDetected: (tier) => {
+      setEmbedTelemetry((prev) => ({
+        key: embedTelemetryKey,
+        confirmed: prev.key === embedTelemetryKey ? prev.confirmed : false,
+        exhausted: false,
+        resolution: tier,
+      }));
+    },
+    onFailoverExhausted: () => {
+      setEmbedTelemetry({
+        key: embedTelemetryKey,
+        confirmed: false,
+        exhausted: true,
+        resolution: null,
+      });
     },
   });
 
@@ -357,6 +461,19 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
     },
     [startEmbed],
   );
+
+  const resolutionSources = useMemo(
+    () =>
+      resolveMovieResolutionSources(
+        movie,
+        detectedEmbedResolution !== undefined
+          ? { embeddedResolution: detectedEmbedResolution }
+          : undefined,
+      ),
+    [movie, detectedEmbedResolution],
+  );
+  const activeQualityLabel = resolutionSources.label;
+  const activeQualityTooltip = formatResolutionTooltip(resolutionSources);
 
   // Track Continue Watching for Embed playback (cross-origin iframe)
   useEffect(() => {
@@ -374,7 +491,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
         poster: movie.large_cover_image || movie.medium_cover_image || "",
         backdrop: movie.background_image || movie.large_cover_image,
         year: movie.year,
-        quality: resolveMovieResolution(movie) ?? undefined,
+        quality: activeQualityLabel ?? undefined,
         genre: movie.genres?.[0],
         rating: movie.rating,
         href: `/movie/${movie.id}`,
@@ -397,7 +514,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
       document.removeEventListener("visibilitychange", onVisibilityChange);
       saveEmbedProgress();
     };
-  }, [embedUrl, movie]);
+  }, [embedUrl, movie, activeQualityLabel]);
 
   // If user enabled Auto Play, start playing automatically once movie loads
   useEffect(() => {
@@ -471,7 +588,6 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
   const ratingPct = movie?.rating
     ? Math.min(100, Math.max(0, (movie.rating / 10) * 100))
     : 0;
-  const activeQualityLabel = resolveMovieResolution(movie) ?? "4K";
 
   return (
     <div
@@ -581,7 +697,9 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                         onReload={handleReload}
                         resumeLabel={resumeLabel}
                         embedKey={`${embedUrl}::${reloadNonce}`}
-                        isCam={isCamMovie(movie)}
+                        isCam={isMovieCam}
+                        playbackConfirmed={embedPlaybackConfirmed}
+                        showSwitchServerTip={embedFailoverExhausted}
                         onSelectServer={(index) => {
                           setSelectedServerOverride(index);
                           void startEmbed(movie, index);
@@ -608,7 +726,7 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                         {streamLoading ? (
                           <StreamLoader
                             label={streamStatusText}
-                            sublabel={activeQualityLabel}
+                            sublabel={activeQualityLabel ?? undefined}
                             onCancel={handleCancelStream}
                           />
                         ) : streamError ? (
@@ -703,12 +821,16 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                             <span className="h-1.5 w-1.5 rounded-full bg-red-400" />
                             <span>Not Available</span>
                           </span>
-                        ) : (
-                          <span className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/70 backdrop-blur-md border border-amber-400/35 text-xs font-semibold text-amber-300">
+                        ) : activeQualityLabel ? (
+                          <span
+                            title={activeQualityTooltip}
+                            aria-label={activeQualityTooltip}
+                            className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/70 backdrop-blur-md border border-amber-400/35 text-xs font-semibold text-amber-300"
+                          >
                             <span>★</span>
                             <span>{activeQualityLabel}</span>
                           </span>
-                        )}
+                        ) : null}
                       </div>
                     </>
                   )}
@@ -945,9 +1067,15 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
                             </span>
                           )}
 
-                          <span className="px-1.5 py-0.5 rounded bg-white/[0.08] border border-white/10 text-slate-200 font-semibold leading-none">
-                            {activeQualityLabel}
-                          </span>
+                          {activeQualityLabel && (
+                            <span
+                              title={activeQualityTooltip}
+                              aria-label={activeQualityTooltip}
+                              className="px-1.5 py-0.5 rounded bg-white/[0.08] border border-white/10 text-slate-200 font-semibold leading-none"
+                            >
+                              {activeQualityLabel}
+                            </span>
+                          )}
 
                           {movie.year > 0 && (
                             <span className="px-1.5 py-0.5 rounded bg-white/[0.08] border border-white/10 text-slate-300 leading-none">

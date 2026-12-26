@@ -3,7 +3,7 @@
 import { memo } from "react";
 import type { Movie } from "@/types/movie";
 import { pickBestTorrent } from "@/lib/torrent";
-import { resolveMovieResolution } from "@/lib/mediaQuality";
+import { resolveMovieResolutionSources } from "@/lib/mediaQuality";
 import { shouldActivateTvCard } from "@/lib/tvNavigation";
 import PosterImage from "@/components/PosterImage";
 import ResolutionBadge from "@/components/ResolutionBadge";
@@ -109,12 +109,18 @@ function NewReleasesRow({
                   className="h-full w-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-106"
                 />
 
-                <ResolutionBadge
-                  quality={resolveMovieResolution(movie)}
-                  variant="poster"
-                  size="sm"
-                  className="pointer-events-none absolute right-2 top-2 sm:right-2.5 sm:top-2.5 z-10"
-                />
+                {(() => {
+                  const resSources = resolveMovieResolutionSources(movie);
+                  return (
+                    <ResolutionBadge
+                      torrentQuality={resSources.torrent}
+                      embeddedQuality={resSources.embedded}
+                      variant="poster"
+                      size="sm"
+                      className="pointer-events-none absolute right-2 top-2 sm:right-2.5 sm:top-2.5 z-10"
+                    />
+                  );
+                })()}
 
                 <span
                   aria-hidden="true"

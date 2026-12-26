@@ -3,7 +3,7 @@
 import { memo } from "react";
 import { useRouter } from "next/navigation";
 import type { ContinueWatchingItem } from "@/lib/continueWatching";
-import { parseResolutionTier } from "@/lib/mediaQuality";
+import { parseResolutionLabel } from "@/lib/mediaQuality";
 import RatingBadge from "@/components/RatingBadge";
 import ResolutionBadge from "@/components/ResolutionBadge";
 
@@ -117,7 +117,7 @@ function ContinueWatchingRow({
                     {item.title}
                   </h3>
                   <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-slate-200 min-w-0">
-                    <ResolutionBadge quality={parseResolutionTier(item.quality) ?? "4K"} size="xs" />
+                    <ResolutionBadge quality={parseResolutionLabel(item.quality)} size="xs" />
                     {item.year && item.year > 0 ? (
                       <span className="shrink-0 tabular-nums text-slate-300">{item.year}</span>
                     ) : null}

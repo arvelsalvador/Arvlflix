@@ -3,9 +3,9 @@ import type { Movie } from "@/types/movie";
 import type { SeriesShow } from "@/types/series";
 import { pickBestTorrent } from "@/lib/torrent";
 import {
-  resolveAnimeResolution,
-  resolveMovieResolution,
-  resolveSeriesResolution,
+  resolveAnimeResolutionSources,
+  resolveMovieResolutionSources,
+  resolveSeriesResolutionSources,
 } from "@/lib/mediaQuality";
 
 export type MobileMediaKind = "movie" | "series" | "anime";
@@ -21,6 +21,8 @@ export interface MobileCatalogItem {
   genres: string[];
   summary?: string;
   quality?: string;
+  torrentQuality?: string;
+  embeddedQuality?: string;
   seeds?: number;
   episodesCount?: number | null;
   imdbCode?: string;
@@ -40,6 +42,7 @@ export function movieToMobileItem(movie: Movie): MobileCatalogItem {
     backdropCandidates.find(
       (url) => url !== poster && url !== movie.large_cover_image && url !== movie.medium_cover_image
     ) || "";
+  const sources = resolveMovieResolutionSources(movie);
 
   return {
     id: movie.id,
@@ -51,7 +54,9 @@ export function movieToMobileItem(movie: Movie): MobileCatalogItem {
     backdrop: distinctBackdrop,
     genres: Array.isArray(movie.genres) ? movie.genres : [],
     summary: movie.description_full || movie.summary || movie.description_intro || "",
-    quality: resolveMovieResolution(movie) ?? undefined,
+    quality: sources.label ?? undefined,
+    torrentQuality: sources.torrent ?? undefined,
+    embeddedQuality: sources.embedded ?? undefined,
     seeds: pickBestTorrent(movie.torrents)?.seeds,
     imdbCode: movie.imdb_code,
     raw: movie,
@@ -59,6 +64,7 @@ export function movieToMobileItem(movie: Movie): MobileCatalogItem {
 }
 
 export function seriesToMobileItem(show: SeriesShow): MobileCatalogItem {
+  const sources = resolveSeriesResolutionSources(show);
   return {
     id: show.id,
     kind: "series",
@@ -69,13 +75,16 @@ export function seriesToMobileItem(show: SeriesShow): MobileCatalogItem {
     backdrop: show.backdrop || "",
     genres: Array.isArray(show.genres) ? show.genres : [],
     summary: show.summary || "",
-    quality: resolveSeriesResolution(show) ?? undefined,
+    quality: sources.label ?? undefined,
+    torrentQuality: sources.torrent ?? undefined,
+    embeddedQuality: sources.embedded ?? undefined,
     imdbCode: show.imdb_id ?? undefined,
     raw: show,
   };
 }
 
 export function animeToMobileItem(show: AnimeShow): MobileCatalogItem {
+  const sources = resolveAnimeResolutionSources(show);
   return {
     id: show.id,
     kind: "anime",
@@ -86,7 +95,9 @@ export function animeToMobileItem(show: AnimeShow): MobileCatalogItem {
     backdrop: show.backdrop || "",
     genres: Array.isArray(show.genres) ? show.genres : [],
     summary: show.synopsis || "",
-    quality: resolveAnimeResolution(show) ?? undefined,
+    quality: sources.label ?? undefined,
+    torrentQuality: sources.torrent ?? undefined,
+    embeddedQuality: sources.embedded ?? undefined,
     episodesCount: show.episodes_count,
     raw: show,
   };

@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
-import { fetchSeriesDetails } from "@/lib/series";
+import {
+  enrichSeriesDetailsWithTorrents,
+  fetchSeriesDetails,
+} from "@/lib/series";
 import { fetchTmdbSeriesDetails, movieIdToTmdbId } from "@/lib/tmdb";
 
 export async function GET(
@@ -15,12 +18,15 @@ export async function GET(
 
   try {
     const tmdbId = movieIdToTmdbId(showId);
-    const details = tmdbId
+    const rawDetails = tmdbId
       ? await fetchTmdbSeriesDetails(tmdbId)
       : await fetchSeriesDetails(showId);
-    if (!details) {
+    if (!rawDetails) {
       return NextResponse.json({ error: "Series not found." }, { status: 404 });
     }
+    const details = tmdbId
+      ? await enrichSeriesDetailsWithTorrents(rawDetails)
+      : rawDetails;
 
     return NextResponse.json(details, {
       headers: {

@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { buildGenreCatalogHref } from "@/lib/genreFilterContext";
 import { upsertContinueWatching, useContinueWatching } from "@/lib/continueWatching";
 import { getDownloadableTorrents, getMagnetLink, getTorrentDownloadUrl } from "@/lib/torrent";
-import type { AnimeDetailResponse, AnimeEpisode, AnimeSeasonOption, AnimeShow } from "@/types/anime";
+import type { AnimeDetailResponse, AnimeEpisode, AnimeSeasonOption, AnimeShow, AnimeTorrent } from "@/types/anime";
 import type { Movie, MovieDetailResponse } from "@/types/movie";
 import type { SeriesDetailResponse, SeriesEpisode, SeriesShow } from "@/types/series";
 import { useMobileLang } from "../model/mobileI18n";
@@ -34,9 +34,17 @@ import {
 import MobileShell from "./MobileShell";
 import PosterCard from "./PosterCard";
 import ResolutionBadge from "@/components/ResolutionBadge";
-import { parseResolutionTier } from "@/lib/mediaQuality";
+import {
+  isCamResolution,
+  parseResolutionTier,
+  resolveAnimeResolutionSources,
+  resolveMovieResolutionSources,
+  resolveSeriesResolutionSources,
+  type ResolutionTier,
+} from "@/lib/mediaQuality";
 import {
   getCamMainServerOrder,
+  getStandardMainServerOrder,
   selectBestCamEmbedServer,
 } from "@/lib/camServerSelection";
 import { useCamServerFailover } from "@/lib/useCamServerFailover";
@@ -175,6 +183,7 @@ export default function MobileWatchView({
   const [seriesSeasons, setSeriesSeasons] = useState<number[]>([]);
   const [animeDetail, setAnimeDetail] = useState<AnimeShow | null>(null);
   const [animeEpisodes, setAnimeEpisodes] = useState<AnimeEpisode[]>([]);
+  const [animeAllTorrents, setAnimeAllTorrents] = useState<AnimeTorrent[]>([]);
   const [animeSeasons, setAnimeSeasons] = useState<AnimeSeasonOption[]>([]);
 
   const [loading, setLoading] = useState<boolean>(true);
@@ -226,10 +235,28 @@ export default function MobileWatchView({
   const [streamLoading, setStreamLoading] = useState<boolean>(autoplayParam);
   const [streamError, setStreamError] = useState<string | null>(null);
   const [reloadNonce, setReloadNonce] = useState<number>(0);
+  const embedTelemetryKey = `${kind}:${mediaId}:s${selectedSeriesEp?.season ?? 0}:e${
+    kind === "series" ? (selectedSeriesEp?.number ?? 0) : selectedAnimeEp
+  }`;
   const [camFailoverActive, setCamFailoverActive] = useState<boolean>(false);
   const [camTooltipDismissed, setCamTooltipDismissed] = useState<boolean>(false);
+  const [embedTelemetry, setEmbedTelemetry] = useState<{
+    key: string;
+    exhausted: boolean;
+    resolution: ResolutionTier | null | undefined;
+  }>({
+    key: embedTelemetryKey,
+    exhausted: false,
+    resolution: undefined,
+  });
+  const embedFailoverExhausted =
+    embedTelemetry.key === embedTelemetryKey && embedTelemetry.exhausted;
+  const detectedEmbedResolution =
+    embedTelemetry.key === embedTelemetryKey
+      ? embedTelemetry.resolution
+      : undefined;
   const [camFailoverOrder, setCamFailoverOrder] = useState<readonly number[]>(
-    () => getCamMainServerOrder(kind === "series" ? "tv" : kind)
+    () => getStandardMainServerOrder(kind === "series" ? "tv" : kind)
   );
 
   const playerTopRef = useRef<HTMLDivElement | null>(null);
@@ -332,6 +359,7 @@ export default function MobileWatchView({
           setAnimeDetail(data.anime);
           const eps = Array.isArray(data.episodes) ? data.episodes : [];
           setAnimeEpisodes(eps);
+          setAnimeAllTorrents(Array.isArray(data.allTorrents) ? data.allTorrents : []);
           setAnimeSeasons(Array.isArray(data.seasons) ? data.seasons : []);
           const initialEp =
             episodeParam > 0 ? episodeParam : eps[0]?.number ?? 1;
@@ -398,7 +426,7 @@ export default function MobileWatchView({
     }
 
     let active = true;
-    const isCamTitle = parseResolutionTier(catalogItem?.quality) === "CAM";
+    const isCamTitle = isCamResolution(catalogItem?.quality);
     const useCamScan =
       isCamTitle &&
       !manualServerPickRef.current &&
@@ -457,6 +485,11 @@ export default function MobileWatchView({
 
         if (data?.success && data.url) {
           autoSwitchedCountRef.current = 0;
+          setEmbedTelemetry((prev) => ({
+            key: embedTelemetryKey,
+            exhausted: false,
+            resolution: prev.key === embedTelemetryKey ? prev.resolution : undefined,
+          }));
           if (useCamScan) {
             const mainOrder = Array.isArray(data.availableServerIndices)
               ? data.availableServerIndices.filter(
@@ -476,6 +509,12 @@ export default function MobileWatchView({
               skipNextServerFetchRef.current = true;
               setServerIdx(data.serverIndex);
             }
+          } else if (autoSwitchServer && !manualServerPickRef.current) {
+            const stdOrder = getStandardMainServerOrder(
+              kind === "series" ? "tv" : kind
+            ).filter((i) => i >= 0 && i < mainServerCount);
+            setCamFailoverOrder(stdOrder);
+            setCamFailoverActive(true);
           }
           setEmbedUrl(data.url);
           setStreamError(null);
@@ -553,6 +592,7 @@ export default function MobileWatchView({
   }, [
     autoSwitchServer,
     catalogItem,
+    embedTelemetryKey,
     isWatching,
     kind,
     mainServerCount,
@@ -583,6 +623,11 @@ export default function MobileWatchView({
     manualServerPickRef.current = true;
     setCamFailoverActive(false);
     setCamTooltipDismissed(true);
+    setEmbedTelemetry({
+      key: embedTelemetryKey,
+      exhausted: false,
+      resolution: undefined,
+    });
     setServerIdx(idx);
     setShowServers(false);
     if (isWatching) {
@@ -593,20 +638,94 @@ export default function MobileWatchView({
     }
   };
 
+  const isCamCatalogTitle = isCamResolution(catalogItem?.quality);
+
+  const selectedAnimeEpisodeObj = useMemo(
+    () => animeEpisodes.find((ep) => ep.number === selectedAnimeEp) ?? null,
+    [animeEpisodes, selectedAnimeEp]
+  );
+
+  const liveResolutionSources = useMemo(() => {
+    const embedOverride =
+      detectedEmbedResolution !== undefined
+        ? { embeddedResolution: detectedEmbedResolution }
+        : {};
+    if (kind === "movie" && movieDetail) {
+      return resolveMovieResolutionSources(movieDetail, embedOverride);
+    }
+    if (kind === "series" && seriesDetail) {
+      return resolveSeriesResolutionSources(seriesDetail, {
+        torrents: selectedSeriesEp?.torrents,
+        ...embedOverride,
+      });
+    }
+    if (kind === "anime" && animeDetail) {
+      const activeAnimeTorrents =
+        selectedAnimeEpisodeObj?.torrents?.length
+          ? selectedAnimeEpisodeObj.torrents
+          : animeAllTorrents;
+      return resolveAnimeResolutionSources(animeDetail, {
+        torrents: activeAnimeTorrents,
+        ...embedOverride,
+      });
+    }
+    return { torrent: null, embedded: null, label: null };
+  }, [
+    animeAllTorrents,
+    animeDetail,
+    detectedEmbedResolution,
+    kind,
+    movieDetail,
+    selectedAnimeEpisodeObj,
+    selectedSeriesEp,
+    seriesDetail,
+  ]);
+
   useCamServerFailover({
     enabled: camFailoverActive && isWatching,
     type: kind === "series" ? "tv" : kind,
-    resetKey: `${kind}:${mediaId}:s${selectedSeriesEp?.season ?? 0}:e${
-      kind === "series" ? (selectedSeriesEp?.number ?? 0) : selectedAnimeEp
-    }`,
+    resetKey: embedTelemetryKey,
     embedUrl,
     activeServerIndex: serverIdx,
     orderedServers: camFailoverOrder,
     iframeRef: embedIframeRef,
+    timeoutMs: isCamCatalogTitle ? 4500 : 6000,
     onFailover: (nextIdx) => {
       autoSwitchedCountRef.current += 1;
       beginStreamLoad();
       setServerIdx(nextIdx);
+    },
+    onPlaybackReady: (detectedTier) => {
+      setEmbedTelemetry((prev) => ({
+        key: embedTelemetryKey,
+        exhausted: false,
+        resolution:
+          detectedTier ??
+          (prev.key === embedTelemetryKey ? prev.resolution : undefined) ??
+          (isCamCatalogTitle
+            ? "CAM"
+            : parseResolutionTier(
+                kind === "movie"
+                  ? movieDetail?.embedded_quality
+                  : kind === "series"
+                    ? seriesDetail?.embedded_quality
+                    : animeDetail?.embedded_quality
+              ) ?? "HD"),
+      }));
+    },
+    onResolutionDetected: (tier) => {
+      setEmbedTelemetry({
+        key: embedTelemetryKey,
+        exhausted: false,
+        resolution: tier,
+      });
+    },
+    onFailoverExhausted: () => {
+      setEmbedTelemetry({
+        key: embedTelemetryKey,
+        exhausted: true,
+        resolution: null,
+      });
     },
   });
 
@@ -892,9 +1011,11 @@ export default function MobileWatchView({
   const activeServerTag = activeIsMain
     ? SERVER_DESCRIPTORS[activeServerName]?.tag || "Online"
     : "Backup";
-  const isCamCatalogTitle = parseResolutionTier(catalogItem?.quality) === "CAM";
   const showMobileCamTooltip =
-    isCamCatalogTitle && isWatching && !showServers && !camTooltipDismissed;
+    (isCamCatalogTitle || embedFailoverExhausted) &&
+    isWatching &&
+    !showServers &&
+    !camTooltipDismissed;
 
   const episodesSection =
     kind === "series" && seriesSeasons.length > 0 ? (
@@ -1191,7 +1312,11 @@ export default function MobileWatchView({
                     </>
                   )}
 
-                  <ResolutionBadge quality={catalogItem.quality} size="sm" />
+                  <ResolutionBadge
+                    torrentQuality={liveResolutionSources.torrent}
+                    embeddedQuality={liveResolutionSources.embedded}
+                    size="sm"
+                  />
                 </div>
 
                 {catalogItem.genres.length > 0 && (
@@ -1240,7 +1365,8 @@ export default function MobileWatchView({
 
                     {/* Top-right Quality pill */}
                     <ResolutionBadge
-                      quality={catalogItem?.quality}
+                      torrentQuality={liveResolutionSources.torrent}
+                      embeddedQuality={liveResolutionSources.embedded}
                       size="sm"
                       className="absolute top-3 right-3 backdrop-blur-md"
                     />
@@ -1266,7 +1392,11 @@ export default function MobileWatchView({
                             {formatClock(resumeItem.currentTime)} /{" "}
                             {formatClock(resumeItem.duration)}
                           </span>
-                          <ResolutionBadge quality={catalogItem?.quality} size="xs" />
+                          <ResolutionBadge
+                            torrentQuality={liveResolutionSources.torrent}
+                            embeddedQuality={liveResolutionSources.embedded}
+                            size="xs"
+                          />
                         </div>
                       </div>
                     )}

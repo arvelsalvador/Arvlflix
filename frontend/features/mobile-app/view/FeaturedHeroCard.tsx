@@ -379,12 +379,34 @@ export default function FeaturedHeroCard({
                   </span>
                 )}
                 <span>{kindLabel}</span>
-                {current.quality && (
+                {(current.quality ||
+                  current.torrentQuality !== undefined ||
+                  current.embeddedQuality !== undefined) && (
                   <>
                     <span className="text-white/30" aria-hidden="true">
                       |
                     </span>
-                    <ResolutionBadge quality={current.quality} size="sm" />
+                    <ResolutionBadge
+                      quality={
+                        current.torrentQuality !== undefined ||
+                        current.embeddedQuality !== undefined
+                          ? undefined
+                          : current.quality
+                      }
+                      torrentQuality={
+                        current.torrentQuality !== undefined ||
+                        current.embeddedQuality !== undefined
+                          ? current.torrentQuality
+                          : undefined
+                      }
+                      embeddedQuality={
+                        current.torrentQuality !== undefined ||
+                        current.embeddedQuality !== undefined
+                          ? current.embeddedQuality
+                          : undefined
+                      }
+                      size="sm"
+                    />
                   </>
                 )}
               </div>

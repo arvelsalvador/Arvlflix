@@ -49,7 +49,8 @@ export function createSeriesContinueWatchingEntry(
   show: SeriesShow,
   episode: SeriesEpisode,
   currentTime: number,
-  duration: number
+  duration: number,
+  qualityOverride?: string | null
 ): Omit<ContinueWatchingItem, "updatedAt"> {
   const runtime =
     typeof episode.runtime === "number" &&
@@ -68,7 +69,7 @@ export function createSeriesContinueWatchingEntry(
     poster: show.poster,
     backdrop: show.backdrop || show.poster,
     year: show.year,
-    quality: show.quality,
+    quality: qualityOverride !== undefined ? (qualityOverride ?? undefined) : show.quality,
     genre: show.genres[0],
     rating: show.rating,
     href: `/series/${show.id}?season=${episode.season}&episode=${episode.number}`,
@@ -81,7 +82,8 @@ export function createAnimeContinueWatchingEntry(
   anime: AnimeShow,
   episode: AnimeEpisode | null,
   currentTime: number,
-  duration: number
+  duration: number,
+  qualityOverride?: string | null
 ): Omit<ContinueWatchingItem, "updatedAt"> {
   const playback = playbackValues(currentTime, duration);
   const episodeSubtitle = episode
@@ -100,7 +102,7 @@ export function createAnimeContinueWatchingEntry(
     poster: anime.poster,
     backdrop: anime.backdrop || anime.poster,
     year: anime.year,
-    quality: anime.quality,
+    quality: qualityOverride !== undefined ? (qualityOverride ?? undefined) : anime.quality,
     genre: anime.genres[0],
     rating: anime.rating,
     href: episode

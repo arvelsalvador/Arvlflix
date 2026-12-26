@@ -416,10 +416,13 @@ async function filterAvailableTmdbMovies(
   const todayIso = getTodayIsoDate(now);
 
   const decisions = await Promise.all(
-    rawItems.map(async (raw) => {
+    rawItems.map(async (raw): Promise<Movie | null> => {
       const verdict = classifyTmdbMovieAvailability(raw, options);
       if (verdict === "reject") return null;
-      if (verdict === "accept") return normalizeTmdbListItem(raw);
+      if (verdict === "accept") {
+        const accepted = normalizeTmdbListItem(raw);
+        return accepted ? { ...accepted, embedded_quality: "HD" } : null;
+      }
 
       // Recently released (< 45 days): keep theatrical-only releases visible and
       // tag them as CAM until a Digital/Physical/TV release is available.
@@ -432,7 +435,9 @@ async function filterAvailableTmdbMovies(
       }
       const days = daysSinceReleaseDate(raw.release_date, now);
       const quality = resolveRecentReleaseQuality(days, hasDigital);
-      return quality ? { ...normalized, quality } : normalized;
+      return quality
+        ? { ...normalized, quality, embedded_quality: quality }
+        : { ...normalized, embedded_quality: "HD" };
     })
   );
 
@@ -860,6 +865,12 @@ function normalizeTmdbTvListItem(raw: TmdbTvListItem): SeriesShow | null {
         .filter((g): g is string => Boolean(g))
     : [];
 
+  const firstAirDate = (raw.first_air_date || "").trim();
+  const isAired =
+    !firstAirDate ||
+    (/^\d{4}-\d{2}-\d{2}/.test(firstAirDate) &&
+      firstAirDate.slice(0, 10) <= getTodayIsoDate());
+
   return {
     id: showId,
     name,
@@ -872,6 +883,8 @@ function normalizeTmdbTvListItem(raw: TmdbTvListItem): SeriesShow | null {
     imdb_id: String(raw.id),
     poster,
     backdrop,
+    embedded_quality: isAired ? "HD" : undefined,
+    quality: isAired ? "HD" : undefined,
   };
 }
 
@@ -1368,12 +1381,16 @@ export async function fetchTmdbMovieDetails(
     videos.find((v) => v.site === "YouTube" && v.key);
 
   let detailQuality: string | undefined;
+  let detailEmbeddedQuality: string | undefined = "HD";
   if (classifyTmdbMovieAvailability(data) === "needs_digital_check") {
     const hasDigital = await hasAvailableDigitalRelease(tmdbId, getTodayIsoDate());
     detailQuality = resolveRecentReleaseQuality(
       daysSinceReleaseDate(data.release_date),
       hasDigital
     );
+    detailEmbeddedQuality = detailQuality ?? "HD";
+  } else if (classifyTmdbMovieAvailability(data) === "reject") {
+    detailEmbeddedQuality = undefined;
   }
 
   const movie: Movie = {
@@ -1387,6 +1404,7 @@ export async function fetchTmdbMovieDetails(
     cast,
     yt_trailer_code: trailer?.key || undefined,
     quality: detailQuality,
+    embedded_quality: detailEmbeddedQuality,
   };
 
   // If this movie belongs to a franchise collection, fetch available sequels/parts

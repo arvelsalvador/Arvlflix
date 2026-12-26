@@ -21,10 +21,16 @@ import {
   selectSeriesEpisodeForResume,
 } from "@/lib/continueWatchingRoutes";
 import { formatBytes } from "@/lib/series";
-import { resolveSeriesResolution } from "@/lib/mediaQuality";
+import {
+  formatResolutionTooltip,
+  parseResolutionTier,
+  resolveSeriesResolutionSources,
+  type ResolutionTier,
+} from "@/lib/mediaQuality";
 import type { SourceAvailability } from "@/lib/useEmbedAvailability";
 import {
   getCamMainServerOrder,
+  getStandardMainServerOrder,
   isCamSeries,
   selectBestCamEmbedServer,
 } from "@/lib/camServerSelection";
@@ -106,8 +112,28 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
   const [streamError, setStreamError] = useState<string | null>(null);
   const [camFailoverActive, setCamFailoverActive] = useState(false);
   const [camFailoverOrder, setCamFailoverOrder] = useState<readonly number[]>(
-    () => getCamMainServerOrder("tv")
+    () => getStandardMainServerOrder("tv")
   );
+  const embedTelemetryKey = `series:${seriesId}:s${selectedEpisode?.season ?? 0}:e${selectedEpisode?.number ?? 0}`;
+  const [embedTelemetry, setEmbedTelemetry] = useState<{
+    key: string;
+    confirmed: boolean;
+    exhausted: boolean;
+    resolution: ResolutionTier | null | undefined;
+  }>({
+    key: embedTelemetryKey,
+    confirmed: false,
+    exhausted: false,
+    resolution: undefined,
+  });
+  const embedPlaybackConfirmed =
+    embedTelemetry.key === embedTelemetryKey && embedTelemetry.confirmed;
+  const embedFailoverExhausted =
+    embedTelemetry.key === embedTelemetryKey && embedTelemetry.exhausted;
+  const detectedEmbedResolution =
+    embedTelemetry.key === embedTelemetryKey
+      ? embedTelemetry.resolution
+      : undefined;
 
   const [focusMode, setFocusMode] = useState(false);
   const [autoPlay, setAutoPlay] = useState<boolean>(() => {
@@ -130,6 +156,19 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
     iframeRef: embedIframeRef,
   });
 
+  const resolutionSources = useMemo(
+    () =>
+      resolveSeriesResolutionSources(show, {
+        torrents: selectedEpisode?.torrents,
+        ...(detectedEmbedResolution !== undefined
+          ? { embeddedResolution: detectedEmbedResolution }
+          : {}),
+      }),
+    [show, selectedEpisode?.torrents, detectedEmbedResolution]
+  );
+  const activeQualityLabel = resolutionSources.label;
+  const activeQualityTooltip = formatResolutionTooltip(resolutionSources);
+
   const saveContinueWatching = useCallback(
     (currentTime: number, duration: number) => {
       if (!show || !selectedEpisode) return;
@@ -138,11 +177,12 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
           show,
           selectedEpisode,
           currentTime,
-          duration
+          duration,
+          activeQualityLabel
         )
       );
     },
-    [selectedEpisode, show]
+    [activeQualityLabel, selectedEpisode, show]
   );
 
   const embedAvailability: SourceAvailability =
@@ -270,8 +310,35 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
           ? serverIndex
           : 0;
 
+      const epKey = `series:${seriesId}:s${episode.season}:e${episode.number}`;
       if (isManualPick) {
         setCamFailoverActive(false);
+        setEmbedTelemetry({
+          key: epKey,
+          confirmed: false,
+          exhausted: false,
+          resolution: undefined,
+        });
+      } else if (!fromCamFailover) {
+        setCamFailoverOrder(
+          useCamScan
+            ? getCamMainServerOrder("tv")
+            : getStandardMainServerOrder("tv")
+        );
+        setCamFailoverActive(true);
+        setEmbedTelemetry((prev) => ({
+          key: epKey,
+          confirmed: false,
+          exhausted: false,
+          resolution: prev.key === epKey ? prev.resolution : undefined,
+        }));
+      } else {
+        setEmbedTelemetry((prev) => ({
+          key: epKey,
+          confirmed: false,
+          exhausted: false,
+          resolution: prev.key === epKey ? prev.resolution : undefined,
+        }));
       }
 
       setSelectedEpisode(episode);
@@ -314,33 +381,53 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
           return;
         }
 
-        const params = new URLSearchParams({
-          id: imdbId,
-          type: "tv",
-          season: String(episode.season),
-          episode: String(episode.number),
-          server: String(targetIdx),
-        });
+        const stdOrder = getStandardMainServerOrder("tv");
+        const startPos = stdOrder.indexOf(targetIdx);
+        const attemptIndices =
+          !isManualPick && startPos >= 0 ? stdOrder.slice(startPos) : [targetIdx];
 
-        const res = await fetch(`/api/universal?${params.toString()}`);
-        const data = (await res.json()) as {
-          success?: boolean;
-          url?: string;
-          serverIndex?: number;
-          error?: string;
-        };
-
-        if (!res.ok || !data?.success || !data?.url) {
-          setStreamError(
-            data?.error || "Embed server failed. Please try another server."
+        let lastError: string | undefined;
+        for (const attemptIdx of attemptIndices) {
+          setStreamStatusText(
+            `Connecting to ${TV_EMBED_SERVERS[attemptIdx] || "server"}...`
           );
-          return;
+          const params = new URLSearchParams({
+            id: imdbId,
+            type: "tv",
+            season: String(episode.season),
+            episode: String(episode.number),
+            server: String(attemptIdx),
+          });
+
+          const res = await fetch(`/api/universal?${params.toString()}`);
+          const data = (await res.json()) as {
+            success?: boolean;
+            url?: string;
+            serverIndex?: number;
+            error?: string;
+          };
+
+          if (res.ok && data?.success && data?.url) {
+            setSelectedServerOverride(
+              typeof data.serverIndex === "number" ? data.serverIndex : attemptIdx
+            );
+            setEmbedUrl(data.url);
+            return;
+          }
+          lastError = data?.error;
         }
 
-        setSelectedServerOverride(
-          typeof data.serverIndex === "number" ? data.serverIndex : targetIdx
+        if (!isManualPick) {
+          setEmbedTelemetry({
+            key: epKey,
+            confirmed: false,
+            exhausted: true,
+            resolution: null,
+          });
+        }
+        setStreamError(
+          lastError || "Embed server failed. Please try another server."
         );
-        setEmbedUrl(data.url);
       } catch {
         setStreamError("Network error while fetching embed server.");
       } finally {
@@ -348,19 +435,51 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
         setStreamStatusText(`Connecting to ${TV_EMBED_SERVERS[0]}...`);
       }
     },
-    [show]
+    [seriesId, show]
   );
+
+  const isSeriesCam = isCamSeries(show);
 
   useCamServerFailover({
     enabled: camFailoverActive,
     type: "tv",
-    resetKey: `series:${seriesId}:s${selectedEpisode?.season ?? 0}:e${selectedEpisode?.number ?? 0}`,
+    resetKey: embedTelemetryKey,
     embedUrl,
     activeServerIndex: selectedServer,
     orderedServers: camFailoverOrder,
     iframeRef: embedIframeRef,
+    timeoutMs: isSeriesCam ? 4500 : 6000,
     onFailover: (nextIdx) => {
       if (selectedEpisode) void startEpisodeEmbed(selectedEpisode, nextIdx, true);
+    },
+    onPlaybackReady: (detectedTier) => {
+      setEmbedTelemetry((prev) => ({
+        key: embedTelemetryKey,
+        confirmed: true,
+        exhausted: false,
+        resolution:
+          detectedTier ??
+          (prev.key === embedTelemetryKey ? prev.resolution : undefined) ??
+          (isSeriesCam
+            ? "CAM"
+            : parseResolutionTier(show?.embedded_quality) ?? "HD"),
+      }));
+    },
+    onResolutionDetected: (tier) => {
+      setEmbedTelemetry((prev) => ({
+        key: embedTelemetryKey,
+        confirmed: prev.key === embedTelemetryKey ? prev.confirmed : false,
+        exhausted: false,
+        resolution: tier,
+      }));
+    },
+    onFailoverExhausted: () => {
+      setEmbedTelemetry({
+        key: embedTelemetryKey,
+        confirmed: false,
+        exhausted: true,
+        resolution: null,
+      });
     },
   });
 
@@ -515,7 +634,6 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
   const epCode = selectedEpisode
     ? `S${String(selectedEpisode.season).padStart(2, "0")}E${String(selectedEpisode.number).padStart(2, "0")}`
     : "";
-  const activeQualityLabel = resolveSeriesResolution(show) ?? "4K";
 
   return (
     <div
@@ -622,7 +740,9 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
                       onReload={handleReload}
                       resumeLabel={resumeLabel}
                       embedKey={`${embedUrl}::${reloadNonce}`}
-                      isCam={isCamSeries(show)}
+                      isCam={isSeriesCam}
+                      playbackConfirmed={embedPlaybackConfirmed}
+                      showSwitchServerTip={embedFailoverExhausted}
                       onSelectServer={(index) => {
                         setSelectedServerOverride(index);
                         if (selectedEpisode) {
@@ -697,7 +817,7 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
                       ) : streamLoading ? (
                         <StreamLoader
                           label={streamStatusText}
-                          sublabel={activeQualityLabel}
+                          sublabel={activeQualityLabel ?? undefined}
                           onCancel={handleCancelStream}
                         />
                       ) : streamError ? (
@@ -804,12 +924,16 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
                           <span className="h-1.5 w-1.5 rounded-full bg-red-400" />
                           <span>Not Available</span>
                         </span>
-                      ) : (
-                        <span className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/70 backdrop-blur-md border border-amber-400/35 text-xs font-semibold text-amber-300">
+                      ) : activeQualityLabel ? (
+                        <span
+                          title={activeQualityTooltip}
+                          aria-label={activeQualityTooltip}
+                          className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/70 backdrop-blur-md border border-amber-400/35 text-xs font-semibold text-amber-300"
+                        >
                           <span>★</span>
                           <span>{activeQualityLabel}</span>
                         </span>
-                      )}
+                      ) : null}
                     </div>
                   </>
                 )}
@@ -1173,9 +1297,15 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
                           </span>
                         )}
 
-                        <span className="px-1.5 py-0.5 rounded bg-white/[0.08] border border-white/10 text-slate-200 font-semibold leading-none">
-                          {activeQualityLabel}
-                        </span>
+                        {activeQualityLabel && (
+                          <span
+                            title={activeQualityTooltip}
+                            aria-label={activeQualityTooltip}
+                            className="px-1.5 py-0.5 rounded bg-white/[0.08] border border-white/10 text-slate-200 font-semibold leading-none"
+                          >
+                            {activeQualityLabel}
+                          </span>
+                        )}
 
                         {show.year > 0 && (
                           <span className="px-1.5 py-0.5 rounded bg-white/[0.08] border border-white/10 text-slate-300 leading-none">

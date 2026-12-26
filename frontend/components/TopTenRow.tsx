@@ -6,9 +6,9 @@ import type { SeriesShow } from "@/types/series";
 import type { AnimeShow } from "@/types/anime";
 import { pickBestTorrent } from "@/lib/torrent";
 import {
-  resolveAnimeResolution,
-  resolveMovieResolution,
-  resolveSeriesResolution,
+  resolveAnimeResolutionSources,
+  resolveMovieResolutionSources,
+  resolveSeriesResolutionSources,
 } from "@/lib/mediaQuality";
 import PosterImage from "@/components/PosterImage";
 import ResolutionBadge from "@/components/ResolutionBadge";
@@ -151,7 +151,7 @@ function TopTenRow({
         year: a.year,
         rating: a.rating,
         genres: a.genres,
-        resolution: resolveAnimeResolution(a),
+        resolutionSources: resolveAnimeResolutionSources(a),
       }))
     : series.map((s) => ({
         id: s.id,
@@ -160,7 +160,7 @@ function TopTenRow({
         year: s.year,
         rating: s.rating,
         genres: s.genres,
-        resolution: resolveSeriesResolution(s),
+        resolutionSources: resolveSeriesResolutionSources(s),
       }));
   const openShow = (id: number) => {
     if (isAnime) {
@@ -295,7 +295,7 @@ function TopTenRow({
                   const seeds = bestTorrent?.seeds;
                   const canPlay = Boolean(movie.imdb_code || bestTorrent);
                   const loadingThisMovie = streamLoading && playingMovieId === movie.id;
-                  const resolution = resolveMovieResolution(movie);
+                  const resolutionSources = resolveMovieResolutionSources(movie);
                   const yearGenre = [
                     movie.year > 0 ? String(movie.year) : null,
                     movie.genres?.[0] || "Movie",
@@ -332,7 +332,8 @@ function TopTenRow({
 
                         {/* Top-right resolution badge */}
                         <ResolutionBadge
-                          quality={resolution}
+                          torrentQuality={resolutionSources.torrent}
+                          embeddedQuality={resolutionSources.embedded}
                           variant="poster"
                           size="sm"
                           className="pointer-events-none absolute right-2 top-2 sm:right-2.5 sm:top-2.5 z-20"
@@ -424,7 +425,8 @@ function TopTenRow({
                         </button>
 
                         <ResolutionBadge
-                          quality={show.resolution}
+                          torrentQuality={show.resolutionSources.torrent}
+                          embeddedQuality={show.resolutionSources.embedded}
                           variant="poster"
                           size="sm"
                           className="pointer-events-none absolute right-2 top-2 sm:right-2.5 sm:top-2.5 z-20"

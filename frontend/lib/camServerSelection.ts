@@ -2,9 +2,11 @@ import type { Movie } from "@/types/movie";
 import type { SeriesShow } from "@/types/series";
 import type { AnimeShow } from "@/types/anime";
 import {
-  resolveAnimeResolution,
-  resolveMovieResolution,
-  resolveSeriesResolution,
+  parseResolutionTier,
+  resolveAnimeResolutionSources,
+  resolveMovieResolutionSources,
+  resolveSeriesResolutionSources,
+  type ResolutionTier,
 } from "@/lib/mediaQuality";
 
 export const MAIN_MOVIE_TV_SERVER_COUNT = 4;
@@ -21,6 +23,14 @@ export const CAM_MOVIE_TV_SERVER_ORDER = [0, 2, 3, 1] as const;
 export const CAM_ANIME_SUB_SERVER_ORDER = [0, 1, 3, 2, 4] as const;
 export const CAM_ANIME_DUB_SERVER_ORDER = [4, 1, 3, 2, 0] as const;
 
+/**
+ * Preferred failover order across main servers for regular (non-CAM) titles:
+ * tries both telemetry-monitored servers first (BingeAPI -> VidLink) so titles
+ * missing on BingeAPI can keep auto-failing over cleanly before landing on
+ * EmbedWave -> VidPro.
+ */
+export const STANDARD_MOVIE_TV_SERVER_ORDER = [0, 3, 2, 1] as const;
+
 export function getCamMainServerOrder(
   type: "movie" | "tv" | "anime",
   preferAnimeAudio?: "sub" | "dub"
@@ -31,6 +41,18 @@ export function getCamMainServerOrder(
       : CAM_ANIME_SUB_SERVER_ORDER;
   }
   return CAM_MOVIE_TV_SERVER_ORDER;
+}
+
+export function getStandardMainServerOrder(
+  type: "movie" | "tv" | "anime",
+  preferAnimeAudio?: "sub" | "dub"
+): readonly number[] {
+  if (type === "anime") {
+    return preferAnimeAudio === "dub"
+      ? CAM_ANIME_DUB_SERVER_ORDER
+      : CAM_ANIME_SUB_SERVER_ORDER;
+  }
+  return STANDARD_MOVIE_TV_SERVER_ORDER;
 }
 
 /**
@@ -101,21 +123,42 @@ const BOT_BLOCK_RE =
   /<title[^>]*>[^<]*(?:just a moment|attention required|access denied|ddos-guard|checking your browser)[^<]*<\/title>|cf-error-details|cf-browser-verification/i;
 
 export function isCamMovie(
-  movie?: Pick<Movie, "quality" | "torrents"> | null
+  movie?: Pick<
+    Movie,
+    "quality" | "torrents" | "torrent_quality" | "embedded_quality"
+  > | null
 ): boolean {
-  return resolveMovieResolution(movie) === "CAM";
+  const sources = resolveMovieResolutionSources(movie);
+  return (
+    sources.embedded === "CAM" ||
+    (sources.embedded === null && sources.torrent === "CAM")
+  );
 }
 
 export function isCamSeries(
-  show?: Pick<SeriesShow, "quality"> | null
+  show?: Pick<
+    SeriesShow,
+    "quality" | "torrent_quality" | "embedded_quality"
+  > | null
 ): boolean {
-  return resolveSeriesResolution(show) === "CAM";
+  const sources = resolveSeriesResolutionSources(show);
+  return (
+    sources.embedded === "CAM" ||
+    (sources.embedded === null && sources.torrent === "CAM")
+  );
 }
 
 export function isCamAnime(
-  show?: Pick<AnimeShow, "quality"> | null
+  show?: Pick<
+    AnimeShow,
+    "quality" | "torrent_quality" | "embedded_quality"
+  > | null
 ): boolean {
-  return resolveAnimeResolution(show) === "CAM";
+  const sources = resolveAnimeResolutionSources(show);
+  return (
+    sources.embedded === "CAM" ||
+    (sources.embedded === null && sources.torrent === "CAM")
+  );
 }
 
 export function isBotChallengeHtml(html: string): boolean {
@@ -274,6 +317,106 @@ export function parseCamEmbedHealthEvent(rawData: unknown): "ready" | "error" | 
     if (typeof ev !== "string") continue;
     const norm = ev.trim().toLowerCase();
     if (MEDIA_PLAYBACK_EVENTS.has(norm)) return "ready";
+  }
+
+  return null;
+}
+
+const QUALITY_EVENT_NAMES = new Set([
+  "quality",
+  "qualitychange",
+  "quality_change",
+  "resolution",
+  "resolutionchange",
+  "level",
+  "levelswitched",
+  "level_switched",
+]);
+
+function heightToResolutionTier(raw: unknown): ResolutionTier | null {
+  const height = typeof raw === "number" ? raw : Number(raw);
+  if (!Number.isFinite(height) || height <= 0) return null;
+  if (height >= 2000) return "4K";
+  if (height >= 700) return "HD";
+  return null;
+}
+
+/**
+ * Extract a normalized embedded resolution tier (`4K` / `HD` / `CAM`) from
+ * cross-origin embed player postMessage payloads when quality or videoHeight
+ * metadata is reported.
+ */
+export function parseEmbedResolutionEvent(rawData: unknown): ResolutionTier | null {
+  let payload: unknown = rawData;
+  if (typeof payload === "string") {
+    const trimmed = payload.trim();
+    if (!trimmed) return null;
+    if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
+      try {
+        payload = JSON.parse(trimmed);
+      } catch {
+        return null;
+      }
+    } else {
+      return null;
+    }
+  }
+
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return null;
+  }
+
+  const record = payload as Record<string, unknown>;
+  const nested =
+    record.data && typeof record.data === "object" && !Array.isArray(record.data)
+      ? (record.data as Record<string, unknown>)
+      : null;
+
+  const stringCandidates = [
+    record.quality,
+    record.resolution,
+    record.currentQuality,
+    record.level,
+    nested?.quality,
+    nested?.resolution,
+    nested?.currentQuality,
+    nested?.level,
+  ];
+  for (const candidate of stringCandidates) {
+    if (typeof candidate === "string") {
+      const tier = parseResolutionTier(candidate);
+      if (tier) return tier;
+    }
+  }
+
+  const heightCandidates = [
+    record.videoHeight,
+    record.height,
+    record.resolutionHeight,
+    nested?.videoHeight,
+    nested?.height,
+    nested?.resolutionHeight,
+  ];
+  for (const candidate of heightCandidates) {
+    const tier = heightToResolutionTier(candidate);
+    if (tier) return tier;
+  }
+
+  const evName = [record.event, record.type, nested?.event, nested?.type]
+    .find((v): v is string => typeof v === "string")
+    ?.trim()
+    .toLowerCase();
+
+  if (evName && QUALITY_EVENT_NAMES.has(evName)) {
+    const infoCandidates = [record.info, record.value, nested?.info, nested?.value];
+    for (const candidate of infoCandidates) {
+      if (typeof candidate === "string") {
+        const tier = parseResolutionTier(candidate);
+        if (tier) return tier;
+      }
+      const fromHeight = heightToResolutionTier(candidate);
+      if (fromHeight) return fromHeight;
+    }
   }
 
   return null;

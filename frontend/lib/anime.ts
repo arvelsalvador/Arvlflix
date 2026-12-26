@@ -6,6 +6,10 @@ import type {
   AnimeTorrent,
 } from "@/types/anime";
 import type { RawSuggestionCandidate } from "@/lib/searchSuggestions";
+import {
+  formatDualResolution,
+  resolveTorrentsResolution,
+} from "@/lib/mediaQuality";
 import { scoreAnimeTorrent, searchNyaaRss } from "@/lib/nyaa";
 
 const ANILIST_API = "https://graphql.anilist.co";
@@ -181,6 +185,8 @@ function normalizeAniList(raw: AniListMedia): AnimeShow {
       ? Number((raw.averageScore / 10).toFixed(1))
       : 0;
 
+  const isReleased = raw.status !== "NOT_YET_RELEASED";
+
   return {
     id: raw.id,
     title,
@@ -204,6 +210,8 @@ function normalizeAniList(raw: AniListMedia): AnimeShow {
         ? raw.trailer.id
         : null,
     url: raw.siteUrl || undefined,
+    embedded_quality: isReleased ? "HD" : undefined,
+    quality: isReleased ? "HD" : undefined,
   };
 }
 
@@ -699,9 +707,17 @@ export async function fetchAnimeDetails(
   }
 
   const seasons = extractAnimeSeasons(raw);
+  const torrentTier = resolveTorrentsResolution(allTorrents);
+  const embeddedTier = raw.status !== "NOT_YET_RELEASED" ? "HD" : null;
+  const enrichedAnime: AnimeShow = {
+    ...anime,
+    torrent_quality: torrentTier ?? undefined,
+    embedded_quality: embeddedTier ?? undefined,
+    quality: formatDualResolution(torrentTier, embeddedTier) ?? anime.quality,
+  };
 
   return {
-    anime,
+    anime: enrichedAnime,
     episodes,
     allTorrents: allTorrents.slice(0, 20),
     seasons,

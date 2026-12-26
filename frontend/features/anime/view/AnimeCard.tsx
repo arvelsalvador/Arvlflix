@@ -1,7 +1,7 @@
 "use client";
 
 import type { AnimeShow } from "@/types/anime";
-import { resolveAnimeResolution } from "@/lib/mediaQuality";
+import { resolveAnimeResolutionSources } from "@/lib/mediaQuality";
 import ResolutionBadge from "@/components/ResolutionBadge";
 import CatalogCardShell from "@/features/shared/catalog/view/CatalogCardShell";
 
@@ -16,7 +16,7 @@ export default function AnimeCard({
   catalogLayout,
   onOpenAnime,
 }: AnimeCardProps) {
-  const resolution = resolveAnimeResolution(show);
+  const resolutionSources = resolveAnimeResolutionSources(show);
 
   return (
     <CatalogCardShell
@@ -29,8 +29,13 @@ export default function AnimeCard({
       catalogLayout={catalogLayout}
       onSelect={() => onOpenAnime(show)}
       topRightBadge={
-        resolution ? (
-          <ResolutionBadge quality={resolution} variant="poster" size="sm" />
+        resolutionSources.label ? (
+          <ResolutionBadge
+            torrentQuality={resolutionSources.torrent}
+            embeddedQuality={resolutionSources.embedded}
+            variant="poster"
+            size="sm"
+          />
         ) : undefined
       }
     />

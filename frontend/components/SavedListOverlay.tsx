@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useMyList } from "@/lib/myList";
-import { resolveMovieResolution } from "@/lib/mediaQuality";
+import { resolveMovieResolutionSources } from "@/lib/mediaQuality";
 import ResolutionBadge from "@/components/ResolutionBadge";
 import type { Movie } from "@/types/movie";
 
@@ -179,7 +179,16 @@ function SavedListDrawer({ onClose }: { onClose: () => void }) {
                           {movie.title}
                         </p>
                         <div className="mt-0.5 flex items-center gap-2 text-xs text-slate-400">
-                          <ResolutionBadge quality={resolveMovieResolution(movie)} size="xs" />
+                          {(() => {
+                            const savedSources = resolveMovieResolutionSources(movie);
+                            return (
+                              <ResolutionBadge
+                                torrentQuality={savedSources.torrent}
+                                embeddedQuality={savedSources.embedded}
+                                size="xs"
+                              />
+                            );
+                          })()}
                           {movie.year ? <span className="tabular-nums">{movie.year}</span> : null}
                           {movie.rating ? (
                             <span className="text-amber-400">

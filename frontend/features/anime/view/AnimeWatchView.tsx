@@ -21,9 +21,15 @@ import {
   selectAnimeEpisodeForResume,
 } from "@/lib/continueWatchingRoutes";
 import type { SourceAvailability } from "@/lib/useEmbedAvailability";
-import { resolveAnimeResolution } from "@/lib/mediaQuality";
+import {
+  formatResolutionTooltip,
+  parseResolutionTier,
+  resolveAnimeResolutionSources,
+  type ResolutionTier,
+} from "@/lib/mediaQuality";
 import {
   getCamMainServerOrder,
+  getStandardMainServerOrder,
   isCamAnime,
   selectBestCamEmbedServer,
 } from "@/lib/camServerSelection";
@@ -105,8 +111,28 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
   const [streamError, setStreamError] = useState<string | null>(null);
   const [camFailoverActive, setCamFailoverActive] = useState(false);
   const [camFailoverOrder, setCamFailoverOrder] = useState<readonly number[]>(
-    () => getCamMainServerOrder("anime")
+    () => getStandardMainServerOrder("anime")
   );
+  const embedTelemetryKey = `anime:${animeId}:e${selectedEpisode?.number ?? 0}`;
+  const [embedTelemetry, setEmbedTelemetry] = useState<{
+    key: string;
+    confirmed: boolean;
+    exhausted: boolean;
+    resolution: ResolutionTier | null | undefined;
+  }>({
+    key: embedTelemetryKey,
+    confirmed: false,
+    exhausted: false,
+    resolution: undefined,
+  });
+  const embedPlaybackConfirmed =
+    embedTelemetry.key === embedTelemetryKey && embedTelemetry.confirmed;
+  const embedFailoverExhausted =
+    embedTelemetry.key === embedTelemetryKey && embedTelemetry.exhausted;
+  const detectedEmbedResolution =
+    embedTelemetry.key === embedTelemetryKey
+      ? embedTelemetry.resolution
+      : undefined;
 
   const [focusMode, setFocusMode] = useState(false);
   const [autoPlay, setAutoPlay] = useState<boolean>(() => {
@@ -129,6 +155,26 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
     iframeRef: embedIframeRef,
   });
 
+  const activeTorrentsForQuality = useMemo(
+    () =>
+      selectedEpisode?.torrents.length
+        ? selectedEpisode.torrents
+        : allTorrents,
+    [selectedEpisode, allTorrents]
+  );
+  const resolutionSources = useMemo(
+    () =>
+      resolveAnimeResolutionSources(anime, {
+        torrents: activeTorrentsForQuality,
+        ...(detectedEmbedResolution !== undefined
+          ? { embeddedResolution: detectedEmbedResolution }
+          : {}),
+      }),
+    [anime, activeTorrentsForQuality, detectedEmbedResolution]
+  );
+  const activeQualityLabel = resolutionSources.label;
+  const activeQualityTooltip = formatResolutionTooltip(resolutionSources);
+
   const saveContinueWatching = useCallback(
     (currentTime: number, duration: number) => {
       if (!anime) return;
@@ -137,11 +183,12 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
           anime,
           selectedEpisode,
           currentTime,
-          duration
+          duration,
+          activeQualityLabel
         )
       );
     },
-    [anime, selectedEpisode]
+    [activeQualityLabel, anime, selectedEpisode]
   );
 
   useEffect(() => {
@@ -253,8 +300,35 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
           ? serverIndex
           : 0;
 
+      const epKey = `anime:${animeId}:e${episode?.number ?? 0}`;
       if (isManualPick) {
         setCamFailoverActive(false);
+        setEmbedTelemetry({
+          key: epKey,
+          confirmed: false,
+          exhausted: false,
+          resolution: undefined,
+        });
+      } else if (!fromCamFailover) {
+        setCamFailoverOrder(
+          useCamScan
+            ? getCamMainServerOrder("anime")
+            : getStandardMainServerOrder("anime")
+        );
+        setCamFailoverActive(true);
+        setEmbedTelemetry((prev) => ({
+          key: epKey,
+          confirmed: false,
+          exhausted: false,
+          resolution: prev.key === epKey ? prev.resolution : undefined,
+        }));
+      } else {
+        setEmbedTelemetry((prev) => ({
+          key: epKey,
+          confirmed: false,
+          exhausted: false,
+          resolution: prev.key === epKey ? prev.resolution : undefined,
+        }));
       }
 
       setStreamStatusText(
@@ -292,31 +366,52 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
           return;
         }
 
-        const params = new URLSearchParams({
-          id: String(anime.id),
-          type: "anime",
-          episode: String(epNum),
-          server: String(targetIdx),
-        });
+        const stdOrder = getStandardMainServerOrder("anime");
+        const startPos = stdOrder.indexOf(targetIdx);
+        const attemptIndices =
+          !isManualPick && startPos >= 0 ? stdOrder.slice(startPos) : [targetIdx];
 
-        const res = await fetch(`/api/universal?${params.toString()}`);
-        const data = (await res.json()) as {
-          success?: boolean;
-          url?: string;
-          serverIndex?: number;
-          error?: string;
-        };
+        let lastError: string | undefined;
+        for (const attemptIdx of attemptIndices) {
+          setStreamStatusText(
+            `Connecting to ${ANIME_EMBED_SERVERS[attemptIdx] || "server"}...`
+          );
+          const params = new URLSearchParams({
+            id: String(anime.id),
+            type: "anime",
+            episode: String(epNum),
+            server: String(attemptIdx),
+          });
 
-        if (res.ok && data?.success && data?.url) {
-          const resolvedIdx =
-            typeof data.serverIndex === "number" ? data.serverIndex : targetIdx;
-          setSelectedServerOverride(resolvedIdx);
-          setEmbedUrl(data.url);
-          return;
+          const res = await fetch(`/api/universal?${params.toString()}`);
+          const data = (await res.json()) as {
+            success?: boolean;
+            url?: string;
+            serverIndex?: number;
+            error?: string;
+          };
+
+          if (res.ok && data?.success && data?.url) {
+            const resolvedIdx =
+              typeof data.serverIndex === "number" ? data.serverIndex : attemptIdx;
+            setSelectedServerOverride(resolvedIdx);
+            setEmbedUrl(data.url);
+            return;
+          }
+          lastError = data?.error;
+        }
+
+        if (!isManualPick) {
+          setEmbedTelemetry({
+            key: epKey,
+            confirmed: false,
+            exhausted: true,
+            resolution: null,
+          });
         }
 
         setStreamError(
-          data?.error || "Embed server failed. Please try another server."
+          lastError || "Embed server failed. Please try another server."
         );
       } catch {
         setStreamError("Network error while fetching embed server.");
@@ -325,19 +420,51 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
         setStreamStatusText(`Connecting to ${ANIME_EMBED_SERVERS[0]}...`);
       }
     },
-    [anime]
+    [anime, animeId]
   );
+
+  const isAnimeCam = isCamAnime(anime);
 
   useCamServerFailover({
     enabled: camFailoverActive,
     type: "anime",
-    resetKey: `anime:${animeId}:e${selectedEpisode?.number ?? 0}`,
+    resetKey: embedTelemetryKey,
     embedUrl,
     activeServerIndex: selectedServerOverride ?? 0,
     orderedServers: camFailoverOrder,
     iframeRef: embedIframeRef,
+    timeoutMs: isAnimeCam ? 4500 : 6000,
     onFailover: (nextIdx) => {
       void startEmbed(selectedEpisode, nextIdx, true);
+    },
+    onPlaybackReady: (detectedTier) => {
+      setEmbedTelemetry((prev) => ({
+        key: embedTelemetryKey,
+        confirmed: true,
+        exhausted: false,
+        resolution:
+          detectedTier ??
+          (prev.key === embedTelemetryKey ? prev.resolution : undefined) ??
+          (isAnimeCam
+            ? "CAM"
+            : parseResolutionTier(anime?.embedded_quality) ?? "HD"),
+      }));
+    },
+    onResolutionDetected: (tier) => {
+      setEmbedTelemetry((prev) => ({
+        key: embedTelemetryKey,
+        confirmed: prev.key === embedTelemetryKey ? prev.confirmed : false,
+        exhausted: false,
+        resolution: tier,
+      }));
+    },
+    onFailoverExhausted: () => {
+      setEmbedTelemetry({
+        key: embedTelemetryKey,
+        confirmed: false,
+        exhausted: true,
+        resolution: null,
+      });
     },
   });
 
@@ -423,7 +550,6 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
       ? "MOVIE"
       : `EP ${selectedEpisode.number}`
     : "ANIME";
-  const activeQualityLabel = resolveAnimeResolution(anime) ?? "4K";
 
   const handleToggleAutoPlay = () => {
     const next = !autoPlay;
@@ -616,7 +742,9 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                       onReload={handleReload}
                       resumeLabel={resumeLabel}
                       embedKey={`${embedUrl}::${reloadNonce}`}
-                      isCam={isCamAnime(anime)}
+                      isCam={isAnimeCam}
+                      playbackConfirmed={embedPlaybackConfirmed}
+                      showSwitchServerTip={embedFailoverExhausted}
                       onSelectServer={(index) => {
                         setSelectedServerOverride(index);
                         void startEmbed(selectedEpisode, index);
@@ -682,7 +810,7 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                       ) : streamLoading ? (
                         <StreamLoader
                           label={streamStatusText}
-                          sublabel={activeQualityLabel}
+                          sublabel={activeQualityLabel ?? undefined}
                           onCancel={handleCancelStream}
                         />
                       ) : streamError ? (
@@ -781,12 +909,16 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                           <span className="h-1.5 w-1.5 rounded-full bg-red-400" />
                           <span>Not Available</span>
                         </span>
-                      ) : (
-                        <span className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/70 backdrop-blur-md border border-amber-400/35 text-xs font-semibold text-amber-300">
+                      ) : activeQualityLabel ? (
+                        <span
+                          title={activeQualityTooltip}
+                          aria-label={activeQualityTooltip}
+                          className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/70 backdrop-blur-md border border-amber-400/35 text-xs font-semibold text-amber-300"
+                        >
                           <span>★</span>
                           <span>{activeQualityLabel}</span>
                         </span>
-                      )}
+                      ) : null}
                     </div>
                   </>
                 )}
@@ -1156,9 +1288,15 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                             </span>
                           </span>
                         )}
-                        <span className="px-1.5 py-0.5 rounded bg-white/[0.08] border border-white/10 text-slate-200 font-semibold leading-none">
-                          {activeQualityLabel}
-                        </span>
+                        {activeQualityLabel && (
+                          <span
+                            title={activeQualityTooltip}
+                            aria-label={activeQualityTooltip}
+                            className="px-1.5 py-0.5 rounded bg-white/[0.08] border border-white/10 text-slate-200 font-semibold leading-none"
+                          >
+                            {activeQualityLabel}
+                          </span>
+                        )}
                         <span className="px-1.5 py-0.5 rounded bg-white/[0.08] border border-white/10 text-slate-200 font-semibold leading-none">
                           {anime.type}
                         </span>

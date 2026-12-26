@@ -1,4 +1,8 @@
 import type { Movie } from "@/types/movie";
+import {
+  formatDualResolution,
+  resolveTorrentsResolution,
+} from "@/lib/mediaQuality";
 
 const DEFAULT_API_HOSTS = [
   "https://yts.lt",
@@ -77,11 +81,19 @@ function getSharpBackground(raw: Movie): string | undefined {
 
 function normalizeMovie(raw: Movie): Movie {
   const sharpBg = getSharpBackground(raw);
+  const torrentTier = resolveTorrentsResolution(raw.torrents);
+  const embeddedTier = torrentTier === "CAM" ? "CAM" : "HD";
   return {
     ...raw,
     title_english: raw.title_english || raw.title || "Untitled",
     background_image: sharpBg,
     background_image_original: sharpBg,
+    torrent_quality: raw.torrent_quality ?? (torrentTier ?? undefined),
+    embedded_quality: raw.embedded_quality ?? embeddedTier,
+    quality:
+      raw.quality ??
+      formatDualResolution(torrentTier, embeddedTier) ??
+      undefined,
   };
 }
 

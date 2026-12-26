@@ -133,7 +133,27 @@ function CatalogListRow({
                 {item.seeds} seeds
               </span>
             )}
-            <ResolutionBadge quality={item.quality} size="xs" />
+            <ResolutionBadge
+              quality={
+                item.torrentQuality !== undefined ||
+                item.embeddedQuality !== undefined
+                  ? undefined
+                  : item.quality
+              }
+              torrentQuality={
+                item.torrentQuality !== undefined ||
+                item.embeddedQuality !== undefined
+                  ? item.torrentQuality
+                  : undefined
+              }
+              embeddedQuality={
+                item.torrentQuality !== undefined ||
+                item.embeddedQuality !== undefined
+                  ? item.embeddedQuality
+                  : undefined
+              }
+              size="xs"
+            />
           </div>
         </div>
       </Link>

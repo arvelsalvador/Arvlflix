@@ -45,6 +45,8 @@ export interface AnimeShow {
   trailer_youtube_id?: string | null;
   url?: string;
   quality?: string;
+  torrent_quality?: string;
+  embedded_quality?: string;
 }
 
 export interface AnimeSeasonOption {

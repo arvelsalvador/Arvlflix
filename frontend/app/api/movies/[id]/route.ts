@@ -18,8 +18,10 @@ import {
   movieIdToTmdbId,
 } from "@/lib/tmdb";
 import {
-  hasVerifiedNonCamHdTorrent,
+  formatDualResolution,
+  parseResolutionTier,
   resolveTorrentsResolution,
+  resolveVerifiedDigitalTorrentsResolution,
 } from "@/lib/mediaQuality";
 import type { Movie, Torrent } from "@/types/movie";
 
@@ -261,9 +263,21 @@ async function handleImdbMovieRequest(imdbCode: string, numericId: number, lite 
       tpbTitleTorrents,
       nyaaTorrents
     );
+    const torrentTier = resolveTorrentsResolution(mergedTorrents);
+    const embeddedTier =
+      parseResolutionTier(baseMovie.embedded_quality) ??
+      (torrentTier === "CAM" ? "CAM" : "HD");
 
     return {
-      movie: { ...baseMovie, torrents: mergedTorrents },
+      movie: {
+        ...baseMovie,
+        torrent_quality: torrentTier ?? undefined,
+        embedded_quality: embeddedTier ?? undefined,
+        quality:
+          formatDualResolution(torrentTier, embeddedTier) ??
+          baseMovie.quality,
+        torrents: mergedTorrents,
+      },
       suggestions: suggestions
         .filter((s) => (s.imdb_code || "").toLowerCase() !== imdbCode.toLowerCase())
         .slice(0, 4),
@@ -391,21 +405,28 @@ async function handleTmdbMovieRequest(tmdbId: number, numericId: number, lite = 
     const mergedTorrents = mergeUniqueTorrents(primaryTorrents, nyaaTorrents);
     const combinedSuggestions =
       tmdbSuggestions.length > 0 ? tmdbSuggestions : fallbackSuggestions;
-    const torrentTier = resolveTorrentsResolution(mergedTorrents);
-    const resolvedQuality =
+    const verifiedDigitalTier =
+      resolveVerifiedDigitalTorrentsResolution(mergedTorrents);
+    const torrentTier =
       tmdbMovie.quality === "CAM"
-        ? hasVerifiedNonCamHdTorrent(mergedTorrents)
-          ? "4K"
+        ? verifiedDigitalTier ?? (mergedTorrents.length > 0 ? "CAM" : null)
+        : resolveTorrentsResolution(mergedTorrents);
+    const embeddedTier =
+      tmdbMovie.quality === "CAM"
+        ? verifiedDigitalTier
+          ? "HD"
           : "CAM"
-        : torrentTier === "4K"
-          ? "4K"
-          : tmdbMovie.quality || torrentTier || undefined;
+        : parseResolutionTier(tmdbMovie.embedded_quality) ?? "HD";
+    const resolvedQuality =
+      formatDualResolution(torrentTier, embeddedTier) ?? undefined;
 
     return {
       movie: {
         ...tmdbMovie,
         id: numericId,
         quality: resolvedQuality,
+        torrent_quality: torrentTier ?? undefined,
+        embedded_quality: embeddedTier ?? undefined,
         yt_trailer_code: tmdbMovie.yt_trailer_code || ytsMovie?.yt_trailer_code,
         large_screenshot_image1: ytsMovie?.large_screenshot_image1,
         large_screenshot_image2: ytsMovie?.large_screenshot_image2,
@@ -548,11 +569,19 @@ export async function GET(
         tpbFallback,
         nyaaFallback
       );
+      const torrentTier = resolveTorrentsResolution(mergedTorrents);
+      const embeddedTier =
+        parseResolutionTier(movie.embedded_quality) ??
+        (torrentTier === "CAM" ? "CAM" : "HD");
 
       return {
         movie: {
           ...movie,
           cast: tmdbCast && tmdbCast.length > 0 ? tmdbCast : movie.cast,
+          torrent_quality: torrentTier ?? undefined,
+          embedded_quality: embeddedTier ?? undefined,
+          quality:
+            formatDualResolution(torrentTier, embeddedTier) ?? movie.quality,
           torrents: mergedTorrents,
         },
         suggestions,

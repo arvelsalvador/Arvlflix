@@ -48,6 +48,8 @@ export interface SeriesShow {
   backdrop: string;
   cast?: SeriesCastMember[];
   quality?: string;
+  torrent_quality?: string;
+  embedded_quality?: string;
 }
 
 export interface SeriesDetailResponse {

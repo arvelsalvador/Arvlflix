@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import type { Movie } from "@/types/movie";
 import { pickBestTorrent } from "@/lib/torrent";
-import { resolveMovieResolution } from "@/lib/mediaQuality";
+import { resolveMovieResolutionSources } from "@/lib/mediaQuality";
 import { useHoverPrefetch } from "@/features/movies/model/useHoverPrefetch";
 import { getCoverCandidates } from "@/features/movies/model/movieHelpers";
 import ResolutionBadge from "@/components/ResolutionBadge";
@@ -31,7 +31,7 @@ export default function MovieCard({
 
   const torrent = pickBestTorrent(movie.torrents);
   const seeds = torrent?.seeds;
-  const resolution = resolveMovieResolution(movie);
+  const resolutionSources = resolveMovieResolutionSources(movie);
 
   return (
     <CatalogCardShell
@@ -48,8 +48,13 @@ export default function MovieCard({
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
       topRightBadge={
-        resolution ? (
-          <ResolutionBadge quality={resolution} variant="poster" size="sm" />
+        resolutionSources.label ? (
+          <ResolutionBadge
+            torrentQuality={resolutionSources.torrent}
+            embeddedQuality={resolutionSources.embedded}
+            variant="poster"
+            size="sm"
+          />
         ) : undefined
       }
     />

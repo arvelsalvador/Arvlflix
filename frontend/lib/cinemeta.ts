@@ -151,6 +151,8 @@ function normalizeCinemetaMeta(raw: CinemetaRawMeta): Movie | null {
     large_cover_image: posters.large,
     cast,
     torrents: [],
+    embedded_quality:
+      year === 0 || year <= new Date().getUTCFullYear() ? "HD" : undefined,
   };
 }
 

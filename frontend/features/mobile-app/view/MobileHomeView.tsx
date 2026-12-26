@@ -6,7 +6,7 @@ import ResolutionBadge from "@/components/ResolutionBadge";
 import { useContinueWatching } from "@/lib/continueWatching";
 import {
   extractYearFromDate,
-  parseResolutionTier,
+  parseResolutionLabel,
   resolveSportsResolution,
 } from "@/lib/mediaQuality";
 import type { AnimeShow } from "@/types/anime";
@@ -281,7 +281,7 @@ export default function MobileHomeView() {
                       </p>
                       <div className="mt-1 flex items-center gap-1.5 min-w-0 text-[11px] font-medium text-[#93A4CE]">
                         <ResolutionBadge
-                          quality={parseResolutionTier(entry.quality) ?? "4K"}
+                          quality={parseResolutionLabel(entry.quality)}
                           size="xs"
                         />
                         {entry.year && entry.year > 0 ? (

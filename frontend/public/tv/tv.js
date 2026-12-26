@@ -1984,12 +1984,13 @@
   function isTvCamTitle(kind, item, previewItem) {
     if (kind !== "movie" && kind !== "series" && kind !== "anime") return false;
     if (item && typeof item === "object") {
-      if (resolveTvItemResolution(kind, item) === "CAM") return true;
+      var itemLabel = resolveTvItemResolution(kind, item);
+      if (isTvCamLabel(itemLabel)) return true;
       var explicitItemTier = parseTvResolutionTier(item.quality);
-      if (explicitItemTier === "4K") return false;
+      if (explicitItemTier === "4K" || explicitItemTier === "HD") return false;
       if (hasVerifiedNonCamHdTorrentTv(item.torrents)) return false;
     }
-    if (previewItem && resolveTvItemResolution(kind, previewItem) === "CAM") return true;
+    if (previewItem && isTvCamLabel(resolveTvItemResolution(kind, previewItem))) return true;
     return false;
   }
 
@@ -2480,15 +2481,55 @@
   var TV_RES_4K_RE = /\b(2160p?|4k|uhd|ultra\s*hd)\b/i;
   var TV_RES_HD_RE = /\b(1080p?|720p?|fhd|full\s*hd|hd|bluray|blu-ray|web-?dl|webrip|web|hdtv|hdrip)\b/i;
   var TV_VERIFIED_DIGITAL_RE = /\b(web-?dl|webrip|bluray|blu-ray|bdrip|brrip|hdrip|remux)\b/i;
-  var TV_RES_RANK = { CAM: 1, "4K": 2 };
+  var TV_RES_RANK = { CAM: 1, HD: 2, "4K": 3 };
 
   function parseTvResolutionTier(raw) {
     if (!raw || typeof raw !== "string") return "";
     var text = raw.trim();
     if (!text) return "";
     if (TV_RES_CAM_RE.test(text)) return "CAM";
-    if (TV_RES_4K_RE.test(text) || TV_RES_HD_RE.test(text)) return "4K";
+    if (TV_RES_4K_RE.test(text)) return "4K";
+    if (TV_RES_HD_RE.test(text)) return "HD";
     return "";
+  }
+
+  function formatTvDualResolution(torrentTier, embeddedTier) {
+    var torrent = torrentTier || "";
+    var embedded = embeddedTier || "";
+    if (!torrent && !embedded) return "";
+    if (!torrent) return embedded;
+    if (!embedded) return torrent;
+    if (torrent === embedded) return torrent;
+    return torrent + "/" + embedded;
+  }
+
+  function splitTvDualQuality(raw) {
+    if (!raw || typeof raw !== "string" || raw.indexOf("/") === -1) {
+      return { torrent: "", embedded: "", isDual: false };
+    }
+    var parts = raw.split("/");
+    var left = parseTvResolutionTier(parts[0]);
+    var right = parseTvResolutionTier(parts[1]);
+    if (!left && !right) return { torrent: "", embedded: "", isDual: false };
+    return { torrent: left, embedded: right, isDual: true };
+  }
+
+  function parseTvResolutionLabel(raw) {
+    if (!raw || typeof raw !== "string") return "";
+    var text = raw.trim();
+    if (!text) return "";
+    var dual = splitTvDualQuality(text);
+    if (dual.isDual) return formatTvDualResolution(dual.torrent, dual.embedded);
+    return parseTvResolutionTier(text);
+  }
+
+  function isTvCamLabel(raw) {
+    if (!raw || typeof raw !== "string") return false;
+    var dual = splitTvDualQuality(raw);
+    if (dual.isDual) {
+      return dual.embedded === "CAM" || (!dual.embedded && dual.torrent === "CAM");
+    }
+    return parseTvResolutionTier(raw) === "CAM";
   }
 
   function pickHighestTvResolution(list) {
@@ -2503,23 +2544,29 @@
     return best;
   }
 
-  function hasVerifiedNonCamHdTorrentTv(torrents) {
-    if (!Array.isArray(torrents) || torrents.length === 0) return false;
+  function resolveVerifiedDigitalTorrentTv(torrents) {
+    if (!Array.isArray(torrents) || torrents.length === 0) return "";
+    var verified = [];
     for (var vi = 0; vi < torrents.length; vi++) {
       var vtor = torrents[vi];
       if (!vtor) continue;
       var vCombined = ((vtor.quality || "") + " " + (vtor.type || "") + " " + (vtor.title || "")).trim();
       if (!vCombined || TV_RES_CAM_RE.test(vCombined)) continue;
-      if (parseTvResolutionTier(vCombined) !== "4K") continue;
+      var vTier = parseTvResolutionTier(vCombined);
+      if (vTier !== "HD" && vTier !== "4K") continue;
       var vType = String(vtor.type || "").trim().toLowerCase();
       if (vType === "yts" || vType === "bluray" || vType === "web" || TV_VERIFIED_DIGITAL_RE.test(vCombined)) {
-        return true;
+        verified.push(vTier);
       }
     }
-    return false;
+    return pickHighestTvResolution(verified);
   }
 
-  function resolveTvItemResolution(kind, raw) {
+  function hasVerifiedNonCamHdTorrentTv(torrents) {
+    return Boolean(resolveVerifiedDigitalTorrentTv(torrents));
+  }
+
+  function resolveTvItemResolution(kind, raw, embeddedOverride) {
     if (!raw || typeof raw !== "object") return "";
     if (kind === "fixture" || kind === "sports") {
       var explicitSp = parseTvResolutionTier(raw.quality);
@@ -2539,37 +2586,143 @@
       return pickHighestTvResolution(streamTiers);
     }
 
-    var explicitQuality = parseTvResolutionTier(raw.quality);
-    if (Array.isArray(raw.torrents) && raw.torrents.length > 0) {
-      if (explicitQuality === "CAM") {
-        return hasVerifiedNonCamHdTorrentTv(raw.torrents) ? "4K" : "CAM";
+    var dualQuality = splitTvDualQuality(raw.quality);
+    var singleExplicit = dualQuality.isDual ? "" : parseTvResolutionTier(raw.quality);
+    var hasOverride = arguments.length >= 3 && embeddedOverride !== undefined;
+    var hasFieldEmbedded = raw.embedded_quality !== undefined;
+    var fieldEmbedded = hasFieldEmbedded
+      ? String(raw.embedded_quality || "").trim().toLowerCase() === "none"
+        ? ""
+        : parseTvResolutionTier(raw.embedded_quality)
+      : "";
+
+    var isTmdbCam = singleExplicit === "CAM" || (!hasOverride && hasFieldEmbedded && fieldEmbedded === "CAM");
+    var hasTorrents = Array.isArray(raw.torrents) && raw.torrents.length > 0;
+    var verifiedDigital = hasTorrents ? resolveVerifiedDigitalTorrentTv(raw.torrents) : "";
+
+    var torrentTier = "";
+    if (hasTorrents) {
+      if (isTmdbCam) {
+        torrentTier = verifiedDigital || "CAM";
+      } else {
+        var torrentTiers = [];
+        for (var ti = 0; ti < raw.torrents.length; ti++) {
+          var tor = raw.torrents[ti];
+          if (!tor) continue;
+          torrentTiers.push(
+            parseTvResolutionTier((tor.quality || "") + " " + (tor.type || "") + " " + (tor.title || ""))
+          );
+        }
+        torrentTier = pickHighestTvResolution(torrentTiers);
       }
-      var torrentTiers = [];
-      for (var ti = 0; ti < raw.torrents.length; ti++) {
-        var tor = raw.torrents[ti];
-        if (!tor) continue;
-        torrentTiers.push(
-          parseTvResolutionTier((tor.quality || "") + " " + (tor.type || "") + " " + (tor.title || ""))
-        );
-      }
-      var fromTorrents = pickHighestTvResolution(torrentTiers);
-      if (fromTorrents === "4K") return "4K";
-      if (explicitQuality) return explicitQuality;
-      if (fromTorrents) return fromTorrents;
+    } else if (raw.torrent_quality !== undefined) {
+      torrentTier = parseTvResolutionTier(raw.torrent_quality);
+    } else if (dualQuality.isDual) {
+      torrentTier = dualQuality.torrent;
     }
 
-    var explicit = parseTvResolutionTier(raw.quality);
-    if (explicit) return explicit;
+    var embeddedTier = "";
+    if (hasOverride) {
+      embeddedTier = embeddedOverride ? parseTvResolutionTier(embeddedOverride) : "";
+    } else if (hasFieldEmbedded) {
+      embeddedTier = fieldEmbedded === "CAM" && verifiedDigital ? "" : fieldEmbedded;
+    } else if (dualQuality.isDual) {
+      embeddedTier = dualQuality.embedded;
+    } else if (singleExplicit === "CAM") {
+      embeddedTier = verifiedDigital ? "" : "CAM";
+    } else if (singleExplicit) {
+      var explicitTorrentField = parseTvResolutionTier(raw.torrent_quality);
+      if (!explicitTorrentField || explicitTorrentField !== singleExplicit) {
+        embeddedTier = singleExplicit;
+      }
+    }
 
-    return "4K";
+    return formatTvDualResolution(torrentTier, embeddedTier);
   }
 
-  function resolveTvDetailResolution(kind, item, previewItem) {
+  function parseTvEmbedResolutionEvent(rawData) {
+    var payload = rawData;
+    if (typeof payload === "string") {
+      var trimmed = payload.trim();
+      if (!trimmed || trimmed.charAt(0) !== "{") return "";
+      try {
+        payload = JSON.parse(trimmed);
+      } catch (_e) {
+        return "";
+      }
+    }
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) return "";
+    var nested = payload.data && typeof payload.data === "object" && !Array.isArray(payload.data) ? payload.data : null;
+
+    var strCands = [
+      payload.quality,
+      payload.resolution,
+      payload.currentQuality,
+      payload.level,
+      nested && nested.quality,
+      nested && nested.resolution,
+      nested && nested.currentQuality,
+      nested && nested.level,
+    ];
+    for (var i = 0; i < strCands.length; i++) {
+      if (typeof strCands[i] === "string") {
+        var t = parseTvResolutionTier(strCands[i]);
+        if (t) return t;
+      }
+    }
+
+    var heightCands = [
+      payload.videoHeight,
+      payload.height,
+      payload.resolutionHeight,
+      nested && nested.videoHeight,
+      nested && nested.height,
+      nested && nested.resolutionHeight,
+    ];
+    for (var j = 0; j < heightCands.length; j++) {
+      var h = Number(heightCands[j]);
+      if (isFinite(h) && h >= 2000) return "4K";
+      if (isFinite(h) && h >= 700) return "HD";
+    }
+
+    var evRaw = payload.event || payload.type || (nested && (nested.event || nested.type)) || "";
+    var evNorm = typeof evRaw === "string" ? evRaw.trim().toLowerCase() : "";
+    if (
+      evNorm === "quality" ||
+      evNorm === "qualitychange" ||
+      evNorm === "quality_change" ||
+      evNorm === "resolution" ||
+      evNorm === "resolutionchange" ||
+      evNorm === "level" ||
+      evNorm === "levelswitched"
+    ) {
+      var infoCands = [payload.info, payload.value, nested && nested.info, nested && nested.value];
+      for (var k = 0; k < infoCands.length; k++) {
+        if (typeof infoCands[k] === "string") {
+          var tInfo = parseTvResolutionTier(infoCands[k]);
+          if (tInfo) return tInfo;
+        }
+        var hInfo = Number(infoCands[k]);
+        if (isFinite(hInfo) && hInfo >= 2000) return "4K";
+        if (isFinite(hInfo) && hInfo >= 700) return "HD";
+      }
+    }
+    return "";
+  }
+
+  function resolveTvDetailResolution(kind, item, previewItem, extraTorrents) {
     if (kind !== "movie" && kind !== "series" && kind !== "anime") {
       return resolveTvItemResolution(kind, item) || resolveTvItemResolution(kind, previewItem) || "";
     }
-    if (isTvCamTitle(kind, item, previewItem)) return "CAM";
-    return resolveTvItemResolution(kind, item) || resolveTvItemResolution(kind, previewItem) || "4K";
+    var mergedItem = item;
+    if (Array.isArray(extraTorrents) && extraTorrents.length > 0 && item && typeof item === "object") {
+      var baseTorrents = Array.isArray(item.torrents) ? item.torrents : [];
+      if (baseTorrents.length === 0) {
+        mergedItem = Object.assign({}, item, { torrents: extraTorrents });
+      }
+    }
+    if (isTvCamTitle(kind, mergedItem, previewItem)) return "CAM";
+    return resolveTvItemResolution(kind, mergedItem) || resolveTvItemResolution(kind, previewItem) || "";
   }
 
   function extractTvItemYear(kind, raw) {
@@ -2603,6 +2756,9 @@
   if (typeof module !== "undefined" && module.exports) {
     module.exports = {
       parseTvResolutionTier: parseTvResolutionTier,
+      parseTvResolutionLabel: parseTvResolutionLabel,
+      formatTvDualResolution: formatTvDualResolution,
+      parseTvEmbedResolutionEvent: parseTvEmbedResolutionEvent,
       resolveTvItemResolution: resolveTvItemResolution,
       resolveTvDetailResolution: resolveTvDetailResolution,
       extractTvItemYear: extractTvItemYear,
@@ -5298,15 +5454,20 @@
   }
 
   function makeTvResolutionBadge(tier, isPosterOverlay) {
-    var parsed = parseTvResolutionTier(tier);
+    var parsed = parseTvResolutionLabel(tier);
     if (!parsed) return null;
-    var toneClass = parsed === "CAM" ? "tv-res-badge-cam" : "tv-res-badge-4k";
+    var toneClass = isTvCamLabel(parsed) ? "tv-res-badge-cam" : "tv-res-badge-4k";
     var badge = el(
       "span",
       "tv-res-badge " + toneClass + (isPosterOverlay ? " tv-res-badge-poster" : ""),
       parsed
     );
-    badge.setAttribute("aria-label", parsed + " quality");
+    var labelDesc =
+      parsed.indexOf("/") !== -1
+        ? "Torrent: " + parsed.split("/")[0] + " / Embedded: " + parsed.split("/")[1]
+        : parsed + " quality";
+    badge.setAttribute("aria-label", labelDesc);
+    badge.title = labelDesc;
     return badge;
   }
 
@@ -6253,12 +6414,13 @@
             uiText(heroKind === "series" ? "kindSeries" : heroKind === "anime" ? "kindAnime" : "kindMovie")
           );
           var metaTop = el("div", "tv-hero-meta-top");
-          topMeta.forEach(function (part) {
+          var heroResBadge = makeTvResolutionBadge(activeFeatured.resolution);
+          topMeta.forEach(function (part, idx) {
+            if (idx > 0) metaTop.appendChild(el("i", "tv-hero-meta-sep", "|"));
             metaTop.appendChild(el("span", "", part));
-            metaTop.appendChild(el("i", "tv-hero-meta-sep", "|"));
           });
-          var heroResBadge = makeTvResolutionBadge(activeFeatured.resolution || "4K");
           if (heroResBadge) {
+            if (topMeta.length > 0) metaTop.appendChild(el("i", "tv-hero-meta-sep", "|"));
             metaTop.appendChild(heroResBadge);
           }
           metaStack.appendChild(metaTop);
@@ -8622,8 +8784,32 @@
         });
       } else {
         if (item.rating > 0) badges.push({ text: "★ " + Number(item.rating).toFixed(1), cls: "tv-badge-accent" });
-        var quality = resolveTvDetailResolution(kind, item, preview);
-        if (quality) badges.push({ text: quality, cls: "" });
+        var detailExtraTorrents = [];
+        if (kind === "series" && Array.isArray(episodes)) {
+          episodes.forEach(function (ep) {
+            if (ep && Array.isArray(ep.torrents)) {
+              for (var et = 0; et < ep.torrents.length; et++) detailExtraTorrents.push(ep.torrents[et]);
+            }
+          });
+        } else if (kind === "anime") {
+          if (payload && Array.isArray(payload.allTorrents) && payload.allTorrents.length > 0) {
+            detailExtraTorrents = payload.allTorrents;
+          } else if (Array.isArray(episodes)) {
+            episodes.forEach(function (ep) {
+              if (ep && Array.isArray(ep.torrents)) {
+                for (var at = 0; at < ep.torrents.length; at++) detailExtraTorrents.push(ep.torrents[at]);
+              }
+            });
+          }
+        }
+        var quality = resolveTvDetailResolution(kind, item, preview, detailExtraTorrents);
+        if (quality) {
+          var qualityTip =
+            quality.indexOf("/") !== -1
+              ? "Torrent: " + quality.split("/")[0] + " / Embedded: " + quality.split("/")[1]
+              : quality + " quality";
+          badges.push({ text: quality, cls: "", title: qualityTip });
+        }
         if (item.year) badges.push({ text: String(item.year), cls: "" });
         if (item.runtime) badges.push({ text: item.runtime + " min", cls: "" });
         else if (item.duration) badges.push({ text: String(item.duration), cls: "" });
@@ -8663,7 +8849,12 @@
 
       var badgeRow = el("div", "tv-detail-badges");
       badges.forEach(function (b) {
-        badgeRow.appendChild(el("span", "tv-badge" + (b.cls ? " " + b.cls : ""), b.text));
+        var bEl = el("span", "tv-badge" + (b.cls ? " " + b.cls : ""), b.text);
+        if (b.title) {
+          bEl.title = b.title;
+          bEl.setAttribute("aria-label", b.title);
+        }
+        badgeRow.appendChild(bEl);
       });
       infoCol.appendChild(badgeRow);
 
@@ -10138,8 +10329,10 @@
         }
         mountEmbed(resumeUrl, resumeCb, true);
         if (resumeCamIdx >= 0 && resumeCb) {
-          watchCamServerTelemetry(resumeCamIdx, resumeCb);
-          showCamServerTip();
+          watchCamServerTelemetry(resumeCamIdx, resumeCb, resumeCb._isStandard ? 6000 : 4500);
+          if (!resumeCb._isStandard) {
+            showCamServerTip();
+          }
         }
         return;
       }
@@ -10507,6 +10700,7 @@
         ? kind + "-" + id
         : "";
     var cwMeta = null;
+    var updateLivePlayerQuality = null;
     var cwEnded = false;
     var lastCwPersistAt = 0;
 
@@ -10709,8 +10903,9 @@
       }
     }
 
-    function watchCamServerTelemetry(expectedIdx, onFailover) {
+    function watchCamServerTelemetry(expectedIdx, onFailover, timeoutMs) {
       clearCamTelemetryWatch();
+      var effectiveTimeout = typeof timeoutMs === "number" && timeoutMs > 0 ? timeoutMs : 4500;
       var camReadyEvents = {
         playing: true,
         loadeddata: true,
@@ -10755,6 +10950,10 @@
           }
         }
         if (!payload || typeof payload !== "object") return;
+        var detectedTier = parseTvEmbedResolutionEvent(payload);
+        if (detectedTier && typeof updateLivePlayerQuality === "function") {
+          updateLivePlayerQuality(detectedTier);
+        }
         var evName = "";
         var numVal = NaN;
         if (payload.source === "bingeapi_player" && typeof payload.event === "string") {
@@ -10778,9 +10977,15 @@
           if (onFailover) onFailover();
         } else if (camNumericEvents[evName]) {
           if (isFinite(numVal) && numVal > 0) {
+            if (typeof updateLivePlayerQuality === "function") {
+              updateLivePlayerQuality(detectedTier || "");
+            }
             clearCamTelemetryWatch();
           }
         } else if (camReadyEvents[evName]) {
+          if (typeof updateLivePlayerQuality === "function") {
+            updateLivePlayerQuality(detectedTier || "");
+          }
           clearCamTelemetryWatch();
         }
       };
@@ -10793,7 +10998,7 @@
           }
           clearCamTelemetryWatch();
           if (onFailover) onFailover();
-        }, 4500);
+        }, effectiveTimeout);
       }
       camTelemetryCleanup = function () {
         window.removeEventListener("message", onCamMessage);
@@ -11507,8 +11712,10 @@
               mountEmbed(data.url, embedFallbackCb);
               syncServerGuideForActiveServer(activeLabel, false);
               if (camFailoverCb) {
-                watchCamServerTelemetry(currentServerIdx, embedFallbackCb);
-                showCamServerTip();
+                watchCamServerTelemetry(currentServerIdx, embedFallbackCb, camFailoverCb._isStandard ? 6000 : 4500);
+                if (!camFailoverCb._isStandard) {
+                  showCamServerTip();
+                }
               }
             }
             return;
@@ -11702,9 +11909,25 @@
         }
 
         var isCurrentTitleCam = false;
+        var liveQualityItem = null;
+        var liveDetectedEmbedTier = "";
+        updateLivePlayerQuality = function (tierOrNull) {
+          if (!liveQualityItem || !cwMeta) return;
+          if (tierOrNull === null) {
+            liveDetectedEmbedTier = "";
+            cwMeta.quality = resolveTvItemResolution(kind, liveQualityItem, "") || undefined;
+            persistContinueProgress(true);
+            return;
+          }
+          var nextTier = tierOrNull || liveDetectedEmbedTier || (isCurrentTitleCam ? "CAM" : "HD");
+          liveDetectedEmbedTier = nextTier;
+          cwMeta.quality = resolveTvItemResolution(kind, liveQualityItem, nextTier) || undefined;
+          persistContinueProgress(true);
+        };
         if (kind === "movie") {
           var mv = (payload && payload.movie) || cache.itemPreview[kind + ":" + id] || {};
           isCurrentTitleCam = isTvCamTitle("movie", payload && payload.movie, cache.itemPreview[kind + ":" + id]);
+          liveQualityItem = mv;
           universalId = mv.imdb_code || String(mv.id || id);
           serversList = MOVIE_TV_SERVERS.map(function (name) { return { label: name }; });
           cwMeta = {
@@ -11713,6 +11936,7 @@
             poster: mv.large_cover_image || mv.medium_cover_image || mv.poster || "",
             backdrop: mv.background_image_original || mv.background_image || mv.backdrop || "",
             year: mv.year,
+            quality: resolveTvDetailResolution("movie", mv, cache.itemPreview[kind + ":" + id]) || undefined,
             genre: Array.isArray(mv.genres) ? mv.genres[0] : undefined,
             rating: mv.rating,
             href: "/watch/movie/" + (mv.id || id),
@@ -11725,12 +11949,24 @@
           serversList = MOVIE_TV_SERVERS.map(function (name) { return { label: name }; });
           var sNum = season || 1;
           var eNum = episode || 1;
+          var seriesEpTorrents = [];
+          if (payload && Array.isArray(payload.episodes)) {
+            for (var sei = 0; sei < payload.episodes.length; sei++) {
+              var sep = payload.episodes[sei];
+              if (sep && sep.season === sNum && sep.number === eNum && Array.isArray(sep.torrents)) {
+                seriesEpTorrents = sep.torrents;
+                break;
+              }
+            }
+          }
+          liveQualityItem = seriesEpTorrents.length > 0 ? Object.assign({}, sh, { torrents: seriesEpTorrents }) : sh;
           cwMeta = {
             id: sh.id || Number(id) || id,
             title: sh.name || sh.title || uiText("kindSeries"),
             poster: sh.poster || "",
             backdrop: sh.backdrop || "",
             year: sh.year,
+            quality: resolveTvDetailResolution("series", sh, cache.itemPreview[kind + ":" + id], seriesEpTorrents) || undefined,
             genre: Array.isArray(sh.genres) ? sh.genres[0] : undefined,
             rating: sh.rating,
             href: "/watch/series/" + (sh.id || id) + "?season=" + sNum + "&episode=" + eNum,
@@ -11744,12 +11980,27 @@
           universalId = String(id);
           serversList = ANIME_SERVERS.map(function (name) { return { label: name }; });
           var aEp = episode || 1;
+          var animeEpTorrents = [];
+          if (payload && Array.isArray(payload.episodes)) {
+            for (var aei = 0; aei < payload.episodes.length; aei++) {
+              var aepObj = payload.episodes[aei];
+              if (aepObj && aepObj.number === aEp && Array.isArray(aepObj.torrents) && aepObj.torrents.length > 0) {
+                animeEpTorrents = aepObj.torrents;
+                break;
+              }
+            }
+          }
+          if (animeEpTorrents.length === 0 && payload && Array.isArray(payload.allTorrents)) {
+            animeEpTorrents = payload.allTorrents;
+          }
+          liveQualityItem = animeEpTorrents.length > 0 ? Object.assign({}, an, { torrents: animeEpTorrents }) : an;
           cwMeta = {
             id: an.id || Number(id) || id,
             title: an.title_english || an.title || uiText("kindAnime"),
             poster: an.poster || "",
             backdrop: an.backdrop || "",
             year: an.year,
+            quality: resolveTvDetailResolution("anime", an, cache.itemPreview[kind + ":" + id], animeEpTorrents) || undefined,
             genre: Array.isArray(an.genres) ? an.genres[0] : undefined,
             rating: an.rating,
             href: "/watch/anime/" + (an.id || id) + "?episode=" + aEp,
@@ -11829,6 +12080,30 @@
         startPlaybackWhenReady(function () {
           if (isCurrentTitleCam) {
             loadBestCamServer(preferredServerIdx, useExplicitServer, resumeFromSaved);
+          } else if (kind === "movie" || kind === "series" || kind === "anime") {
+            var stdMainCount = kind === "anime" ? ANIME_MAIN_SERVER_COUNT : MOVIE_TV_MAIN_SERVER_COUNT;
+            var stdOrder =
+              kind === "anime"
+                ? (currentAudioPref === "dub" ? [4, 1, 3, 2, 0] : [0, 1, 3, 2, 4])
+                : [0, 3, 2, 1];
+            var standardFailoverCb = function () {
+              var nextStd = -1;
+              for (var si = 0; si < stdOrder.length; si++) {
+                var cand = stdOrder[si];
+                if (cand < stdMainCount && !triedServers[cand] && serversList[cand]) {
+                  nextStd = cand;
+                  break;
+                }
+              }
+              if (nextStd !== -1) {
+                loadServer(nextStd, true, resumeFromSaved, standardFailoverCb);
+              } else {
+                updateLivePlayerQuality(null);
+                showCamServerTip();
+              }
+            };
+            standardFailoverCb._isStandard = true;
+            loadServer(preferredServerIdx, useExplicitServer, resumeFromSaved, standardFailoverCb);
           } else {
             loadServer(preferredServerIdx, useExplicitServer, resumeFromSaved);
           }

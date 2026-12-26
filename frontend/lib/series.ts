@@ -5,6 +5,11 @@ import type {
   SeriesShow,
   SeriesTorrent,
 } from "@/types/series";
+import {
+  formatDualResolution,
+  parseResolutionTier,
+  resolveTorrentsResolution,
+} from "@/lib/mediaQuality";
 
 const TVMAZE_BASE = "https://api.tvmaze.com";
 const EZTV_HOSTS = [
@@ -87,6 +92,13 @@ function extractQuality(title: string): string {
   return "HD";
 }
 
+function isPremieredOnOrBeforeToday(premiered?: string | null): boolean {
+  if (!premiered || typeof premiered !== "string") return true;
+  const trimmed = premiered.trim();
+  if (!/^\d{4}-\d{2}-\d{2}/.test(trimmed)) return true;
+  return trimmed.slice(0, 10) <= new Date().toISOString().slice(0, 10);
+}
+
 function normalizeShow(raw: TvMazeRawShow): SeriesShow {
   const year = raw.premiered ? Number(raw.premiered.slice(0, 4)) || 0 : 0;
   const poster = raw.image?.original || raw.image?.medium || "";
@@ -98,6 +110,7 @@ function normalizeShow(raw: TvMazeRawShow): SeriesShow {
       character: c.character?.name || undefined,
       image: c.person?.image?.medium || undefined,
     }));
+  const isAired = isPremieredOnOrBeforeToday(raw.premiered);
 
   return {
     id: raw.id,
@@ -115,6 +128,8 @@ function normalizeShow(raw: TvMazeRawShow): SeriesShow {
     poster,
     backdrop: raw.image?.original || raw.image?.medium || "",
     cast,
+    embedded_quality: isAired ? "HD" : undefined,
+    quality: isAired ? "HD" : undefined,
   };
 }
 
@@ -716,7 +731,80 @@ export async function fetchSeriesDetails(
     (a, b) => a - b
   );
 
-  return { show, episodes, seasons };
+  const allEpTorrents = episodes.flatMap((ep) => ep.torrents);
+  const torrentTier = resolveTorrentsResolution(allEpTorrents);
+  const embeddedTier = parseResolutionTier(show.embedded_quality) ?? "HD";
+  const enrichedShow: SeriesShow = {
+    ...show,
+    torrent_quality: torrentTier ?? undefined,
+    embedded_quality: embeddedTier ?? undefined,
+    quality: formatDualResolution(torrentTier, embeddedTier) ?? show.quality,
+  };
+
+  return { show: enrichedShow, episodes, seasons };
+}
+
+/**
+ * Enrich a TMDB series detail payload with EZTV episode torrents (bounded by a
+ * short timeout) and populate dual-source Torrent / Embedded quality metadata.
+ */
+export async function enrichSeriesDetailsWithTorrents(
+  details: SeriesDetailResponse,
+  timeoutMs = 2000
+): Promise<SeriesDetailResponse> {
+  const imdbId = details.show.imdb_id?.trim();
+  const hasExistingTorrents = details.episodes.some(
+    (ep) => ep.torrents && ep.torrents.length > 0
+  );
+
+  let episodes = details.episodes;
+  if (!hasExistingTorrents && imdbId && /^tt\d+$/i.test(imdbId)) {
+    const torrents = await Promise.race([
+      fetchEztvTorrentsByImdb(imdbId).catch(() => [] as SeriesTorrent[]),
+      new Promise<SeriesTorrent[]>((resolve) =>
+        setTimeout(() => resolve([]), timeoutMs)
+      ),
+    ]);
+
+    if (torrents.length > 0) {
+      const torrentsByEp = new Map<string, SeriesTorrent[]>();
+      for (const t of torrents) {
+        if (t.season <= 0 || t.episode <= 0) continue;
+        if (!matchesShowTitle(t.title, details.show.name)) continue;
+        const key = `${t.season}:${t.episode}`;
+        const list = torrentsByEp.get(key) ?? [];
+        list.push(t);
+        torrentsByEp.set(key, list);
+      }
+      for (const list of torrentsByEp.values()) {
+        list.sort((a, b) => scoreSeriesTorrent(b) - scoreSeriesTorrent(a));
+      }
+      if (torrentsByEp.size > 0) {
+        episodes = details.episodes.map((ep) => ({
+          ...ep,
+          torrents: torrentsByEp.get(`${ep.season}:${ep.number}`) ?? ep.torrents,
+        }));
+      }
+    }
+  }
+
+  const allEpTorrents = episodes.flatMap((ep) => ep.torrents ?? []);
+  const torrentTier = resolveTorrentsResolution(allEpTorrents);
+  const embeddedTier =
+    parseResolutionTier(details.show.embedded_quality) ??
+    (isPremieredOnOrBeforeToday(details.show.premiered) ? "HD" : null);
+
+  return {
+    ...details,
+    show: {
+      ...details.show,
+      torrent_quality: torrentTier ?? details.show.torrent_quality,
+      embedded_quality: embeddedTier ?? details.show.embedded_quality,
+      quality:
+        formatDualResolution(torrentTier, embeddedTier) ?? details.show.quality,
+    },
+    episodes,
+  };
 }
 
 export function formatBytes(bytes?: number): string {
