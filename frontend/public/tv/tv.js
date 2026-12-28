@@ -12458,6 +12458,55 @@
 
   applyLowEndModeAttr(getLowEndMode());
 
+  (function runTvSplashOncePerSession() {
+    var splashEl = typeof document !== "undefined" ? document.getElementById("tv-splash") : null;
+    if (!splashEl) return;
+
+    var SPLASH_SEEN_KEY = "arvlflix_splash_seen_v1";
+    var alreadySeen = false;
+    try {
+      if (window.sessionStorage.getItem(SPLASH_SEEN_KEY) === "1") {
+        alreadySeen = true;
+      } else {
+        window.sessionStorage.setItem(SPLASH_SEEN_KEY, "1");
+      }
+    } catch (e) {
+      // Ignore storage restrictions
+    }
+
+    var skipImmediately =
+      alreadySeen ||
+      getLowEndMode() ||
+      (document.documentElement && document.documentElement.dataset && document.documentElement.dataset.splashSkip === "true");
+
+    if (skipImmediately) {
+      if (splashEl.parentNode) splashEl.parentNode.removeChild(splashEl);
+      return;
+    }
+
+    var reduced = false;
+    try {
+      reduced =
+        typeof window.matchMedia === "function" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    } catch (e) {
+      reduced = false;
+    }
+
+    var exitStartMs = reduced ? 340 : 1080;
+    var removeMs = reduced ? 500 : 1360;
+
+    window.setTimeout(function () {
+      if (splashEl) splashEl.setAttribute("data-exiting", "true");
+    }, exitStartMs);
+
+    window.setTimeout(function () {
+      if (splashEl && splashEl.parentNode) {
+        splashEl.parentNode.removeChild(splashEl);
+      }
+    }, removeMs);
+  })();
+
   var bootAppContext = getTvAppContext();
   if (bootAppContext === "phone-app") {
     window.location.replace("/");
