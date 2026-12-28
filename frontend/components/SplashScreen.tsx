@@ -5,12 +5,12 @@ import { getLowEndModeSnapshot } from "@/lib/lowEndMode";
 
 export const SPLASH_SEEN_KEY = "arvlflix_splash_seen_v3";
 
-const FULL_EXIT_START_MS = 2350;
-const FULL_UNMOUNT_MS = 2920;
-const LOW_END_EXIT_START_MS = 1750;
-const LOW_END_UNMOUNT_MS = 2150;
-const REDUCED_EXIT_START_MS = 1150;
-const REDUCED_UNMOUNT_MS = 1480;
+const FULL_EXIT_START_MS = 4440;
+const FULL_UNMOUNT_MS = 5000;
+const LOW_END_EXIT_START_MS = 4560;
+const LOW_END_UNMOUNT_MS = 5000;
+const REDUCED_EXIT_START_MS = 4680;
+const REDUCED_UNMOUNT_MS = 5000;
 
 function prefersReducedMotion(): boolean {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
@@ -168,14 +168,18 @@ export default function SplashScreen() {
           </span>
           <span>SPORTS</span>
         </p>
+
+        {/* Apple-style loading bar directly below title/subtitle */}
+        <div className="arvl-splash-loader">
+          <span className="arvl-splash-loading-label">Loading...</span>
+          <div className="arvl-splash-progress-track">
+            <div className="arvl-splash-progress-fill" />
+          </div>
+        </div>
       </div>
 
-      {/* Bottom Apple-style loading bar + copyright */}
+      {/* Subtle bottom copyright */}
       <div className="arvl-splash-footer">
-        <span className="arvl-splash-loading-label">Loading...</span>
-        <div className="arvl-splash-progress-track">
-          <div className="arvl-splash-progress-fill" />
-        </div>
         <span className="arvl-splash-copyright">
           © 2026 ArvlFlix. All rights reserved.
         </span>

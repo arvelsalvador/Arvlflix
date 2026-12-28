@@ -12493,8 +12493,8 @@
       reduced = false;
     }
 
-    var exitStartMs = reduced ? 1150 : lowEnd ? 1750 : 2350;
-    var removeMs = reduced ? 1480 : lowEnd ? 2150 : 2920;
+    var exitStartMs = reduced ? 4680 : lowEnd ? 4560 : 4440;
+    var removeMs = 5000;
 
     window.setTimeout(function () {
       if (splashEl) splashEl.setAttribute("data-exiting", "true");

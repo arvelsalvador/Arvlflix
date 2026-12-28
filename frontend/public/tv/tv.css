@@ -7672,10 +7672,11 @@ html[data-low-end-mode="true"] .tv-splash {
 }
 
 html[data-low-end-mode="true"] .tv-splash[data-exiting="true"] {
-  animation: tv-splash-exit 360ms ease-out forwards !important;
+  animation: tv-splash-exit 440ms ease-out forwards !important;
 }
 
 html[data-low-end-mode="true"] .tv-splash-center,
+html[data-low-end-mode="true"] .tv-splash-loader,
 html[data-low-end-mode="true"] .tv-splash-footer,
 html[data-low-end-mode="true"] .tv-splash-mark,
 html[data-low-end-mode="true"] .tv-splash-clapper-arm,
@@ -7686,7 +7687,7 @@ html[data-low-end-mode="true"] .tv-splash-subtitle {
 }
 
 html[data-low-end-mode="true"] .tv-splash-progress-fill {
-  animation: tv-splash-bar 1550ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both !important;
+  animation: tv-splash-bar 4320ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both !important;
 }
 
 html[data-low-end-mode="true"] .tv-splash-progress-fill::after {
@@ -7728,7 +7729,8 @@ html[data-low-end-mode="true"] .tv-splash-progress-fill::after {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  transform: translate3d(0, -4vh, 0) scale(1);
+  width: min(calc(100% - 2rem), 44rem);
+  transform: translate3d(0, -1vh, 0) scale(1);
   transition: transform 540ms cubic-bezier(0.22, 1, 0.36, 1),
     opacity 480ms cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform, opacity;
@@ -7736,7 +7738,7 @@ html[data-low-end-mode="true"] .tv-splash-progress-fill::after {
 
 .tv-splash[data-exiting="true"] .tv-splash-center {
   opacity: 0;
-  transform: translate3d(0, -4vh, 0) scale(1.045);
+  transform: translate3d(0, -1vh, 0) scale(1.045);
 }
 
 .tv-splash-lockup {
@@ -7805,10 +7807,20 @@ html[data-low-end-mode="true"] .tv-splash-progress-fill::after {
   font-size: 0.85em;
 }
 
+.tv-splash-loader {
+  margin-top: clamp(1.75rem, 4.4vh, 2.75rem);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(100%, 25rem);
+  animation: tv-splash-fade-up 640ms cubic-bezier(0.16, 1, 0.3, 1) 320ms both;
+  will-change: transform, opacity;
+}
+
 .tv-splash-footer {
   position: absolute;
   left: 50%;
-  bottom: max(2.25rem, 5.5vh);
+  bottom: max(1.5rem, 3.2vh);
   transform: translate3d(-50%, 0, 0);
   display: flex;
   flex-direction: column;
@@ -7816,7 +7828,7 @@ html[data-low-end-mode="true"] .tv-splash-progress-fill::after {
   width: min(calc(100% - 2.5rem), 26rem);
   transition: transform 480ms cubic-bezier(0.22, 1, 0.36, 1),
     opacity 440ms cubic-bezier(0.22, 1, 0.36, 1);
-  animation: tv-splash-footer-in 640ms cubic-bezier(0.16, 1, 0.3, 1) 340ms both;
+  animation: tv-splash-footer-in 640ms cubic-bezier(0.16, 1, 0.3, 1) 380ms both;
   will-change: transform, opacity;
 }
 
@@ -7826,21 +7838,21 @@ html[data-low-end-mode="true"] .tv-splash-progress-fill::after {
 }
 
 .tv-splash-loading-label {
-  font-size: clamp(0.78rem, 1.15vw, 0.98rem);
+  font-size: clamp(0.82rem, 1.2vw, 1rem);
   font-weight: 400;
-  letter-spacing: 0.01em;
-  color: #8d9ab4;
-  margin-bottom: 0.65rem;
+  letter-spacing: 0.015em;
+  color: #93a1bc;
+  margin-bottom: 0.7rem;
 }
 
 .tv-splash-progress-track {
   position: relative;
-  width: clamp(200px, 32vw, 390px);
+  width: clamp(220px, 34vw, 390px);
   max-width: 100%;
-  height: clamp(6px, 0.72vw, 8px);
+  height: clamp(7px, 0.8vw, 9px);
   border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   overflow: hidden;
   padding: 1px;
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5);
@@ -7855,7 +7867,7 @@ html[data-low-end-mode="true"] .tv-splash-progress-fill::after {
   transform-origin: left center;
   background: linear-gradient(90deg, #1b56f5 0%, #3b82f6 55%, #73b6ff 100%);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
-  animation: tv-splash-bar 1920ms cubic-bezier(0.22, 1, 0.36, 1) 360ms both;
+  animation: tv-splash-bar 3960ms cubic-bezier(0.22, 1, 0.36, 1) 360ms both;
   will-change: transform;
 }
 
@@ -7997,7 +8009,7 @@ html[data-low-end-mode="true"] .tv-splash-progress-fill::after {
 }
 
 .tv-splash-failsafe {
-  animation: tv-splash-failsafe 4.6s ease-out forwards;
+  animation: tv-splash-failsafe 6.8s ease-out forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -8006,17 +8018,17 @@ html[data-low-end-mode="true"] .tv-splash-progress-fill::after {
   }
 
   .tv-splash[data-exiting="true"] {
-    animation: tv-splash-exit 280ms ease forwards;
+    animation: tv-splash-exit 320ms ease forwards;
   }
 
   .tv-splash-center,
   .tv-splash-footer {
-    transition: opacity 280ms ease;
+    transition: opacity 320ms ease;
     animation: none;
   }
 
   .tv-splash[data-exiting="true"] .tv-splash-center {
-    transform: translate3d(0, -4vh, 0) scale(1);
+    transform: translate3d(0, -1vh, 0) scale(1);
   }
 
   .tv-splash[data-exiting="true"] .tv-splash-footer {
@@ -8027,6 +8039,7 @@ html[data-low-end-mode="true"] .tv-splash-progress-fill::after {
   .tv-splash-clapper-arm,
   .tv-splash-wordmark,
   .tv-splash-subtitle,
+  .tv-splash-loader,
   .tv-splash-progress-fill,
   .tv-splash-progress-fill::after {
     animation: none !important;
