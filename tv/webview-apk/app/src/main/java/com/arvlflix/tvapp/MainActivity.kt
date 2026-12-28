@@ -177,16 +177,20 @@ class MainActivity : AppCompatActivity() {
         settings.javaScriptCanOpenWindowsAutomatically = true
         settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
         settings.cacheMode = WebSettings.LOAD_DEFAULT
-        // Use a clean Desktop Chrome User-Agent (no "; wv" or Mobile WebView markers)
-        // so embed servers like BingeAPI treat the TV like a desktop browser instead of
-        // serving broken/blocked WebView pages. Keep the ArvlFlixTV token for app detection.
+        // Use a clean Android SmartTV Chrome User-Agent (no "; wv" or "Mobile" markers):
+        // - Keeps embed servers like BingeAPI serving desktop-class players (not blocked WebView pages)
+        // - Includes "Android" and "SmartTV" so live stream embeds (e.g. streamer.st/PPV) skip their
+        //   desktop-only PDF-plugin sandbox test (Android WebView has no built-in PDF viewer, which
+        //   otherwise triggers "Remove sandbox attributes on the iframe tag")
+        // - Keeps the ArvlFlixTV token for TV app context detection.
         val chromeVersion = Regex("Chrome/([0-9.]+)")
             .find(settings.userAgentString)
             ?.groupValues
             ?.getOrNull(1)
             ?: "131.0.0.0"
+        val androidRelease = Build.VERSION.RELEASE?.takeIf { it.isNotBlank() } ?: "13"
         settings.userAgentString =
-            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/$chromeVersion Safari/537.36 ArvlFlixTV"
+            "Mozilla/5.0 (Linux; Android $androidRelease; SmartTV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/$chromeVersion Safari/537.36 ArvlFlixTV"
 
         runCatching {
             CookieManager.getInstance().setAcceptCookie(true)

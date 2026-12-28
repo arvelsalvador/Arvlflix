@@ -1,10 +1,11 @@
 {
-  "versionCode": 9,
-  "versionName": "1.8",
+  "versionCode": 10,
+  "versionName": "1.9",
   "apkUrl": "/downloads/ArvlFlix-TV.apk",
-  "notes": "Fixes live stream sandbox errors on TV while keeping popups blocked.",
+  "notes": "Fixes live stream 'Remove sandbox attributes on the iframe tag' error on TV.",
   "changes": [
-    "Fixed live stream embeds showing a sandbox error in the TV player",
+    "Fixed live stream embeds (24/7 & sports channels) falsely showing 'Remove sandbox attributes on the iframe tag' on Android TV",
+    "Updated TV WebView User-Agent to Android SmartTV Chrome so embeds skip desktop-only PDF sandbox checks",
     "Silently absorbs embed popup checks in the background without showing ads or leaving the app"
   ]
 }
