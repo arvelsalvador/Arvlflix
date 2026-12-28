@@ -11,7 +11,6 @@ import android.graphics.RectF
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.Message
 import android.os.SystemClock
 import android.provider.Settings
 import android.view.Gravity
@@ -59,7 +58,6 @@ class MainActivity : AppCompatActivity() {
 
     private var customView: View? = null
     private var customViewCallback: WebChromeClient.CustomViewCallback? = null
-    private val popupSinkWebViews = mutableSetOf<WebView>()
     private var lastBackPressMs: Long = 0L
     @Volatile private var updateDownloading: Boolean = false
     @Volatile private var installerLaunched: Boolean = false
@@ -170,11 +168,8 @@ class MainActivity : AppCompatActivity() {
         settings.setSupportZoom(false)
         settings.builtInZoomControls = false
         settings.displayZoomControls = false
-        // Allow JS window.open() to succeed via a detached sink WebView in onCreateWindow
-        // so live stream embeds don't falsely trigger "sandbox detected" errors when
-        // probing popups, while still preventing any popup UI or navigation.
-        settings.setSupportMultipleWindows(true)
-        settings.javaScriptCanOpenWindowsAutomatically = true
+        settings.setSupportMultipleWindows(false) // Block pop-up windows
+        settings.javaScriptCanOpenWindowsAutomatically = false
         settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
         settings.cacheMode = WebSettings.LOAD_DEFAULT
         // Use a clean Android SmartTV Chrome User-Agent (no "; wv" or "Mobile" markers):
@@ -261,51 +256,6 @@ class MainActivity : AppCompatActivity() {
         }
 
         webView.webChromeClient = object : WebChromeClient() {
-            override fun onCreateWindow(
-                view: WebView?,
-                isDialog: Boolean,
-                isUserGesture: Boolean,
-                resultMsg: Message?
-            ): Boolean {
-                val context = view?.context ?: return false
-                val transport = resultMsg?.obj as? WebView.WebViewTransport ?: return false
-
-                while (popupSinkWebViews.size >= 3) {
-                    destroyPopupSink(popupSinkWebViews.firstOrNull())
-                }
-
-                val sinkWebView = WebView(context).apply {
-                    settings.javaScriptEnabled = false
-                    webViewClient = object : WebViewClient() {
-                        override fun shouldOverrideUrlLoading(
-                            v: WebView?,
-                            request: WebResourceRequest?
-                        ): Boolean = true
-
-                        override fun shouldInterceptRequest(
-                            v: WebView?,
-                            request: WebResourceRequest?
-                        ): WebResourceResponse {
-                            return WebResourceResponse(
-                                "text/plain",
-                                "utf-8",
-                                ByteArrayInputStream(ByteArray(0))
-                            )
-                        }
-                    }
-                    webChromeClient = object : WebChromeClient() {
-                        override fun onCloseWindow(window: WebView?) {
-                            destroyPopupSink(window)
-                        }
-                    }
-                }
-                popupSinkWebViews.add(sinkWebView)
-                transport.webView = sinkWebView
-                resultMsg.sendToTarget()
-                sinkWebView.postDelayed({ destroyPopupSink(sinkWebView) }, 1500L)
-                return true
-            }
-
             override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
                 if (view == null) return
                 if (customView != null) {
@@ -352,9 +302,18 @@ class MainActivity : AppCompatActivity() {
                     if (now - lastPlayerBackMs < 2000L) {
                         lastPlayerBackMs = 0L
                         webView.evaluateJavascript(
-                            "window.__arvlTvExitPlayer && window.__arvlTvExitPlayer()",
-                            null
-                        )
+                            "(function(){if(window.__arvlTvExitPlayer){window.__arvlTvExitPlayer();return 'ok';}return 'missing';})()"
+                        ) { result ->
+                            if (result != "\"ok\"") {
+                                playerModeFromJs = false
+                                setCursorMode(false)
+                                if (webView.canGoBack()) {
+                                    webView.goBack()
+                                } else {
+                                    webView.loadUrl(BuildConfig.APP_URL)
+                                }
+                            }
+                        }
                     } else {
                         lastPlayerBackMs = now
                         Toast.makeText(
@@ -977,17 +936,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun destroyPopupSink(sink: WebView?) {
-        if (sink == null) return
-        if (!popupSinkWebViews.remove(sink)) return
-        runCatching {
-            sink.stopLoading()
-            sink.destroy()
-        }
-    }
-
     override fun onDestroy() {
-        popupSinkWebViews.toList().forEach { destroyPopupSink(it) }
         if (::webView.isInitialized) {
             (webView.parent as? ViewGroup)?.removeView(webView)
             webView.stopLoading()

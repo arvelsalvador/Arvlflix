@@ -1,11 +1,11 @@
 {
-  "versionCode": 10,
-  "versionName": "1.9",
+  "versionCode": 11,
+  "versionName": "1.10",
   "apkUrl": "/downloads/ArvlFlix-TV.apk",
-  "notes": "Fixes live stream 'Remove sandbox attributes on the iframe tag' error on TV.",
+  "notes": "Fixes live stream playback and Back navigation after removing the sandbox error on TV.",
   "changes": [
-    "Fixed live stream embeds (24/7 & sports channels) falsely showing 'Remove sandbox attributes on the iframe tag' on Android TV",
-    "Updated TV WebView User-Agent to Android SmartTV Chrome so embeds skip desktop-only PDF sandbox checks",
-    "Silently absorbs embed popup checks in the background without showing ads or leaving the app"
+    "Fixed live stream player freezing and Back button getting stuck when clicking Play",
+    "Keeps the Android SmartTV User-Agent fix so live streams skip desktop-only sandbox errors",
+    "Added a Back-button failsafe so double-pressing Back always exits the player"
   ]
 }
