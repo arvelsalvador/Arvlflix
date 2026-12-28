@@ -220,10 +220,18 @@ html[data-splash-skip="true"] .arvl-splash {
   display: none !important;
 }
 
+html[data-splash-active="true"] {
+  overflow: hidden !important;
+}
+
+html[data-splash-active="true"] body > :not([data-arvl-splash="true"]) {
+  visibility: hidden !important;
+}
+
 .arvl-splash {
   position: fixed;
   inset: 0;
-  z-index: 200;
+  z-index: 99999;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -234,21 +242,20 @@ html[data-splash-skip="true"] .arvl-splash {
     max(1.25rem, env(safe-area-inset-left, 0px));
   background-color: #060a14;
   background-image: radial-gradient(
-    ellipse 70% 56% at 50% 46%,
-    #0b1326 0%,
-    #060a14 58%,
+    ellipse 64% 52% at 50% 45%,
+    #0e1a36 0%,
+    #070c18 54%,
     #04070e 100%
   );
   user-select: none;
   -webkit-user-select: none;
   opacity: 1;
-  transition: opacity 260ms cubic-bezier(0.22, 1, 0.36, 1);
   will-change: opacity;
 }
 
 .arvl-splash[data-exiting="true"] {
   pointer-events: none;
-  animation: arvl-splash-exit 540ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: arvl-splash-exit 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .arvl-splash-center {
@@ -257,49 +264,51 @@ html[data-splash-skip="true"] .arvl-splash {
   align-items: center;
   justify-content: center;
   width: min(calc(100% - 2rem), 42rem);
-  transform: translate3d(0, -1vh, 0) scale(1);
-  transition: transform 540ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 480ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform: translate3d(0, -3.5vh, 0) scale(1);
+  transition:
+    transform 380ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 320ms cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform, opacity;
 }
 
 .arvl-splash[data-exiting="true"] .arvl-splash-center {
   opacity: 0;
-  transform: translate3d(0, -1vh, 0) scale(1.045);
+  transform: translate3d(0, -3.5vh, 0) scale(1.035);
 }
 
 .arvl-splash-lockup {
-  display: inline-flex;
+  display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: clamp(0.65rem, 1.8vw, 1.35rem);
+  gap: clamp(0.9rem, 2.2vh, 1.55rem);
 }
 
 .arvl-splash-mark {
-  width: clamp(2.85rem, 7.6vw, 5.4rem);
-  height: clamp(2.85rem, 7.6vw, 5.4rem);
+  width: clamp(4.25rem, 11vw, 7.25rem);
+  height: auto;
   flex-shrink: 0;
   transform-origin: center;
-  animation: arvl-splash-mark-in 680ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: arvl-splash-mark-in 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform, opacity;
 }
 
 .arvl-splash-clapper-arm {
-  transform-origin: 7px 22px;
-  transform: rotate(-9deg);
-  animation: arvl-splash-clap 780ms cubic-bezier(0.16, 1, 0.3, 1) 100ms both;
+  transform-origin: 10px 24px;
+  transform: rotate(-8deg);
+  animation: arvl-splash-clap 560ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
 }
 
 .arvl-splash-wordmark {
   font-family: var(--font-poppins), -apple-system, BlinkMacSystemFont, "Segoe UI",
     Roboto, sans-serif;
-  font-size: clamp(2.5rem, 7.6vw, 5.5rem);
+  font-size: clamp(2.6rem, 7.2vw, 5.25rem);
   font-weight: 800;
   letter-spacing: -0.032em;
   line-height: 1;
   display: inline-flex;
   align-items: baseline;
-  animation: arvl-splash-wordmark-in 700ms cubic-bezier(0.16, 1, 0.3, 1) 110ms both;
+  animation: arvl-splash-wordmark-in 520ms cubic-bezier(0.22, 1, 0.36, 1) 90ms both;
   will-change: transform, opacity;
 }
 
@@ -312,7 +321,7 @@ html[data-splash-skip="true"] .arvl-splash {
 }
 
 .arvl-splash-subtitle {
-  margin: clamp(0.85rem, 2.2vh, 1.45rem) 0 0;
+  margin: clamp(0.85rem, 2.1vh, 1.35rem) 0 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -320,73 +329,62 @@ html[data-splash-skip="true"] .arvl-splash {
   gap: clamp(0.42rem, 1.2vw, 0.85rem);
   font-family: var(--font-sans), -apple-system, BlinkMacSystemFont, "Segoe UI",
     Roboto, sans-serif;
-  font-size: clamp(0.62rem, 1.28vw, 0.92rem);
+  font-size: clamp(0.64rem, 1.25vw, 0.9rem);
   font-weight: 500;
   letter-spacing: clamp(0.16em, 0.25vw, 0.26em);
   text-transform: uppercase;
-  color: #8492ad;
+  color: #8896b3;
   text-align: center;
-  animation: arvl-splash-fade-up 660ms cubic-bezier(0.16, 1, 0.3, 1) 240ms both;
+  animation: arvl-splash-fade-up 480ms cubic-bezier(0.22, 1, 0.36, 1) 170ms both;
   will-change: transform, opacity;
 }
 
 .arvl-splash-dot {
-  color: #6b7a96;
+  color: #5e6d8a;
   letter-spacing: 0;
   font-size: 0.85em;
-}
-
-.arvl-splash-loader {
-  margin-top: clamp(1.65rem, 4.4vh, 2.6rem);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: min(100%, 24rem);
-  animation: arvl-splash-fade-up 640ms cubic-bezier(0.16, 1, 0.3, 1) 320ms both;
-  will-change: transform, opacity;
 }
 
 .arvl-splash-footer {
   position: absolute;
   left: 50%;
-  bottom: max(1.5rem, calc(env(safe-area-inset-bottom, 0px) + 3.2vh));
+  bottom: max(1.65rem, calc(env(safe-area-inset-bottom, 0px) + 4.4vh));
   transform: translate3d(-50%, 0, 0);
   display: flex;
   flex-direction: column;
   align-items: center;
   width: min(calc(100% - 2.5rem), 26rem);
-  transition: transform 480ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 440ms cubic-bezier(0.22, 1, 0.36, 1);
-  animation: arvl-splash-footer-in 640ms cubic-bezier(0.16, 1, 0.3, 1) 380ms both;
+  transition:
+    transform 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: arvl-splash-footer-in 480ms cubic-bezier(0.22, 1, 0.36, 1) 230ms both;
   will-change: transform, opacity;
 }
 
 .arvl-splash[data-exiting="true"] .arvl-splash-footer {
   opacity: 0;
-  transform: translate3d(-50%, 10px, 0);
+  transform: translate3d(-50%, 8px, 0);
 }
 
 .arvl-splash-loading-label {
   font-family: var(--font-sans), -apple-system, BlinkMacSystemFont, "Segoe UI",
     Roboto, sans-serif;
-  font-size: clamp(0.8rem, 1.2vw, 0.96rem);
+  font-size: clamp(0.76rem, 1.1vw, 0.88rem);
   font-weight: 400;
-  letter-spacing: 0.015em;
-  color: #93a1bc;
-  margin-bottom: 0.7rem;
+  letter-spacing: 0.02em;
+  color: #94a3b8;
+  margin-bottom: 0.65rem;
 }
 
 .arvl-splash-progress-track {
   position: relative;
-  width: clamp(210px, 34vw, 370px);
+  width: clamp(190px, 32vw, 310px);
   max-width: 100%;
-  height: clamp(7px, 0.8vw, 9px);
+  height: clamp(4px, 0.45vw, 5px);
   border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.09);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
   overflow: hidden;
-  padding: 1px;
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5);
 }
 
 .arvl-splash-progress-fill {
@@ -395,11 +393,26 @@ html[data-splash-skip="true"] .arvl-splash {
   height: 100%;
   border-radius: 9999px;
   overflow: hidden;
-  transform-origin: left center;
-  background: linear-gradient(90deg, #1b56f5 0%, #3b82f6 55%, #73b6ff 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
-  animation: arvl-splash-bar 2780ms cubic-bezier(0.22, 1, 0.36, 1) 360ms both;
+  background: linear-gradient(90deg, #1d56f5 0%, #3b82f6 62%, #60a5fa 100%);
+  transform: translate3d(-100%, 0, 0);
+  animation: arvl-splash-bar 2020ms cubic-bezier(0.22, 1, 0.36, 1) 180ms both;
   will-change: transform;
+}
+
+.arvl-splash-progress-fill::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 28px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    90deg,
+    rgba(147, 197, 253, 0) 0%,
+    rgba(219, 234, 254, 0.95) 100%
+  );
+  box-shadow: 0 0 12px 1px rgba(96, 165, 250, 0.9);
 }
 
 .arvl-splash-progress-fill::after {
@@ -409,10 +422,10 @@ html[data-splash-skip="true"] .arvl-splash {
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(255, 255, 255, 0.38) 50%,
+    rgba(255, 255, 255, 0.42) 50%,
     transparent 100%
   );
-  animation: arvl-splash-sheen 1250ms cubic-bezier(0.4, 0, 0.2, 1) 480ms infinite;
+  animation: arvl-splash-sheen 1050ms cubic-bezier(0.4, 0, 0.2, 1) 300ms infinite;
   will-change: transform;
 }
 
@@ -420,7 +433,7 @@ html[data-splash-skip="true"] .arvl-splash {
   margin-top: 0.85rem;
   font-family: var(--font-sans), -apple-system, BlinkMacSystemFont, "Segoe UI",
     Roboto, sans-serif;
-  font-size: clamp(0.64rem, 0.92vw, 0.76rem);
+  font-size: clamp(0.64rem, 0.92vw, 0.75rem);
   font-weight: 400;
   color: #62708a;
   letter-spacing: 0.01em;
@@ -430,7 +443,7 @@ html[data-splash-skip="true"] .arvl-splash {
 @keyframes arvl-splash-mark-in {
   from {
     opacity: 0;
-    transform: translate3d(0, 14px, 0) scale(0.9);
+    transform: translate3d(0, 12px, 0) scale(0.92);
   }
   to {
     opacity: 1;
@@ -440,17 +453,17 @@ html[data-splash-skip="true"] .arvl-splash {
 
 @keyframes arvl-splash-clap {
   0% {
-    transform: rotate(-20deg);
+    transform: rotate(-18deg);
   }
   100% {
-    transform: rotate(-9deg);
+    transform: rotate(-8deg);
   }
 }
 
 @keyframes arvl-splash-wordmark-in {
   from {
     opacity: 0;
-    transform: translate3d(0, 14px, 0) scale(0.965);
+    transform: translate3d(0, 10px, 0) scale(0.97);
   }
   to {
     opacity: 1;
@@ -461,7 +474,7 @@ html[data-splash-skip="true"] .arvl-splash {
 @keyframes arvl-splash-fade-up {
   from {
     opacity: 0;
-    transform: translate3d(0, 10px, 0);
+    transform: translate3d(0, 8px, 0);
   }
   to {
     opacity: 1;
@@ -481,20 +494,11 @@ html[data-splash-skip="true"] .arvl-splash {
 }
 
 @keyframes arvl-splash-bar {
-  0% {
-    transform: scaleX(0.04);
+  from {
+    transform: translate3d(-100%, 0, 0);
   }
-  28% {
-    transform: scaleX(0.36);
-  }
-  62% {
-    transform: scaleX(0.72);
-  }
-  86% {
-    transform: scaleX(0.92);
-  }
-  100% {
-    transform: scaleX(1);
+  to {
+    transform: translate3d(0%, 0, 0);
   }
 }
 
@@ -530,7 +534,7 @@ html[data-splash-skip="true"] .arvl-splash {
 }
 
 .arvl-splash-failsafe {
-  animation: arvl-splash-failsafe 5.5s ease-out forwards;
+  animation: arvl-splash-failsafe 4.2s ease-out forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -539,17 +543,17 @@ html[data-splash-skip="true"] .arvl-splash {
   }
 
   .arvl-splash[data-exiting="true"] {
-    animation: arvl-splash-exit 320ms ease forwards;
+    animation: arvl-splash-exit 250ms ease forwards;
   }
 
   .arvl-splash-center,
   .arvl-splash-footer {
-    transition: opacity 320ms ease;
+    transition: opacity 250ms ease;
     animation: none;
   }
 
   .arvl-splash[data-exiting="true"] .arvl-splash-center {
-    transform: translate3d(0, -1vh, 0) scale(1);
+    transform: translate3d(0, -3.5vh, 0) scale(1);
   }
 
   .arvl-splash[data-exiting="true"] .arvl-splash-footer {
@@ -560,35 +564,33 @@ html[data-splash-skip="true"] .arvl-splash {
   .arvl-splash-clapper-arm,
   .arvl-splash-wordmark,
   .arvl-splash-subtitle,
-  .arvl-splash-loader,
   .arvl-splash-progress-fill,
   .arvl-splash-progress-fill::after {
     animation: none !important;
   }
 
+  .arvl-splash-progress-fill::before,
   .arvl-splash-progress-fill::after {
     display: none;
   }
 
   .arvl-splash-progress-fill {
-    transform: scaleX(0.68);
+    transform: translate3d(0%, 0, 0);
   }
 }
 
 html[data-low-end-mode="true"] .arvl-splash {
   background-image: none;
   background-color: #060a14;
-  animation: arvl-splash-fade-in 260ms ease-out both !important;
-  animation-duration: 260ms !important;
+  animation: none !important;
 }
 
 html[data-low-end-mode="true"] .arvl-splash[data-exiting="true"] {
-  animation: arvl-splash-exit 440ms ease-out forwards !important;
-  animation-duration: 440ms !important;
+  animation: arvl-splash-exit 340ms ease-out forwards !important;
+  animation-duration: 340ms !important;
 }
 
 html[data-low-end-mode="true"] .arvl-splash-center,
-html[data-low-end-mode="true"] .arvl-splash-loader,
 html[data-low-end-mode="true"] .arvl-splash-footer,
 html[data-low-end-mode="true"] .arvl-splash-mark,
 html[data-low-end-mode="true"] .arvl-splash-clapper-arm,
@@ -599,21 +601,12 @@ html[data-low-end-mode="true"] .arvl-splash-subtitle {
 }
 
 html[data-low-end-mode="true"] .arvl-splash-progress-fill {
-  animation: arvl-splash-bar 3120ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both !important;
-  animation-duration: 3120ms !important;
+  animation: arvl-splash-bar 2060ms cubic-bezier(0.22, 1, 0.36, 1) 100ms both !important;
+  animation-duration: 2060ms !important;
 }
 
 html[data-low-end-mode="true"] .arvl-splash-progress-fill::after {
   display: none !important;
-}
-
-@keyframes arvl-splash-fade-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
 }
 
 /* Animated blue smoke background keyframes (transform-only for GPU compositing) */

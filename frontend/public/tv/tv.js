@@ -12460,7 +12460,15 @@
 
   (function runTvSplashOncePerSession() {
     var splashEl = typeof document !== "undefined" ? document.getElementById("tv-splash") : null;
-    if (!splashEl) return;
+    function clearSplashActiveGate() {
+      if (typeof document !== "undefined" && document.documentElement && document.documentElement.dataset) {
+        delete document.documentElement.dataset.splashActive;
+      }
+    }
+    if (!splashEl) {
+      clearSplashActiveGate();
+      return;
+    }
 
     var SPLASH_SEEN_KEY = "arvlflix_splash_seen_v3";
     var alreadySeen = false;
@@ -12479,6 +12487,7 @@
       (document.documentElement && document.documentElement.dataset && document.documentElement.dataset.splashSkip === "true");
 
     if (skipImmediately) {
+      clearSplashActiveGate();
       if (splashEl.parentNode) splashEl.parentNode.removeChild(splashEl);
       return;
     }
@@ -12493,14 +12502,16 @@
       reduced = false;
     }
 
-    var exitStartMs = reduced ? 3480 : lowEnd ? 3360 : 3260;
-    var removeMs = 3800;
+    var exitStartMs = reduced ? 1850 : lowEnd ? 2240 : 2260;
+    var removeMs = reduced ? 2120 : lowEnd ? 2600 : 2660;
 
     window.setTimeout(function () {
+      clearSplashActiveGate();
       if (splashEl) splashEl.setAttribute("data-exiting", "true");
     }, exitStartMs);
 
     window.setTimeout(function () {
+      clearSplashActiveGate();
       if (splashEl && splashEl.parentNode) {
         splashEl.parentNode.removeChild(splashEl);
       }
