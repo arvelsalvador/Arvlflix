@@ -1,5 +1,6 @@
 "use client";
 
+import { buildPageNumbers } from "@/components/Pagination";
 import { BackIcon, ChevronRightIcon } from "./MobileIcons";
 
 interface MobilePaginationProps {
@@ -10,31 +11,6 @@ interface MobilePaginationProps {
   showSummary?: boolean;
   loading?: boolean;
   onPageChange: (nextPage: number) => void;
-}
-
-function buildPageNumbers(
-  current: number,
-  total: number | null,
-  hasMore: boolean
-): (number | "ellipsis")[] {
-  const effectiveHasMore = total ? current < total : hasMore;
-
-  if (total && total <= 4) {
-    return Array.from({ length: total }, (_, i) => i + 1);
-  }
-
-  if (current <= 3) {
-    const pages = total ? [1, 2, 3].filter((p) => p <= total) : [1, 2, 3];
-    return effectiveHasMore || (total !== null && total > 3)
-      ? [...pages, "ellipsis"]
-      : pages;
-  }
-
-  if (effectiveHasMore) {
-    return [current - 1, current, current + 1, "ellipsis"];
-  }
-
-  return [current - 2, current - 1, current];
 }
 
 export default function MobilePagination({

@@ -35,14 +35,6 @@ export function movieIdToImdbId(movieId: number): string | null {
   return `tt${String(numeric).padStart(7, "0")}`;
 }
 
-export function isImdbMovieId(movieId: number): boolean {
-  return (
-    Number.isInteger(movieId) &&
-    movieId > IMDB_MOVIE_ID_OFFSET &&
-    movieId < IMDB_MOVIE_ID_MAX_EXCLUSIVE
-  );
-}
-
 interface CinemetaRawMeta {
   id?: string;
   imdb_id?: string;

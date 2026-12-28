@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
   appendGenreParam,
@@ -154,6 +154,15 @@ function selectUniqueRow(
   return picked;
 }
 
+function subscribeNoop() {
+  return () => {};
+}
+
+function getGenreQueryParam(): string {
+  if (typeof window === "undefined") return "";
+  return new URLSearchParams(window.location.search).get("genre") || "";
+}
+
 export default function RelatedTitles({
   type,
   currentId,
@@ -162,13 +171,11 @@ export default function RelatedTitles({
   className = "mt-7 sm:mt-8",
 }: RelatedTitlesProps) {
   const config = TYPE_CONFIG[type];
-  const [activeFilterGenre, setActiveFilterGenre] = useState<string>("");
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const params = new URLSearchParams(window.location.search);
-    setActiveFilterGenre(params.get("genre") || "");
-  }, [currentId]);
+  const activeFilterGenre = useSyncExternalStore(
+    subscribeNoop,
+    getGenreQueryParam,
+    () => ""
+  );
 
   const resolvedGenre = resolveSeeMoreGenre(type, activeFilterGenre, genres);
   const moreHref = buildGenreCatalogHref(

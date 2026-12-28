@@ -2,13 +2,9 @@
 
 import type { FormEvent } from "react";
 import SearchAutosuggest from "@/components/SearchAutosuggest";
-import WatchHelpButton, {
-  type WatchHelpVariant,
-} from "@/components/WatchHelpButton";
 
 export interface CatalogSearchControlsProps<TItem> {
   searchKind?: "movie" | "series" | "anime";
-  helpVariant?: WatchHelpVariant;
   searchPlaceholder?: string;
   searchInput: string;
   submittedQuery: string;
@@ -21,7 +17,6 @@ export interface CatalogSearchControlsProps<TItem> {
 
 export function CatalogSearchControls<TItem>({
   searchKind = "movie",
-  helpVariant,
   searchPlaceholder,
   searchInput,
   submittedQuery,
@@ -61,14 +56,6 @@ export function CatalogSearchControls<TItem>({
           </button>
         )}
       </form>
-      {helpVariant && (
-        <div className="hidden shrink-0 md:flex">
-          <WatchHelpButton
-            variant={helpVariant}
-            className="h-[42px] px-3.5 text-xs font-semibold"
-          />
-        </div>
-      )}
     </div>
   );
 }
@@ -86,7 +73,6 @@ export default function CatalogHeader<TItem>({
   subtitle,
   hideSearch = false,
   searchKind = "movie",
-  helpVariant,
   searchPlaceholder,
   searchInput,
   submittedQuery,
@@ -107,20 +93,11 @@ export default function CatalogHeader<TItem>({
             {submittedQuery ? `Results matching "${submittedQuery}"` : subtitle}
           </p>
         </div>
-        {helpVariant && (
-          <div className="shrink-0 pt-0.5 md:hidden">
-            <WatchHelpButton
-              variant={helpVariant}
-              className="px-3 py-1.5 text-xs font-semibold"
-            />
-          </div>
-        )}
       </div>
 
       {!hideSearch && (
         <CatalogSearchControls
           searchKind={searchKind}
-          helpVariant={helpVariant}
           searchPlaceholder={searchPlaceholder}
           searchInput={searchInput}
           submittedQuery={submittedQuery}

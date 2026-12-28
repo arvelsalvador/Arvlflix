@@ -203,11 +203,3 @@ export function convertSrtToVtt(input: string, offsetSeconds = 0): string {
 
   return out.join("\n");
 }
-
-/**
- * Shift timestamps of an already-normalized WebVTT string cleanly in memory.
- */
-export function shiftVttTimestamps(vtt: string, offsetSeconds: number): string {
-  if (!offsetSeconds) return vtt;
-  return convertSrtToVtt(vtt, offsetSeconds);
-}

@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import TvRemoteNavigation from "@/components/TvRemoteNavigation";
 import ScrollableFilterRow from "@/components/ScrollableFilterRow";
-import WatchHelpButton from "@/components/WatchHelpButton";
 import { useModalBackHistory } from "@/lib/historyNavigation";
 import { useLowEndMode } from "@/lib/lowEndMode";
 import {
@@ -20,6 +19,7 @@ import { SportCategoryIcon, TrophyIcon } from "./sports/SportIcons";
 import { FixturePlayerModal } from "./sports/SportsPlayerModal";
 import {
   formatCompactCountdown,
+  formatLiveMinute,
   formatTimeShort,
   getFixtureDisplayTitle,
   isSlowConnection,
@@ -54,15 +54,6 @@ function prioritizeFixtures(fixtures: SportplusFixture[]): SportplusFixture[] {
     }
     return a.id - b.id;
   });
-}
-
-function formatLiveMinute(match: SportplusFixture): string {
-  if (typeof match.time_sec === "number" && match.time_sec > 0) {
-    return `${Math.max(1, Math.floor(match.time_sec / 60))}'`;
-  }
-  const st = (match.status || "").trim();
-  if (st && st.length <= 6 && !/^live$/i.test(st)) return st;
-  return "Live";
 }
 
 function FeaturedSportsHeroCard({
@@ -522,13 +513,6 @@ export default function SportplusHub({
               <span className="tabular-nums">{globalLiveCount} live now</span>
             </button>
           </div>
-
-          <div className="shrink-0 pt-0.5 md:hidden">
-            <WatchHelpButton
-              variant="sports-hub"
-              className="px-3 py-1.5 text-xs font-semibold"
-            />
-          </div>
         </div>
 
         <div className="flex w-full items-center gap-2 md:w-auto">
@@ -567,13 +551,6 @@ export default function SportplusHub({
               </button>
             )}
           </form>
-
-          <div className="hidden shrink-0 md:flex">
-            <WatchHelpButton
-              variant="sports-hub"
-              className="h-[42px] px-3.5 text-xs font-semibold"
-            />
-          </div>
         </div>
       </header>
 

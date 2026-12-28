@@ -37,7 +37,6 @@ export default function MoviesPage() {
               subtitle="Top picks ready to stream"
               hideSearch
               searchKind="movie"
-              helpVariant="movies-catalog"
               searchInput={controller.searchInput}
               submittedQuery={controller.submittedQuery}
               onSearchInputChange={controller.setSearchInput}
@@ -54,7 +53,6 @@ export default function MoviesPage() {
             toolbarRight={
               <CatalogSearchControls
                 searchKind="movie"
-                helpVariant="movies-catalog"
                 searchInput={controller.searchInput}
                 submittedQuery={controller.submittedQuery}
                 onSearchInputChange={controller.setSearchInput}

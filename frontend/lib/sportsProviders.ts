@@ -358,7 +358,14 @@ export async function fetchIptvSportsChannels(
   // are probed on-demand when a viewer actually opens a stream.
   const channels: IptvSportsChannel[] = parsed
     .slice(0, Math.max(limit, 50))
-    .map(({ priority: _p, ...rest }) => rest);
+    .map((item) => ({
+      id: item.id,
+      name: item.name,
+      logo: item.logo,
+      url: item.url,
+      quality: item.quality,
+      group: item.group,
+    }));
 
   iptvCache = { expiresAt: Date.now() + IPTV_CACHE_TTL_MS, channels };
   return channels.slice(0, limit);

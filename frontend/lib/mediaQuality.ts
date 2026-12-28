@@ -186,12 +186,6 @@ export function resolveVerifiedDigitalTorrentsResolution(
   return best === "HD" || best === "4K" ? best : null;
 }
 
-export function hasVerifiedNonCamHdTorrent(
-  torrents?: readonly Pick<Torrent, "quality" | "type" | "title">[] | null
-): boolean {
-  return resolveVerifiedDigitalTorrentsResolution(torrents) !== null;
-}
-
 function parseExplicitEmbeddedField(raw?: string): ResolutionTier | null | undefined {
   if (raw === undefined) return undefined;
   const trimmed = raw.trim();

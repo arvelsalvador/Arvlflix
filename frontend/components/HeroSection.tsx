@@ -2,7 +2,6 @@
 
 import { FormEvent, memo, RefObject, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { Movie } from "@/types/movie";
 import type { SearchSuggestion } from "@/lib/searchSuggestions";
 import { SEARCH_SUGGESTIONS_CONFIG } from "@/lib/searchSuggestionsConfig";
 import RatingBadge from "@/components/RatingBadge";

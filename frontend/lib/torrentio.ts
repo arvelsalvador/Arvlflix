@@ -1,3 +1,4 @@
+import { extractTorrentQuality } from "@/lib/torrent";
 import type { Torrent } from "@/types/movie";
 
 const DEFAULT_TRACKERS = [
@@ -10,9 +11,6 @@ const DEFAULT_TRACKERS = [
 ];
 
 const UNPLAYABLE_MOVIE_RE = /\b(3d|sbs|hsbs|remux)\b/i;
-
-const CAM_QUALITY_RE =
-  /\b(cam|camrip|hd-?cam|hq-?cam|ts|telesync|hd-?ts|tc|hd-?tc|telecine|dvdscr|screener|workprint|pre-?dvd|r5|1xbet|parimatch|korsub|hcsub|clean\s*audio)\b/i;
 
 const FOREIGN_ONLY_RE =
   /\b(rus|russian|ukr|ukrainian|ita|italian|french|vff|truefrench|german|spanish|castellano|latino|hindi|tamil|telugu|polish|turkish)\b/i;
@@ -64,12 +62,7 @@ function extractSizeLabel(raw: string): string | undefined {
 }
 
 function extractQuality(text: string): string {
-  if (CAM_QUALITY_RE.test(text)) return "CAM";
-  if (/\b(2160p|4k|uhd)\b/i.test(text)) return "2160p";
-  if (/\b1080p\b/i.test(text)) return "1080p";
-  if (/\b720p\b/i.test(text)) return "720p";
-  if (/\b480p\b/i.test(text)) return "480p";
-  return "HD";
+  return extractTorrentQuality(text, { checkCam: true, wordBoundary: true });
 }
 
 function isForeignOnly(title: string): boolean {

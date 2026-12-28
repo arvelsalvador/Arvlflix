@@ -4,8 +4,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import logoMark from "@/public/icons/logo-mark.png";
-import tvAppVersion from "@/public/downloads/tv-app-version.json";
-import phoneAppVersion from "@/public/downloads/phone-app-version.json";
+import {
+  PHONE_APK_FILENAME,
+  PHONE_APK_HREF,
+  TV_APK_FILENAME,
+  TV_APK_HREF,
+} from "@/lib/appDownloads";
 import {
   getClientDeviceType,
   readStoredDeviceMode,
@@ -22,11 +26,6 @@ const PROMPT_DELAY_MS = 1250;
 const PROMPT_EXIT_MS = 240;
 const APP_PROMPT_DISMISSED_KEY = "arvlflix_app_prompt_dismissed";
 const APP_PROMPT_HIDDEN_KEY = "arvlflix_app_prompt_hidden";
-
-const PHONE_APK_FILENAME = `ArvlFlix-Phone-v${phoneAppVersion.versionName}.apk`;
-const PHONE_APK_HREF = `/downloads/${PHONE_APK_FILENAME}`;
-const TV_APK_FILENAME = `ArvlFlix-TV-v${tvAppVersion.versionName}.apk`;
-const TV_APK_HREF = `/downloads/${TV_APK_FILENAME}`;
 
 const FEATURES = [
   {

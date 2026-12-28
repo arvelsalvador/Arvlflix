@@ -136,6 +136,15 @@ export default function MobileSearchView() {
     };
   }, []);
 
+  const clearSearchResults = () => {
+    setMovieResults([]);
+    setSeriesResults([]);
+    setAnimeResults([]);
+    setHasSearched(false);
+    setLoading(false);
+    setError(null);
+  };
+
   // Reuse the main website's exact search endpoints:
   // Movies -> /api/search?q=...
   // Series -> /api/series?q=...
@@ -143,12 +152,6 @@ export default function MobileSearchView() {
   useEffect(() => {
     const trimmed = query.trim();
     if (trimmed.length < SEARCH_SUGGESTIONS_CONFIG.minQueryLength) {
-      setMovieResults([]);
-      setSeriesResults([]);
-      setAnimeResults([]);
-      setHasSearched(false);
-      setLoading(false);
-      setError(null);
       return;
     }
 
@@ -348,12 +351,7 @@ export default function MobileSearchView() {
             const next = e.target.value;
             setQuery(next);
             if (next.trim().length < SEARCH_SUGGESTIONS_CONFIG.minQueryLength) {
-              setMovieResults([]);
-              setSeriesResults([]);
-              setAnimeResults([]);
-              setHasSearched(false);
-              setLoading(false);
-              setError(null);
+              clearSearchResults();
             }
           }}
           onKeyDown={(e) => {
@@ -361,11 +359,7 @@ export default function MobileSearchView() {
               e.preventDefault();
               if (query) {
                 setQuery("");
-                setMovieResults([]);
-                setSeriesResults([]);
-                setAnimeResults([]);
-                setHasSearched(false);
-                setError(null);
+                clearSearchResults();
               } else {
                 inputRef.current?.blur();
               }
@@ -381,12 +375,7 @@ export default function MobileSearchView() {
             type="button"
             onClick={() => {
               setQuery("");
-              setMovieResults([]);
-              setSeriesResults([]);
-              setAnimeResults([]);
-              setHasSearched(false);
-              setLoading(false);
-              setError(null);
+              clearSearchResults();
               inputRef.current?.focus();
             }}
             aria-label={t("clear")}

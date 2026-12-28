@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { buildGenreCatalogHref } from "@/lib/genreFilterContext";
 import { upsertContinueWatching, useContinueWatching } from "@/lib/continueWatching";
+import { stripHtml } from "@/lib/series";
 import { getDownloadableTorrents, getMagnetLink, getTorrentDownloadUrl } from "@/lib/torrent";
 import type { AnimeDetailResponse, AnimeEpisode, AnimeSeasonOption, AnimeShow, AnimeTorrent } from "@/types/anime";
 import type { Movie, MovieDetailResponse } from "@/types/movie";
@@ -98,11 +99,6 @@ const SUBTITLE_CHOICES = [
 
 const SUBTITLE_LANG_KEY = "arvlflix_tv_sub_lang";
 const AUTO_SWITCH_KEY = "arvlflix_auto_switch_server";
-
-function stripHtml(text?: string): string {
-  if (!text) return "";
-  return text.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
-}
 
 function formatRuntime(minutes?: number | null): string {
   if (!minutes || minutes <= 0) return "";

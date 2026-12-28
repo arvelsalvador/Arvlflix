@@ -9,11 +9,14 @@ import TrailerButton from "@/components/TrailerButton";
 import RelatedTitles from "@/components/RelatedTitles";
 import TvRemoteNavigation from "@/components/TvRemoteNavigation";
 import EmbedServerHint from "@/components/EmbedServerHint";
-import WatchHelpButton from "@/components/WatchHelpButton";
 import WatchTutorialButton from "@/components/WatchTutorialButton";
 import DownloadPromptModal, {
   type DownloadableOption,
 } from "@/components/DownloadPromptModal";
+import EpisodeSeasonSelector, {
+  type EpisodeCardItem,
+  type SeasonTabItem,
+} from "@/components/EpisodeSeasonSelector";
 import { useMyList } from "@/lib/myList";
 import { upsertContinueWatching } from "@/lib/continueWatching";
 import {
@@ -46,6 +49,32 @@ import type {
 const AUTOPLAY_STORAGE_KEY = "arvlflix_series_autoplay";
 const AUTONEXT_STORAGE_KEY = "arvlflix_series_autonext";
 const MAIN_TV_EMBED_SERVER_COUNT = 4;
+
+const SHORT_MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+] as const;
+
+function formatEpisodeAirDate(airdate?: string): string | undefined {
+  if (!airdate) return undefined;
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(airdate.trim());
+  if (!match) return airdate;
+  const year = Number(match[1]);
+  const monthIdx = Number(match[2]) - 1;
+  const day = Number(match[3]);
+  if (monthIdx < 0 || monthIdx > 11 || day < 1 || day > 31) return airdate;
+  return `${SHORT_MONTHS[monthIdx]} ${day}, ${year}`;
+}
 
 const TV_EMBED_SERVERS = [
   // Main default servers (working / clean)
@@ -281,11 +310,6 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
-
-  const seasonEpisodes = useMemo(
-    () => episodes.filter((ep) => ep.season === selectedSeason),
-    [episodes, selectedSeason]
-  );
 
   const startEpisodeEmbed = useCallback(
     async (episode: SeriesEpisode, serverIndex?: number, fromCamFailover = false) => {
@@ -676,10 +700,6 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
           </button>
           <div className="flex items-center gap-2">
             <WatchTutorialButton
-              variant="series"
-              className="px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs sm:text-sm font-semibold backdrop-blur-md"
-            />
-            <WatchHelpButton
               variant="series"
               className="px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs sm:text-sm font-semibold backdrop-blur-md"
             />
@@ -1137,116 +1157,34 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
               </div>
 
               {/* Seasons & Episodes Picker */}
-              {seasons.length > 0 && (
-                <section className="mt-6 rounded-[var(--arvl-radius-lg)] bg-[#101424]/90 border-[1.7px] border-[var(--arvl-outline-color)] p-4 sm:p-5">
-                  {/* Clear Season Selection Header */}
-                  <div className="flex flex-col gap-3 pb-4 mb-4 border-b-[1.7px] border-[var(--arvl-outline-color)]">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div className="flex items-center gap-2.5">
-                        <span className="inline-flex items-center gap-1.5 rounded-[var(--arvl-radius-tag)] bg-[#3568FF]/15 border-[1.7px] border-[var(--arvl-outline-color)] px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[#9AB8FF]">
-                          Seasons
-                        </span>
-                        <h2 className="text-base sm:text-lg font-bold text-white">
-                          Season {selectedSeason}
-                        </h2>
-                        <span className="text-xs text-slate-400">
-                          · {seasonEpisodes.length}{" "}
-                          {seasonEpisodes.length === 1 ? "Episode" : "Episodes"}
-                        </span>
-                      </div>
-                    </div>
+              {seasons.length > 0 && (() => {
+                const seasonTabs: SeasonTabItem[] = seasons.map((season) => ({
+                  key: season,
+                  label: `Season ${season}`,
+                  active: season === selectedSeason,
+                  onSelect: () => setSelectedSeason(season),
+                }));
+                const episodeItems: EpisodeCardItem[] = episodes
+                  .filter((ep) => ep.season === selectedSeason)
+                  .sort((a, b) => a.number - b.number)
+                  .map((ep) => ({
+                    key: ep.id,
+                    number: ep.number,
+                    title: ep.name,
+                    subtitle: `Episode ${ep.number}`,
+                    meta: formatEpisodeAirDate(ep.airdate),
+                    active: selectedEpisode?.id === ep.id,
+                    onSelect: () => handleSelectEpisode(ep),
+                  }));
 
-                    {/* Horizontal Season Tabs */}
-                    <div
-                      role="tablist"
-                      aria-label="Select season"
-                      className="no-scrollbar flex flex-nowrap items-center gap-2 overflow-x-auto pb-0.5"
-                    >
-                      {seasons.map((s) => {
-                        const active = s === selectedSeason;
-                        const count = episodes.filter((ep) => ep.season === s).length;
-                        return (
-                          <button
-                            key={s}
-                            type="button"
-                            role="tab"
-                            aria-selected={active}
-                            onClick={() => setSelectedSeason(s)}
-                            className={`shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[var(--arvl-radius-sm)] text-xs font-semibold border-[1.7px] transition cursor-pointer ${
-                              active
-                                ? "bg-[#3568FF] border-transparent text-white"
-                                : "bg-white/[0.04] border-[var(--arvl-outline-color)] text-slate-300 hover:bg-white/[0.1] hover:text-white"
-                            }`}
-                          >
-                            <span>Season {s}</span>
-                            <span
-                              className={`rounded-full px-1.5 py-0.2 text-[10px] ${
-                                active
-                                  ? "bg-white/20 text-white"
-                                  : "bg-white/[0.08] text-slate-400"
-                              }`}
-                            >
-                              {count}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div className="mb-3 flex items-center justify-between">
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                      Episodes
-                    </h3>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-[380px] overflow-y-auto pr-1">
-                    {seasonEpisodes.map((ep) => {
-                      const isCurrent = selectedEpisode?.id === ep.id;
-                      const playable = ep.torrents.length > 0;
-                      return (
-                        <button
-                          key={ep.id}
-                          type="button"
-                          onClick={() => handleSelectEpisode(ep)}
-                          className={`text-left rounded-[var(--arvl-radius-xs)] p-3 border-[1.7px] transition cursor-pointer ${
-                            isCurrent
-                              ? "bg-[#3568FF] border-transparent text-white"
-                              : "bg-white/[0.03] border-[var(--arvl-outline-color)] hover:bg-white/[0.07] text-slate-200"
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className={`text-xs font-bold ${isCurrent ? "text-white" : "text-[#9AB5FF]"}`}>
-                              E{String(ep.number).padStart(2, "0")}
-                            </span>
-                            <span
-                              className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
-                                isCurrent
-                                  ? "bg-white/20 text-white"
-                                  : playable
-                                    ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
-                                    : "bg-white/[0.05] text-slate-400 border border-white/[0.08]"
-                              }`}
-                            >
-                              {playable
-                                ? `${ep.torrents[0].quality} · ${ep.torrents[0].seeds} seeds`
-                                : "On demand"}
-                            </span>
-                          </div>
-                          <p className="mt-1 text-xs sm:text-sm font-semibold line-clamp-1">
-                            {ep.name}
-                          </p>
-                          {ep.airdate && (
-                            <p className={`mt-0.5 text-[11px] ${isCurrent ? "text-white/80" : "text-slate-400"}`}>
-                              {ep.airdate}
-                            </p>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </section>
-              )}
+                return (
+                  <EpisodeSeasonSelector
+                    seasons={seasonTabs}
+                    episodes={episodeItems}
+                    seasonAriaLabel="Select season"
+                  />
+                );
+              })()}
             </div>
 
             {/* RIGHT: Series Info Sidebar + Share Card */}

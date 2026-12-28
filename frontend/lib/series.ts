@@ -1,3 +1,4 @@
+import { extractTorrentQuality } from "@/lib/torrent";
 import type {
   SeriesCastMember,
   SeriesDetailResponse,
@@ -85,11 +86,7 @@ export function stripHtml(html?: string | null): string {
 }
 
 function extractQuality(title: string): string {
-  if (/2160p|4k/i.test(title)) return "2160p";
-  if (/1080p/i.test(title)) return "1080p";
-  if (/720p/i.test(title)) return "720p";
-  if (/480p/i.test(title)) return "480p";
-  return "HD";
+  return extractTorrentQuality(title);
 }
 
 function isPremieredOnOrBeforeToday(premiered?: string | null): boolean {
@@ -235,16 +232,6 @@ export async function fetchPopularSeriesPage(
   };
 }
 
-export async function fetchPopularSeries(
-  limit = 24,
-  genre?: string,
-  page = 1,
-  sort: SeriesSortMode = "all"
-): Promise<SeriesShow[]> {
-  const result = await fetchPopularSeriesPage(limit, genre, page, sort);
-  return result.items;
-}
-
 export async function searchSeries(query: string): Promise<SeriesShow[]> {
   const res = await fetch(
     `${TVMAZE_BASE}/search/shows?q=${encodeURIComponent(query)}`,
@@ -266,59 +253,6 @@ export async function searchSeries(query: string): Promise<SeriesShow[]> {
     .map((r) => r.show)
     .filter((s): s is TvMazeRawShow => Boolean(s && s.id && !isTvMazeAnimeShow(s)))
     .map(normalizeShow);
-}
-
-const TORRENT_TRACKERS = [
-  "udp://tracker.opentrackr.org:1337/announce",
-  "udp://open.stealth.si:80/announce",
-  "udp://tracker.torrent.eu.org:451/announce",
-  "udp://open.demonii.com:1337/announce",
-  "udp://exodus.desync.com:6969/announce",
-  "udp://explodie.org:6969/announce",
-  "udp://tracker.openbittorrent.com:6969/announce",
-  "udp://open.tracker.cl:1337/announce",
-  "udp://opentracker.io:6969/announce",
-  "udp://tracker.bittor.pw:1337/announce",
-  "udp://tracker-udp.gbitt.info:80/announce",
-  "http://tracker.opentrackr.org:1337/announce",
-];
-
-const UNPLAYABLE_SERIES_RE =
-  /\b(cam|camrip|hdcam|ts|hdts|telesync|workprint|dvdscr|iso|bdmv|dvd-?r|rar|zip|3d|hsbs|full-?sbs|half-?sbs|sample|\.3gp)\b/i;
-
-const FOREIGN_ONLY_RELEASE_RE =
-  /\b(dublado|lektor(?:\s+pl)?|vostfr|french|sub\s*espa[nñ]ol|castellano|latino|seizoen|stagione|temporada|ger\s+bdrip|turkish\s+sub|greek\s+subs)\b/i;
-
-const HAS_ENGLISH_CUE_RE =
-  /🇬🇧|🇺🇸|\b(eng|english|multi|dual)\b/i;
-
-const FOREIGN_FLAG_RE = /🇷🇺|🇺🇦|🇫🇷|🇪🇸|🇵🇹|🇧🇷|🇵🇱|🇩🇪|🇮🇹|🇹🇷|🇬🇷|🇳🇱|🇭🇺|🇲🇽/;
-
-interface TorrentioStreamItem {
-  name?: string;
-  title?: string;
-  infoHash?: string;
-  fileIdx?: number;
-  sources?: string[];
-  behaviorHints?: {
-    filename?: string;
-  };
-}
-
-function parseSizeToBytes(text: string): number {
-  const m = text.match(/💾\s*([\d.]+)\s*(GB|MB|TB)/i);
-  if (!m) return 0;
-  const n = Number(m[1]);
-  const unit = m[2].toUpperCase();
-  return Math.round(n * (unit === "TB" ? 1024 ** 4 : unit === "GB" ? 1024 ** 3 : 1024 ** 2));
-}
-
-function isForeignOnlyTorrent(fullText: string): boolean {
-  if (HAS_ENGLISH_CUE_RE.test(fullText)) return false;
-  if (FOREIGN_FLAG_RE.test(fullText)) return true;
-  if (/[А-Яа-яЁё]/.test(fullText) && !/\boriginal\b/i.test(fullText)) return true;
-  if (FOREIGN_ONLY_RELEASE_RE.test(fullText)) return true;
-  return false;
 }
 
 /**
@@ -375,203 +309,6 @@ export function scoreSeriesTorrent(t: {
   }
 
   return score;
-}
-
-function doesTorrentioEntryMatchEpisode(
-  packTitle: string,
-  fileName: string,
-  season: number,
-  episode: number,
-  hasFileIdx: boolean
-): boolean {
-  const exactEpRe = new RegExp(
-    `(?:s0?${season}[\\s._-]*e0?${episode}|\\b0?${season}x0?${episode})(?!\\d)`,
-    "i"
-  );
-  const combined = `${fileName} ${packTitle}`;
-
-  // Reject multi-episode merged single files like S01E01-E02.mkv when looking at fileName
-  if (fileName && /s\d+e\d+\s*-\s*e?\d+/i.test(fileName)) {
-    return false;
-  }
-
-  // Reject extras/minisodes/making-of clips
-  if (/\b(minisodes?|featurettes?|making\s+of|extras\b.*pilot)\b/i.test(fileName)) {
-    return false;
-  }
-
-  if (exactEpRe.test(fileName)) return true;
-
-  // Check if fileName explicitly tags a DIFFERENT season or episode (e.g. mis-indexed pack)
-  const otherSe = /\bs(\d{1,2})[\s._-]*e(\d{1,4})\b/i.exec(fileName) || /\b(\d{1,2})x(\d{2,4})\b/i.exec(fileName);
-  if (otherSe) {
-    const fSeason = Number(otherSe[1]);
-    const fEp = Number(otherSe[2]);
-    return fSeason === season && fEp === episode;
-  }
-
-  // Single-episode release where SxxExx is in packTitle and there's no multi-episode range in packTitle
-  if (!fileName && exactEpRe.test(packTitle) && !/e\d+\s*-\s*e?\d+/i.test(packTitle)) {
-    return true;
-  }
-
-  // Season pack with explicit fileIdx and episode number in filename (e.g. "Episode 01 - Pilot.mkv")
-  if (hasFileIdx && fileName) {
-    const epOnlyRe = new RegExp(
-      `(?:\\b(?:ep|episode|cap|capitulo)\\.?\\s*0?${episode}|^0?${episode}[\\s._-]+)(?!\\d)`,
-      "i"
-    );
-    const packSeasonRe = new RegExp(`\\b(?:s0?${season}|season\\s*0?${season})\\b`, "i");
-    if (epOnlyRe.test(fileName) && packSeasonRe.test(combined)) {
-      return true;
-    }
-  }
-
-  return false;
-}
-
-function buildMagnetWithSources(
-  infoHash: string,
-  displayName: string,
-  sources?: string[]
-): string {
-  const trackerSet = new Set<string>(TORRENT_TRACKERS);
-  if (Array.isArray(sources)) {
-    for (const src of sources) {
-      if (typeof src === "string" && src.startsWith("tracker:")) {
-        const tr = src.slice("tracker:".length).trim();
-        if (/^(udp|https?|wss?):\/\//i.test(tr)) {
-          trackerSet.add(tr);
-        }
-      }
-    }
-  }
-  const trParams = Array.from(trackerSet)
-    .slice(0, 20)
-    .map((t) => `&tr=${encodeURIComponent(t)}`)
-    .join("");
-  return `magnet:?xt=urn:btih:${infoHash}&dn=${encodeURIComponent(displayName)}${trParams}`;
-}
-
-/**
- * Look up playable torrents for ONE episode via Torrentio (including high-seed season packs
- * with exact fileIdx, since the backend downloads ONLY the target episode file).
- */
-export async function fetchEpisodeTorrents(
-  imdbId: string,
-  season: number,
-  episode: number,
-  showName?: string
-): Promise<SeriesTorrent[]> {
-  const id = imdbId.trim();
-  if (!/^tt\d+$/i.test(id)) return [];
-  try {
-    const res = await fetch(
-      `https://torrentio.strem.fun/stream/series/${id}:${season}:${episode}.json`,
-      {
-        headers: { "User-Agent": "ArvlFlix/1.0" },
-        signal: AbortSignal.timeout(10000),
-        cache: "no-store",
-      }
-    );
-    if (!res.ok) return [];
-    const data = (await res.json()) as {
-      streams?: TorrentioStreamItem[];
-    };
-
-    const seenHashes = new Set<string>();
-    const candidates: Array<{ torrent: SeriesTorrent; score: number }> = [];
-
-    for (const [i, s] of (data.streams ?? []).entries()) {
-      const hash = (s.infoHash || "").trim().toLowerCase();
-      if (!hash || seenHashes.has(hash) || !s.title) continue;
-
-      const lines = s.title
-        .split("\n")
-        .map((l) => l.trim())
-        .filter(Boolean);
-      const packTitle = lines[0] ?? "";
-      const secondLine = lines[1] && !lines[1].includes("👤") ? lines[1] : "";
-      const fileName = (s.behaviorHints?.filename || secondLine || "").trim();
-      const hasFileIdx = typeof s.fileIdx === "number" && Number.isInteger(s.fileIdx) && s.fileIdx >= 0;
-
-      if (!doesTorrentioEntryMatchEpisode(packTitle, fileName, season, episode, hasFileIdx)) {
-        continue;
-      }
-
-      const fullMetaText = `${packTitle} ${fileName} ${s.title}`;
-      if (UNPLAYABLE_SERIES_RE.test(fullMetaText)) continue;
-      if (isForeignOnlyTorrent(s.title)) continue;
-
-      if (showName && !matchesShowTitle(`${packTitle} ${fileName}`, showName)) {
-        continue;
-      }
-
-      const seeds = Number(s.title.match(/👤\s*(\d+)/)?.[1] ?? 0);
-      if (seeds <= 0) continue;
-
-      const sizeBytes = parseSizeToBytes(s.title);
-      const displayTitle = fileName
-        ? `${fileName.replace(/^.*[/\\]/, "")} (${packTitle.slice(0, 80)})`
-        : packTitle;
-      const qualitySource = `${fileName} ${packTitle} ${s.name ?? ""}`;
-      const quality = extractQuality(qualitySource);
-
-      if (quality === "2160p" && seeds < 20) continue;
-
-      seenHashes.add(hash);
-      const torrent: SeriesTorrent = {
-        id: i,
-        title: displayTitle,
-        magnet_url: buildMagnetWithSources(hash, fileName || packTitle, s.sources),
-        hash,
-        season,
-        episode,
-        seeds,
-        peers: 0,
-        size_bytes: sizeBytes,
-        quality,
-        fileIdx: hasFileIdx ? s.fileIdx : undefined,
-      };
-
-      candidates.push({
-        torrent,
-        score: scoreSeriesTorrent({
-          title: `${packTitle} ${fileName}`,
-          seeds,
-          size_bytes: sizeBytes,
-          quality,
-        }),
-      });
-    }
-
-    candidates.sort((a, b) => b.score - a.score);
-
-    // Ensure diverse resolutions (best 720p & 1080p first, then remaining top-scored streams)
-    const picked: SeriesTorrent[] = [];
-    const seenBuckets = new Set<string>();
-    for (const c of candidates) {
-      if (picked.length >= 10) break;
-      if (
-        (c.torrent.quality === "720p" || c.torrent.quality === "1080p" || c.torrent.quality === "480p") &&
-        c.torrent.seeds >= 5 &&
-        !seenBuckets.has(c.torrent.quality)
-      ) {
-        picked.push(c.torrent);
-        seenBuckets.add(c.torrent.quality);
-      }
-    }
-    for (const c of candidates) {
-      if (picked.length >= 10) break;
-      if (!picked.includes(c.torrent)) {
-        picked.push(c.torrent);
-      }
-    }
-
-    return picked;
-  } catch {
-    return [];
-  }
 }
 
 async function fetchEztvTorrentsByImdb(

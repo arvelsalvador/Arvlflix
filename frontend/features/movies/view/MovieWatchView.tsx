@@ -9,7 +9,6 @@ import RelatedTitles from "@/components/RelatedTitles";
 import TrailerButton from "@/components/TrailerButton";
 import TvRemoteNavigation from "@/components/TvRemoteNavigation";
 import EmbedServerHint from "@/components/EmbedServerHint";
-import WatchHelpButton from "@/components/WatchHelpButton";
 import WatchTutorialButton from "@/components/WatchTutorialButton";
 import DownloadPromptModal, {
   type DownloadableOption,
@@ -632,10 +631,6 @@ export default function MovieWatchView({ movieId }: MovieWatchViewProps) {
           </button>
           <div className="flex items-center gap-2">
             <WatchTutorialButton
-              variant="movie"
-              className="px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs sm:text-sm font-semibold backdrop-blur-md"
-            />
-            <WatchHelpButton
               variant="movie"
               className="px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs sm:text-sm font-semibold backdrop-blur-md"
             />

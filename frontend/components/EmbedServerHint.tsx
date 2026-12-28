@@ -43,15 +43,18 @@ export default function EmbedServerHint({
   const controlsHoveredRef = useRef(false);
   const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [playerWidth, setPlayerWidth] = useState(0);
-  const [controlsVisible, setControlsVisible] = useState(true);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const controlsKey = `${selectedServer}:${pickerOpen}`;
+  const [hiddenControlsKey, setHiddenControlsKey] = useState<string | null>(null);
+  const controlsVisible = pickerOpen || hiddenControlsKey !== controlsKey;
   const [showButtonCallout, setShowButtonCallout] = useState(false);
   const [calloutDismissed, setCalloutDismissed] = useState(false);
   const [camTooltipDismissed, setCamTooltipDismissed] = useState(false);
   const [camArrowLeft, setCamArrowLeft] = useState<number | null>(null);
   const [showBingeGuide, setShowBingeGuide] = useState(false);
   const [bingeGuideDismissed, setBingeGuideDismissed] = useState(false);
-  const [vidProStarted, setVidProStarted] = useState(false);
+  const vidProKey = `${selectedServer}:${embedKey ?? ""}`;
+  const [vidProStartedKey, setVidProStartedKey] = useState<string | null>(null);
 
   const clearHideTimer = useCallback(() => {
     if (hideTimerRef.current) {
@@ -65,13 +68,13 @@ export default function EmbedServerHint({
     if (controlsHoveredRef.current || pickerOpen) return;
     hideTimerRef.current = setTimeout(() => {
       if (!controlsHoveredRef.current) {
-        setControlsVisible(false);
+        setHiddenControlsKey(controlsKey);
       }
     }, CONTROLS_AUTO_HIDE_MS);
-  }, [clearHideTimer, pickerOpen]);
+  }, [clearHideTimer, pickerOpen, controlsKey]);
 
   const revealControls = useCallback(() => {
-    setControlsVisible(true);
+    setHiddenControlsKey(null);
     scheduleHideControls();
   }, [scheduleHideControls]);
 
@@ -82,7 +85,7 @@ export default function EmbedServerHint({
       return;
     }
 
-    revealControls();
+    scheduleHideControls();
 
     const parent = anchorRef.current?.parentElement;
     const onActivity = () => revealControls();
@@ -103,17 +106,17 @@ export default function EmbedServerHint({
       parent?.removeEventListener("pointermove", onActivity);
       parent?.removeEventListener("touchstart", onActivity);
     };
-  }, [pickerOpen, selectedServer, revealControls, clearHideTimer]);
+  }, [pickerOpen, selectedServer, scheduleHideControls, revealControls, clearHideTimer]);
 
   const isBingeApi =
     (servers[selectedServer] ?? "").trim().toLowerCase() === "bingeapi";
   const isVidPro =
     (servers[selectedServer] ?? "").trim().toLowerCase() === "vidpro";
+  const vidProStarted = isVidPro && vidProStartedKey === vidProKey;
 
   // Reset and track VidPro playback start so the play reminder stays visible
   // until the user clicks Play on VidPro.
   useEffect(() => {
-    setVidProStarted(false);
     if (!isVidPro) return;
 
     const onMessage = (ev: MessageEvent) => {
@@ -142,13 +145,13 @@ export default function EmbedServerHint({
         eventName === "playing" ||
         (eventName === "timeupdate" && seconds !== null && seconds > 0)
       ) {
-        setVidProStarted(true);
+        setVidProStartedKey(vidProKey);
       }
     };
 
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [isVidPro, selectedServer, embedKey]);
+  }, [isVidPro, vidProKey]);
 
   // Track the player container width so the BingeAPI arrow scales with the player
   useEffect(() => {
@@ -332,7 +335,7 @@ export default function EmbedServerHint({
             onMouseEnter={() => {
               controlsHoveredRef.current = true;
               clearHideTimer();
-              setControlsVisible(true);
+              setHiddenControlsKey(null);
             }}
             onMouseLeave={() => {
               controlsHoveredRef.current = false;
@@ -341,7 +344,7 @@ export default function EmbedServerHint({
             onFocus={() => {
               controlsHoveredRef.current = true;
               clearHideTimer();
-              setControlsVisible(true);
+              setHiddenControlsKey(null);
             }}
             onBlur={() => {
               controlsHoveredRef.current = false;

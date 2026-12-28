@@ -189,25 +189,6 @@ function appendSubtitleParam(
   return `${rawUrl}${sep}${subtitleParam}=${encodeURIComponent(lang)}`;
 }
 
-function applySubtitleLangToUrl(
-  rawUrl: string,
-  subtitleParam?: 'ds_lang' | 'sub',
-  lang = DEFAULT_SUBTITLE_LANG
-): string {
-  if (!subtitleParam) return rawUrl;
-  try {
-    const parsed = new URL(rawUrl);
-    if (!lang) {
-      parsed.searchParams.delete(subtitleParam);
-    } else {
-      parsed.searchParams.set(subtitleParam, lang);
-    }
-    return parsed.toString();
-  } catch {
-    return appendSubtitleParam(rawUrl, subtitleParam, lang);
-  }
-}
-
 function buildServerUrl(
   entry: EmbedServer,
   imdbId: string,
@@ -537,49 +518,6 @@ async function resolveAnimeExternalMapping(
     return mapping;
   } catch {
     return empty;
-  }
-}
-
-async function verifyVidsrcShAvailability(
-  imdbId: string,
-  type: 'movie' | 'tv' | 'anime',
-  season?: string | null,
-  episode?: string | null
-): Promise<boolean> {
-  // vidsrc.sh/api.php only supports IMDb movie/tv lookups, not AniList anime IDs.
-  if (type === 'anime') return false;
-  try {
-    const params = new URLSearchParams({
-      type: type === 'tv' ? 'tv' : 'movie',
-      imdb: imdbId,
-    });
-    if (
-      type === 'tv' &&
-      season &&
-      episode &&
-      /^\d+$/.test(season) &&
-      /^\d+$/.test(episode) &&
-      Number(season) > 0 &&
-      Number(episode) > 0
-    ) {
-      params.set('season', season);
-      params.set('episode', episode);
-    }
-    const res = await fetch(`https://data.vidsrc.sh/api.php?${params.toString()}`, {
-      headers: {
-        'User-Agent': PROBE_USER_AGENT,
-        Referer: 'https://vidsrc.sh/',
-      },
-      signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
-    });
-    if (!res.ok) return false;
-    const data = (await res.json()) as {
-      status_code?: string | number;
-      data?: Record<string, unknown> | null;
-    };
-    return String(data?.status_code) === '200' && Boolean(data?.data);
-  } catch {
-    return false;
   }
 }
 

@@ -4,11 +4,12 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import qrcode from "qrcode-generator";
 import { useDeviceType } from "@/lib/deviceDetection";
-import { getUiVisibility, useAppContext } from "@/lib/appContext";
-import phoneAppVersion from "@/public/downloads/phone-app-version.json";
+import { detectStandalone, getUiVisibility, useAppContext } from "@/lib/appContext";
+import {
+  PHONE_APK_FILENAME,
+  PHONE_APK_HREF as PHONE_APK_DOWNLOAD_PATH,
+} from "@/lib/appDownloads";
 
-const PHONE_APK_FILENAME = `ArvlFlix-Phone-v${phoneAppVersion.versionName}.apk`;
-const PHONE_APK_DOWNLOAD_PATH = `/downloads/${PHONE_APK_FILENAME}`;
 const PHONE_APK_PUBLIC_PATH = "/downloads/ArvlFlix-Phone.apk";
 const TV_APP_PATH = "/tv-app";
 const DEFAULT_SITE_ORIGIN = "https://arvlflix.vercel.app";
@@ -16,15 +17,6 @@ const DEFAULT_SITE_ORIGIN = "https://arvlflix.vercel.app";
 interface QrMatrix {
   getModuleCount(): number;
   isDark(row: number, col: number): boolean;
-}
-
-function detectStandalone(): boolean {
-  if (typeof window === "undefined") return false;
-  const mqStandalone = window.matchMedia?.("(display-mode: standalone)").matches;
-  const iosStandalone =
-    "standalone" in window.navigator &&
-    Boolean((window.navigator as Navigator & { standalone?: boolean }).standalone);
-  return Boolean(mqStandalone || iosStandalone);
 }
 
 function isLocalOrigin(origin: string): boolean {

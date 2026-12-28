@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { OPEN_DOWNLOAD_TUTORIAL_EVENT } from "@/components/WatchTutorialButton";
+import { getQualityRank } from "@/lib/torrent";
 
 export interface DownloadableOption {
   key: string;
@@ -12,20 +13,6 @@ export interface DownloadableOption {
   title?: string;
   directUrl?: string;
   magnetUrl?: string;
-}
-
-const QUALITY_ORDER: Record<string, number> = {
-  "2160p": 1,
-  "4k": 1,
-  "1080p": 2,
-  "720p": 3,
-  "480p": 4,
-  "3d": 5,
-};
-
-function getQualityRank(quality?: string): number {
-  if (!quality) return 99;
-  return QUALITY_ORDER[quality.trim().toLowerCase()] ?? 50;
 }
 
 export function sortDownloadOptions(
@@ -72,8 +59,6 @@ interface DownloadPromptModalProps {
 
 export default function DownloadPromptModal({
   title,
-  mediaLabel,
-  posterUrl,
   options,
   modalOpen,
   onModalOpenChange,

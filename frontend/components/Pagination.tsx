@@ -9,20 +9,24 @@ interface PaginationProps {
   className?: string;
 }
 
-function buildPageNumbers(
+export function buildPageNumbers(
   current: number,
-  total: number | undefined,
+  total: number | null | undefined,
   hasMore: boolean
 ): (number | "ellipsis")[] {
-  const effectiveHasMore = total !== undefined ? current < total : hasMore;
+  const effectiveHasMore =
+    total !== undefined && total !== null ? current < total : hasMore;
 
-  if (total !== undefined && total <= 4) {
+  if (total !== undefined && total !== null && total <= 4) {
     return Array.from({ length: total }, (_, i) => i + 1);
   }
 
   if (current <= 3) {
-    const pages = total !== undefined ? [1, 2, 3].filter((p) => p <= total) : [1, 2, 3];
-    return effectiveHasMore || (total !== undefined && total > 3)
+    const pages =
+      total !== undefined && total !== null
+        ? [1, 2, 3].filter((p) => p <= total)
+        : [1, 2, 3];
+    return effectiveHasMore || (total !== undefined && total !== null && total > 3)
       ? [...pages, "ellipsis"]
       : pages;
   }

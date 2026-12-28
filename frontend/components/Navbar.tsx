@@ -8,7 +8,9 @@ import logoMark from "@/public/icons/logo-mark.png";
 import NavLinks from "@/components/nav-links";
 import SavedListOverlay from "@/components/SavedListOverlay";
 import SearchCommandOverlay from "@/components/SearchCommandOverlay";
-import WatchHelpButton from "@/components/WatchHelpButton";
+import WatchHelpButton, {
+  type WatchHelpVariant,
+} from "@/components/WatchHelpButton";
 import { useModalBackHistory } from "@/lib/historyNavigation";
 import { useLowEndMode } from "@/lib/lowEndMode";
 import { saveStoredDeviceMode, useDeviceType } from "@/lib/deviceDetection";
@@ -31,6 +33,35 @@ const NAV_ITEMS: { id: NavTab; href: string; label: string }[] = [
   { id: "sports", href: "/sports", label: "Sports" },
 ];
 
+function resolveNavHelpVariant(
+  pathname: string | null,
+  activeTab: NavTab
+): WatchHelpVariant {
+  if (pathname) {
+    if (pathname.startsWith("/movie/")) return "movie";
+    if (pathname.startsWith("/movies")) return "movies-catalog";
+    if (pathname.startsWith("/series/")) return "series";
+    if (pathname.startsWith("/series")) return "series-catalog";
+    if (pathname.startsWith("/anime/")) return "anime";
+    if (pathname.startsWith("/anime")) return "anime-catalog";
+    if (pathname.startsWith("/sports")) return "sports-hub";
+    if (pathname === "/") return "home";
+  }
+
+  switch (activeTab) {
+    case "movies":
+      return "movies-catalog";
+    case "series":
+      return "series-catalog";
+    case "anime":
+      return "anime-catalog";
+    case "sports":
+      return "sports-hub";
+    default:
+      return "home";
+  }
+}
+
 export default function Navbar({
   activeTab,
   myListCount,
@@ -48,6 +79,7 @@ export default function Navbar({
   const deviceType = useDeviceType();
   const appContext = useAppContext();
   const { showTvModeButton } = getUiVisibility(appContext, deviceType);
+  const helpVariant = resolveNavHelpVariant(pathname, activeTab);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -132,12 +164,7 @@ export default function Navbar({
             </a>
           )}
 
-          {activeTab === "home" && (
-            <WatchHelpButton
-              variant="home"
-              nav
-            />
-          )}
+          <WatchHelpButton key={helpVariant} variant={helpVariant} nav />
 
           <button
             type="button"

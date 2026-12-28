@@ -2,11 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
 import logoMark from "@/public/icons/logo-mark.png";
-import tvAppVersion from "@/public/downloads/tv-app-version.json";
-
-const TV_APK_VERSION = tvAppVersion.versionName;
-const TV_APK_FILENAME = `ArvlFlix-TV-v${TV_APK_VERSION}.apk`;
-const TV_APK_HREF = `/downloads/${TV_APK_FILENAME}`;
+import {
+  TV_APK_FILENAME,
+  TV_APK_HREF,
+  TV_APK_VERSION,
+} from "@/lib/appDownloads";
 
 export const metadata: Metadata = {
   title: "Download ArvlFlix for Android TV (.APK) | ArvlFlix",

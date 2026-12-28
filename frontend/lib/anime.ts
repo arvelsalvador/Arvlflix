@@ -353,16 +353,6 @@ export async function fetchPopularAnimePage(
   };
 }
 
-export async function fetchPopularAnime(
-  limit = 25,
-  filter: AnimeApiFilter = "bypopularity",
-  genre?: string,
-  page = 1
-): Promise<AnimeShow[]> {
-  const result = await fetchPopularAnimePage(limit, filter, genre, page);
-  return result.items;
-}
-
 export async function searchAnimePage(
   queryText: string,
   limit = 25,
@@ -407,15 +397,6 @@ export async function searchAnimePage(
     hasMore,
     totalPages,
   };
-}
-
-export async function searchAnime(
-  queryText: string,
-  limit = 25,
-  page = 1
-): Promise<AnimeShow[]> {
-  const result = await searchAnimePage(queryText, limit, page);
-  return result.items;
 }
 
 function formatAniListIsoDate(

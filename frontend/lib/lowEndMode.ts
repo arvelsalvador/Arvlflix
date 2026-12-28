@@ -2,10 +2,6 @@ import { useCallback, useEffect, useSyncExternalStore } from "react";
 
 export const LOW_END_MODE_STORAGE_KEY = "arvlflix_low_end_mode";
 export const DEFAULT_LOW_END_MODE = false;
-/** Reduced torrent stats polling interval (ms) when Low End Devices mode is ON */
-export const LOW_END_STATS_POLL_MS = 7000;
-/** Throttle interval (ms) for player onTimeUpdate re-renders when Low End Devices mode is ON */
-export const LOW_END_TIME_UPDATE_THROTTLE_MS = 1000;
 
 const listeners = new Set<() => void>();
 let cachedRaw: string | null = null;

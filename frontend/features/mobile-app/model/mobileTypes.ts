@@ -121,21 +121,6 @@ export function getPosterFallbackGradient(title: string, id = 0): string {
   return POSTER_FALLBACK_GRADIENTS[Math.abs(hash) % POSTER_FALLBACK_GRADIENTS.length];
 }
 
-export function splitHeroTitle(title: string): { lead: string; accent: string } {
-  const words = title.trim().split(/\s+/).filter(Boolean);
-  if (words.length <= 1) {
-    return { lead: title.trim(), accent: "" };
-  }
-  if (words.length === 2) {
-    return { lead: words[0], accent: words[1] };
-  }
-  const splitIdx = words.length > 4 ? words.length - 2 : words.length - 1;
-  return {
-    lead: words.slice(0, splitIdx).join(" "),
-    accent: words.slice(splitIdx).join(" "),
-  };
-}
-
 export function getMobileWatchHref(
   kind: MobileMediaKind,
   id: number | string,

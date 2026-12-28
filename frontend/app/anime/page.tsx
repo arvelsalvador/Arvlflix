@@ -40,7 +40,6 @@ export default function AnimePage() {
               subtitle="Top anime ready to stream"
               hideSearch
               searchKind="anime"
-              helpVariant="anime-catalog"
               searchPlaceholder="Search anime..."
               searchInput={controller.searchInput}
               submittedQuery={controller.submittedQuery}
@@ -56,7 +55,6 @@ export default function AnimePage() {
             toolbarRight={
               <CatalogSearchControls
                 searchKind="anime"
-                helpVariant="anime-catalog"
                 searchPlaceholder="Search anime..."
                 searchInput={controller.searchInput}
                 submittedQuery={controller.submittedQuery}

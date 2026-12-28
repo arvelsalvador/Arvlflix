@@ -50,12 +50,6 @@ export interface Movie {
   embedded_quality?: string;
 }
 
-export interface StreamStats {
-  progress: number;
-  downloadSpeed: number;
-  numPeers: number;
-}
-
 export interface HomeFeedResponse {
   topTen: Movie[];
   trending: Movie[];

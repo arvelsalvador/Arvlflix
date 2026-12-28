@@ -40,7 +40,6 @@ export default function SeriesPage() {
               subtitle="Top shows ready to stream"
               hideSearch
               searchKind="series"
-              helpVariant="series-catalog"
               searchPlaceholder="Search series..."
               searchInput={controller.searchInput}
               submittedQuery={controller.submittedQuery}
@@ -56,7 +55,6 @@ export default function SeriesPage() {
             toolbarRight={
               <CatalogSearchControls
                 searchKind="series"
-                helpVariant="series-catalog"
                 searchPlaceholder="Search series..."
                 searchInput={controller.searchInput}
                 submittedQuery={controller.submittedQuery}

@@ -1,15 +1,5 @@
 import type { Movie, Torrent } from "@/types/movie";
 
-export function formatSpeed(bytesPerSec: number): string {
-  if (bytesPerSec >= 1024 * 1024) {
-    return `${(bytesPerSec / (1024 * 1024)).toFixed(2)} MB/s`;
-  }
-  if (bytesPerSec >= 1024) {
-    return `${(bytesPerSec / 1024).toFixed(0)} KB/s`;
-  }
-  return `${bytesPerSec} B/s`;
-}
-
 export function formatRuntime(minutes?: number): string {
   if (!minutes || minutes <= 0) return "";
   const hours = Math.floor(minutes / 60);
@@ -156,7 +146,29 @@ const QUALITY_ORDER: Record<string, number> = {
   "3d": 5,
 };
 
-function getQualityRank(quality?: string): number {
+export const CAM_QUALITY_RE =
+  /\b(cam|camrip|hd-?cam|hq-?cam|ts|hd-?ts|telesync|tc|hd-?tc|telecine|workprint|wp|screener|scr|dvdscr|pre-?dvd|r5|1xbet|parimatch|korsub|hcsub|clean\s*audio)\b/i;
+
+export function extractTorrentQuality(
+  title: string,
+  options?: { checkCam?: boolean; wordBoundary?: boolean }
+): string {
+  if (options?.checkCam && CAM_QUALITY_RE.test(title)) return "CAM";
+  if (options?.wordBoundary) {
+    if (/\b(2160p|4k|uhd)\b/i.test(title)) return "2160p";
+    if (/\b1080p\b/i.test(title)) return "1080p";
+    if (/\b720p\b/i.test(title)) return "720p";
+    if (/\b480p\b/i.test(title)) return "480p";
+    return "HD";
+  }
+  if (/2160p|4k/i.test(title)) return "2160p";
+  if (/1080p/i.test(title)) return "1080p";
+  if (/720p/i.test(title)) return "720p";
+  if (/480p/i.test(title)) return "480p";
+  return "HD";
+}
+
+export function getQualityRank(quality?: string): number {
   if (!quality) return 99;
   const key = quality.trim().toLowerCase();
   return QUALITY_ORDER[key] ?? 50;

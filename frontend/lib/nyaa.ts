@@ -1,3 +1,4 @@
+import { extractTorrentQuality } from "@/lib/torrent";
 import type { AnimeTorrent } from "@/types/anime";
 import type { Torrent } from "@/types/movie";
 
@@ -66,11 +67,7 @@ function readTag(block: string, tag: string): string {
 }
 
 export function extractQuality(title: string): string {
-  if (/2160p|4k/i.test(title)) return "2160p";
-  if (/1080p/i.test(title)) return "1080p";
-  if (/720p/i.test(title)) return "720p";
-  if (/480p/i.test(title)) return "480p";
-  return "HD";
+  return extractTorrentQuality(title);
 }
 
 function buildMagnet(infoHash: string, title: string): string {

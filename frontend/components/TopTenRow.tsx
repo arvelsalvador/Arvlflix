@@ -60,22 +60,6 @@ function RankNumber({ rank, compact = false }: { rank: number; compact?: boolean
   );
 }
 
-function Rating({ rating }: { rating: number }) {
-  if (!rating || rating <= 0) {
-    return <span className="shrink-0 whitespace-nowrap text-[11px] font-medium text-slate-400/80">N/A</span>;
-  }
-
-  return (
-    <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[12px] font-bold tracking-tight text-white">
-      <span className="text-[13px] leading-none text-amber-400" aria-hidden="true">
-        ★
-      </span>
-      <span>{rating.toFixed(1)}</span>
-      <span className="font-normal text-slate-400/85">/ 10</span>
-    </span>
-  );
-}
-
 function TopTenRow({
   movies,
   series,

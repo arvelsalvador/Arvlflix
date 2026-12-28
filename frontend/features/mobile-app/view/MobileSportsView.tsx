@@ -9,7 +9,10 @@ import {
 import ResolutionBadge from "@/components/ResolutionBadge";
 import { extractYearFromDate, resolveSportsResolution } from "@/lib/mediaQuality";
 import { useSportsStreamFailover } from "@/components/sports/useSportsStreamFailover";
-import { sortSportsStreams } from "@/components/sports/sportsUtils";
+import {
+  formatLiveMinute as formatSportsLiveMinute,
+  sortSportsStreams,
+} from "@/components/sports/sportsUtils";
 import { pushUrlHistory, useModalBackHistory } from "@/lib/historyNavigation";
 import { useLowEndMode } from "@/lib/lowEndMode";
 import {
@@ -92,12 +95,7 @@ function SportCategoryIcon({ name, className }: { name: string; className?: stri
 }
 
 function formatLiveMinute(match: SportplusFixture): string {
-  if (typeof match.time_sec === "number" && match.time_sec > 0) {
-    return `${Math.max(1, Math.floor(match.time_sec / 60))}'`;
-  }
-  const st = (match.status || "").trim();
-  if (st && st.length <= 6 && !/^live$/i.test(st)) return st;
-  return "NOW";
+  return formatSportsLiveMinute(match, "NOW");
 }
 
 function formatCompactTime(iso: string): string {
@@ -189,10 +187,6 @@ function SportsStreamModal({
   const failedSet = useMemo(() => new Set(failedIndices), [failedIndices]);
 
   useEffect(() => {
-    setStreams(sortSportsStreams(match.embed_streams));
-    setLoadingStreams((match.embed_streams?.length ?? 0) === 0);
-    setShowServers(false);
-    setIsPlaying(false);
     scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
 
     let active = true;
@@ -1319,6 +1313,7 @@ export default function MobileSportsView() {
 
       {activeMatch && (
         <SportsStreamModal
+          key={activeMatch.id}
           match={activeMatch}
           allMatches={matches}
           onSelectMatch={(nextMatch) => setActiveMatch(nextMatch)}

@@ -9,11 +9,14 @@ import TrailerButton from "@/components/TrailerButton";
 import RelatedTitles from "@/components/RelatedTitles";
 import TvRemoteNavigation from "@/components/TvRemoteNavigation";
 import EmbedServerHint from "@/components/EmbedServerHint";
-import WatchHelpButton from "@/components/WatchHelpButton";
 import WatchTutorialButton from "@/components/WatchTutorialButton";
 import DownloadPromptModal, {
   type DownloadableOption,
 } from "@/components/DownloadPromptModal";
+import EpisodeSeasonSelector, {
+  type EpisodeCardItem,
+  type SeasonTabItem,
+} from "@/components/EpisodeSeasonSelector";
 import { useMyList } from "@/lib/myList";
 import { upsertContinueWatching } from "@/lib/continueWatching";
 import {
@@ -682,10 +685,6 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
               variant="anime"
               className="px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs sm:text-sm font-semibold backdrop-blur-md"
             />
-            <WatchHelpButton
-              variant="anime"
-              className="px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs sm:text-sm font-semibold backdrop-blur-md"
-            />
           </div>
         </div>
         {loading && !anime ? (
@@ -1120,134 +1119,64 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
               </div>
 
               {/* Seasons & Episodes Selector */}
-              {episodes.length > 0 && anime.type.toLowerCase() !== "movie" && (
-                <section className="mt-6 rounded-[var(--arvl-radius-lg)] bg-[#111524] border-[1.7px] border-[var(--arvl-outline-color)] p-4 sm:p-5">
-                  {/* Clear Season Selection Header */}
-                  {(() => {
-                    const effectiveSeasons: AnimeSeasonOption[] =
-                      seasons.length > 0
-                        ? seasons
-                        : [
-                            {
-                              id: anime.id,
-                              seasonNumber: 1,
-                              title: anime.title,
-                              episodesCount: episodes.length,
-                              year: anime.year,
-                              isCurrent: true,
-                            },
-                          ];
-                    const currentSeason =
-                      effectiveSeasons.find((s) => s.isCurrent) ?? effectiveSeasons[0];
+              {episodes.length > 0 &&
+                anime.type.toLowerCase() !== "movie" &&
+                (() => {
+                  const effectiveSeasons: AnimeSeasonOption[] =
+                    seasons.length > 0
+                      ? seasons
+                      : [
+                          {
+                            id: anime.id,
+                            seasonNumber: 1,
+                            title: anime.title,
+                            episodesCount: episodes.length,
+                            year: anime.year,
+                            isCurrent: true,
+                          },
+                        ];
+                  const currentSeason =
+                    effectiveSeasons.find((s) => s.isCurrent) ??
+                    effectiveSeasons[0];
 
-                    return (
-                      <div className="flex flex-col gap-3 pb-4 mb-4 border-b-[1.7px] border-[var(--arvl-outline-color)]">
-                        <div className="flex flex-wrap items-center justify-between gap-3">
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <span className="shrink-0 inline-flex items-center gap-1.5 rounded-[var(--arvl-radius-tag)] bg-[#3568FF]/15 border-[1.7px] border-[var(--arvl-outline-color)] px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[#9AB8FF]">
-                              Seasons
-                            </span>
-                            <h2 className="text-base sm:text-lg font-bold text-white truncate">
-                              Season {currentSeason.seasonNumber}
-                            </h2>
-                            <span className="shrink-0 text-xs text-slate-400">
-                              · {episodes.length}{" "}
-                              {episodes.length === 1 ? "Episode" : "Episodes"}
-                            </span>
-                          </div>
-                        </div>
+                  const seasonTabs: SeasonTabItem[] = effectiveSeasons.map(
+                    (s) => {
+                      const active = s.id === currentSeason.id;
+                      return {
+                        key: s.id,
+                        label: `Season ${s.seasonNumber}`,
+                        title: s.title,
+                        active,
+                        onSelect: () => {
+                          if (!active) router.push(`/anime/${s.id}`);
+                        },
+                      };
+                    }
+                  );
 
-                        <div
-                          role="tablist"
-                          aria-label="Select anime season"
-                          className="no-scrollbar flex flex-nowrap items-center gap-2 overflow-x-auto pb-0.5"
-                        >
-                          {effectiveSeasons.map((s) => {
-                            const active = s.id === currentSeason.id;
-                            return (
-                              <button
-                                key={s.id}
-                                type="button"
-                                role="tab"
-                                aria-selected={active}
-                                title={s.title}
-                                onClick={() => {
-                                  if (!active) router.push(`/anime/${s.id}`);
-                                }}
-                                className={`shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[var(--arvl-radius-sm)] text-xs font-semibold border-[1.7px] transition cursor-pointer ${
-                                  active
-                                    ? "bg-[#3568FF] border-transparent text-white"
-                                    : "bg-white/[0.04] border-[var(--arvl-outline-color)] text-slate-300 hover:bg-white/[0.1] hover:text-white"
-                                }`}
-                              >
-                                <span>Season {s.seasonNumber}</span>
-                                {s.episodesCount && (
-                                  <span
-                                    className={`rounded-full px-1.5 py-0.2 text-[10px] ${
-                                      active
-                                        ? "bg-white/20 text-white"
-                                        : "bg-white/[0.08] text-slate-400"
-                                    }`}
-                                  >
-                                    {s.episodesCount}
-                                  </span>
-                                )}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    );
-                  })()}
+                  const episodeItems: EpisodeCardItem[] = episodes.map((ep) => {
+                    const hasDirectStream = ep.torrents.length > 0;
+                    return {
+                      key: ep.number,
+                      number: ep.number,
+                      title: ep.title,
+                      subtitle: `Episode ${ep.number}`,
+                      meta: hasDirectStream
+                        ? `${ep.torrents[0].quality} · ${ep.torrents[0].seeds}s`
+                        : "On demand",
+                      active: selectedEpisode?.number === ep.number,
+                      onSelect: () => handleSelectEpisode(ep),
+                    };
+                  });
 
-                  <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                      Episodes
-                    </h3>
-                    <span className="text-xs text-slate-400">
-                      {episodes.filter((e) => e.torrents.length > 0).length} of{" "}
-                      {episodes.length} matched on Nyaa.si
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 max-h-[420px] overflow-y-auto pr-1">
-                    {episodes.map((ep) => {
-                      const isSelected = selectedEpisode?.number === ep.number;
-                      const hasDirectStream = ep.torrents.length > 0;
-                      return (
-                        <button
-                          key={ep.number}
-                          type="button"
-                          onClick={() => handleSelectEpisode(ep)}
-                          className={`text-left rounded-[var(--arvl-radius-xs)] p-3 border-[1.7px] transition cursor-pointer ${
-                            isSelected
-                              ? "bg-[#3568FF] border-transparent text-white"
-                              : "bg-white/[0.03] border-[var(--arvl-outline-color)] text-slate-200 hover:bg-white/[0.07]"
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className={`text-[11px] font-bold tabular-nums ${isSelected ? "text-white" : "text-[#7AA4FF]"}`}>
-                              EP {String(ep.number).padStart(2, "0")}
-                            </span>
-                            {hasDirectStream ? (
-                              <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${isSelected ? "bg-white/20 text-white" : "bg-emerald-500/15 text-emerald-300"}`}>
-                                {ep.torrents[0].quality} · {ep.torrents[0].seeds}s
-                              </span>
-                            ) : (
-                              <span className={`text-[10px] ${isSelected ? "text-white/80" : "text-slate-500"}`}>
-                                On demand
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-xs font-semibold text-white line-clamp-1 mt-1">
-                            {ep.title}
-                          </p>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </section>
-              )}
+                  return (
+                    <EpisodeSeasonSelector
+                      seasons={seasonTabs}
+                      episodes={episodeItems}
+                      seasonAriaLabel="Select anime season"
+                    />
+                  );
+                })()}
             </div>
 
             {/* RIGHT: Anime Info Sidebar */}

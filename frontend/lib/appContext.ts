@@ -72,7 +72,7 @@ export function resolveAppContext(signals: AppContextSignals): AppContext {
   return "browser";
 }
 
-function detectStandalone(): boolean {
+export function detectStandalone(): boolean {
   if (typeof window === "undefined") return false;
   const mqStandalone = window.matchMedia?.("(display-mode: standalone)").matches;
   const iosStandalone =
