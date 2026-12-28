@@ -12462,7 +12462,7 @@
     var splashEl = typeof document !== "undefined" ? document.getElementById("tv-splash") : null;
     if (!splashEl) return;
 
-    var SPLASH_SEEN_KEY = "arvlflix_splash_seen_v1";
+    var SPLASH_SEEN_KEY = "arvlflix_splash_seen_v3";
     var alreadySeen = false;
     try {
       if (window.sessionStorage.getItem(SPLASH_SEEN_KEY) === "1") {
@@ -12476,7 +12476,6 @@
 
     var skipImmediately =
       alreadySeen ||
-      getLowEndMode() ||
       (document.documentElement && document.documentElement.dataset && document.documentElement.dataset.splashSkip === "true");
 
     if (skipImmediately) {
@@ -12484,6 +12483,7 @@
       return;
     }
 
+    var lowEnd = getLowEndMode();
     var reduced = false;
     try {
       reduced =
@@ -12493,8 +12493,8 @@
       reduced = false;
     }
 
-    var exitStartMs = reduced ? 340 : 1080;
-    var removeMs = reduced ? 500 : 1360;
+    var exitStartMs = reduced ? 1150 : lowEnd ? 1750 : 2350;
+    var removeMs = reduced ? 1480 : lowEnd ? 2150 : 2920;
 
     window.setTimeout(function () {
       if (splashEl) splashEl.setAttribute("data-exiting", "true");

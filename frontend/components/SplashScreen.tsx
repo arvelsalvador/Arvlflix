@@ -3,12 +3,14 @@
 import { useEffect, useState } from "react";
 import { getLowEndModeSnapshot } from "@/lib/lowEndMode";
 
-export const SPLASH_SEEN_KEY = "arvlflix_splash_seen_v1";
+export const SPLASH_SEEN_KEY = "arvlflix_splash_seen_v3";
 
-const FULL_EXIT_START_MS = 1080;
-const FULL_UNMOUNT_MS = 1360;
-const REDUCED_EXIT_START_MS = 340;
-const REDUCED_UNMOUNT_MS = 500;
+const FULL_EXIT_START_MS = 2350;
+const FULL_UNMOUNT_MS = 2920;
+const LOW_END_EXIT_START_MS = 1750;
+const LOW_END_UNMOUNT_MS = 2150;
+const REDUCED_EXIT_START_MS = 1150;
+const REDUCED_UNMOUNT_MS = 1480;
 
 function prefersReducedMotion(): boolean {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
@@ -35,7 +37,6 @@ export default function SplashScreen() {
 
     const skipImmediately =
       alreadySeen ||
-      getLowEndModeSnapshot() ||
       document.documentElement.dataset.splashSkip === "true";
 
     if (skipImmediately) {
@@ -45,9 +46,18 @@ export default function SplashScreen() {
       return () => window.clearTimeout(immediateTimer);
     }
 
+    const lowEnd = getLowEndModeSnapshot();
     const reduced = prefersReducedMotion();
-    const exitStartMs = reduced ? REDUCED_EXIT_START_MS : FULL_EXIT_START_MS;
-    const unmountMs = reduced ? REDUCED_UNMOUNT_MS : FULL_UNMOUNT_MS;
+    const exitStartMs = reduced
+      ? REDUCED_EXIT_START_MS
+      : lowEnd
+        ? LOW_END_EXIT_START_MS
+        : FULL_EXIT_START_MS;
+    const unmountMs = reduced
+      ? REDUCED_UNMOUNT_MS
+      : lowEnd
+        ? LOW_END_UNMOUNT_MS
+        : FULL_UNMOUNT_MS;
 
     const fadeTimer = window.setTimeout(() => {
       setExiting(true);

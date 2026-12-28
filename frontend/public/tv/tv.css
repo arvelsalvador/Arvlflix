@@ -7661,8 +7661,35 @@ html[data-low-end-mode="true"] .tv-settings-close:focus {
 /* ArvlFlix TV Launch Splash Screen (GPU-accelerated, Emil Kowalski)  */
 /* ------------------------------------------------------------------ */
 
-html[data-splash-skip="true"] .tv-splash,
+html[data-splash-skip="true"] .tv-splash {
+  display: none !important;
+}
+
 html[data-low-end-mode="true"] .tv-splash {
+  background-image: none;
+  background-color: #060a14;
+  animation: tv-splash-fade-in 260ms ease-out both !important;
+}
+
+html[data-low-end-mode="true"] .tv-splash[data-exiting="true"] {
+  animation: tv-splash-exit 360ms ease-out forwards !important;
+}
+
+html[data-low-end-mode="true"] .tv-splash-center,
+html[data-low-end-mode="true"] .tv-splash-footer,
+html[data-low-end-mode="true"] .tv-splash-mark,
+html[data-low-end-mode="true"] .tv-splash-clapper-arm,
+html[data-low-end-mode="true"] .tv-splash-wordmark,
+html[data-low-end-mode="true"] .tv-splash-subtitle {
+  animation: none !important;
+  transition: none !important;
+}
+
+html[data-low-end-mode="true"] .tv-splash-progress-fill {
+  animation: tv-splash-bar 1550ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both !important;
+}
+
+html[data-low-end-mode="true"] .tv-splash-progress-fill::after {
   display: none !important;
 }
 
@@ -7693,7 +7720,7 @@ html[data-low-end-mode="true"] .tv-splash {
 
 .tv-splash[data-exiting="true"] {
   pointer-events: none;
-  animation: tv-splash-exit 260ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: tv-splash-exit 540ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .tv-splash-center {
@@ -7702,14 +7729,14 @@ html[data-low-end-mode="true"] .tv-splash {
   align-items: center;
   justify-content: center;
   transform: translate3d(0, -4vh, 0) scale(1);
-  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 540ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 480ms cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform, opacity;
 }
 
 .tv-splash[data-exiting="true"] .tv-splash-center {
   opacity: 0;
-  transform: translate3d(0, -4vh, 0) scale(1.035);
+  transform: translate3d(0, -4vh, 0) scale(1.045);
 }
 
 .tv-splash-lockup {
@@ -7724,14 +7751,14 @@ html[data-low-end-mode="true"] .tv-splash {
   height: clamp(3rem, 7.2vw, 5.6rem);
   flex-shrink: 0;
   transform-origin: center;
-  animation: tv-splash-mark-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: tv-splash-mark-in 680ms cubic-bezier(0.16, 1, 0.3, 1) both;
   will-change: transform, opacity;
 }
 
 .tv-splash-clapper-arm {
   transform-origin: 7px 22px;
   transform: rotate(-9deg);
-  animation: tv-splash-clap 460ms cubic-bezier(0.22, 1, 0.36, 1) 40ms both;
+  animation: tv-splash-clap 780ms cubic-bezier(0.16, 1, 0.3, 1) 100ms both;
 }
 
 .tv-splash-wordmark {
@@ -7743,7 +7770,7 @@ html[data-low-end-mode="true"] .tv-splash {
   line-height: 1;
   display: inline-flex;
   align-items: baseline;
-  animation: tv-splash-wordmark-in 420ms cubic-bezier(0.22, 1, 0.36, 1) 50ms both;
+  animation: tv-splash-wordmark-in 700ms cubic-bezier(0.16, 1, 0.3, 1) 110ms both;
   will-change: transform, opacity;
 }
 
@@ -7768,7 +7795,7 @@ html[data-low-end-mode="true"] .tv-splash {
   text-transform: uppercase;
   color: #8492ad;
   text-align: center;
-  animation: tv-splash-fade-up 380ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+  animation: tv-splash-fade-up 660ms cubic-bezier(0.16, 1, 0.3, 1) 240ms both;
   will-change: transform, opacity;
 }
 
@@ -7787,15 +7814,15 @@ html[data-low-end-mode="true"] .tv-splash {
   flex-direction: column;
   align-items: center;
   width: min(calc(100% - 2.5rem), 26rem);
-  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
-  animation: tv-splash-footer-in 380ms cubic-bezier(0.22, 1, 0.36, 1) 170ms both;
+  transition: transform 480ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 440ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: tv-splash-footer-in 640ms cubic-bezier(0.16, 1, 0.3, 1) 340ms both;
   will-change: transform, opacity;
 }
 
 .tv-splash[data-exiting="true"] .tv-splash-footer {
   opacity: 0;
-  transform: translate3d(-50%, 8px, 0);
+  transform: translate3d(-50%, 10px, 0);
 }
 
 .tv-splash-loading-label {
@@ -7807,6 +7834,7 @@ html[data-low-end-mode="true"] .tv-splash {
 }
 
 .tv-splash-progress-track {
+  position: relative;
   width: clamp(200px, 32vw, 390px);
   max-width: 100%;
   height: clamp(6px, 0.72vw, 8px);
@@ -7819,13 +7847,32 @@ html[data-low-end-mode="true"] .tv-splash {
 }
 
 .tv-splash-progress-fill {
+  position: relative;
   width: 100%;
   height: 100%;
   border-radius: 9999px;
+  overflow: hidden;
   transform-origin: left center;
-  background: linear-gradient(90deg, #1b56f5 0%, #3b82f6 58%, #73b6ff 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32);
-  animation: tv-splash-bar 880ms cubic-bezier(0.22, 1, 0.36, 1) 180ms both;
+  background: linear-gradient(90deg, #1b56f5 0%, #3b82f6 55%, #73b6ff 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  animation: tv-splash-bar 1920ms cubic-bezier(0.22, 1, 0.36, 1) 360ms both;
+  will-change: transform;
+}
+
+.tv-splash-progress-fill::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.38) 50%,
+    transparent 100%
+  );
+  animation: tv-splash-sheen 1250ms cubic-bezier(0.4, 0, 0.2, 1) 480ms infinite;
   will-change: transform;
 }
 
@@ -7838,10 +7885,19 @@ html[data-low-end-mode="true"] .tv-splash {
   text-align: center;
 }
 
+@keyframes tv-splash-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 @keyframes tv-splash-mark-in {
   from {
     opacity: 0;
-    transform: translate3d(0, 10px, 0) scale(0.92);
+    transform: translate3d(0, 14px, 0) scale(0.9);
   }
   to {
     opacity: 1;
@@ -7851,7 +7907,7 @@ html[data-low-end-mode="true"] .tv-splash {
 
 @keyframes tv-splash-clap {
   0% {
-    transform: rotate(-19deg);
+    transform: rotate(-20deg);
   }
   100% {
     transform: rotate(-9deg);
@@ -7861,7 +7917,7 @@ html[data-low-end-mode="true"] .tv-splash {
 @keyframes tv-splash-wordmark-in {
   from {
     opacity: 0;
-    transform: translate3d(0, 10px, 0) scale(0.97);
+    transform: translate3d(0, 14px, 0) scale(0.965);
   }
   to {
     opacity: 1;
@@ -7872,7 +7928,7 @@ html[data-low-end-mode="true"] .tv-splash {
 @keyframes tv-splash-fade-up {
   from {
     opacity: 0;
-    transform: translate3d(0, 8px, 0);
+    transform: translate3d(0, 10px, 0);
   }
   to {
     opacity: 1;
@@ -7883,7 +7939,7 @@ html[data-low-end-mode="true"] .tv-splash {
 @keyframes tv-splash-footer-in {
   from {
     opacity: 0;
-    transform: translate3d(-50%, 8px, 0);
+    transform: translate3d(-50%, 10px, 0);
   }
   to {
     opacity: 1;
@@ -7893,16 +7949,28 @@ html[data-low-end-mode="true"] .tv-splash {
 
 @keyframes tv-splash-bar {
   0% {
-    transform: scaleX(0.06);
+    transform: scaleX(0.04);
   }
-  42% {
-    transform: scaleX(0.58);
+  28% {
+    transform: scaleX(0.36);
   }
-  78% {
-    transform: scaleX(0.86);
+  62% {
+    transform: scaleX(0.72);
+  }
+  86% {
+    transform: scaleX(0.92);
   }
   100% {
     transform: scaleX(1);
+  }
+}
+
+@keyframes tv-splash-sheen {
+  0% {
+    transform: translate3d(-100%, 0, 0);
+  }
+  100% {
+    transform: translate3d(140%, 0, 0);
   }
 }
 
@@ -7917,7 +7985,7 @@ html[data-low-end-mode="true"] .tv-splash {
 
 @keyframes tv-splash-failsafe {
   0%,
-  82% {
+  85% {
     opacity: 1;
     visibility: visible;
   }
@@ -7929,7 +7997,7 @@ html[data-low-end-mode="true"] .tv-splash {
 }
 
 .tv-splash-failsafe {
-  animation: tv-splash-failsafe 2.6s ease-out forwards;
+  animation: tv-splash-failsafe 4.6s ease-out forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -7938,12 +8006,12 @@ html[data-low-end-mode="true"] .tv-splash {
   }
 
   .tv-splash[data-exiting="true"] {
-    animation: tv-splash-exit 160ms ease forwards;
+    animation: tv-splash-exit 280ms ease forwards;
   }
 
   .tv-splash-center,
   .tv-splash-footer {
-    transition: opacity 160ms ease;
+    transition: opacity 280ms ease;
     animation: none;
   }
 
@@ -7959,8 +8027,13 @@ html[data-low-end-mode="true"] .tv-splash {
   .tv-splash-clapper-arm,
   .tv-splash-wordmark,
   .tv-splash-subtitle,
-  .tv-splash-progress-fill {
+  .tv-splash-progress-fill,
+  .tv-splash-progress-fill::after {
     animation: none !important;
+  }
+
+  .tv-splash-progress-fill::after {
+    display: none;
   }
 
   .tv-splash-progress-fill {

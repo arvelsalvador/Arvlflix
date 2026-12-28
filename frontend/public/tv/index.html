@@ -8,15 +8,12 @@
   <link rel="icon" href="/icons/logo-mark.png" />
   <script>
     try {
-      if (
-        window.sessionStorage.getItem("arvlflix_splash_seen_v1") === "1" ||
-        window.localStorage.getItem("arvlflix_low_end_mode") === "true"
-      ) {
+      if (window.sessionStorage.getItem("arvlflix_splash_seen_v3") === "1") {
         document.documentElement.dataset.splashSkip = "true";
       }
     } catch (e) {}
   </script>
-  <link rel="stylesheet" href="/tv/tv.css?v=65" />
+  <link rel="stylesheet" href="/tv/tv.css?v=67" />
 </head>
 <body>
   <div id="tv-splash" class="tv-splash tv-splash-failsafe" role="presentation" aria-hidden="true">
@@ -77,6 +74,6 @@
       <strong>Arrows</strong> Move &nbsp;&nbsp; <strong>OK</strong> Select &nbsp;&nbsp; <strong>Back</strong> Return
     </div>
   </footer>
-  <script src="/tv/tv.js?v=63" defer></script>
+  <script src="/tv/tv.js?v=65" defer></script>
 </body>
 </html>

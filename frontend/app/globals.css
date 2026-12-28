@@ -248,7 +248,7 @@ html[data-splash-skip="true"] .arvl-splash {
 
 .arvl-splash[data-exiting="true"] {
   pointer-events: none;
-  animation: arvl-splash-exit 260ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: arvl-splash-exit 540ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .arvl-splash-center {
@@ -257,14 +257,14 @@ html[data-splash-skip="true"] .arvl-splash {
   align-items: center;
   justify-content: center;
   transform: translate3d(0, -4vh, 0) scale(1);
-  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 540ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 480ms cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform, opacity;
 }
 
 .arvl-splash[data-exiting="true"] .arvl-splash-center {
   opacity: 0;
-  transform: translate3d(0, -4vh, 0) scale(1.035);
+  transform: translate3d(0, -4vh, 0) scale(1.045);
 }
 
 .arvl-splash-lockup {
@@ -279,14 +279,14 @@ html[data-splash-skip="true"] .arvl-splash {
   height: clamp(2.85rem, 7.6vw, 5.4rem);
   flex-shrink: 0;
   transform-origin: center;
-  animation: arvl-splash-mark-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: arvl-splash-mark-in 680ms cubic-bezier(0.16, 1, 0.3, 1) both;
   will-change: transform, opacity;
 }
 
 .arvl-splash-clapper-arm {
   transform-origin: 7px 22px;
   transform: rotate(-9deg);
-  animation: arvl-splash-clap 460ms cubic-bezier(0.22, 1, 0.36, 1) 40ms both;
+  animation: arvl-splash-clap 780ms cubic-bezier(0.16, 1, 0.3, 1) 100ms both;
 }
 
 .arvl-splash-wordmark {
@@ -298,7 +298,7 @@ html[data-splash-skip="true"] .arvl-splash {
   line-height: 1;
   display: inline-flex;
   align-items: baseline;
-  animation: arvl-splash-wordmark-in 420ms cubic-bezier(0.22, 1, 0.36, 1) 50ms both;
+  animation: arvl-splash-wordmark-in 700ms cubic-bezier(0.16, 1, 0.3, 1) 110ms both;
   will-change: transform, opacity;
 }
 
@@ -325,7 +325,7 @@ html[data-splash-skip="true"] .arvl-splash {
   text-transform: uppercase;
   color: #8492ad;
   text-align: center;
-  animation: arvl-splash-fade-up 380ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+  animation: arvl-splash-fade-up 660ms cubic-bezier(0.16, 1, 0.3, 1) 240ms both;
   will-change: transform, opacity;
 }
 
@@ -344,15 +344,15 @@ html[data-splash-skip="true"] .arvl-splash {
   flex-direction: column;
   align-items: center;
   width: min(calc(100% - 2.5rem), 26rem);
-  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
-  animation: arvl-splash-footer-in 380ms cubic-bezier(0.22, 1, 0.36, 1) 170ms both;
+  transition: transform 480ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 440ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: arvl-splash-footer-in 640ms cubic-bezier(0.16, 1, 0.3, 1) 340ms both;
   will-change: transform, opacity;
 }
 
 .arvl-splash[data-exiting="true"] .arvl-splash-footer {
   opacity: 0;
-  transform: translate3d(-50%, 8px, 0);
+  transform: translate3d(-50%, 10px, 0);
 }
 
 .arvl-splash-loading-label {
@@ -366,6 +366,7 @@ html[data-splash-skip="true"] .arvl-splash {
 }
 
 .arvl-splash-progress-track {
+  position: relative;
   width: clamp(190px, 32vw, 370px);
   max-width: 100%;
   height: clamp(6px, 0.72vw, 8px);
@@ -378,13 +379,29 @@ html[data-splash-skip="true"] .arvl-splash {
 }
 
 .arvl-splash-progress-fill {
+  position: relative;
   width: 100%;
   height: 100%;
   border-radius: 9999px;
+  overflow: hidden;
   transform-origin: left center;
-  background: linear-gradient(90deg, #1b56f5 0%, #3b82f6 58%, #73b6ff 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32);
-  animation: arvl-splash-bar 880ms cubic-bezier(0.22, 1, 0.36, 1) 180ms both;
+  background: linear-gradient(90deg, #1b56f5 0%, #3b82f6 55%, #73b6ff 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  animation: arvl-splash-bar 1920ms cubic-bezier(0.22, 1, 0.36, 1) 360ms both;
+  will-change: transform;
+}
+
+.arvl-splash-progress-fill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.38) 50%,
+    transparent 100%
+  );
+  animation: arvl-splash-sheen 1250ms cubic-bezier(0.4, 0, 0.2, 1) 480ms infinite;
   will-change: transform;
 }
 
@@ -402,7 +419,7 @@ html[data-splash-skip="true"] .arvl-splash {
 @keyframes arvl-splash-mark-in {
   from {
     opacity: 0;
-    transform: translate3d(0, 10px, 0) scale(0.92);
+    transform: translate3d(0, 14px, 0) scale(0.9);
   }
   to {
     opacity: 1;
@@ -412,7 +429,7 @@ html[data-splash-skip="true"] .arvl-splash {
 
 @keyframes arvl-splash-clap {
   0% {
-    transform: rotate(-19deg);
+    transform: rotate(-20deg);
   }
   100% {
     transform: rotate(-9deg);
@@ -422,7 +439,7 @@ html[data-splash-skip="true"] .arvl-splash {
 @keyframes arvl-splash-wordmark-in {
   from {
     opacity: 0;
-    transform: translate3d(0, 10px, 0) scale(0.97);
+    transform: translate3d(0, 14px, 0) scale(0.965);
   }
   to {
     opacity: 1;
@@ -433,7 +450,7 @@ html[data-splash-skip="true"] .arvl-splash {
 @keyframes arvl-splash-fade-up {
   from {
     opacity: 0;
-    transform: translate3d(0, 8px, 0);
+    transform: translate3d(0, 10px, 0);
   }
   to {
     opacity: 1;
@@ -444,7 +461,7 @@ html[data-splash-skip="true"] .arvl-splash {
 @keyframes arvl-splash-footer-in {
   from {
     opacity: 0;
-    transform: translate3d(-50%, 8px, 0);
+    transform: translate3d(-50%, 10px, 0);
   }
   to {
     opacity: 1;
@@ -454,16 +471,28 @@ html[data-splash-skip="true"] .arvl-splash {
 
 @keyframes arvl-splash-bar {
   0% {
-    transform: scaleX(0.06);
+    transform: scaleX(0.04);
   }
-  42% {
-    transform: scaleX(0.58);
+  28% {
+    transform: scaleX(0.36);
   }
-  78% {
-    transform: scaleX(0.86);
+  62% {
+    transform: scaleX(0.72);
+  }
+  86% {
+    transform: scaleX(0.92);
   }
   100% {
     transform: scaleX(1);
+  }
+}
+
+@keyframes arvl-splash-sheen {
+  0% {
+    transform: translate3d(-100%, 0, 0);
+  }
+  100% {
+    transform: translate3d(140%, 0, 0);
   }
 }
 
@@ -478,7 +507,7 @@ html[data-splash-skip="true"] .arvl-splash {
 
 @keyframes arvl-splash-failsafe {
   0%,
-  82% {
+  85% {
     opacity: 1;
     visibility: visible;
   }
@@ -490,7 +519,7 @@ html[data-splash-skip="true"] .arvl-splash {
 }
 
 .arvl-splash-failsafe {
-  animation: arvl-splash-failsafe 2.6s ease-out forwards;
+  animation: arvl-splash-failsafe 4.6s ease-out forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -499,12 +528,12 @@ html[data-splash-skip="true"] .arvl-splash {
   }
 
   .arvl-splash[data-exiting="true"] {
-    animation: arvl-splash-exit 160ms ease forwards;
+    animation: arvl-splash-exit 280ms ease forwards;
   }
 
   .arvl-splash-center,
   .arvl-splash-footer {
-    transition: opacity 160ms ease;
+    transition: opacity 280ms ease;
     animation: none;
   }
 
@@ -520,8 +549,13 @@ html[data-splash-skip="true"] .arvl-splash {
   .arvl-splash-clapper-arm,
   .arvl-splash-wordmark,
   .arvl-splash-subtitle,
-  .arvl-splash-progress-fill {
+  .arvl-splash-progress-fill,
+  .arvl-splash-progress-fill::after {
     animation: none !important;
+  }
+
+  .arvl-splash-progress-fill::after {
+    display: none;
   }
 
   .arvl-splash-progress-fill {
@@ -530,7 +564,43 @@ html[data-splash-skip="true"] .arvl-splash {
 }
 
 html[data-low-end-mode="true"] .arvl-splash {
+  background-image: none;
+  background-color: #060a14;
+  animation: arvl-splash-fade-in 260ms ease-out both !important;
+  animation-duration: 260ms !important;
+}
+
+html[data-low-end-mode="true"] .arvl-splash[data-exiting="true"] {
+  animation: arvl-splash-exit 360ms ease-out forwards !important;
+  animation-duration: 360ms !important;
+}
+
+html[data-low-end-mode="true"] .arvl-splash-center,
+html[data-low-end-mode="true"] .arvl-splash-footer,
+html[data-low-end-mode="true"] .arvl-splash-mark,
+html[data-low-end-mode="true"] .arvl-splash-clapper-arm,
+html[data-low-end-mode="true"] .arvl-splash-wordmark,
+html[data-low-end-mode="true"] .arvl-splash-subtitle {
+  animation: none !important;
+  transition: none !important;
+}
+
+html[data-low-end-mode="true"] .arvl-splash-progress-fill {
+  animation: arvl-splash-bar 1550ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both !important;
+  animation-duration: 1550ms !important;
+}
+
+html[data-low-end-mode="true"] .arvl-splash-progress-fill::after {
   display: none !important;
+}
+
+@keyframes arvl-splash-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 /* Animated blue smoke background keyframes (transform-only for GPU compositing) */
