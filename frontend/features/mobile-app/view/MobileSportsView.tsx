@@ -9,6 +9,7 @@ import {
 import ResolutionBadge from "@/components/ResolutionBadge";
 import { extractYearFromDate, resolveSportsResolution } from "@/lib/mediaQuality";
 import { useSportsStreamFailover } from "@/components/sports/useSportsStreamFailover";
+import { sortSportsStreams } from "@/components/sports/sportsUtils";
 import { pushUrlHistory, useModalBackHistory } from "@/lib/historyNavigation";
 import { useLowEndMode } from "@/lib/lowEndMode";
 import {
@@ -164,8 +165,8 @@ function SportsStreamModal({
 }) {
   const { t } = useMobileLang();
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const [streams, setStreams] = useState<SportplusEmbedStream[]>(
-    match.embed_streams ?? []
+  const [streams, setStreams] = useState<SportplusEmbedStream[]>(() =>
+    sortSportsStreams(match.embed_streams)
   );
   const [loadingStreams, setLoadingStreams] = useState(
     (match.embed_streams?.length ?? 0) === 0
@@ -188,7 +189,7 @@ function SportsStreamModal({
   const failedSet = useMemo(() => new Set(failedIndices), [failedIndices]);
 
   useEffect(() => {
-    setStreams(match.embed_streams ?? []);
+    setStreams(sortSportsStreams(match.embed_streams));
     setLoadingStreams((match.embed_streams?.length ?? 0) === 0);
     setShowServers(false);
     setIsPlaying(false);
@@ -206,7 +207,7 @@ function SportsStreamModal({
         const list = detail?.embed_streams?.length
           ? detail.embed_streams
           : match.embed_streams ?? [];
-        setStreams(list);
+        setStreams(sortSportsStreams(list));
       })
       .finally(() => {
         if (active) setLoadingStreams(false);

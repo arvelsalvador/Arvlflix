@@ -432,6 +432,20 @@ test("low-end mode reduces backdrop size and page/row limits", () => {
   assert.ok(tv.getSportsPageSize(true) < tv.getSportsPageSize(false));
 });
 
+test("TV poster grid uses 5 columns and exact-multiple page sizes", () => {
+  assert.equal(tv.POSTER_GRID_COLS, 5);
+  assert.equal(tv.getPosterPageSize(false), 25);
+  assert.equal(tv.getPosterPageSize(true), 15);
+  assert.equal(tv.getPosterPageSize(false) % tv.POSTER_GRID_COLS, 0);
+  assert.equal(tv.getPosterPageSize(true) % tv.POSTER_GRID_COLS, 0);
+
+  const row1 = Array.from({ length: tv.POSTER_GRID_COLS }, (_, i) => ({ id: `r1-${i}` }));
+  const row2 = Array.from({ length: tv.POSTER_GRID_COLS }, (_, i) => ({ id: `r2-${i}` }));
+  assert.deepEqual(tv.moveFocusCoords([row1, row2], 0, 4, "right"), { row: 0, col: 4 });
+  assert.deepEqual(tv.moveFocusCoords([row1, row2], 0, 4, "down"), { row: 1, col: 4 });
+  assert.deepEqual(tv.moveFocusCoords([row1, row2], 1, 4, "up"), { row: 0, col: 4 });
+});
+
 test("broken server skipping and faster embed timeout work cleanly", () => {
   assert.equal(tv.EMBED_LOAD_TIMEOUT_MS, 5500);
   const servers = [{ label: "A" }, { label: "B" }, { label: "C" }];
@@ -464,6 +478,51 @@ test("sports SD-first helpers detect SD mirrors, slow connections, and reorder m
   assert.deepEqual(
     tv.orderSportsMirrors(mirrors, false).map((m) => m.label),
     ["HD 1", "SD 1", "HD 2", "SD 2"]
+  );
+});
+
+test("orderSportsMirrors always prioritizes DamiTV ahead of PPV and other providers", () => {
+  assert.equal(tv.isDamiTvSportsMirror({ label: "DamiTV — Main Embed", url: "https://x.test/1" }), true);
+  assert.equal(tv.isDamiTvSportsMirror({ label: "Main Feed", provider: "damitv", url: "https://x.test/2" }), true);
+  assert.equal(tv.isDamiTvSportsMirror({ label: "PPV — HD Server", provider: "ppv", url: "https://x.test/3" }), false);
+
+  const mixed = [
+    { label: "PPV — HD Server", provider: "ppv", quality: "HD", url: "https://x.test/ppv-hd" },
+    { label: "PPV — SD Backup", provider: "ppv", quality: "SD", url: "https://x.test/ppv-sd" },
+    { label: "DamiTV — Main Embed", provider: "damitv", quality: "HD", url: "https://x.test/dami-hd" },
+    { label: "DamiTV — SD Mirror", provider: "damitv", quality: "SD", url: "https://x.test/dami-sd" },
+    { label: "IPTV (Ad-Free) — ESPN", provider: "iptv", quality: "HD", url: "https://x.test/iptv" },
+  ];
+  assert.deepEqual(
+    tv.orderSportsMirrors(mixed, false).map((m) => m.label),
+    [
+      "DamiTV — Main Embed",
+      "DamiTV — SD Mirror",
+      "PPV — HD Server",
+      "PPV — SD Backup",
+      "IPTV (Ad-Free) — ESPN",
+    ]
+  );
+  // Even with SD-first enabled, DamiTV stays ahead of PPV (SD DamiTV first, then HD DamiTV, then SD PPV, etc.)
+  assert.deepEqual(
+    tv.orderSportsMirrors(mixed, true).map((m) => m.label),
+    [
+      "DamiTV — SD Mirror",
+      "DamiTV — Main Embed",
+      "PPV — SD Backup",
+      "PPV — HD Server",
+      "IPTV (Ad-Free) — ESPN",
+    ]
+  );
+
+  // When no DamiTV servers exist, falls back cleanly to PPV / others
+  const noDami = [
+    { label: "PPV — HD Server", provider: "ppv", quality: "HD", url: "https://x.test/ppv-hd" },
+    { label: "IPTV (Ad-Free) — ESPN", provider: "iptv", quality: "HD", url: "https://x.test/iptv" },
+  ];
+  assert.deepEqual(
+    tv.orderSportsMirrors(noDami, false).map((m) => m.label),
+    ["PPV — HD Server", "IPTV (Ad-Free) — ESPN"]
   );
 });
 

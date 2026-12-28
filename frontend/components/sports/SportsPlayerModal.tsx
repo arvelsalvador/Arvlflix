@@ -24,6 +24,7 @@ import {
   isHeadToHeadFixture,
   isHlsStream,
   isSdStream,
+  sortSportsStreams,
 } from "./sportsUtils";
 import { useSportsStreamFailover } from "./useSportsStreamFailover";
 
@@ -330,17 +331,10 @@ export function FixturePlayerModal({
     };
   }, [onClose]);
 
-  const sortedMirrors = useMemo(() => {
-    const raw = fixture.embed_streams ?? [];
-    if (!preferSd) return raw;
-    const sd: SportplusEmbedStream[] = [];
-    const hd: SportplusEmbedStream[] = [];
-    for (const m of raw) {
-      if (isSdStream(m)) sd.push(m);
-      else hd.push(m);
-    }
-    return [...sd, ...hd];
-  }, [fixture, preferSd]);
+  const sortedMirrors = useMemo(
+    () => sortSportsStreams(fixture.embed_streams, preferSd),
+    [fixture, preferSd]
+  );
 
   const {
     activeIndex: activeMirrorIndex,

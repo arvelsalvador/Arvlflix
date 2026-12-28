@@ -18,8 +18,9 @@
 
   var HOME_ROW_LIMIT = 10;
   var LOW_END_HOME_ROW_LIMIT = 6;
-  var POSTER_PAGE_SIZE = 28;
-  var LOW_END_POSTER_PAGE_SIZE = 21;
+  var POSTER_GRID_COLS = 5;
+  var POSTER_PAGE_SIZE = 25;
+  var LOW_END_POSTER_PAGE_SIZE = 15;
   var SPORTS_PAGE_SIZE = 15;
   var LOW_END_SPORTS_PAGE_SIZE = 10;
   var SEARCH_DEBOUNCE_MS = 300;
@@ -2117,17 +2118,32 @@
     return false;
   }
 
+  function isDamiTvSportsMirror(mirror) {
+    if (!mirror) return false;
+    if (String(mirror.provider || "").toLowerCase() === "damitv") return true;
+    var label = String(mirror.label || mirror.name || "").trim();
+    return /^damitv\b/i.test(label);
+  }
+
   function orderSportsMirrors(mirrors, preferSd) {
     if (!Array.isArray(mirrors)) return [];
-    var list = mirrors.slice();
-    if (!preferSd) return list;
-    var sd = [];
-    var hd = [];
-    for (var i = 0; i < list.length; i++) {
-      if (isSdSportsMirror(list[i])) sd.push(list[i]);
-      else hd.push(list[i]);
+    var dami = [];
+    var others = [];
+    for (var i = 0; i < mirrors.length; i++) {
+      if (isDamiTvSportsMirror(mirrors[i])) dami.push(mirrors[i]);
+      else others.push(mirrors[i]);
     }
-    return sd.concat(hd);
+    function orderGroup(group) {
+      if (!preferSd) return group;
+      var sd = [];
+      var hd = [];
+      for (var j = 0; j < group.length; j++) {
+        if (isSdSportsMirror(group[j])) sd.push(group[j]);
+        else hd.push(group[j]);
+      }
+      return sd.concat(hd);
+    }
+    return orderGroup(dami).concat(orderGroup(others));
   }
 
   // Display-only shortening for the sports server pill: mirror labels are
@@ -2771,10 +2787,12 @@
       toHeroBackdrop: toHeroBackdrop,
       pickDistinctBackdrop: pickDistinctBackdrop,
       getHomeRowLimit: getHomeRowLimit,
+      POSTER_GRID_COLS: POSTER_GRID_COLS,
       getPosterPageSize: getPosterPageSize,
       getSportsPageSize: getSportsPageSize,
       EMBED_LOAD_TIMEOUT_MS: EMBED_LOAD_TIMEOUT_MS,
       isSdSportsMirror: isSdSportsMirror,
+      isDamiTvSportsMirror: isDamiTvSportsMirror,
       isSlowNetworkConnection: isSlowNetworkConnection,
       orderSportsMirrors: orderSportsMirrors,
       formatShortSportsServerLabel: formatShortSportsServerLabel,
@@ -6895,7 +6913,7 @@
     };
     var label = titles[kind] || uiText("browse");
     var isSports = kind === "sports";
-    var cols = isSports ? 3 : 7;
+    var cols = isSports ? 3 : POSTER_GRID_COLS;
     var lowEndPage = getLowEndMode();
     var pageSize = isSports ? getSportsPageSize(lowEndPage) : getPosterPageSize(lowEndPage);
     var activeGenre = genre || "All";
@@ -7711,9 +7729,9 @@
       appEl.appendChild(el("div", "tv-status", uiText("noSavedYet")));
     } else {
       var grid = el("div", "tv-grid tv-grid-posters");
-      for (var i = 0; i < saved.length; i += 7) {
+      for (var i = 0; i < saved.length; i += POSTER_GRID_COLS) {
         var line = [];
-        for (var j = i; j < Math.min(i + 7, saved.length); j++) {
+        for (var j = i; j < Math.min(i + POSTER_GRID_COLS, saved.length); j++) {
           var kind = saved[j]._tvKind || "movie";
           var card = makeHomePosterTile(normalizeItem(kind, saved[j]));
           grid.appendChild(card.tileEl);
@@ -8323,6 +8341,7 @@
               label: baseLbl,
               url: st.url,
               quality: st.quality,
+              provider: st.provider,
               is_hls: Boolean(st.is_hls || /\.m3u8(\?|$)/i.test(st.url)),
             });
           }
@@ -11847,6 +11866,7 @@
                 label: fxBaseLabel,
                 url: st.url,
                 quality: st.quality,
+                provider: st.provider,
               };
               if (isSdSportsMirror(fxEntry) && !/\bSD\b/i.test(fxEntry.label)) {
                 fxEntry.label = fxEntry.label + " [SD]";
@@ -11889,6 +11909,7 @@
                 label: spBaseLabel,
                 url: m.url,
                 quality: m.quality,
+                provider: m.provider,
               };
               if (isSdSportsMirror(spEntry) && !/\bSD\b/i.test(spEntry.label)) {
                 spEntry.label = spEntry.label + " [SD]";

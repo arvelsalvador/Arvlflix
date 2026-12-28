@@ -180,6 +180,41 @@ export function isSdStream(stream: SportplusEmbedStream): boolean {
   return /\bSD\b|540p|480p|360p|low[-_\s]?res/i.test(combined);
 }
 
+export function isDamiTvStream(stream?: SportplusEmbedStream | null): boolean {
+  if (!stream) return false;
+  if (stream.provider === "damitv") return true;
+  return /^damitv\b/i.test((stream.label ?? "").trim());
+}
+
+/**
+ * Always sorts DamiTV streams ahead of PPV and other providers so DamiTV is
+ * the default server when available. When preferSd is true, SD streams are
+ * preferred within each provider group without demoting DamiTV behind PPV.
+ */
+export function sortSportsStreams(
+  streams?: readonly SportplusEmbedStream[] | null,
+  preferSd = false
+): SportplusEmbedStream[] {
+  if (!streams || streams.length === 0) return [];
+  const dami: SportplusEmbedStream[] = [];
+  const others: SportplusEmbedStream[] = [];
+  for (const stream of streams) {
+    if (isDamiTvStream(stream)) dami.push(stream);
+    else others.push(stream);
+  }
+  const orderGroup = (group: SportplusEmbedStream[]) => {
+    if (!preferSd) return group;
+    const sd: SportplusEmbedStream[] = [];
+    const hd: SportplusEmbedStream[] = [];
+    for (const s of group) {
+      if (isSdStream(s)) sd.push(s);
+      else hd.push(s);
+    }
+    return [...sd, ...hd];
+  };
+  return [...orderGroup(dami), ...orderGroup(others)];
+}
+
 export function isSlowConnection(): boolean {
   if (typeof navigator === "undefined") return false;
   const nav = navigator as Navigator & {

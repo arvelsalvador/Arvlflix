@@ -12,6 +12,7 @@ export interface SportsMirror {
   is_hls?: boolean;
   quality?: string;
   language?: string;
+  provider?: "ppv" | "damitv" | "iptv";
 }
 
 export interface SportsEvent {
@@ -46,6 +47,7 @@ function fixtureToSportsEvent(
     is_hls: Boolean(s.is_hls),
     quality: s.quality,
     language: s.language || "EN",
+    provider: s.provider,
   }));
 
   return {

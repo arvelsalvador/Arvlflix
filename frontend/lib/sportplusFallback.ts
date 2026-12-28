@@ -640,7 +640,7 @@ async function buildGlobalSnapshot(): Promise<GlobalSportsSnapshot | null> {
     }
   }
 
-  // 2. Secondary provider: DamiTV (merged as backup mirrors on matching PPV fixtures, or added standalone)
+  // 2. Primary stream provider: DamiTV (prepended ahead of PPV mirrors on matching fixtures, or added standalone)
   for (const cat of damiRes.categories) {
     const sportName = normalizeSportCategoryName(cat.category || "Sports");
     const sportId = hashPositiveInt(`sport:${sportName.toLowerCase()}`);
@@ -673,14 +673,19 @@ async function buildGlobalSnapshot(): Promise<GlobalSportsSnapshot | null> {
       const existing = mergeKey ? fixtureByMergeKey.get(mergeKey) : undefined;
 
       if (existing) {
-        const existingUrls = new Set(
-          (existing.embed_streams ?? []).map((s) => s.url)
-        );
-        const extras = damiEmbedStreams
-          .filter((s) => !existingUrls.has(s.url))
-          .map((s) => ({ ...s, kind: "failover" as const }));
-        if (extras.length > 0) {
-          const merged = [...(existing.embed_streams ?? []), ...extras];
+        const existingStreams = existing.embed_streams ?? [];
+        const existingUrls = new Set(existingStreams.map((s) => s.url));
+        const newDami = damiEmbedStreams.filter((s) => !existingUrls.has(s.url));
+        if (newDami.length > 0) {
+          const existingDami = existingStreams.filter((s) => s.provider === "damitv");
+          const existingOther = existingStreams
+            .filter((s) => s.provider !== "damitv")
+            .map((s) => (s.kind === "parent" ? { ...s, kind: "failover" as const } : s));
+          const allDami = [...existingDami, ...newDami].map((s, idx) => ({
+            ...s,
+            kind: idx === 0 ? ("parent" as const) : ("variant" as const),
+          }));
+          const merged = [...allDami, ...existingOther];
           existing.embed_streams = merged;
           const existingDetail = detailsById.get(existing.id);
           if (existingDetail) existingDetail.embed_streams = merged;
