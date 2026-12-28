@@ -892,8 +892,8 @@ html[data-low-end-mode="true"] .tv-nav-tab:focus {
   gap: 1.1rem;
   overflow-x: auto;
   overflow-y: visible;
-  padding: 1.1rem 1.1rem 1.25rem 1.1rem;
-  margin: -1.1rem -1.1rem -0.55rem -1.1rem;
+  padding: 1.35rem 1.35rem 1.5rem 1.35rem;
+  margin: -1.35rem -1.35rem -0.75rem -1.35rem;
   scrollbar-width: none;
   scroll-behavior: smooth;
 }
@@ -922,6 +922,7 @@ html[data-low-end-mode="true"] .tv-nav-tab:focus {
 
 /* Vertical poster card with caption below (Homepage Movies/Series/Anime) */
 .tv-poster-tile {
+  position: relative;
   flex: 0 0 auto;
   width: 11.2rem;
   display: flex;
@@ -1849,7 +1850,8 @@ html[data-low-end-mode="true"] .tv-nav-tab:focus {
 .tv-grid {
   display: grid;
   gap: 1rem;
-  padding: 0.4rem 0;
+  padding: 1rem 0.85rem;
+  margin: -0.6rem -0.85rem;
 }
 
 .tv-grid-posters {
@@ -2116,12 +2118,12 @@ body.tv-detail-mode .tv-root {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  padding: 1.2rem 5.5rem 3.4rem 5.5rem;
+  padding: 0.85rem 5.5rem 3.2rem 5.5rem;
   background-color: #02040a;
 }
 
 body.tv-detail-mode .tv-header {
-  padding: 0.2rem 0 0.8rem 0;
+  padding: 0.1rem 0 0.45rem 0;
 }
 
 .tv-detail-bg {
@@ -2199,7 +2201,7 @@ body.tv-detail-mode .tv-header,
   flex-direction: column;
   flex: 1 1 auto;
   min-height: 0;
-  gap: 1rem;
+  gap: 0.55rem;
   justify-content: space-between;
 }
 
@@ -2690,13 +2692,13 @@ body.tv-detail-mode .tv-info-left {
 }
 
 .tv-detail-poster-col {
-  flex: 0 0 10.8rem;
-  width: 10.8rem;
+  flex: 0 0 9.8rem;
+  width: 9.8rem;
 }
 
 .tv-detail-poster {
-  width: 10.8rem;
-  height: 15.8rem;
+  width: 9.8rem;
+  height: 14.5rem;
   border-radius: var(--tv-radius-md);
   border: 0;
   background: linear-gradient(160deg, #25407a 0%, #101d3d 100%);
@@ -2719,8 +2721,8 @@ body.tv-detail-mode .tv-info-left {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.55rem;
-  padding-top: 0.15rem;
+  gap: 0.4rem;
+  padding-top: 0.1rem;
 }
 
 .tv-detail-title {
@@ -2802,10 +2804,10 @@ body.tv-detail-mode .tv-info-left {
 }
 
 .tv-detail-strips {
-  margin-top: 0.6rem;
+  margin-top: 0.25rem;
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
+  gap: 0.35rem;
   flex: 0 0 auto;
 }
 
@@ -2821,8 +2823,8 @@ body.tv-detail-mode .tv-info-left {
   gap: 0.75rem;
   overflow-x: auto;
   overflow-y: visible;
-  padding: 0.45rem 0.6rem;
-  margin: -0.45rem -0.6rem;
+  padding: 1.1rem 1.1rem;
+  margin: -1.1rem -1.1rem;
   scrollbar-width: none;
 }
 
@@ -3041,13 +3043,15 @@ body.tv-detail-mode .tv-info-left {
 .tv-more-grid {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
+  align-items: stretch;
   gap: 0.85rem;
-  padding: 0.35rem 0;
+  padding: 1rem 0.85rem;
+  margin: -0.65rem -0.85rem;
 }
 
 .tv-more-card {
   width: 100%;
-  height: 15.8rem;
+  height: 100%;
   border-radius: var(--tv-radius-md);
   border: var(--tv-outline-width) solid transparent;
   background-color: #0e1a36;
@@ -3059,9 +3063,15 @@ body.tv-detail-mode .tv-info-left {
   font-family: inherit;
 }
 
+.tv-more-card .tv-poster-wrap {
+  flex: 0 0 auto;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+}
+
 .tv-more-seemore {
   width: 100%;
-  height: 15.8rem;
+  height: 100%;
   border-radius: var(--tv-radius-md);
   border: var(--tv-outline-width) solid transparent;
   background: linear-gradient(180deg, #132146 0%, #0b142d 100%);
@@ -3103,6 +3113,7 @@ body.tv-detail-mode .tv-info-left {
 }
 
 .tv-more-card .tv-card-footer {
+  flex: 1 1 auto;
   padding: 0.35rem 0.65rem;
 }
 
@@ -7214,25 +7225,58 @@ html[data-low-end-mode="true"] .tv-btn-primary.tv-btn-play-big:focus {
   color: #ffffff !important;
 }
 
-/* White outline focus & hover highlight for movie, series, anime, and sports cards */
-.tv-continue-card {
-  --tv-focus-scale: 1.03;
-}
-
-/* Keep poster cards unscaled (1:1) on focus/hover so TV WebViews don't soften poster art */
+/* White outline + 1.07 scale focus & hover highlight for movie, series, anime, and sports cards */
+.tv-continue-card,
 .tv-poster-card,
 .tv-card,
-.tv-more-card {
-  --tv-focus-scale: 1;
-}
-
 .tv-card-wide,
+.tv-more-card,
 .tv-more-seemore,
 .tv-seemore-card,
 .tv-ep-card,
 .tv-sports-card,
 .tv-fixture-card {
-  --tv-focus-scale: 1.04;
+  --tv-focus-scale: 1.07;
+}
+
+.tv-poster-tile:has(.tv-poster-card:hover),
+.tv-poster-tile:has(.tv-poster-card.tv-focused),
+.tv-poster-tile:has(.tv-poster-card:focus) {
+  z-index: 20;
+}
+
+.tv-continue-card:not(.tv-card-disabled):hover,
+.tv-continue-card:not(.tv-card-disabled).tv-focused,
+.tv-continue-card:not(.tv-card-disabled):focus,
+.tv-poster-card:not(.tv-card-disabled):hover,
+.tv-poster-card:not(.tv-card-disabled).tv-focused,
+.tv-poster-card:not(.tv-card-disabled):focus,
+.tv-card:not(.tv-card-disabled):hover,
+.tv-card:not(.tv-card-disabled).tv-focused,
+.tv-card:not(.tv-card-disabled):focus,
+.tv-card-wide:not(.tv-card-disabled):hover,
+.tv-card-wide:not(.tv-card-disabled).tv-focused,
+.tv-card-wide:not(.tv-card-disabled):focus,
+.tv-more-card:not(.tv-card-disabled):hover,
+.tv-more-card:not(.tv-card-disabled).tv-focused,
+.tv-more-card:not(.tv-card-disabled):focus,
+.tv-more-seemore:not(.tv-card-disabled):hover,
+.tv-more-seemore:not(.tv-card-disabled).tv-focused,
+.tv-more-seemore:not(.tv-card-disabled):focus,
+.tv-seemore-card:not(.tv-card-disabled):hover,
+.tv-seemore-card:not(.tv-card-disabled).tv-focused,
+.tv-seemore-card:not(.tv-card-disabled):focus,
+.tv-ep-card:not(.tv-card-disabled):hover,
+.tv-ep-card:not(.tv-card-disabled).tv-focused,
+.tv-ep-card:not(.tv-card-disabled):focus,
+.tv-sports-card:not(.tv-card-disabled):hover,
+.tv-sports-card:not(.tv-card-disabled).tv-focused,
+.tv-sports-card:not(.tv-card-disabled):focus,
+.tv-fixture-card:not(.tv-card-disabled):hover,
+.tv-fixture-card:not(.tv-card-disabled).tv-focused,
+.tv-fixture-card:not(.tv-card-disabled):focus {
+  transform: scale(1.07);
+  z-index: 20;
 }
 
 .tv-continue-card:not(.tv-card-disabled):hover,
@@ -7285,6 +7329,40 @@ html[data-low-end-mode="true"] .tv-btn-primary.tv-btn-play-big:focus {
   opacity: 1;
   color: #ffffff;
   transform: translateY(2px);
+}
+
+html[data-low-end-mode="true"] .tv-continue-card:not(.tv-card-disabled):hover,
+html[data-low-end-mode="true"] .tv-continue-card:not(.tv-card-disabled).tv-focused,
+html[data-low-end-mode="true"] .tv-continue-card:not(.tv-card-disabled):focus,
+html[data-low-end-mode="true"] .tv-poster-card:not(.tv-card-disabled):hover,
+html[data-low-end-mode="true"] .tv-poster-card:not(.tv-card-disabled).tv-focused,
+html[data-low-end-mode="true"] .tv-poster-card:not(.tv-card-disabled):focus,
+html[data-low-end-mode="true"] .tv-card:not(.tv-card-disabled):hover,
+html[data-low-end-mode="true"] .tv-card:not(.tv-card-disabled).tv-focused,
+html[data-low-end-mode="true"] .tv-card:not(.tv-card-disabled):focus,
+html[data-low-end-mode="true"] .tv-card-wide:not(.tv-card-disabled):hover,
+html[data-low-end-mode="true"] .tv-card-wide:not(.tv-card-disabled).tv-focused,
+html[data-low-end-mode="true"] .tv-card-wide:not(.tv-card-disabled):focus,
+html[data-low-end-mode="true"] .tv-more-card:not(.tv-card-disabled):hover,
+html[data-low-end-mode="true"] .tv-more-card:not(.tv-card-disabled).tv-focused,
+html[data-low-end-mode="true"] .tv-more-card:not(.tv-card-disabled):focus,
+html[data-low-end-mode="true"] .tv-more-seemore:not(.tv-card-disabled):hover,
+html[data-low-end-mode="true"] .tv-more-seemore:not(.tv-card-disabled).tv-focused,
+html[data-low-end-mode="true"] .tv-more-seemore:not(.tv-card-disabled):focus,
+html[data-low-end-mode="true"] .tv-seemore-card:not(.tv-card-disabled):hover,
+html[data-low-end-mode="true"] .tv-seemore-card:not(.tv-card-disabled).tv-focused,
+html[data-low-end-mode="true"] .tv-seemore-card:not(.tv-card-disabled):focus,
+html[data-low-end-mode="true"] .tv-ep-card:not(.tv-card-disabled):hover,
+html[data-low-end-mode="true"] .tv-ep-card:not(.tv-card-disabled).tv-focused,
+html[data-low-end-mode="true"] .tv-ep-card:not(.tv-card-disabled):focus,
+html[data-low-end-mode="true"] .tv-sports-card:not(.tv-card-disabled):hover,
+html[data-low-end-mode="true"] .tv-sports-card:not(.tv-card-disabled).tv-focused,
+html[data-low-end-mode="true"] .tv-sports-card:not(.tv-card-disabled):focus,
+html[data-low-end-mode="true"] .tv-fixture-card:not(.tv-card-disabled):hover,
+html[data-low-end-mode="true"] .tv-fixture-card:not(.tv-card-disabled).tv-focused,
+html[data-low-end-mode="true"] .tv-fixture-card:not(.tv-card-disabled):focus {
+  transform: scale(1.07) !important;
+  z-index: 20;
 }
 
 html[data-low-end-mode="true"] .tv-continue-card:not(.tv-card-disabled):hover,
