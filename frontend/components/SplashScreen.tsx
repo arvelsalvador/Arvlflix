@@ -5,12 +5,12 @@ import { getLowEndModeSnapshot } from "@/lib/lowEndMode";
 
 export const SPLASH_SEEN_KEY = "arvlflix_splash_seen_v3";
 
-const FULL_EXIT_START_MS = 4440;
-const FULL_UNMOUNT_MS = 5000;
-const LOW_END_EXIT_START_MS = 4560;
-const LOW_END_UNMOUNT_MS = 5000;
-const REDUCED_EXIT_START_MS = 4680;
-const REDUCED_UNMOUNT_MS = 5000;
+const FULL_EXIT_START_MS = 3260;
+const FULL_UNMOUNT_MS = 3800;
+const LOW_END_EXIT_START_MS = 3360;
+const LOW_END_UNMOUNT_MS = 3800;
+const REDUCED_EXIT_START_MS = 3480;
+const REDUCED_UNMOUNT_MS = 3800;
 
 function prefersReducedMotion(): boolean {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
