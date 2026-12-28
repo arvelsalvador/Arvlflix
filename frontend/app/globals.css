@@ -363,7 +363,7 @@ html[data-splash-active="true"] body > :not([data-arvl-splash="true"]) {
 
 .arvl-splash-progress-track {
   position: relative;
-  width: clamp(190px, 32vw, 310px);
+  width: clamp(136px, 22vw, 200px);
   max-width: 100%;
   height: clamp(4px, 0.45vw, 5px);
   border-radius: 9999px;

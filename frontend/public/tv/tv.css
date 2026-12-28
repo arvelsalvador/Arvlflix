@@ -7835,7 +7835,7 @@ html[data-low-end-mode="true"] .tv-splash-progress-fill::after {
 
 .tv-splash-progress-track {
   position: relative;
-  width: clamp(200px, 32vw, 340px);
+  width: clamp(150px, 20vw, 220px);
   max-width: 100%;
   height: clamp(4px, 0.45vw, 5px);
   border-radius: 9999px;
