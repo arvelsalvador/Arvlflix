@@ -2123,7 +2123,7 @@ body.tv-detail-mode .tv-root {
 }
 
 body.tv-detail-mode .tv-header {
-  padding: 0.1rem 0 0.45rem 0;
+  padding: 0.1rem 0 1.15rem 0;
 }
 
 .tv-detail-bg {
@@ -2692,13 +2692,13 @@ body.tv-detail-mode .tv-info-left {
 }
 
 .tv-detail-poster-col {
-  flex: 0 0 9.8rem;
-  width: 9.8rem;
+  flex: 0 0 8.8rem;
+  width: 8.8rem;
 }
 
 .tv-detail-poster {
-  width: 9.8rem;
-  height: 14.5rem;
+  width: 8.8rem;
+  height: 13rem;
   border-radius: var(--tv-radius-md);
   border: 0;
   background: linear-gradient(160deg, #25407a 0%, #101d3d 100%);
