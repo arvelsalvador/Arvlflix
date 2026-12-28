@@ -70,18 +70,26 @@ test("classifyRemoteKey handles arrows, OK, Tizen 10009, webOS 461, Escape, Back
   assert.equal(tv.classifyRemoteKey({ key: "Backspace" }), "backspace");
 });
 
-test("toSmallPoster downscales TMDB URLs to w185 and leaves other URLs intact", () => {
+test("toSmallPoster upgrades TMDB and Metahub poster URLs for crisp TV rendering and leaves other URLs intact", () => {
   assert.equal(
-    tv.toSmallPoster("https://image.tmdb.org/t/p/w500/abc.jpg"),
-    "https://image.tmdb.org/t/p/w185/abc.jpg"
+    tv.toSmallPoster("https://image.tmdb.org/t/p/w185/abc.jpg"),
+    "https://image.tmdb.org/t/p/w500/abc.jpg"
+  );
+  assert.equal(
+    tv.toSmallPoster("https://image.tmdb.org/t/p/w342/abc.jpg"),
+    "https://image.tmdb.org/t/p/w500/abc.jpg"
   );
   assert.equal(
     tv.toSmallPoster("https://image.tmdb.org/t/p/original/xyz.jpg"),
-    "https://image.tmdb.org/t/p/w185/xyz.jpg"
+    "https://image.tmdb.org/t/p/w500/xyz.jpg"
   );
   assert.equal(
-    tv.toSmallPoster("https://yts.mx/assets/images/medium-cover.jpg"),
-    "https://yts.mx/assets/images/medium-cover.jpg"
+    tv.toSmallPoster("https://images.metahub.space/poster/small/tt1234567/img"),
+    "https://images.metahub.space/poster/big/tt1234567/img"
+  );
+  assert.equal(
+    tv.toSmallPoster("https://yts.mx/assets/images/large-cover.jpg"),
+    "https://yts.mx/assets/images/large-cover.jpg"
   );
   assert.equal(tv.toSmallPoster(""), "");
 });
@@ -92,7 +100,7 @@ test("getNavTabIndex maps each navbar tab to its focus column in row 0", () => {
   assert.equal(tv.getNavTabIndex("series"), 2);
   assert.equal(tv.getNavTabIndex("anime"), 3);
   assert.equal(tv.getNavTabIndex("sports"), 4);
-  assert.equal(tv.getNavTabIndex("saved"), 5);
+  assert.equal(tv.getNavTabIndex("saved"), 6);
   assert.equal(tv.getNavTabIndex("unknown"), 0);
   assert.equal(tv.getNavTabIndex(""), 0);
 });
@@ -100,7 +108,7 @@ test("getNavTabIndex maps each navbar tab to its focus column in row 0", () => {
 test("getDefaultNavFocus defaults fresh entry to the selected navbar tab, not the first card", () => {
   assert.deepEqual(tv.getDefaultNavFocus("movies", undefined, undefined), { row: 0, col: 1 });
   assert.deepEqual(tv.getDefaultNavFocus("series", undefined, undefined), { row: 0, col: 2 });
-  assert.deepEqual(tv.getDefaultNavFocus("saved", undefined, undefined), { row: 0, col: 5 });
+  assert.deepEqual(tv.getDefaultNavFocus("saved", undefined, undefined), { row: 0, col: 6 });
 });
 
 test("getDefaultNavFocus keeps explicit restore coordinates (Back / genre / pager)", () => {

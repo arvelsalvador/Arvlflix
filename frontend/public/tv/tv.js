@@ -901,7 +901,10 @@
   function toSmallPoster(url) {
     if (!url || typeof url !== "string") return "";
     if (url.indexOf("image.tmdb.org/t/p/") !== -1) {
-      return url.replace(/\/t\/p\/(?:original|w\d+)\//, "/t/p/w185/");
+      return url.replace(/\/t\/p\/(?:original|w\d+)\//, "/t/p/w500/");
+    }
+    if (url.indexOf("/poster/small/") !== -1 || url.indexOf("/poster/medium/") !== -1) {
+      return url.replace(/\/poster\/(?:small|medium)\//, "/poster/big/");
     }
     return url;
   }
@@ -909,7 +912,7 @@
   function toSmallBackdrop(url) {
     if (!url || typeof url !== "string") return "";
     if (url.indexOf("image.tmdb.org/t/p/") !== -1) {
-      return url.replace(/\/t\/p\/(?:original|w\d+)\//, "/t/p/w300/");
+      return url.replace(/\/t\/p\/(?:original|w\d+)\//, "/t/p/w500/");
     }
     return url;
   }
@@ -1043,7 +1046,8 @@
   }
 
   function getNavTabIndex(activeTab) {
-    if (activeTab === "saved") return TV_NAV_TABS.length;
+    // Top row order: TV_NAV_TABS (0..4), Boost toggle (5), Saved button (6), ...
+    if (activeTab === "saved") return TV_NAV_TABS.length + 1;
     for (var i = 0; i < TV_NAV_TABS.length; i++) {
       if (TV_NAV_TABS[i].id === activeTab) return i;
     }
@@ -5241,6 +5245,7 @@
 
     var actions = el("div", "tv-header-actions");
     var btnUpdate = getTvApkBridge() ? makeTvUpdateButton() : null;
+    var btnLowEnd = makeLowEndToggleButton();
     var btnSave = makeIconButton(
       "dark",
       activeTab === "saved" ? ICONS.savedFilled : ICONS.saved,
@@ -5261,6 +5266,7 @@
     btnMenu.classList.add("tv-btn-menu");
 
     if (btnUpdate) actions.appendChild(btnUpdate);
+    actions.appendChild(btnLowEnd);
     actions.appendChild(btnSave);
     if (btnSearch) actions.appendChild(btnSearch);
     actions.appendChild(btnMenu);
@@ -5292,6 +5298,7 @@
         },
       });
     }
+    topRow.push(makeLowEndFocusItem(btnLowEnd));
     topRow.push({
       el: btnSave,
       title: formatSavedNavLabel(savedCount),
@@ -5343,7 +5350,7 @@
     if (!isFinite(ratingNum) || ratingNum < 0) ratingNum = 0;
     if (kind === "movie") {
       var title = raw.title_english || raw.title || uiText("untitled");
-      var poster = toSmallPoster(raw.medium_cover_image || raw.large_cover_image || "");
+      var poster = toSmallPoster(raw.large_cover_image || raw.medium_cover_image || "");
       var backdrop = toSmallBackdrop(raw.background_image || raw.background_image_original || "") || poster;
       var parts = [uiText("kindMovie")];
       if (raw.year) parts.push(String(raw.year));
@@ -8743,7 +8750,7 @@
 
       var posterUrl =
         kind === "movie"
-          ? toSmallPoster(item.medium_cover_image || item.large_cover_image || "")
+          ? toSmallPoster(item.large_cover_image || item.medium_cover_image || "")
           : kind === "series" || kind === "anime"
             ? toSmallPoster(item.poster || "")
             : "";
