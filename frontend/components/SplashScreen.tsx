@@ -165,29 +165,17 @@ export default function SplashScreen() {
           </span>
         </div>
 
-        <p className="arvl-splash-subtitle">
-          <span>MOVIES</span>
-          <span className="arvl-splash-dot" aria-hidden="true">
-            •
-          </span>
-          <span>SERIES</span>
-          <span className="arvl-splash-dot" aria-hidden="true">
-            •
-          </span>
-          <span>ANIME</span>
-          <span className="arvl-splash-dot" aria-hidden="true">
-            •
-          </span>
-          <span>SPORTS</span>
-        </p>
+        {/* Sleek Apple-style loading bar directly below ArvlFlix */}
+        <div className="arvl-splash-loader">
+          <span className="arvl-splash-loading-label">Loading...</span>
+          <div className="arvl-splash-progress-track">
+            <div className="arvl-splash-progress-fill" />
+          </div>
+        </div>
       </div>
 
-      {/* Bottom section: Loading..., Apple-style pill progress bar, and copyright */}
+      {/* Bottom copyright */}
       <div className="arvl-splash-footer">
-        <span className="arvl-splash-loading-label">Loading...</span>
-        <div className="arvl-splash-progress-track">
-          <div className="arvl-splash-progress-fill" />
-        </div>
         <span className="arvl-splash-copyright">
           © 2026 ArvlFlix. All rights reserved.
         </span>

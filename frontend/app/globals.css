@@ -264,7 +264,7 @@ html[data-splash-active="true"] body > :not([data-arvl-splash="true"]) {
   align-items: center;
   justify-content: center;
   width: min(calc(100% - 2rem), 42rem);
-  transform: translate3d(0, -3.5vh, 0) scale(1);
+  transform: translate3d(0, -1vh, 0) scale(1);
   transition:
     transform 380ms cubic-bezier(0.22, 1, 0.36, 1),
     opacity 320ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -273,7 +273,7 @@ html[data-splash-active="true"] body > :not([data-arvl-splash="true"]) {
 
 .arvl-splash[data-exiting="true"] .arvl-splash-center {
   opacity: 0;
-  transform: translate3d(0, -3.5vh, 0) scale(1.035);
+  transform: translate3d(0, -1vh, 0) scale(1.035);
 }
 
 .arvl-splash-lockup {
@@ -281,11 +281,11 @@ html[data-splash-active="true"] body > :not([data-arvl-splash="true"]) {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: clamp(0.9rem, 2.2vh, 1.55rem);
+  gap: clamp(0.65rem, 1.6vh, 1.1rem);
 }
 
 .arvl-splash-mark {
-  width: clamp(4.25rem, 11vw, 7.25rem);
+  width: clamp(3.25rem, 8vw, 5.2rem);
   height: auto;
   flex-shrink: 0;
   transform-origin: center;
@@ -302,7 +302,7 @@ html[data-splash-active="true"] body > :not([data-arvl-splash="true"]) {
 .arvl-splash-wordmark {
   font-family: var(--font-poppins), -apple-system, BlinkMacSystemFont, "Segoe UI",
     Roboto, sans-serif;
-  font-size: clamp(2.6rem, 7.2vw, 5.25rem);
+  font-size: clamp(2.1rem, 5.4vw, 3.85rem);
   font-weight: 800;
   letter-spacing: -0.032em;
   line-height: 1;
@@ -320,35 +320,20 @@ html[data-splash-active="true"] body > :not([data-arvl-splash="true"]) {
   color: #4d88ff;
 }
 
-.arvl-splash-subtitle {
-  margin: clamp(0.85rem, 2.1vh, 1.35rem) 0 0;
+.arvl-splash-loader {
+  margin-top: clamp(1.35rem, 3.2vh, 2rem);
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: clamp(0.42rem, 1.2vw, 0.85rem);
-  font-family: var(--font-sans), -apple-system, BlinkMacSystemFont, "Segoe UI",
-    Roboto, sans-serif;
-  font-size: clamp(0.64rem, 1.25vw, 0.9rem);
-  font-weight: 500;
-  letter-spacing: clamp(0.16em, 0.25vw, 0.26em);
-  text-transform: uppercase;
-  color: #8896b3;
-  text-align: center;
-  animation: arvl-splash-fade-up 480ms cubic-bezier(0.22, 1, 0.36, 1) 170ms both;
+  width: min(100%, 22rem);
+  animation: arvl-splash-fade-up 480ms cubic-bezier(0.22, 1, 0.36, 1) 180ms both;
   will-change: transform, opacity;
-}
-
-.arvl-splash-dot {
-  color: #5e6d8a;
-  letter-spacing: 0;
-  font-size: 0.85em;
 }
 
 .arvl-splash-footer {
   position: absolute;
   left: 50%;
-  bottom: max(1.65rem, calc(env(safe-area-inset-bottom, 0px) + 4.4vh));
+  bottom: max(1.5rem, calc(env(safe-area-inset-bottom, 0px) + 3.2vh));
   transform: translate3d(-50%, 0, 0);
   display: flex;
   flex-direction: column;
@@ -357,7 +342,7 @@ html[data-splash-active="true"] body > :not([data-arvl-splash="true"]) {
   transition:
     transform 360ms cubic-bezier(0.22, 1, 0.36, 1),
     opacity 300ms cubic-bezier(0.22, 1, 0.36, 1);
-  animation: arvl-splash-footer-in 480ms cubic-bezier(0.22, 1, 0.36, 1) 230ms both;
+  animation: arvl-splash-footer-in 480ms cubic-bezier(0.22, 1, 0.36, 1) 280ms both;
   will-change: transform, opacity;
 }
 
@@ -553,7 +538,7 @@ html[data-splash-active="true"] body > :not([data-arvl-splash="true"]) {
   }
 
   .arvl-splash[data-exiting="true"] .arvl-splash-center {
-    transform: translate3d(0, -3.5vh, 0) scale(1);
+    transform: translate3d(0, -1vh, 0) scale(1);
   }
 
   .arvl-splash[data-exiting="true"] .arvl-splash-footer {
@@ -563,7 +548,7 @@ html[data-splash-active="true"] body > :not([data-arvl-splash="true"]) {
   .arvl-splash-mark,
   .arvl-splash-clapper-arm,
   .arvl-splash-wordmark,
-  .arvl-splash-subtitle,
+  .arvl-splash-loader,
   .arvl-splash-progress-fill,
   .arvl-splash-progress-fill::after {
     animation: none !important;
@@ -591,11 +576,11 @@ html[data-low-end-mode="true"] .arvl-splash[data-exiting="true"] {
 }
 
 html[data-low-end-mode="true"] .arvl-splash-center,
+html[data-low-end-mode="true"] .arvl-splash-loader,
 html[data-low-end-mode="true"] .arvl-splash-footer,
 html[data-low-end-mode="true"] .arvl-splash-mark,
 html[data-low-end-mode="true"] .arvl-splash-clapper-arm,
-html[data-low-end-mode="true"] .arvl-splash-wordmark,
-html[data-low-end-mode="true"] .arvl-splash-subtitle {
+html[data-low-end-mode="true"] .arvl-splash-wordmark {
   animation: none !important;
   transition: none !important;
 }
