@@ -1,11 +1,10 @@
 {
-  "versionCode": 8,
-  "versionName": "1.7",
+  "versionCode": 9,
+  "versionName": "1.8",
   "apkUrl": "/downloads/ArvlFlix-TV.apk",
-  "notes": "Mandatory native TV updater with automatic restart and What's New dialog.",
+  "notes": "Fixes live stream sandbox errors on TV while keeping popups blocked.",
   "changes": [
-    "Mandatory one-tap Android TV installer update flow with locked background",
-    "Automatic app restart right after update installation completes",
-    "Post-update What's New popup with OK confirmation"
+    "Fixed live stream embeds showing a sandbox error in the TV player",
+    "Silently absorbs embed popup checks in the background without showing ads or leaving the app"
   ]
 }
