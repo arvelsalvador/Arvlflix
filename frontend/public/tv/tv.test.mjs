@@ -138,6 +138,22 @@ test("shouldScrollToTopOnRender scrolls fresh entries and pager moves to top, no
   assert.equal(tv.shouldScrollToTopOnRender(0, "prev"), true);
 });
 
+test("resolvePagerFocusTarget keeps focus on Next/Prev unless that button becomes disabled", () => {
+  const bothButtons = [{ pagerId: "prev" }, { pagerId: "next" }];
+  const onlyNext = [{ pagerId: "next" }];
+  const onlyPrev = [{ pagerId: "prev" }];
+
+  // Middle pages keep focus on the exact clicked button
+  assert.deepEqual(tv.resolvePagerFocusTarget(4, bothButtons, "next", 5, true), { row: 4, col: 1 });
+  assert.deepEqual(tv.resolvePagerFocusTarget(4, bothButtons, "prev", 5, true), { row: 4, col: 0 });
+  // Reaching last page (Next disabled) shifts focus to remaining enabled button (Prev)
+  assert.deepEqual(tv.resolvePagerFocusTarget(4, onlyPrev, "next", 5, true), { row: 4, col: 0 });
+  // Reaching Page 1 (Prev disabled) shifts focus to remaining enabled button (Next)
+  assert.deepEqual(tv.resolvePagerFocusTarget(4, onlyNext, "prev", 5, true), { row: 4, col: 0 });
+  // Non-pager render returns null
+  assert.equal(tv.resolvePagerFocusTarget(4, bothButtons, null, 5, true), null);
+});
+
 test("computeTotalPages handles empty, exact, and partial pages", () => {
   assert.equal(tv.computeTotalPages(0, 12), 1);
   assert.equal(tv.computeTotalPages(12, 12), 1);

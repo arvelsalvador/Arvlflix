@@ -1078,6 +1078,22 @@
     return typeof restoreRow !== "number" || restoreRow === 0;
   }
 
+  function resolvePagerFocusTarget(pagerRowIndex, pagerRow, keepPagerId, fallbackRow, hasItems) {
+    if (!keepPagerId) return null;
+    if (pagerRowIndex >= 0 && Array.isArray(pagerRow) && pagerRow.length > 0) {
+      for (var i = 0; i < pagerRow.length; i++) {
+        if (pagerRow[i] && pagerRow[i].pagerId === keepPagerId) {
+          return { row: pagerRowIndex, col: i };
+        }
+      }
+      return { row: pagerRowIndex, col: 0 };
+    }
+    if (hasItems) {
+      return { row: fallbackRow, col: 0 };
+    }
+    return null;
+  }
+
   function computeTotalPages(totalItems, pageSize) {
     if (!totalItems || totalItems <= 0) return 1;
     return Math.max(1, Math.ceil(totalItems / pageSize));
@@ -2807,6 +2823,7 @@
       getDefaultNavFocus: getDefaultNavFocus,
       formatSavedNavLabel: formatSavedNavLabel,
       shouldScrollToTopOnRender: shouldScrollToTopOnRender,
+      resolvePagerFocusTarget: resolvePagerFocusTarget,
       computeTotalPages: computeTotalPages,
       dedupeCatalogItems: dedupeCatalogItems,
       fetchDedupedCatalogPage: fetchDedupedCatalogPage,
@@ -3216,7 +3233,52 @@
     );
   }
 
+  // Track active input modality so sticky TV WebView :hover never highlights
+  // a second card alongside D-pad .tv-focused, while real mouse hover moves
+  // the single .tv-focused highlight cleanly.
+  var tvInputMode = "remote";
+  var lastPointerX = null;
+  var lastPointerY = null;
+
+  function setTvInputMode(mode) {
+    var next = mode === "pointer" ? "pointer" : "remote";
+    if (tvInputMode === next) return;
+    tvInputMode = next;
+    if (typeof document !== "undefined" && document.documentElement) {
+      document.documentElement.setAttribute("data-tv-input", next);
+    }
+  }
+
+  if (typeof document !== "undefined" && document.documentElement) {
+    document.documentElement.setAttribute("data-tv-input", tvInputMode);
+  }
+  if (typeof window !== "undefined" && window.addEventListener) {
+    window.addEventListener(
+      "pointermove",
+      function (ev) {
+        if (!ev || (ev.pointerType && ev.pointerType !== "mouse")) return;
+        if (lastPointerX === null || lastPointerY === null) {
+          lastPointerX = ev.clientX;
+          lastPointerY = ev.clientY;
+          return;
+        }
+        if (Math.abs(ev.clientX - lastPointerX) > 3 || Math.abs(ev.clientY - lastPointerY) > 3) {
+          lastPointerX = ev.clientX;
+          lastPointerY = ev.clientY;
+          setTvInputMode("pointer");
+        }
+      },
+      { passive: true }
+    );
+  }
+
   function applyFocus(shouldScroll) {
+    if (typeof document !== "undefined" && document.querySelectorAll) {
+      var prevFocused = document.querySelectorAll(".tv-focused");
+      for (var pf = 0; pf < prevFocused.length; pf++) {
+        prevFocused[pf].classList.remove("tv-focused");
+      }
+    }
     for (var r = 0; r < focusRows.length; r++) {
       var rowItems = focusRows[r];
       for (var c = 0; c < rowItems.length; c++) {
@@ -3305,6 +3367,20 @@
       focusCol = info.col;
       applyFocus(false);
       if (info.meta && !info.meta.disabled && info.meta.onActivate) info.meta.onActivate();
+    });
+    elNode.addEventListener("mouseenter", function () {
+      if (tvInputMode !== "pointer") return;
+      var activeModal = activeUpdateModal || activeHelpModal || activeSettingsModal;
+      if (activeModal && activeModal.el && !activeModal.el.contains(elNode)) {
+        return;
+      }
+      var info = elNode._tvCoords;
+      if (!info) return;
+      if (focusRow !== info.row || focusCol !== info.col) {
+        focusRow = info.row;
+        focusCol = info.col;
+        applyFocus(false);
+      }
     });
     elNode.addEventListener("focus", function () {
       var activeModal = activeUpdateModal || activeHelpModal || activeSettingsModal;
@@ -5715,7 +5791,18 @@
     if (cardPosterBadge) wrap.appendChild(cardPosterBadge);
     var footer = el("div", "tv-card-footer");
     footer.appendChild(el("div", "tv-card-title", norm.title));
-    appendTvThreeRowMeta(footer, norm);
+    if (cardClass === "tv-more-card") {
+      if (norm.year || norm.genre) {
+        var metaLine = el("div", "tv-more-card-meta");
+        metaLine.appendChild(el("span", "tv-more-card-year", norm.year ? String(norm.year) : ""));
+        if (norm.genre) {
+          metaLine.appendChild(el("span", "tv-more-card-genre", String(norm.genre)));
+        }
+        footer.appendChild(metaLine);
+      }
+    } else {
+      appendTvThreeRowMeta(footer, norm);
+    }
     btn.appendChild(wrap);
     btn.appendChild(footer);
     return {
@@ -6723,6 +6810,7 @@
     if (hasPrev) {
       row.push({
         el: btnPrev,
+        pagerId: "prev",
         title: uiText("previousPage"),
         subtitle: uiText("goToPage", { page: page - 1, total: effectiveTotal }),
         onActivate: function () {
@@ -6752,6 +6840,7 @@
     if (hasNext) {
       row.push({
         el: btnNext,
+        pagerId: "next",
         title: uiText("nextPage"),
         subtitle: uiText("goToPage", { page: page + 1, total: effectiveTotal }),
         onActivate: function () {
@@ -7100,9 +7189,15 @@
 
         // Top Pagination Dock
         var topPager = buildMobilePagerDock(page, totalPages, goToPage);
+        var topPagerRowIndex = -1;
         if (topPager) {
           topPagerHost.appendChild(topPager.el);
-          if (topPager.row.length > 0) allRows.push(topPager.row);
+          if (topPager.row.length > 0) {
+            topPagerRowIndex = allRows.filter(function (r) {
+              return r && r.length > 0;
+            }).length;
+            allRows.push(topPager.row);
+          }
         }
 
         var firstGridRow = allRows.filter(function (r) {
@@ -7164,9 +7259,16 @@
 
         var targetRow = navFocus.row;
         var targetCol = navFocus.col;
-        if (keepPagerId && items.length > 0) {
-          targetRow = firstGridRow;
-          targetCol = 0;
+        var pagerFocus = resolvePagerFocusTarget(
+          topPagerRowIndex,
+          topPager ? topPager.row : null,
+          keepPagerId,
+          firstGridRow,
+          items.length > 0
+        );
+        if (pagerFocus) {
+          targetRow = pagerFocus.row;
+          targetCol = pagerFocus.col;
         }
 
         registerRows(allRows, targetRow, targetCol);
@@ -7646,9 +7748,15 @@
 
         topPagerHost.innerHTML = "";
         var topPager = buildMobilePagerDock(safePage, totalPages, goToSportsPage);
+        var topPagerRowIndex = -1;
         if (topPager) {
           topPagerHost.appendChild(topPager.el);
-          if (topPager.row.length > 0) allRows.push(topPager.row);
+          if (topPager.row.length > 0) {
+            topPagerRowIndex = allRows.filter(function (r) {
+              return r && r.length > 0;
+            }).length;
+            allRows.push(topPager.row);
+          }
         }
 
         var firstGridRow = allRows.filter(function (r) {
@@ -7697,9 +7805,16 @@
 
         var targetRow = navFocus.row;
         var targetCol = navFocus.col;
-        if (keepPagerId && pageItems.length > 0) {
-          targetRow = firstGridRow;
-          targetCol = 0;
+        var pagerFocus = resolvePagerFocusTarget(
+          topPagerRowIndex,
+          topPager ? topPager.row : null,
+          keepPagerId,
+          firstGridRow,
+          pageItems.length > 0
+        );
+        if (pagerFocus) {
+          targetRow = pagerFocus.row;
+          targetCol = pagerFocus.col;
         }
 
         registerRows(allRows, targetRow, targetCol);
@@ -12209,6 +12324,7 @@
 
   document.addEventListener("keydown", function (event) {
     var action = classifyRemoteKey(event);
+    if (action) setTvInputMode("remote");
 
     // Direct <video> playback owns left/right (native seek) while the HUD
     // is hidden — let the event through untouched instead of focus-nav.
