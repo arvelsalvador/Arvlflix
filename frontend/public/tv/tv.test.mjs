@@ -433,8 +433,8 @@ test("groupGlobalSearchResults groups global results by Movies, Series, Anime, S
 
 test("low-end mode reduces backdrop size and page/row limits", () => {
   const url = "https://image.tmdb.org/t/p/original/abc.jpg";
-  assert.equal(tv.toHeroBackdrop(url, false), "https://image.tmdb.org/t/p/w780/abc.jpg");
-  assert.equal(tv.toHeroBackdrop(url, true), "https://image.tmdb.org/t/p/w300/abc.jpg");
+  assert.equal(tv.toHeroBackdrop(url, false), "https://image.tmdb.org/t/p/w1280/abc.jpg");
+  assert.equal(tv.toHeroBackdrop(url, true), "https://image.tmdb.org/t/p/w780/abc.jpg");
   assert.ok(tv.getHomeRowLimit(true) < tv.getHomeRowLimit(false));
   assert.ok(tv.getPosterPageSize(true) < tv.getPosterPageSize(false));
   assert.ok(tv.getSportsPageSize(true) < tv.getSportsPageSize(false));
@@ -639,7 +639,7 @@ test("pickDistinctBackdrop picks a distinct backdrop and never duplicates the po
   };
   assert.equal(
     tv.pickDistinctBackdrop(movieWithBackdrop, "movie", false),
-    "https://image.tmdb.org/t/p/w780/backdrop999.jpg"
+    "https://image.tmdb.org/t/p/w1280/backdrop999.jpg"
   );
 
   // Same TMDB image at a different resolution must be rejected as a duplicate of the poster
@@ -672,7 +672,7 @@ test("pickDistinctBackdrop picks a distinct backdrop and never duplicates the po
       "series",
       false
     ),
-    "https://image.tmdb.org/t/p/w780/s1_bg.jpg"
+    "https://image.tmdb.org/t/p/w1280/s1_bg.jpg"
   );
   assert.equal(
     tv.pickDistinctBackdrop(

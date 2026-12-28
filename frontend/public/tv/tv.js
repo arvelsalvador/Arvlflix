@@ -920,7 +920,7 @@
   function toHeroBackdrop(url, lowEnd) {
     if (!url || typeof url !== "string") return "";
     if (url.indexOf("image.tmdb.org/t/p/") !== -1) {
-      var targetSize = lowEnd ? "/t/p/w300/" : "/t/p/w780/";
+      var targetSize = lowEnd ? "/t/p/w780/" : "/t/p/w1280/";
       return url.replace(/\/t\/p\/(?:original|w\d+)\//, targetSize);
     }
     return url;
