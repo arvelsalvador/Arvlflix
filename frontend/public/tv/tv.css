@@ -3658,17 +3658,45 @@ body.tv-player-mode .tv-root {
   align-items: center;
   gap: 0.45rem;
   padding: 0.35rem 0.45rem 0.35rem 0.75rem;
-  border-radius: var(--tv-radius-md);
+  border-radius: 9999px;
   background-color: rgba(7, 16, 41, 0.92);
   border: var(--tv-outline);
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
   opacity: 1;
-  transition: opacity 0.25s ease, transform 0.25s ease;
+  transition:
+    opacity 0.25s ease,
+    transform 0.25s ease,
+    padding 0.25s ease,
+    gap 0.25s ease,
+    background-color 0.25s ease;
+}
+
+.tv-cursor-player-actions-idle {
+  gap: 0;
+  padding: 0.28rem 0.75rem;
 }
 
 .tv-cursor-player-actions-hidden {
   opacity: 0;
   transform: translate(-50%, -0.75rem);
+  pointer-events: none;
+}
+
+.tv-cursor-player-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  overflow: hidden;
+  max-width: 38rem;
+  opacity: 1;
+  transition:
+    max-width 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.2s ease;
+}
+
+.tv-cursor-player-actions-idle .tv-cursor-player-controls {
+  max-width: 0;
+  opacity: 0;
   pointer-events: none;
 }
 
@@ -3679,6 +3707,11 @@ body.tv-player-mode .tv-root {
   flex-shrink: 0;
   user-select: none;
   padding-right: 0.15rem;
+  transition: padding-right 0.25s ease;
+}
+
+.tv-cursor-player-actions-idle .tv-cursor-player-brand {
+  padding-right: 0;
 }
 
 .tv-cursor-player-logo-img {
@@ -3724,7 +3757,9 @@ body.tv-player-mode .tv-root {
   position: static;
   top: auto;
   right: auto;
-  border-radius: var(--tv-radius-sm);
+  border-radius: 9999px;
+  white-space: nowrap;
+  flex-shrink: 0;
   opacity: 1;
 }
 

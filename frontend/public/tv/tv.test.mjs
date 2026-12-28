@@ -1250,3 +1250,52 @@ test("resolveTvDetailResolution syncs detail badge with detected resolution acro
   );
   assert.equal(tv.parseTvEmbedResolutionEvent({ source: "bingeapi_player", event: "time", info: 42 }), "");
 });
+
+test("TV player navbar collapses to idle badge after 3s unless menu, guide, tip, or hover is active", () => {
+  assert.equal(tv.PLAYER_CURSOR_BAR_IDLE_MS, 3000);
+  assert.equal(
+    tv.shouldCollapseCursorBar({
+      menuOpen: false,
+      serverGuideOpen: false,
+      camServerTipVisible: false,
+      hovered: false,
+    }),
+    true
+  );
+  assert.equal(
+    tv.shouldCollapseCursorBar({
+      menuOpen: true,
+      serverGuideOpen: false,
+      camServerTipVisible: false,
+      hovered: false,
+    }),
+    false
+  );
+  assert.equal(
+    tv.shouldCollapseCursorBar({
+      menuOpen: false,
+      serverGuideOpen: true,
+      camServerTipVisible: false,
+      hovered: false,
+    }),
+    false
+  );
+  assert.equal(
+    tv.shouldCollapseCursorBar({
+      menuOpen: false,
+      serverGuideOpen: false,
+      camServerTipVisible: true,
+      hovered: false,
+    }),
+    false
+  );
+  assert.equal(
+    tv.shouldCollapseCursorBar({
+      menuOpen: false,
+      serverGuideOpen: false,
+      camServerTipVisible: false,
+      hovered: true,
+    }),
+    false
+  );
+});

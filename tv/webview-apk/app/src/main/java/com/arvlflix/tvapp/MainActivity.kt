@@ -692,12 +692,32 @@ class MainActivity : AppCompatActivity() {
             keyCode == KeyEvent.KEYCODE_PROG_BLUE
     }
 
+    private var lastRemoteNotifyMs: Long = 0L
+
+    private fun notifyRemoteActivity(throttled: Boolean = false) {
+        if (!::webView.isInitialized) return
+        val now = SystemClock.uptimeMillis()
+        if (throttled && now - lastRemoteNotifyMs < 250L) return
+        lastRemoteNotifyMs = now
+        webView.evaluateJavascript("window.__arvlTvRemoteActivity&&window.__arvlTvRemoteActivity()", null)
+    }
+
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        if (playerModeFromJs && event.actionMasked == MotionEvent.ACTION_HOVER_MOVE) {
+            notifyRemoteActivity(throttled = true)
+        }
+        return super.dispatchGenericMotionEvent(event)
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val keyCode = event.keyCode
         val action = event.action
 
         // The player is always in cursor mode.
         if (playerModeFromJs && !cursorMode) setCursorMode(true)
+        if (playerModeFromJs && action == KeyEvent.ACTION_DOWN) {
+            notifyRemoteActivity()
+        }
 
         if (cursorMode) {
             when (keyCode) {

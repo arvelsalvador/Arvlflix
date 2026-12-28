@@ -28,6 +28,7 @@
   var SEARCH_SUGGESTION_LIMIT = 8;
   var SEARCH_MAX_RESULTS = 20;
   var PLAYER_HUD_HIDE_MS = 4500;
+  var PLAYER_CURSOR_BAR_IDLE_MS = 3000;
   var APK_CURSOR_BANNER_MS = 3150;
   var SERVER_GUIDE_AUTO_SHOW_DELAY_MS = 1000;
 
@@ -1982,6 +1983,16 @@
     );
   }
 
+  function shouldCollapseCursorBar(state) {
+    if (!state) return true;
+    return Boolean(
+      !state.menuOpen &&
+      !state.serverGuideOpen &&
+      !state.camServerTipVisible &&
+      !state.hovered
+    );
+  }
+
   function buildUniversalPlayerQuery(kind, universalId, season, episode, serverIdx, manual, subLang) {
     var params = new URLSearchParams({
       id: String(universalId || ""),
@@ -2846,6 +2857,8 @@
       tvServerSupportsSubtitles: tvServerSupportsSubtitles,
       getServerGuideConfig: getServerGuideConfig,
       shouldEnableApkPlayerCursor: shouldEnableApkPlayerCursor,
+      shouldCollapseCursorBar: shouldCollapseCursorBar,
+      PLAYER_CURSOR_BAR_IDLE_MS: PLAYER_CURSOR_BAR_IDLE_MS,
       TIZEN_BACK: TIZEN_BACK,
       WEBOS_BACK: WEBOS_BACK,
       TV_UI_STRINGS: TV_UI_STRINGS,
@@ -9483,11 +9496,13 @@
           openServerGuide(activeServerGuide);
         }
       });
+      var cursorControls = el("div", "tv-cursor-player-controls");
+      cursorControls.appendChild(cursorDivider);
+      cursorControls.appendChild(btnReload);
+      cursorControls.appendChild(btnServers);
+      cursorControls.appendChild(btnGuide);
       cursorActions.appendChild(cursorBrand);
-      cursorActions.appendChild(cursorDivider);
-      cursorActions.appendChild(btnReload);
-      cursorActions.appendChild(btnServers);
-      cursorActions.appendChild(btnGuide);
+      cursorActions.appendChild(cursorControls);
       stage.appendChild(cursorHoverZone);
       stage.appendChild(cursorActions);
     } else {
@@ -9614,7 +9629,9 @@
     function dismissCamServerTip() {
       camServerTipDismissed = true;
       hideCamServerTip();
-      if (!cursorOnly && !menuMode && !serverGuideOpen) {
+      if (cursorOnly && !menuMode && !serverGuideOpen) {
+        scheduleCursorActionsHide();
+      } else if (!cursorOnly && !menuMode && !serverGuideOpen) {
         scheduleHudHide();
       }
     }
@@ -9632,7 +9649,12 @@
       camServerTipClose.setAttribute("aria-label", uiText("close"));
 
       if (cursorOnly && cursorActions) {
+        if (cursorActionsTimer) {
+          clearTimeout(cursorActionsTimer);
+          cursorActionsTimer = null;
+        }
         cursorActions.classList.remove("tv-cursor-player-actions-hidden");
+        cursorActions.classList.remove("tv-cursor-player-actions-idle");
       } else if (!cursorOnly) {
         hudVisible = true;
         topbar.classList.remove("tv-player-topbar-hidden");
@@ -9955,19 +9977,12 @@
 
     function scheduleCursorActionsAfterApkBanner() {
       if (!cursorOnly || !cursorActions || !apkBridge) return;
-      if (cursorActionsTimer) {
-        clearTimeout(cursorActionsTimer);
-        cursorActionsTimer = null;
-      }
       if (cursorActionsDelayTimer) {
         clearTimeout(cursorActionsDelayTimer);
         cursorActionsDelayTimer = null;
       }
       deferCursorActionsUntil = 0;
-      cursorActions.classList.remove("tv-cursor-player-actions-hidden");
-      if (cursorHoverZone) {
-        cursorHoverZone.classList.remove("tv-cursor-player-hover-zone-active");
-      }
+      showCursorActions();
     }
 
     function syncApkContext(hudOpen) {
@@ -10006,6 +10021,7 @@
         deferCursorActionsUntil = 0;
         if (cursorActions) {
           cursorActions.classList.remove("tv-cursor-player-actions-hidden");
+          cursorActions.classList.remove("tv-cursor-player-actions-idle");
         }
       }
     }
@@ -10025,7 +10041,24 @@
     var cursorZoneLastY = null;
 
     function hideCursorActionsNow() {
-      // Keep the top player header bar permanently visible even when the cursor is idle/hidden.
+      if (!cursorOnly || !cursorActions || token !== renderToken) return;
+      if (
+        !shouldCollapseCursorBar({
+          menuOpen: Boolean(menuMode),
+          serverGuideOpen: serverGuideOpen,
+          camServerTipVisible: camServerTipVisible,
+          hovered: cursorActionsHovered,
+        })
+      ) {
+        return;
+      }
+      cursorActions.classList.add("tv-cursor-player-actions-idle");
+      if (cursorHoverZone) {
+        cursorZoneActivatedAt = Date.now();
+        cursorZoneLastX = null;
+        cursorZoneLastY = null;
+        cursorHoverZone.classList.add("tv-cursor-player-hover-zone-active");
+      }
     }
 
     function scheduleCursorActionsHide() {
@@ -10033,14 +10066,28 @@
         clearTimeout(cursorActionsTimer);
         cursorActionsTimer = null;
       }
+      if (!cursorOnly || !cursorActions || token !== renderToken) return;
+      if (
+        !shouldCollapseCursorBar({
+          menuOpen: Boolean(menuMode),
+          serverGuideOpen: serverGuideOpen,
+          camServerTipVisible: camServerTipVisible,
+          hovered: cursorActionsHovered,
+        })
+      ) {
+        return;
+      }
+      cursorActionsTimer = setTimeout(hideCursorActionsNow, PLAYER_CURSOR_BAR_IDLE_MS);
     }
 
     function showCursorActions() {
       if (!cursorOnly || !cursorActions || token !== renderToken) return;
       cursorActions.classList.remove("tv-cursor-player-actions-hidden");
+      cursorActions.classList.remove("tv-cursor-player-actions-idle");
       if (cursorHoverZone) {
         cursorHoverZone.classList.remove("tv-cursor-player-hover-zone-active");
       }
+      scheduleCursorActionsHide();
     }
 
     function onCursorZoneMove(ev) {
@@ -10073,6 +10120,7 @@
           cursorActionsTimer = null;
         }
         cursorActions.classList.remove("tv-cursor-player-actions-hidden");
+        cursorActions.classList.remove("tv-cursor-player-actions-idle");
         if (cursorHoverZone) {
           cursorHoverZone.classList.remove("tv-cursor-player-hover-zone-active");
         }
@@ -10081,15 +10129,14 @@
         cursorActionsHovered = false;
         scheduleCursorActionsHide();
       });
+      cursorActions.addEventListener("pointerdown", showCursorActions, { passive: true });
       if (cursorHoverZone) {
         cursorHoverZone.addEventListener("mousemove", onCursorZoneMove, { passive: true });
         cursorHoverZone.addEventListener("pointermove", onCursorZoneMove, { passive: true });
         cursorHoverZone.addEventListener("pointerdown", showCursorActions, { passive: true });
         cursorHoverZone.addEventListener("touchstart", showCursorActions, { passive: true });
       }
-      if (!apkBridge) {
-        scheduleCursorActionsHide();
-      }
+      scheduleCursorActionsHide();
     }
 
     function hideHudNow() {
@@ -10748,6 +10795,10 @@
           clearTimeout(cursorActionsTimer);
           cursorActionsTimer = null;
         }
+        if (cursorActions) {
+          cursorActions.classList.remove("tv-cursor-player-actions-hidden");
+          cursorActions.classList.remove("tv-cursor-player-actions-idle");
+        }
         if (cursorHoverZone) {
           cursorHoverZone.classList.remove("tv-cursor-player-hover-zone-active");
         }
@@ -11215,6 +11266,7 @@
         }
         if (cursorActions) {
           cursorActions.classList.remove("tv-cursor-player-actions-hidden");
+          cursorActions.classList.remove("tv-cursor-player-actions-idle");
         }
         if (cursorHoverZone) {
           cursorHoverZone.classList.remove("tv-cursor-player-hover-zone-active");
@@ -11493,6 +11545,7 @@
     // navigate focus or activate a HUD button.
     currentRoute._onAnyKey = function (event) {
       if (cursorOnly) {
+        showCursorActions();
         if (apkBridge && !apkCursorActive && !serverGuideOpen && !menuMode) {
           return classifyRemoteKey(event) !== "back";
         }
@@ -11518,6 +11571,10 @@
       }
       if (!menuMode) scheduleHudHide();
       return false;
+    };
+
+    window.__arvlTvRemoteActivity = function () {
+      showCursorActions();
     };
 
     var onPointerMove = function () {
@@ -11559,9 +11616,11 @@
       try {
         delete window.__arvlTvExitPlayer;
         delete window.__arvlTvMediaKey;
+        delete window.__arvlTvRemoteActivity;
       } catch (e) {
         window.__arvlTvExitPlayer = undefined;
         window.__arvlTvMediaKey = undefined;
+        window.__arvlTvRemoteActivity = undefined;
       }
       apkCursorActive = false;
       if (apkBridge && typeof apkBridge.setPlayerContext === "function") {
