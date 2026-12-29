@@ -205,6 +205,7 @@ function HeroSection({
           <div ref={searchBoxRef} className="relative mt-4 sm:mt-5 w-full max-w-[196px] sm:max-w-[285px] md:max-w-[340px] lg:max-w-[600px]">
             <form
               onSubmit={(e) => {
+                requestSeqRef.current += 1;
                 setDropdownOpen(false);
                 onSearchSubmit(e);
               }}
@@ -259,7 +260,7 @@ function HeroSection({
                 id="home-movie-suggestions"
                 role="listbox"
                 aria-label="Search suggestions"
-                className="absolute left-0 right-0 top-full mt-1.5 z-50 max-h-[60vh] overflow-y-auto rounded-[var(--arvl-radius-md)] bg-[#0D1224]/98 backdrop-blur-xl border-[1.7px] border-[var(--arvl-outline-color)] shadow-[0_16px_45px_rgba(0,0,0,0.8)] text-left"
+                className="absolute left-0 top-full mt-1.5 z-50 w-[min(calc(100vw-2rem),340px)] sm:w-full max-h-[60vh] overflow-y-auto rounded-[var(--arvl-radius-md)] bg-[#0D1224]/98 backdrop-blur-xl border-[1.7px] border-[var(--arvl-outline-color)] shadow-[0_16px_45px_rgba(0,0,0,0.8)] text-left"
               >
                 {suggestionsLoading && suggestions.length === 0 ? (
                   <div className="p-1.5 space-y-1" aria-busy="true">
@@ -310,6 +311,7 @@ function HeroSection({
                                 <img
                                   src={item.poster}
                                   alt={item.title}
+                                  referrerPolicy="no-referrer"
                                   className="h-full w-full object-cover"
                                 />
                               )}

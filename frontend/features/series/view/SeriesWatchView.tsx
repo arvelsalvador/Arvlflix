@@ -99,8 +99,16 @@ function readCachedSeries(seriesId: string): SeriesShow | null {
   try {
     const raw = window.sessionStorage.getItem(`arvlflix_series_${seriesId}`);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as SeriesShow;
-    return parsed && String(parsed.id) === String(seriesId) ? parsed : null;
+    const parsed = JSON.parse(raw) as Partial<SeriesShow>;
+    if (
+      !parsed ||
+      String(parsed.id) !== String(seriesId) ||
+      typeof parsed.name !== "string" ||
+      !Array.isArray(parsed.genres)
+    ) {
+      return null;
+    }
+    return parsed as SeriesShow;
   } catch {
     return null;
   }
@@ -1164,18 +1172,29 @@ export default function SeriesWatchView({ seriesId }: SeriesWatchViewProps) {
                   active: season === selectedSeason,
                   onSelect: () => setSelectedSeason(season),
                 }));
+                const showFallbackImage =
+                  show.backdrop || show.poster || undefined;
                 const episodeItems: EpisodeCardItem[] = episodes
                   .filter((ep) => ep.season === selectedSeason)
                   .sort((a, b) => a.number - b.number)
-                  .map((ep) => ({
-                    key: ep.id,
-                    number: ep.number,
-                    title: ep.name,
-                    subtitle: `Episode ${ep.number}`,
-                    meta: formatEpisodeAirDate(ep.airdate),
-                    active: selectedEpisode?.id === ep.id,
-                    onSelect: () => handleSelectEpisode(ep),
-                  }));
+                  .map((ep) => {
+                    const runtimeMinutes = ep.runtime ?? show.runtime ?? null;
+                    return {
+                      key: ep.id,
+                      number: ep.number,
+                      title: ep.name,
+                      subtitle: `Episode ${ep.number}`,
+                      meta: formatEpisodeAirDate(ep.airdate),
+                      duration:
+                        runtimeMinutes && runtimeMinutes > 0
+                          ? `${runtimeMinutes}m`
+                          : undefined,
+                      image: ep.image || showFallbackImage,
+                      fallbackImage: showFallbackImage,
+                      active: selectedEpisode?.id === ep.id,
+                      onSelect: () => handleSelectEpisode(ep),
+                    };
+                  });
 
                 return (
                   <EpisodeSeasonSelector

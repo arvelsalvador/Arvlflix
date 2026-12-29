@@ -2,8 +2,9 @@
 
 import type { FormEvent } from "react";
 import SearchAutosuggest from "@/components/SearchAutosuggest";
+import type { SearchSuggestion } from "@/lib/searchSuggestions";
 
-export interface CatalogSearchControlsProps<TItem> {
+export interface CatalogSearchControlsProps {
   searchKind?: "movie" | "series" | "anime";
   searchPlaceholder?: string;
   searchInput: string;
@@ -12,10 +13,10 @@ export interface CatalogSearchControlsProps<TItem> {
   onSearchSubmit: (e: FormEvent) => void;
   onSearchExecute: () => void;
   onClearSearch: () => void;
-  onSelectSuggestion: (item: TItem) => void;
+  onSelectSuggestion: (suggestion: SearchSuggestion) => void;
 }
 
-export function CatalogSearchControls<TItem>({
+export function CatalogSearchControls({
   searchKind = "movie",
   searchPlaceholder,
   searchInput,
@@ -25,7 +26,7 @@ export function CatalogSearchControls<TItem>({
   onSearchExecute,
   onClearSearch,
   onSelectSuggestion,
-}: CatalogSearchControlsProps<TItem>) {
+}: CatalogSearchControlsProps) {
   return (
     <div className="flex w-full items-center gap-2 md:w-auto">
       <form
@@ -37,7 +38,7 @@ export function CatalogSearchControls<TItem>({
           value={searchInput}
           onChange={onSearchInputChange}
           onSubmit={onSearchExecute}
-          onSelect={(result) => onSelectSuggestion(result as TItem)}
+          onSelect={onSelectSuggestion}
           placeholder={searchPlaceholder}
         />
         <button
@@ -60,14 +61,14 @@ export function CatalogSearchControls<TItem>({
   );
 }
 
-interface CatalogHeaderProps<TItem> extends CatalogSearchControlsProps<TItem> {
+interface CatalogHeaderProps extends CatalogSearchControlsProps {
   title: string;
   searchTitle: string;
   subtitle: string;
   hideSearch?: boolean;
 }
 
-export default function CatalogHeader<TItem>({
+export default function CatalogHeader({
   title,
   searchTitle,
   subtitle,
@@ -81,7 +82,7 @@ export default function CatalogHeader<TItem>({
   onSearchExecute,
   onClearSearch,
   onSelectSuggestion,
-}: CatalogHeaderProps<TItem>) {
+}: CatalogHeaderProps) {
   return (
     <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 mb-3 sm:mb-4">
       <div className="flex items-start justify-between gap-3">

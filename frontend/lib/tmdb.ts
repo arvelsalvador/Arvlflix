@@ -1097,6 +1097,132 @@ export async function searchTmdbSeriesSuggestions(
   return candidates;
 }
 
+export async function fetchTmdbTvBackdropByImdb(
+  imdbId?: string | null
+): Promise<string | null> {
+  if (!isTmdbConfigured() || !imdbId) return null;
+  const cleaned = imdbId.trim().toLowerCase();
+  if (!/^tt\d{5,9}$/i.test(cleaned)) return null;
+  const data = await fetchTmdbJson<{
+    tv_results?: { backdrop_path?: string | null }[];
+  }>(`/find/${encodeURIComponent(cleaned)}`, { external_source: "imdb_id" }, 2500);
+  const path = data?.tv_results?.[0]?.backdrop_path;
+  return path ? `${TMDB_IMAGE_BASE}/w1280${path}` : null;
+}
+
+function stripAnimeSeasonSuffix(title: string): string {
+  return title
+    .replace(/\b(?:season\s*\d+|\d+(?:st|nd|rd|th)\s*season|part\s*\d+|cour\s*\d+|final\s*season)\b/gi, "")
+    .replace(/[:\-–—]+\s*$/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function normalizeBackdropMatchKey(value?: string | null): string {
+  return (value || "")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+export async function fetchTmdbAnimeBackdrop(options: {
+  titles: (string | null | undefined)[];
+  year?: number;
+  isMovie?: boolean;
+}): Promise<string | null> {
+  if (!isTmdbConfigured()) return null;
+
+  const queries: string[] = [];
+  const seenQ = new Set<string>();
+  const pushQuery = (raw?: string | null) => {
+    if (!raw) return;
+    const stripped = stripAnimeSeasonSuffix(raw);
+    const key = normalizeBackdropMatchKey(stripped);
+    if (!key || key.length < 2 || seenQ.has(key)) return;
+    seenQ.add(key);
+    queries.push(stripped);
+  };
+
+  for (const t of options.titles) {
+    pushQuery(t);
+  }
+  if (queries.length === 0) return null;
+
+  const endpoint = options.isMovie ? "/search/movie" : "/search/tv";
+  const targetKeys = new Set(queries.map((q) => normalizeBackdropMatchKey(q)));
+
+  for (const q of queries.slice(0, 2)) {
+    const data = await fetchTmdbJson<
+      TmdbPagedResponse<TmdbTvListItem & TmdbMovieListItem>
+    >(
+      endpoint,
+      {
+        query: q,
+        language: "en-US",
+        include_adult: "false",
+        page: "1",
+      },
+      2500
+    );
+    const list = Array.isArray(data?.results) ? data.results : [];
+    let bestPath: string | null = null;
+    let bestScore = -1;
+
+    for (const item of list) {
+      if (!item?.backdrop_path) continue;
+      const names = [
+        item.name,
+        item.original_name,
+        item.title,
+        item.original_title,
+      ]
+        .map(normalizeBackdropMatchKey)
+        .filter(Boolean);
+
+      let titleScore = 0;
+      for (const n of names) {
+        for (const tk of targetKeys) {
+          if (n === tk) {
+            titleScore = Math.max(titleScore, 100);
+          } else if (n.startsWith(tk) || tk.startsWith(n)) {
+            titleScore = Math.max(titleScore, 60);
+          } else if (n.includes(tk) || tk.includes(n)) {
+            titleScore = Math.max(titleScore, 30);
+          }
+        }
+      }
+      if (titleScore === 0) continue;
+
+      const genres = Array.isArray(item.genre_ids) ? item.genre_ids : [];
+      const isAnimation = genres.includes(TMDB_ANIMATION_GENRE_ID);
+      const isJa =
+        (item.original_language || "").toLowerCase() === "ja" ||
+        (Array.isArray(item.origin_country) &&
+          item.origin_country.includes("JP"));
+      const itemYear = parseReleaseYear(item.first_air_date || item.release_date);
+      const yearBonus =
+        options.year && itemYear && Math.abs(itemYear - options.year) <= 1
+          ? 15
+          : 0;
+
+      const total =
+        titleScore + (isAnimation ? 35 : 0) + (isJa ? 20 : 0) + yearBonus;
+      if (total > bestScore) {
+        bestScore = total;
+        bestPath = item.backdrop_path;
+      }
+    }
+
+    if (bestPath) {
+      return `${TMDB_IMAGE_BASE}/w1280${bestPath}`;
+    }
+  }
+
+  return null;
+}
+
 export async function fetchTmdbSeriesDetails(
   tmdbId: number
 ): Promise<SeriesDetailResponse | null> {

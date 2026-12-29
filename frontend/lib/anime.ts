@@ -11,6 +11,7 @@ import {
   resolveTorrentsResolution,
 } from "@/lib/mediaQuality";
 import { scoreAnimeTorrent, searchNyaaRss } from "@/lib/nyaa";
+import { fetchTmdbAnimeBackdrop } from "@/lib/tmdb";
 
 const ANILIST_API = "https://graphql.anilist.co";
 const REQUEST_TIMEOUT_MS = 10000;
@@ -237,7 +238,8 @@ const MEDIA_CARD_FIELDS = `
 
 async function queryAniList<T>(
   query: string,
-  variables: Record<string, unknown>
+  variables: Record<string, unknown>,
+  timeoutMs = REQUEST_TIMEOUT_MS
 ): Promise<T> {
   const res = await fetch(ANILIST_API, {
     method: "POST",
@@ -247,7 +249,7 @@ async function queryAniList<T>(
       "User-Agent": "ArvlFlix/1.0",
     },
     body: JSON.stringify({ query, variables }),
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
     cache: "no-store",
   });
 
@@ -442,10 +444,14 @@ export async function searchAnimeSuggestions(
 
   const data = await queryAniList<{
     Page?: { media?: AniListMedia[] };
-  }>(query, {
-    search: trimmed,
-    perPage,
-  });
+  }>(
+    query,
+    {
+      search: trimmed,
+      perPage,
+    },
+    4500
+  );
 
   const list = data?.Page?.media ?? [];
   const candidates: RawSuggestionCandidate[] = [];
@@ -599,11 +605,22 @@ export async function fetchAnimeDetails(
     raw.title?.romaji
   );
 
-  const searchResults = await Promise.all(
-    searchQueries.map((q) =>
-      searchNyaaRss({ query: q, category: "1_2", limit: 45 })
-    )
-  );
+  const [searchResults, tmdbBackdrop] = await Promise.all([
+    Promise.all(
+      searchQueries.map((q) =>
+        searchNyaaRss({ query: q, category: "1_2", limit: 45 })
+      )
+    ),
+    fetchTmdbAnimeBackdrop({
+      titles: [raw.title?.english, raw.title?.romaji, raw.title?.native],
+      year: anime.year,
+      isMovie: anime.type.toLowerCase() === "movie",
+    }).catch(() => null),
+  ]);
+
+  if (tmdbBackdrop) {
+    anime.backdrop = tmdbBackdrop;
+  }
 
   const seenHashes = new Set<string>();
   const allTorrents: AnimeTorrent[] = [];

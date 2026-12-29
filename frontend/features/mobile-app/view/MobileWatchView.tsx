@@ -33,6 +33,10 @@ import {
   StarIcon,
 } from "./MobileIcons";
 import MobileShell from "./MobileShell";
+import MobileEpisodeSelector, {
+  type MobileEpisodeItem,
+  type MobileSeasonOption,
+} from "./MobileEpisodeSelector";
 import PosterCard from "./PosterCard";
 import ResolutionBadge from "@/components/ResolutionBadge";
 import {
@@ -99,6 +103,32 @@ const SUBTITLE_CHOICES = [
 
 const SUBTITLE_LANG_KEY = "arvlflix_tv_sub_lang";
 const AUTO_SWITCH_KEY = "arvlflix_auto_switch_server";
+
+const SHORT_MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+] as const;
+
+function formatEpisodeAirDate(airdate?: string): string | undefined {
+  if (!airdate) return undefined;
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(airdate.trim());
+  if (!match) return airdate;
+  const year = Number(match[1]);
+  const monthIdx = Number(match[2]) - 1;
+  const day = Number(match[3]);
+  if (monthIdx < 0 || monthIdx > 11 || day < 1 || day > 31) return airdate;
+  return `${SHORT_MONTHS[monthIdx]} ${day}, ${year}`;
+}
 
 function formatRuntime(minutes?: number | null): string {
   if (!minutes || minutes <= 0) return "";
@@ -1014,138 +1044,148 @@ export default function MobileWatchView({
     !camTooltipDismissed;
 
   const episodesSection =
-    kind === "series" && seriesSeasons.length > 0 ? (
-      <section className="apk-card rounded-[var(--apk-radius-lg)] p-3">
-        <h2 className="font-[family-name:var(--font-poppins)] text-[15px] font-extrabold text-white">
-          {t("episodes")}
-        </h2>
+    kind === "series" && seriesSeasons.length > 0
+      ? (() => {
+          const seriesFallbackImage =
+            seriesDetail?.backdrop ||
+            seriesDetail?.poster ||
+            catalogItem?.backdrop ||
+            catalogItem?.poster ||
+            undefined;
 
-        {/* Season Strip */}
-        <div className="apk-no-scrollbar -mx-3 mt-2 flex items-center gap-1.5 overflow-x-auto px-3 pb-0.5">
-          {seriesSeasons.map((s) => {
-            const active = selectedSeason === s;
-            return (
-              <button
-                key={s}
-                type="button"
-                onClick={() => {
-                  setSelectedSeason(s);
-                  const first = seriesEpisodes.find((ep) => ep.season === s);
-                  if (first) {
-                    setSelectedSeriesEp(first);
-                    if (isWatching) beginStreamLoad();
-                  }
-                }}
-                aria-pressed={active}
-                className={`min-h-[32px] shrink-0 rounded-[var(--apk-radius-sm)] border-[1.7px] px-3 text-[11.5px] font-bold cursor-pointer ${
-                  active
-                    ? "border-transparent bg-[#3568FF] text-white"
-                    : "border-[var(--apk-outline-neutral)] bg-[var(--apk-btn-fill)] text-[var(--apk-btn-text)]"
-                }`}
-              >
-                {t("season")} {s}
-              </button>
-            );
-          })}
-        </div>
+          const seasonOptions: MobileSeasonOption[] = seriesSeasons.map((s) => ({
+            key: s,
+            label: `${t("season")} ${s}`,
+            active: selectedSeason === s,
+            onSelect: () => {
+              setSelectedSeason(s);
+              const first = seriesEpisodes.find((ep) => ep.season === s);
+              if (first) {
+                setSelectedSeriesEp(first);
+                if (isWatching) beginStreamLoad();
+              }
+            },
+          }));
 
-        {/* Compact Episode Number Grid */}
-        <div className="mt-2.5 grid grid-cols-5 sm:grid-cols-6 gap-1.5">
-          {seasonEpisodes.map((ep) => {
-            const active =
-              selectedSeriesEp?.season === ep.season &&
-              selectedSeriesEp?.number === ep.number;
-            return (
-              <button
-                key={ep.id}
-                type="button"
-                onClick={() => {
+          const episodeItems: MobileEpisodeItem[] = [...seasonEpisodes]
+            .sort((a, b) => a.number - b.number)
+            .map((ep) => {
+              const runtimeMinutes = ep.runtime ?? seriesDetail?.runtime ?? null;
+              return {
+                key: ep.id,
+                number: ep.number,
+                title: ep.name || `Episode ${ep.number}`,
+                subtitle: `Episode ${ep.number}`,
+                meta: formatEpisodeAirDate(ep.airdate),
+                duration:
+                  runtimeMinutes && runtimeMinutes > 0
+                    ? `${runtimeMinutes}m`
+                    : undefined,
+                image: ep.image || seriesFallbackImage,
+                fallbackImage: seriesFallbackImage,
+                active:
+                  selectedSeriesEp?.season === ep.season &&
+                  selectedSeriesEp?.number === ep.number,
+                onSelect: () => {
                   setSelectedSeriesEp(ep);
                   beginStreamLoad();
                   setIsWatching(true);
-                }}
-                aria-pressed={active}
-                title={`S${ep.season}E${ep.number}${ep.name ? ` — ${ep.name}` : ""}`}
-                className={`flex h-9 items-center justify-center rounded-[var(--apk-radius-xs)] border-[1.7px] text-xs font-extrabold transition-colors cursor-pointer ${
-                  active
-                    ? "border-transparent bg-[#14B87A] text-[#041810]"
-                    : "border-[var(--apk-outline-neutral)] bg-[#0A1230] text-[#D7E3FF] active:bg-[#18275D]"
-                }`}
-              >
-                {ep.number}
-              </button>
+                },
+              };
+            });
+
+          return (
+            <MobileEpisodeSelector
+              heading={t("episodes")}
+              seasons={seasonOptions}
+              episodes={episodeItems}
+              seasonAriaLabel="Select season"
+            />
+          );
+        })()
+      : kind === "anime"
+        ? (() => {
+            const animeFallbackImage =
+              animeDetail?.backdrop ||
+              animeDetail?.poster ||
+              catalogItem?.backdrop ||
+              catalogItem?.poster ||
+              undefined;
+            const durationMatch = animeDetail?.duration
+              ? /(\d+)\s*min/i.exec(animeDetail.duration)
+              : null;
+            const episodeDuration = durationMatch
+              ? `${durationMatch[1]}m`
+              : undefined;
+
+            const effectiveAnimeSeasons: AnimeSeasonOption[] =
+              animeSeasons.length > 0
+                ? animeSeasons
+                : animeDetail
+                  ? [
+                      {
+                        id: animeDetail.id,
+                        seasonNumber: 1,
+                        title: animeDetail.title,
+                        episodesCount: animeEpisodeNumbers.length,
+                        year: animeDetail.year,
+                        isCurrent: true,
+                      },
+                    ]
+                  : [];
+
+            const seasonOptions: MobileSeasonOption[] =
+              effectiveAnimeSeasons.map((s) => {
+                const active = String(s.id) === String(animeDetail?.id);
+                return {
+                  key: s.id,
+                  label: `${t("season")} ${s.seasonNumber}`,
+                  subtitle: s.title,
+                  active,
+                  onSelect: () => {
+                    if (!active) {
+                      router.push(getMobileWatchHref("anime", s.id));
+                    }
+                  },
+                };
+              });
+
+            const episodeItems: MobileEpisodeItem[] = animeEpisodeNumbers.map(
+              (num) => {
+                const epObj = animeEpisodes.find((e) => e.number === num);
+                const hasDirectStream = (epObj?.torrents?.length ?? 0) > 0;
+                return {
+                  key: num,
+                  number: num,
+                  title: epObj?.title || `Episode ${num}`,
+                  subtitle: `Episode ${num}`,
+                  meta: hasDirectStream
+                    ? `${epObj!.torrents[0].quality} · ${epObj!.torrents[0].seeds}s`
+                    : "On demand",
+                  duration: episodeDuration,
+                  badge: epObj?.filler ? "Filler" : undefined,
+                  image: epObj?.image || animeFallbackImage,
+                  fallbackImage: animeFallbackImage,
+                  active: selectedAnimeEp === num,
+                  onSelect: () => {
+                    setSelectedAnimeEp(num);
+                    beginStreamLoad();
+                    setIsWatching(true);
+                  },
+                };
+              }
             );
-          })}
-        </div>
 
-        {selectedSeriesEp?.name && (
-          <p className="mt-2 truncate text-[11.5px] font-medium text-[#9EB0DC]">
-            E{selectedSeriesEp.number}: {selectedSeriesEp.name}
-          </p>
-        )}
-      </section>
-    ) : kind === "anime" ? (
-      <section className="apk-card rounded-[var(--apk-radius-lg)] p-3">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="font-[family-name:var(--font-poppins)] text-[15px] font-extrabold text-white">
-            {t("episodes")}
-          </h2>
-          <span className="text-[11px] font-bold text-[#8E9FC9]">
-            {animeEpisodeNumbers.length} eps
-          </span>
-        </div>
-
-        {animeSeasons.length > 1 && (
-          <div className="apk-no-scrollbar -mx-3 mt-2 flex items-center gap-1.5 overflow-x-auto px-3 pb-0.5">
-            {animeSeasons.map((s) => {
-              const current = String(s.id) === String(animeDetail?.id);
-              return (
-                <Link
-                  key={s.id}
-                  href={getMobileWatchHref("anime", s.id)}
-                  className={`inline-flex min-h-[32px] shrink-0 items-center rounded-[var(--apk-radius-sm)] border-[1.7px] px-3 text-[11.5px] font-bold ${
-                    current
-                      ? "border-transparent bg-[#3568FF] text-white"
-                      : "border-[var(--apk-outline-neutral)] bg-[var(--apk-btn-fill)] text-[var(--apk-btn-text)]"
-                  }`}
-                >
-                  {s.title}
-                </Link>
-              );
-            })}
-          </div>
-        )}
-
-        <div className="mt-2.5 grid grid-cols-5 sm:grid-cols-6 gap-1.5">
-          {animeEpisodeNumbers.map((num) => {
-            const active = selectedAnimeEp === num;
-            const epObj = animeEpisodes.find((e) => e.number === num);
             return (
-              <button
-                key={num}
-                type="button"
-                onClick={() => {
-                  setSelectedAnimeEp(num);
-                  beginStreamLoad();
-                  setIsWatching(true);
-                }}
-                aria-pressed={active}
-                title={epObj?.title || `Episode ${num}`}
-                className={`flex min-h-[36px] flex-col items-center justify-center rounded-[var(--apk-radius-xs)] border-[1.7px] text-xs font-extrabold transition-colors cursor-pointer ${
-                  active
-                    ? "border-transparent bg-[#14B87A] text-[#041810]"
-                    : epObj?.filler
-                      ? "border-[var(--apk-outline-neutral)] bg-amber-950/35 text-amber-200"
-                      : "border-[var(--apk-outline-neutral)] bg-[#0A1230] text-[#D7E3FF] active:bg-[#18275D]"
-                }`}
-              >
-                <span>{num}</span>
-              </button>
+              <MobileEpisodeSelector
+                heading={t("episodes")}
+                seasons={seasonOptions}
+                episodes={episodeItems}
+                seasonAriaLabel="Select anime season"
+              />
             );
-          })}
-        </div>
-      </section>
-    ) : null;
+          })()
+        : null;
 
   return (
     <MobileShell hideHeader activeBottomTab="home">

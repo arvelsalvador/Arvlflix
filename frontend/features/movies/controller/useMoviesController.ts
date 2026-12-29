@@ -1,11 +1,12 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { NavTab } from "@/components/Navbar";
 import { appendGenreParam } from "@/lib/genreFilterContext";
 import { pushUrlHistory } from "@/lib/historyNavigation";
 import { useMyList } from "@/lib/myList";
+import type { SearchSuggestion } from "@/lib/searchSuggestions";
 import type { Movie } from "@/types/movie";
 import {
   DEFAULT_MOVIE_GENRE,
@@ -40,6 +41,7 @@ export function useMoviesController() {
   const [movies, setMovies] = useState<Movie[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const requestSeqRef = useRef(0);
 
   const loadMovies = useCallback(
     async (
@@ -48,9 +50,11 @@ export function useMoviesController() {
       page = 1,
       sort: MovieSort = MOVIE_SORT.ALL
     ) => {
+      const seq = ++requestSeqRef.current;
       setLoading(true);
       setError(null);
       const result = await fetchMoviesCatalog({ genre, query, page, sort });
+      if (seq !== requestSeqRef.current) return;
       setMovies(result.movies);
       setHasMore(result.hasMore);
       setTotalPages(result.totalPages);
@@ -67,15 +71,14 @@ export function useMoviesController() {
 
   useEffect(() => {
     let cancelled = false;
-    let requestSeq = 0;
 
     const loadFromLocation = async () => {
-      const seq = ++requestSeq;
+      const seq = ++requestSeqRef.current;
       const search =
         typeof window !== "undefined" ? window.location.search : "";
       const { genre, sort, page } = parseMoviesUrlParams(search);
       await Promise.resolve();
-      if (cancelled || seq !== requestSeq) return;
+      if (cancelled || seq !== requestSeqRef.current) return;
       setActiveGenre(genre);
       setActiveSort(sort);
       setCurrentPage(page);
@@ -90,7 +93,7 @@ export function useMoviesController() {
         page,
         sort,
       });
-      if (cancelled || seq !== requestSeq) return;
+      if (cancelled || seq !== requestSeqRef.current) return;
       setMovies(result.movies);
       setHasMore(result.hasMore);
       setTotalPages(result.totalPages);
@@ -127,11 +130,11 @@ export function useMoviesController() {
     (sort: MovieSort) => {
       setActiveSort(sort);
       setCurrentPage(1);
-      if (sort !== MOVIE_SORT.FAVORITES) {
+      if (sort !== MOVIE_SORT.FAVORITES && !submittedQuery) {
         void loadMovies(activeGenre, "", 1, sort);
       }
     },
-    [activeGenre, loadMovies]
+    [activeGenre, loadMovies, submittedQuery]
   );
 
   const submitSearch = useCallback(() => {
@@ -199,9 +202,8 @@ export function useMoviesController() {
   );
 
   const handleSuggestionSelect = useCallback(
-    (movie: Movie) => {
-      cacheMoviePreservingTorrents(movie);
-      router.push(`${MOVIE_DETAIL_ROUTE_PREFIX}${movie.id}`);
+    (suggestion: SearchSuggestion) => {
+      router.push(suggestion.href);
     },
     [router]
   );

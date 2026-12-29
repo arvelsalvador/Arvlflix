@@ -47,7 +47,7 @@ export default function AnimePage() {
               onSearchSubmit={controller.handleSearchSubmit}
               onSearchExecute={controller.submitSearch}
               onClearSearch={controller.handleClearSearch}
-              onSelectSuggestion={controller.handleOpenAnime}
+              onSelectSuggestion={controller.handleSuggestionSelect}
             />
           </section>
 
@@ -62,7 +62,7 @@ export default function AnimePage() {
                 onSearchSubmit={controller.handleSearchSubmit}
                 onSearchExecute={controller.submitSearch}
                 onClearSearch={controller.handleClearSearch}
-                onSelectSuggestion={controller.handleOpenAnime}
+                onSelectSuggestion={controller.handleSuggestionSelect}
               />
             }
             genreBar={

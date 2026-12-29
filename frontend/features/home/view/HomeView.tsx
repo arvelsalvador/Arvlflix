@@ -12,7 +12,12 @@ import TrendingBento from "@/components/TrendingBento";
 import NewReleasesRow from "@/components/NewReleasesRow";
 import MovieGrid from "@/features/movies/view/MovieGridContainer";
 import SeriesGrid from "@/features/series/view/SeriesGridContainer";
+import SeriesCard from "@/features/series/view/SeriesCard";
 import AnimeGrid from "@/features/anime/view/AnimeGridContainer";
+import AnimeCard from "@/features/anime/view/AnimeCard";
+import CatalogBackHomeButton from "@/features/shared/catalog/view/CatalogBackHomeButton";
+import CatalogGrid from "@/features/shared/catalog/view/CatalogGrid";
+import CatalogPageHeader from "@/features/shared/catalog/view/CatalogPageHeader";
 import type { HomeController } from "@/features/home/controller/useHomeController";
 import { getUiVisibility, useAppContext } from "@/lib/appContext";
 import { useDeviceType } from "@/lib/deviceDetection";
@@ -41,6 +46,8 @@ export default function HomeView({ controller }: HomeViewProps) {
     homeLoading,
     homeError,
     browseMovies,
+    searchSeriesResults,
+    searchAnimeResults,
     browseLoading,
     browseError,
     seriesList,
@@ -102,33 +109,126 @@ export default function HomeView({ controller }: HomeViewProps) {
       >
         <main className="relative z-20 flex-1">
           {showingSearchOrGenre ? (
-            <MovieGrid
-              title={
-                submittedQuery
-                  ? `Search results for "${submittedQuery}"`
-                  : `${activeGenres.join(" + ")} Movies`
-              }
-              subtitle={
-                browseLoading
-                  ? "Fetching movies..."
-                  : `${browseMovies.length} title${browseMovies.length === 1 ? "" : "s"} available to stream`
-              }
-              movies={browseMovies}
-              loading={browseLoading}
-              error={browseError}
-              emptyMessage={
-                submittedQuery
-                  ? `No movies matched "${submittedQuery}". Try another title.`
-                  : `No ${activeGenres.join(" + ")} movies were found right now.`
-              }
-              playingMovieId={null}
-              streamLoading={false}
-              showBackHome
-              isInMyList={isInMyList}
-              onPlay={handleOpenMovie}
-              onToggleMyList={toggleMyList}
-              onBackHome={resetToHome}
-            />
+            submittedQuery ? (
+              (() => {
+                const hasMovies = browseMovies.length > 0;
+                const hasSeries = searchSeriesResults.length > 0;
+                const hasAnime = searchAnimeResults.length > 0;
+                const hasAnyResults = hasMovies || hasSeries || hasAnime;
+
+                if (browseLoading || !hasAnyResults) {
+                  return (
+                    <MovieGrid
+                      title={`Search results for "${submittedQuery}"`}
+                      subtitle={
+                        browseLoading
+                          ? "Searching movies, TV series and anime..."
+                          : "0 titles available to stream"
+                      }
+                      movies={browseMovies}
+                      loading={browseLoading}
+                      error={browseError}
+                      emptyMessage={`No movies, TV series, or anime matched "${submittedQuery}". Try another title.`}
+                      playingMovieId={null}
+                      streamLoading={false}
+                      showBackHome
+                      isInMyList={isInMyList}
+                      onPlay={handleOpenMovie}
+                      onToggleMyList={toggleMyList}
+                      onBackHome={resetToHome}
+                    />
+                  );
+                }
+
+                return (
+                  <div className="space-y-4">
+                    {hasMovies && (
+                      <MovieGrid
+                        title={`Movies matching "${submittedQuery}"`}
+                        subtitle={`${browseMovies.length} movie${browseMovies.length === 1 ? "" : "s"} available to stream`}
+                        movies={browseMovies}
+                        loading={false}
+                        error={browseError}
+                        emptyMessage={`No movies matched "${submittedQuery}".`}
+                        playingMovieId={null}
+                        streamLoading={false}
+                        showBackHome
+                        isInMyList={isInMyList}
+                        onPlay={handleOpenMovie}
+                        onToggleMyList={toggleMyList}
+                        onBackHome={resetToHome}
+                      />
+                    )}
+
+                    {hasSeries && (
+                      <section className="w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20 pt-2 pb-12">
+                        <CatalogPageHeader
+                          title={`TV Series matching "${submittedQuery}"`}
+                          subtitle={`${searchSeriesResults.length} series available — pick a show to browse seasons & episodes`}
+                        >
+                          {!hasMovies && (
+                            <CatalogBackHomeButton onClick={resetToHome} />
+                          )}
+                        </CatalogPageHeader>
+                        <CatalogGrid>
+                          {searchSeriesResults.map((show) => (
+                            <SeriesCard
+                              key={show.id}
+                              show={show}
+                              catalogLayout={false}
+                              onOpenSeries={handleOpenSeries}
+                            />
+                          ))}
+                        </CatalogGrid>
+                      </section>
+                    )}
+
+                    {hasAnime && (
+                      <section className="w-full max-w-[1540px] mx-auto px-5 sm:px-8 lg:px-14 xl:px-20 pt-2 pb-16">
+                        <CatalogPageHeader
+                          title={`Anime matching "${submittedQuery}"`}
+                          subtitle={`${searchAnimeResults.length} anime title${searchAnimeResults.length === 1 ? "" : "s"} available to stream`}
+                        >
+                          {!hasMovies && !hasSeries && (
+                            <CatalogBackHomeButton onClick={resetToHome} />
+                          )}
+                        </CatalogPageHeader>
+                        <CatalogGrid>
+                          {searchAnimeResults.map((show) => (
+                            <AnimeCard
+                              key={show.id}
+                              show={show}
+                              catalogLayout={false}
+                              onOpenAnime={handleOpenAnime}
+                            />
+                          ))}
+                        </CatalogGrid>
+                      </section>
+                    )}
+                  </div>
+                );
+              })()
+            ) : (
+              <MovieGrid
+                title={`${activeGenres.join(" + ")} Movies`}
+                subtitle={
+                  browseLoading
+                    ? "Fetching movies..."
+                    : `${browseMovies.length} title${browseMovies.length === 1 ? "" : "s"} available to stream`
+                }
+                movies={browseMovies}
+                loading={browseLoading}
+                error={browseError}
+                emptyMessage={`No ${activeGenres.join(" + ")} movies were found right now.`}
+                playingMovieId={null}
+                streamLoading={false}
+                showBackHome
+                isInMyList={isInMyList}
+                onPlay={handleOpenMovie}
+                onToggleMyList={toggleMyList}
+                onBackHome={resetToHome}
+              />
+            )
           ) : activeTab === "movies" ? (
             <MovieGrid
               title="Popular Movies"

@@ -1,11 +1,12 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { NavTab } from "@/components/Navbar";
 import { appendGenreParam } from "@/lib/genreFilterContext";
 import { pushUrlHistory } from "@/lib/historyNavigation";
 import { useMyList } from "@/lib/myList";
+import type { SearchSuggestion } from "@/lib/searchSuggestions";
 import type { SeriesShow } from "@/types/series";
 import {
   DEFAULT_SERIES_GENRE,
@@ -37,6 +38,7 @@ export function useSeriesController() {
   const [shows, setShows] = useState<SeriesShow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const requestSeqRef = useRef(0);
 
   const loadSeries = useCallback(
     async (
@@ -45,9 +47,11 @@ export function useSeriesController() {
       page = 1,
       sort: SeriesSort = SERIES_SORT.ALL
     ) => {
+      const seq = ++requestSeqRef.current;
       setLoading(true);
       setError(null);
       const result = await fetchSeriesCatalog({ genre, query, page, sort });
+      if (seq !== requestSeqRef.current) return;
       setShows(result.items);
       setHasMore(result.hasMore);
       setTotalPages(result.totalPages);
@@ -63,15 +67,14 @@ export function useSeriesController() {
 
   useEffect(() => {
     let cancelled = false;
-    let requestSeq = 0;
 
     const loadFromLocation = async () => {
-      const seq = ++requestSeq;
+      const seq = ++requestSeqRef.current;
       const search =
         typeof window !== "undefined" ? window.location.search : "";
       const { genre, page } = parseSeriesUrlParams(search);
       await Promise.resolve();
-      if (cancelled || seq !== requestSeq) return;
+      if (cancelled || seq !== requestSeqRef.current) return;
       setActiveGenre(genre);
       setCurrentPage(page);
       setSubmittedQuery("");
@@ -85,7 +88,7 @@ export function useSeriesController() {
         page,
         sort: SERIES_SORT.ALL,
       });
-      if (cancelled || seq !== requestSeq) return;
+      if (cancelled || seq !== requestSeqRef.current) return;
       setShows(result.items);
       setHasMore(result.hasMore);
       setTotalPages(result.totalPages);
@@ -208,6 +211,13 @@ export function useSeriesController() {
     [activeGenre, router]
   );
 
+  const handleSuggestionSelect = useCallback(
+    (suggestion: SearchSuggestion) => {
+      router.push(suggestion.href);
+    },
+    [router]
+  );
+
   const handleBackHome = useCallback(() => {
     router.push(NAV_TAB_ROUTES.home);
   }, [router]);
@@ -257,6 +267,7 @@ export function useSeriesController() {
     handlePageChange,
     handleSelectTab,
     handleOpenSeries,
+    handleSuggestionSelect,
     handleBackHome,
   };
 }

@@ -91,7 +91,8 @@ export default function MovieGridView({
   const renderContent = () => {
     if (loading) return <CatalogGridSkeleton />;
 
-    if (totalCount === 0 && !error) {
+    if (totalCount === 0) {
+      if (error) return null;
       return (
         <CatalogEmptyState
           message={emptyMessage}

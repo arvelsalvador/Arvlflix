@@ -222,12 +222,18 @@
       startLiveStream: "Start live stream",
       seasons: "Seasons",
       seasonChip: "Season {number}",
+      seasonCountOne: "{count} Season",
+      seasonCountMany: "{count} Seasons",
       seasonTitle: "{title} — Season {number}",
       selectSeason: "Select Season {number}",
+      selectSeasonTitle: "Select Season",
+      seasonPickerHint: "Use ↑↓ to browse · OK to select · Back to close",
       episodes: "Episodes",
       episodeLabel: "Episode",
-      episodeCountOne: "{count} episode",
-      episodeCountMany: "{count} episodes",
+      episodeCountOne: "{count} Episode",
+      episodeCountMany: "{count} Episodes",
+      nowPlaying: "NOW PLAYING",
+      onDemand: "On demand",
       epChip: "Ep {number}",
       episodeNum: "Episode {number}",
       playEpisodeSub: "Play episode {number}",
@@ -603,12 +609,18 @@
       startLiveStream: "Simulan ang live stream",
       seasons: "Mga Season",
       seasonChip: "Season {number}",
+      seasonCountOne: "{count} Season",
+      seasonCountMany: "{count} na Season",
       seasonTitle: "{title} — Season {number}",
       selectSeason: "Piliin ang Season {number}",
+      selectSeasonTitle: "Pumili ng Season",
+      seasonPickerHint: "Gamitin ang ↑↓ · OK para pumili · Back para isara",
       episodes: "Mga Episode",
       episodeLabel: "Episode",
-      episodeCountOne: "{count} episode",
-      episodeCountMany: "{count} mga episode",
+      episodeCountOne: "{count} Episode",
+      episodeCountMany: "{count} na Episode",
+      nowPlaying: "NOW PLAYING",
+      onDemand: "On demand",
       epChip: "Ep {number}",
       episodeNum: "Episode {number}",
       playEpisodeSub: "Panoorin ang episode {number}",
@@ -3222,10 +3234,25 @@
     track.classList.toggle("tv-track-at-end", atEnd);
   }
 
+  function syncEpGridScroll(grid) {
+    if (!grid || !grid.classList) return;
+    var atTop = grid.scrollTop <= 2;
+    var atBottom = grid.scrollTop + grid.clientHeight >= grid.scrollHeight - 2;
+    var wrap = grid.parentNode;
+    if (wrap && wrap.classList && wrap.classList.contains("tv-ep-scroll-wrap")) {
+      wrap.classList.toggle("tv-ep-scroll-at-top", atTop);
+      wrap.classList.toggle("tv-ep-scroll-at-bottom", atBottom);
+    }
+  }
+
   function syncAllTrackFades() {
     var tracks = document.querySelectorAll(".tv-row-track, .tv-strip-track");
     for (var i = 0; i < tracks.length; i++) {
       syncTrackFade(tracks[i]);
+    }
+    var epGrids = document.querySelectorAll(".tv-ep-grid");
+    for (var g = 0; g < epGrids.length; g++) {
+      syncEpGridScroll(epGrids[g]);
     }
   }
 
@@ -3234,12 +3261,14 @@
       "scroll",
       function (event) {
         var t = event.target;
+        if (!t || !t.classList) return;
         if (
-          t &&
-          t.classList &&
-          (t.classList.contains("tv-row-track") || t.classList.contains("tv-strip-track"))
+          t.classList.contains("tv-row-track") ||
+          t.classList.contains("tv-strip-track")
         ) {
           syncTrackFade(t);
+        } else if (t.classList.contains("tv-ep-grid")) {
+          syncEpGridScroll(t);
         }
       },
       true
@@ -3383,7 +3412,7 @@
     });
     elNode.addEventListener("mouseenter", function () {
       if (tvInputMode !== "pointer") return;
-      var activeModal = activeUpdateModal || activeHelpModal || activeSettingsModal;
+      var activeModal = activeUpdateModal || activeHelpModal || activeSettingsModal || activeSeasonModal;
       if (activeModal && activeModal.el && !activeModal.el.contains(elNode)) {
         return;
       }
@@ -3396,7 +3425,7 @@
       }
     });
     elNode.addEventListener("focus", function () {
-      var activeModal = activeUpdateModal || activeHelpModal || activeSettingsModal;
+      var activeModal = activeUpdateModal || activeHelpModal || activeSettingsModal || activeSeasonModal;
       if (activeModal && activeModal.el && !activeModal.el.contains(elNode)) {
         return;
       }
@@ -3415,7 +3444,7 @@
       return r && r.length > 0;
     });
     // Don't let async background page renders steal remote focus while a modal is open.
-    var activeModal = activeUpdateModal || activeHelpModal || activeSettingsModal;
+    var activeModal = activeUpdateModal || activeHelpModal || activeSettingsModal || activeSeasonModal;
     if (activeModal && activeModal.el && clean.length > 0) {
       var firstEl = clean[0][0] && clean[0][0].el;
       if (firstEl && !activeModal.el.contains(firstEl)) {
@@ -3497,7 +3526,7 @@
   }
 
   function goBack(fromPopstate, popEvent) {
-    if (closeUpdateModal() || closeHelpModal() || closeSettingsModal()) {
+    if (closeUpdateModal() || closeSeasonModal() || closeHelpModal() || closeSettingsModal()) {
       if (fromPopstate) {
         try {
           window.history.pushState({ tvRoute: currentRoute }, "", routeToUrl(currentRoute));
@@ -4878,7 +4907,7 @@
               var inPlayer = Boolean(
                 document.body && document.body.classList.contains("tv-player-mode")
               );
-              if (!inPlayer && !activeHelpModal && !activeSettingsModal && !activeUpdateModal) {
+              if (!inPlayer && !activeHelpModal && !activeSettingsModal && !activeUpdateModal && !activeSeasonModal) {
                 openTvWhatsNewModal();
               }
             }
@@ -4893,6 +4922,117 @@
 
   var activeHelpModal = null;
   var activeSettingsModal = null;
+  var activeSeasonModal = null;
+
+  function closeSeasonModal(skipRestore) {
+    if (!activeSeasonModal) return false;
+    var state = activeSeasonModal;
+    activeSeasonModal = null;
+    if (state.el && state.el.parentNode) {
+      state.el.parentNode.removeChild(state.el);
+    }
+    if (!skipRestore && state.prevRows && state.prevRows.length > 0) {
+      registerRows(state.prevRows, state.prevRow, state.prevCol);
+    }
+    return true;
+  }
+
+  function openSeasonModal(opts) {
+    if (!opts || !Array.isArray(opts.items) || opts.items.length === 0) return;
+    if (activeSeasonModal) {
+      closeSeasonModal();
+      return;
+    }
+
+    var prevRows = focusRows.slice();
+    var prevRow = focusRow;
+    var prevCol = focusCol;
+
+    var overlay = el("div", "tv-season-modal");
+    overlay.setAttribute("role", "dialog");
+    overlay.setAttribute("aria-modal", "true");
+    overlay.setAttribute("aria-label", uiText("selectSeasonTitle"));
+
+    var panel = el("div", "tv-season-modal-panel");
+
+    var head = el("div", "tv-season-modal-head");
+    head.appendChild(el("h2", "tv-season-modal-title", uiText("selectSeasonTitle")));
+    head.appendChild(
+      el(
+        "span",
+        "tv-ep-pill",
+        uiText(opts.items.length === 1 ? "seasonCountOne" : "seasonCountMany", {
+          count: opts.items.length,
+        })
+      )
+    );
+    panel.appendChild(head);
+
+    var listEl = el("div", "tv-season-modal-list");
+    var modalRows = [];
+    var activeIdx = 0;
+    var checkSvg =
+      '<svg class="tv-season-option-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+
+    opts.items.forEach(function (entry, idx) {
+      if (entry.active) activeIdx = idx;
+      var optBtn = el(
+        "button",
+        "tv-season-option" + (entry.active ? " tv-season-option-active" : "")
+      );
+      optBtn.type = "button";
+      optBtn.setAttribute("role", "option");
+      optBtn.setAttribute("aria-selected", entry.active ? "true" : "false");
+
+      var textCol = el("div", "tv-season-option-text");
+      textCol.appendChild(el("span", "tv-season-option-label", entry.label));
+      if (entry.subtitle) {
+        textCol.appendChild(el("span", "tv-season-option-sub", entry.subtitle));
+      }
+      optBtn.appendChild(textCol);
+
+      if (entry.active) {
+        var checkWrap = el("span", "tv-season-option-check-wrap");
+        checkWrap.innerHTML = checkSvg;
+        optBtn.appendChild(checkWrap);
+      }
+
+      listEl.appendChild(optBtn);
+      modalRows.push([
+        {
+          el: optBtn,
+          title: entry.label,
+          subtitle: entry.subtitle || "",
+          onActivate: function () {
+            if (entry.active) {
+              closeSeasonModal();
+              return;
+            }
+            closeSeasonModal(true);
+            if (entry.onSelect) entry.onSelect();
+          },
+        },
+      ]);
+    });
+
+    panel.appendChild(listEl);
+    panel.appendChild(el("div", "tv-season-modal-hint", uiText("seasonPickerHint")));
+
+    overlay.appendChild(panel);
+    overlay.addEventListener("click", function (ev) {
+      if (ev.target === overlay) closeSeasonModal();
+    });
+    document.body.appendChild(overlay);
+
+    activeSeasonModal = {
+      el: overlay,
+      prevRows: prevRows,
+      prevRow: prevRow,
+      prevCol: prevCol,
+    };
+
+    registerRows(modalRows, activeIdx, 0);
+  }
 
   function closeSettingsModal() {
     if (!activeSettingsModal) return false;
@@ -8365,6 +8505,7 @@
 
   function renderDetail(kind, id, token, restoreRow, restoreCol) {
     document.body.classList.add("tv-detail-mode");
+    document.body.classList.toggle("tv-detail-episodic", kind === "series" || kind === "anime");
     appEl.innerHTML = "";
 
     var preview = cache.itemPreview[kind + ":" + id] || null;
@@ -8883,24 +9024,60 @@
             ? toSmallPoster(item.poster || "")
             : "";
 
-      // Pick a distinct landscape backdrop/screenshot so it never duplicates the poster
+      // Pick a distinct landscape backdrop/screenshot so it never duplicates the poster.
+      // For series/anime (e.g. TVMaze or AniList without bannerImage), fall back to a
+      // widescreen episode still before falling back to item.backdrop / poster.
       var backdropUrl = pickDistinctBackdrop(item, kind, false);
+      if (!backdropUrl && (kind === "series" || kind === "anime")) {
+        var epBackdrop = "";
+        if (episodes.length > 0) {
+          var lwPreview = readLastWatched(kind, id);
+          if (lwPreview) {
+            for (var lwi = 0; lwi < episodes.length; lwi++) {
+              var lwEp = episodes[lwi];
+              if (
+                lwEp &&
+                (lwEp.number || lwi + 1) === lwPreview.episode &&
+                (kind === "anime" || lwEp.season === lwPreview.season) &&
+                (lwEp.image || lwEp.thumbnail)
+              ) {
+                epBackdrop = lwEp.image || lwEp.thumbnail;
+                break;
+              }
+            }
+          }
+          if (!epBackdrop) {
+            for (var ebi = 0; ebi < episodes.length; ebi++) {
+              if (episodes[ebi] && (episodes[ebi].image || episodes[ebi].thumbnail)) {
+                epBackdrop = episodes[ebi].image || episodes[ebi].thumbnail;
+                break;
+              }
+            }
+          }
+        }
+        backdropUrl = toHeroBackdrop(
+          epBackdrop || item.backdrop || item.poster || "",
+          false
+        );
+      }
 
       bgHost.innerHTML = "";
       var sportsLogo = isSports
         ? getSportsBackdropLogo([item.league, item.title].join(" "))
         : null;
       if (backdropUrl) {
+        var isWideBanner = backdropUrl.indexOf("/banner/") !== -1;
         var bgImg = document.createElement("img");
-        bgImg.className = "tv-detail-bg";
+        bgImg.className = "tv-detail-bg" + (isWideBanner ? " tv-detail-bg-banner" : "");
         bgImg.src = backdropUrl;
         bgImg.alt = "";
         bgImg.decoding = "async";
+        bgImg.referrerPolicy = "no-referrer";
         bgImg.onerror = function () {
           bgImg.style.display = "none";
         };
         bgHost.appendChild(bgImg);
-        bgHost.appendChild(el("div", "tv-detail-scrim"));
+        bgHost.appendChild(el("div", "tv-detail-scrim" + (isWideBanner ? " tv-detail-scrim-banner" : "")));
       } else if (sportsLogo) {
         var sportBgImg = document.createElement("img");
         sportBgImg.className = "tv-detail-bg tv-detail-bg-logo";
@@ -9110,50 +9287,110 @@
       var stripsHost = el("div", "tv-detail-strips");
       bodyHost.appendChild(stripsHost);
 
-      function renderStrips(selectedSeason, focusTarget) {
+      var TV_SHORT_MONTHS = [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+      ];
+
+      function formatTvEpisodeAirDate(airdate) {
+        if (!airdate) return "";
+        var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(airdate).trim());
+        if (!m) return String(airdate);
+        var yr = parseInt(m[1], 10);
+        var mo = parseInt(m[2], 10) - 1;
+        var dy = parseInt(m[3], 10);
+        if (mo < 0 || mo > 11 || dy < 1 || dy > 31) return String(airdate);
+        return TV_SHORT_MONTHS[mo] + " " + dy + ", " + yr;
+      }
+
+      function padEpisodeTwo(num) {
+        var s = String(num);
+        return s.length < 2 ? "0" + s : s;
+      }
+
+      function resolveTvEpisodeDuration(ep) {
+        if (kind === "series") {
+          var mins =
+            (ep && typeof ep.runtime === "number" && ep.runtime > 0 ? ep.runtime : 0) ||
+            (item && typeof item.runtime === "number" && item.runtime > 0 ? item.runtime : 0);
+          return mins > 0 ? mins + "m" : "";
+        }
+        if (kind === "anime" && item && item.duration) {
+          var dm = /(\d+)\s*min/i.exec(String(item.duration));
+          return dm ? dm[1] + "m" : "";
+        }
+        return "";
+      }
+
+      function normalizeTvThumbUrl(rawUrl) {
+        if (!rawUrl) return "";
+        if (rawUrl.indexOf("image.tmdb.org/t/p/") !== -1) {
+          return rawUrl.replace(/\/t\/p\/(?:original|w\d+)\//, "/t/p/w300/");
+        }
+        return rawUrl;
+      }
+
+      function renderStrips(selectedSeason, focusTarget, selectedChunk) {
         stripsHost.innerHTML = "";
         var rows = [topRow, playFocusRow];
 
         if (kind === "series" || kind === "anime") {
-          var seasonFocusRow = [];
-          var epFocusRow = [];
-          var epDefaultCol = 0;
+          var EP_GRID_COLS = 2;
+          var EP_CHUNK_SIZE = 24;
+          var EP_CHUNK_THRESHOLD = 36;
 
           var seasonEps =
             kind === "series"
-              ? episodes.filter(function (ep) { return ep.season === selectedSeason; })
-              : episodes;
+              ? episodes
+                  .filter(function (ep) { return ep.season === selectedSeason; })
+                  .slice()
+                  .sort(function (a, b) { return (a.number || 0) - (b.number || 0); })
+              : episodes.slice();
 
           function formatEpisodeCount(count) {
             return uiText(count === 1 ? "episodeCountOne" : "episodeCountMany", { count: count });
           }
 
-          if (kind === "anime" && animeSeasons.length > 1) {
-            var animeTabsBar = el("div", "tv-season-tabs");
-            animeSeasons.forEach(function (sOpt, sIdx) {
+          function formatSeasonCount(count) {
+            return uiText(count === 1 ? "seasonCountOne" : "seasonCountMany", { count: count });
+          }
+
+          // Build normalized season picker options for both Series and Anime
+          var seasonPickerItems = [];
+          var currentSeasonLabel = uiText("seasonChip", { number: selectedSeason || 1 });
+
+          if (kind === "anime") {
+            var effectiveAnimeSeasons =
+              animeSeasons.length > 0
+                ? animeSeasons
+                : [
+                    {
+                      id: id,
+                      seasonNumber: 1,
+                      title: title,
+                      episodesCount: seasonEps.length,
+                      isCurrent: true,
+                    },
+                  ];
+            effectiveAnimeSeasons.forEach(function (sOpt, sIdx) {
               var isCurrentSeason = Boolean(sOpt.isCurrent) || String(sOpt.id) === String(id);
               var sNum = sOpt.seasonNumber || sIdx + 1;
+              var sLabel = uiText("seasonChip", { number: sNum });
               var sCount =
                 typeof sOpt.episodesCount === "number" && sOpt.episodesCount > 0
                   ? sOpt.episodesCount
                   : isCurrentSeason
                     ? seasonEps.length
                     : 0;
-              var sBtn = el(
-                "button",
-                "tv-season-tab" + (isCurrentSeason ? " tv-season-tab-active" : "")
-              );
-              sBtn.type = "button";
-              sBtn.appendChild(el("span", "tv-season-tab-title", uiText("seasonChip", { number: sNum })));
-              if (sCount > 0) {
-                sBtn.appendChild(el("span", "tv-season-tab-count", formatEpisodeCount(sCount)));
-              }
-              animeTabsBar.appendChild(sBtn);
-              seasonFocusRow.push({
-                el: sBtn,
-                title: sOpt.title || uiText("seasonTitle", { title: title, number: sNum }),
-                subtitle: uiText("selectSeason", { number: sNum }),
-                onActivate: function () {
+              var subParts = [];
+              if (sOpt.title && sOpt.title !== sLabel) subParts.push(sOpt.title);
+              if (sCount > 0) subParts.push(formatEpisodeCount(sCount));
+              if (isCurrentSeason) currentSeasonLabel = sLabel;
+              seasonPickerItems.push({
+                label: sLabel,
+                subtitle: subParts.join(" · "),
+                active: isCurrentSeason,
+                onSelect: function () {
                   if (isCurrentSeason) return;
                   navigate(
                     {
@@ -9161,118 +9398,294 @@
                       mediaType: "anime",
                       mediaId: String(sOpt.id),
                     },
-                    { replace: true, focusRow: 2, focusCol: sIdx }
+                    { replace: true, focusRow: 2, focusCol: 0 }
                   );
                 },
               });
             });
-            stripsHost.appendChild(animeTabsBar);
-            rows.push(seasonFocusRow);
           } else if (seasons.length > 0) {
-            var tabsBar = el("div", "tv-season-tabs");
-            if (seasons.length > 1) {
-              seasons.forEach(function (sNum) {
-                var isActiveSeason = sNum === selectedSeason;
-                var sCount =
-                  kind === "series"
-                    ? episodes.filter(function (ep) { return ep.season === sNum; }).length
-                    : episodes.length;
-                var sBtn = el(
-                  "button",
-                  "tv-season-tab" + (isActiveSeason ? " tv-season-tab-active" : "")
-                );
-                sBtn.type = "button";
-                sBtn.appendChild(el("span", "tv-season-tab-title", uiText("seasonChip", { number: sNum })));
-                if (sCount > 0) {
-                  sBtn.appendChild(el("span", "tv-season-tab-count", formatEpisodeCount(sCount)));
-                }
-                tabsBar.appendChild(sBtn);
-                seasonFocusRow.push({
-                  el: sBtn,
-                  title: uiText("seasonTitle", { title: title, number: sNum }),
-                  subtitle: uiText("selectSeason", { number: sNum }),
-                  onActivate: function () {
-                    activeSeason = sNum;
-                    renderStrips(sNum, { row: 2, col: seasons.indexOf(sNum) });
-                  },
-                });
+            seasons.forEach(function (sNum) {
+              var isActiveSeason = sNum === selectedSeason;
+              var sLabel = uiText("seasonChip", { number: sNum });
+              var sCount = episodes.filter(function (ep) { return ep.season === sNum; }).length;
+              if (isActiveSeason) currentSeasonLabel = sLabel;
+              seasonPickerItems.push({
+                label: sLabel,
+                subtitle: sCount > 0 ? formatEpisodeCount(sCount) : "",
+                active: isActiveSeason,
+                onSelect: function () {
+                  activeSeason = sNum;
+                  renderStrips(sNum, { row: 2, col: 0 }, 0);
+                },
               });
-              stripsHost.appendChild(tabsBar);
-              rows.push(seasonFocusRow);
-            } else {
-              var staticTab = el("div", "tv-season-tab tv-season-tab-active tv-season-tab-static");
-              staticTab.appendChild(
-                el("span", "tv-season-tab-title", uiText("seasonChip", { number: seasons[0] }))
-              );
-              if (seasonEps.length > 0) {
-                staticTab.appendChild(el("span", "tv-season-tab-count", formatEpisodeCount(seasonEps.length)));
-              }
-              tabsBar.appendChild(staticTab);
-              stripsHost.appendChild(tabsBar);
+            });
+          }
+
+          if (seasonEps.length === 0 && seasonPickerItems.length === 0) {
+            registerRows(rows, 1, 0);
+            return;
+          }
+
+          var panel = el("section", "tv-ep-panel");
+          panel.setAttribute("aria-label", uiText("episodes"));
+
+          // Header: Episodes + count pill on left, Season count pill + Season dropdown on right
+          var header = el("div", "tv-ep-header");
+          var headerLeft = el("div", "tv-ep-header-left");
+          headerLeft.appendChild(el("h2", "tv-ep-heading", uiText("episodes")));
+          if (seasonEps.length > 0) {
+            headerLeft.appendChild(el("span", "tv-ep-pill", formatEpisodeCount(seasonEps.length)));
+          }
+          header.appendChild(headerLeft);
+
+          if (seasonPickerItems.length > 0) {
+            var headerRight = el("div", "tv-ep-header-right");
+            headerRight.appendChild(el("span", "tv-ep-pill", formatSeasonCount(seasonPickerItems.length)));
+
+            var dropdownBtn = el("button", "tv-season-dropdown-btn");
+            dropdownBtn.type = "button";
+            dropdownBtn.setAttribute("aria-haspopup", "listbox");
+            dropdownBtn.setAttribute("aria-label", uiText("selectSeasonTitle"));
+            dropdownBtn.appendChild(el("span", "tv-season-dropdown-label", currentSeasonLabel));
+            var chevSpan = el("span", "tv-season-dropdown-chev");
+            chevSpan.setAttribute("aria-hidden", "true");
+            chevSpan.innerHTML =
+              '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
+            dropdownBtn.appendChild(chevSpan);
+            headerRight.appendChild(dropdownBtn);
+            header.appendChild(headerRight);
+
+            rows.push([
+              {
+                el: dropdownBtn,
+                title: currentSeasonLabel,
+                subtitle: formatSeasonCount(seasonPickerItems.length),
+                onActivate: function () {
+                  openSeasonModal({ items: seasonPickerItems });
+                },
+              },
+            ]);
+          }
+
+          panel.appendChild(header);
+
+          // Determine active episode & optional range chunking for long catalogs (> 36 episodes)
+          var activeEpGlobalIdx = -1;
+          for (var ai = 0; ai < seasonEps.length; ai++) {
+            var candNum = seasonEps[ai].number || ai + 1;
+            if (
+              lastWatched &&
+              lastWatched.episode === candNum &&
+              (kind === "anime" || lastWatched.season === selectedSeason)
+            ) {
+              activeEpGlobalIdx = ai;
+              break;
             }
           }
 
-          if (seasonEps.length > 0) {
-            var eTrack = el("div", "tv-strip-track tv-ep-track");
-            seasonEps.forEach(function (ep, idx) {
+          var useChunks = seasonEps.length > EP_CHUNK_THRESHOLD;
+          var totalChunks = useChunks ? Math.ceil(seasonEps.length / EP_CHUNK_SIZE) : 1;
+          var activeChunkIdx =
+            typeof selectedChunk === "number" && selectedChunk >= 0 && selectedChunk < totalChunks
+              ? selectedChunk
+              : activeEpGlobalIdx >= 0
+                ? Math.floor(activeEpGlobalIdx / EP_CHUNK_SIZE)
+                : 0;
+
+          if (useChunks) {
+            var rangeBar = el("div", "tv-ep-range-row");
+            var rangeFocusRow = [];
+            var rangeRowIndex = rows.length;
+            for (var cIdx = 0; cIdx < totalChunks; cIdx++) {
+              (function (chunkIndex) {
+                var startIdx = chunkIndex * EP_CHUNK_SIZE;
+                var endIdx = Math.min((chunkIndex + 1) * EP_CHUNK_SIZE - 1, seasonEps.length - 1);
+                var startNum = seasonEps[startIdx].number || startIdx + 1;
+                var endNum = seasonEps[endIdx].number || endIdx + 1;
+                var isCurChunk = chunkIndex === activeChunkIdx;
+                var rBtn = el(
+                  "button",
+                  "tv-ep-range-btn" + (isCurChunk ? " tv-ep-range-btn-active" : ""),
+                  startNum + "–" + endNum
+                );
+                rBtn.type = "button";
+                rangeBar.appendChild(rBtn);
+                rangeFocusRow.push({
+                  el: rBtn,
+                  title: uiText("episodes") + " " + startNum + "–" + endNum,
+                  subtitle: formatEpisodeCount(endIdx - startIdx + 1),
+                  onActivate: function () {
+                    if (isCurChunk) return;
+                    renderStrips(selectedSeason, { row: rangeRowIndex, col: chunkIndex }, chunkIndex);
+                  },
+                });
+              })(cIdx);
+            }
+            panel.appendChild(rangeBar);
+            rows.push(rangeFocusRow);
+          }
+
+          var visibleEps = useChunks
+            ? seasonEps.slice(activeChunkIdx * EP_CHUNK_SIZE, (activeChunkIdx + 1) * EP_CHUNK_SIZE)
+            : seasonEps;
+
+          var epGridFirstRow = rows.length;
+          var activeEpRow = -1;
+          var activeEpCol = 0;
+
+          if (visibleEps.length > 0) {
+            var scrollWrap = el("div", "tv-ep-scroll-wrap tv-ep-scroll-at-top");
+            var gridEl = el("div", "tv-ep-grid");
+            var fallbackThumb = normalizeTvThumbUrl(backdropUrl || posterUrl || "");
+            var currentGridRow = [];
+
+            visibleEps.forEach(function (ep, idx) {
               var epNum = ep.number || idx + 1;
               var isWatched =
                 lastWatched &&
                 lastWatched.episode === epNum &&
                 (kind === "anime" || lastWatched.season === selectedSeason);
-              if (isWatched) epDefaultCol = idx;
+
+              if (isWatched) {
+                activeEpRow = epGridFirstRow + Math.floor(idx / EP_GRID_COLS);
+                activeEpCol = idx % EP_GRID_COLS;
+              }
 
               var eBtn = el(
                 "button",
                 "tv-ep-card" + (isWatched ? " tv-ep-card-active" : "")
               );
               eBtn.type = "button";
-              var rawEpImg = ep.image || ep.thumbnail || backdropUrl || posterUrl || "";
-              if (rawEpImg) {
-                var epImgUrl =
-                  rawEpImg.indexOf("image.tmdb.org/t/p/") !== -1
-                    ? rawEpImg.replace(/\/t\/p\/(?:original|w\d+)\//, "/t/p/w300/")
-                    : rawEpImg;
+
+              // Left 16:9 thumbnail with episode number, duration, and play disc
+              var thumb = el("div", "tv-ep-thumb");
+              var primaryThumb = normalizeTvThumbUrl(ep.image || ep.thumbnail || "") || fallbackThumb;
+              if (primaryThumb) {
                 var epImg = document.createElement("img");
-                epImg.className = "tv-ep-card-img";
-                epImg.src = epImgUrl;
+                epImg.className = "tv-ep-thumb-img";
+                epImg.src = primaryThumb;
                 epImg.alt = "";
                 epImg.loading = "lazy";
                 epImg.decoding = "async";
+                epImg.referrerPolicy = "no-referrer";
                 epImg.onerror = function () {
-                  if (epImg.parentNode) epImg.parentNode.removeChild(epImg);
+                  if (fallbackThumb && epImg.src !== fallbackThumb && !epImg._triedFallback) {
+                    epImg._triedFallback = true;
+                    epImg.src = fallbackThumb;
+                  } else if (epImg.parentNode) {
+                    epImg.parentNode.removeChild(epImg);
+                  }
                 };
-                eBtn.appendChild(epImg);
+                thumb.appendChild(epImg);
               }
-              var epScrim = el("span", "tv-ep-card-scrim");
-              epScrim.setAttribute("aria-hidden", "true");
-              eBtn.appendChild(epScrim);
-              eBtn.appendChild(el("span", "tv-ep-card-label", uiText("episodeLabel")));
-              eBtn.appendChild(el("span", "tv-ep-card-num", String(epNum)));
-              var playMark = el("span", "tv-ep-card-play");
-              playMark.setAttribute("aria-hidden", "true");
-              playMark.innerHTML = ICONS.play;
-              eBtn.appendChild(playMark);
-              eTrack.appendChild(eBtn);
-              epFocusRow.push({
+
+              var thumbScrim = el("span", "tv-ep-thumb-scrim");
+              thumbScrim.setAttribute("aria-hidden", "true");
+              thumb.appendChild(thumbScrim);
+
+              thumb.appendChild(el("span", "tv-ep-badge-num", padEpisodeTwo(epNum)));
+
+              var playDisc = el("span", "tv-ep-thumb-play");
+              playDisc.setAttribute("aria-hidden", "true");
+              playDisc.innerHTML = ICONS.play;
+              thumb.appendChild(playDisc);
+
+              var durText = resolveTvEpisodeDuration(ep);
+              if (durText) {
+                thumb.appendChild(el("span", "tv-ep-badge-dur", durText));
+              }
+              eBtn.appendChild(thumb);
+
+              // Right metadata column
+              var info = el("div", "tv-ep-info");
+              var topMeta = el("div", "tv-ep-top-row");
+              topMeta.appendChild(
+                el(
+                  "span",
+                  "tv-ep-eyebrow",
+                  uiText("episodeLabel").toUpperCase() + " " + epNum
+                )
+              );
+              if (isWatched) {
+                topMeta.appendChild(el("span", "tv-ep-now-pill", uiText("nowPlaying")));
+              }
+              info.appendChild(topMeta);
+
+              var epTitleText =
+                (ep.name && String(ep.name).trim()) ||
+                (ep.title && String(ep.title).trim()) ||
+                uiText("episodeNum", { number: epNum });
+              info.appendChild(el("span", "tv-ep-title", epTitleText));
+
+              var metaEl = el("div", "tv-ep-meta");
+              metaEl.appendChild(el("span", "tv-ep-meta-sub", uiText("episodeNum", { number: epNum })));
+              var extraMeta = "";
+              if (kind === "series") {
+                extraMeta = formatTvEpisodeAirDate(ep.airdate);
+              } else if (kind === "anime") {
+                extraMeta =
+                  Array.isArray(ep.torrents) && ep.torrents.length > 0 && ep.torrents[0]
+                    ? (ep.torrents[0].quality || "HD") + " · " + (ep.torrents[0].seeds || 0) + "s"
+                    : uiText("onDemand");
+              }
+              if (extraMeta) {
+                metaEl.appendChild(el("span", "tv-ep-meta-extra", extraMeta));
+              }
+              info.appendChild(metaEl);
+
+              eBtn.appendChild(info);
+              gridEl.appendChild(eBtn);
+
+              currentGridRow.push({
                 el: eBtn,
                 title: title + " — " + (kind === "series" ? "S" + selectedSeason + " E" + epNum : "Ep " + epNum),
-                subtitle: ep.name || ep.title || uiText("playEpisodeSub", { number: epNum }),
+                subtitle: epTitleText,
                 onActivate: function () {
                   openPlayer(kind, id, selectedSeason, epNum);
                 },
               });
+
+              if (currentGridRow.length === EP_GRID_COLS || idx === visibleEps.length - 1) {
+                rows.push(currentGridRow);
+                currentGridRow = [];
+              }
             });
-            stripsHost.appendChild(eTrack);
-            rows.push(epFocusRow);
+
+            scrollWrap.appendChild(gridEl);
+
+            var upArrow = el("button", "tv-ep-v-arrow tv-ep-v-arrow-up");
+            upArrow.type = "button";
+            upArrow.tabIndex = -1;
+            upArrow.setAttribute("aria-hidden", "true");
+            upArrow.innerHTML =
+              '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>';
+            upArrow.addEventListener("click", function () {
+              gridEl.scrollBy({ top: -Math.max(140, gridEl.clientHeight * 0.75), behavior: "smooth" });
+            });
+
+            var downArrow = el("button", "tv-ep-v-arrow tv-ep-v-arrow-down");
+            downArrow.type = "button";
+            downArrow.tabIndex = -1;
+            downArrow.setAttribute("aria-hidden", "true");
+            downArrow.innerHTML =
+              '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
+            downArrow.addEventListener("click", function () {
+              gridEl.scrollBy({ top: Math.max(140, gridEl.clientHeight * 0.75), behavior: "smooth" });
+            });
+
+            scrollWrap.appendChild(upArrow);
+            scrollWrap.appendChild(downArrow);
+            panel.appendChild(scrollWrap);
           }
+
+          stripsHost.appendChild(panel);
 
           if (focusTarget) {
             registerRows(rows, focusTarget.row, focusTarget.col);
           } else if (typeof restoreRow === "number") {
             registerRows(rows, restoreRow, typeof restoreCol === "number" ? restoreCol : 0);
-          } else if (lastWatched && epFocusRow.length > 0) {
-            registerRows(rows, rows.length - 1, epDefaultCol);
+          } else if (activeEpRow >= 0) {
+            registerRows(rows, activeEpRow, activeEpCol);
           } else {
             registerRows(rows, 1, 0);
           }
@@ -12334,6 +12747,7 @@
     }
 
     document.body.classList.remove("tv-detail-mode");
+    document.body.classList.remove("tv-detail-episodic");
     document.body.classList.remove("tv-player-mode");
     if (!currentRoute || currentRoute.path.indexOf("/tv/play/") !== 0) {
       exitTvBrowserFullscreen();

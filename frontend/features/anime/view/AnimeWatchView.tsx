@@ -71,8 +71,18 @@ function readCachedAnime(animeId: string): AnimeShow | null {
   try {
     const raw = window.sessionStorage.getItem(`arvlflix_anime_${animeId}`);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as AnimeShow;
-    return parsed && String(parsed.id) === String(animeId) ? parsed : null;
+    const parsed = JSON.parse(raw) as Partial<AnimeShow>;
+    if (
+      !parsed ||
+      String(parsed.id) !== String(animeId) ||
+      typeof parsed.title !== "string" ||
+      typeof parsed.type !== "string" ||
+      !Array.isArray(parsed.genres) ||
+      !Array.isArray(parsed.studios)
+    ) {
+      return null;
+    }
+    return parsed as AnimeShow;
   } catch {
     return null;
   }
@@ -1154,6 +1164,15 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                     }
                   );
 
+                  const animeFallbackImage =
+                    anime.backdrop || anime.poster || undefined;
+                  const durationMatch = anime.duration
+                    ? /(\d+)\s*min/i.exec(anime.duration)
+                    : null;
+                  const episodeDuration = durationMatch
+                    ? `${durationMatch[1]}m`
+                    : undefined;
+
                   const episodeItems: EpisodeCardItem[] = episodes.map((ep) => {
                     const hasDirectStream = ep.torrents.length > 0;
                     return {
@@ -1164,6 +1183,9 @@ export default function AnimeWatchView({ animeId }: AnimeWatchViewProps) {
                       meta: hasDirectStream
                         ? `${ep.torrents[0].quality} · ${ep.torrents[0].seeds}s`
                         : "On demand",
+                      duration: episodeDuration,
+                      image: ep.image || animeFallbackImage,
+                      fallbackImage: animeFallbackImage,
                       active: selectedEpisode?.number === ep.number,
                       onSelect: () => handleSelectEpisode(ep),
                     };

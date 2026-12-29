@@ -16,6 +16,25 @@ function hasStateFlag(state: unknown, stateKey: string): boolean {
 }
 
 /**
+ * Clears an active modal's history flag in-place so closing the modal to
+ * navigate away does not trigger an asynchronous `window.history.back()` race
+ * against `router.push` / `router.replace`.
+ * Returns true if a modal history entry was present and consumed.
+ */
+export function consumeModalHistoryEntry(stateKey: string): boolean {
+  if (typeof window === "undefined") return false;
+  if (!hasStateFlag(window.history.state, stateKey)) return false;
+  try {
+    const rest = { ...(window.history.state as Record<string, unknown>) };
+    delete rest[stateKey];
+    window.history.replaceState(rest, "", window.location.href);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Push a same-route URL change onto browser/WebView history while preserving
  * Next.js's existing history state. Skips duplicate entries.
  */

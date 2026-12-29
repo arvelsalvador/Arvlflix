@@ -67,8 +67,16 @@ function readCachedMovie(movieId: string): Movie | null {
   try {
     const raw = window.sessionStorage.getItem(`arvlflix_movie_${movieId}`);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as Movie;
-    return parsed && String(parsed.id) === String(movieId) ? parsed : null;
+    const parsed = JSON.parse(raw) as Partial<Movie>;
+    if (
+      !parsed ||
+      String(parsed.id) !== String(movieId) ||
+      typeof parsed.title !== "string" ||
+      typeof parsed.large_cover_image !== "string"
+    ) {
+      return null;
+    }
+    return parsed as Movie;
   } catch {
     return null;
   }

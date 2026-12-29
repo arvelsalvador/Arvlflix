@@ -126,26 +126,32 @@ export async function GET(request: Request) {
   }
 
   // Primary: TMDB search when configured
+  let tmdbSucceeded = false;
   if (isTmdbConfigured()) {
-    const tmdbSearch = await searchTmdbMovies(
-      query,
-      page,
-      isSuggestion ? 6 : 24
-    );
-    if (tmdbSearch.movies.length > 0) {
-      const slice = isSuggestion
-        ? tmdbSearch.movies.slice(0, 6)
-        : tmdbSearch.movies;
-      const enriched = await enrichMoviesWithQuality(slice, {
-        searchQuery: query,
-      });
-      return NextResponse.json(enriched, {
-        headers: {
-          "X-Has-More": tmdbSearch.hasMore ? "true" : "false",
-          "X-Total-Pages": String(tmdbSearch.totalPages),
-          "Cache-Control": "public, s-maxage=180, stale-while-revalidate=300",
-        },
-      });
+    try {
+      const tmdbSearch = await searchTmdbMovies(
+        query,
+        page,
+        isSuggestion ? 6 : 24
+      );
+      tmdbSucceeded = true;
+      if (tmdbSearch.movies.length > 0) {
+        const slice = isSuggestion
+          ? tmdbSearch.movies.slice(0, 6)
+          : tmdbSearch.movies;
+        const enriched = await enrichMoviesWithQuality(slice, {
+          searchQuery: query,
+        });
+        return NextResponse.json(enriched, {
+          headers: {
+            "X-Has-More": tmdbSearch.hasMore ? "true" : "false",
+            "X-Total-Pages": String(tmdbSearch.totalPages),
+            "Cache-Control": "public, s-maxage=180, stale-while-revalidate=300",
+          },
+        });
+      }
+    } catch {
+      // Fall through to YTS + Cinemeta fallback
     }
   }
 
@@ -178,10 +184,16 @@ export async function GET(request: Request) {
   const combined = [...ytsMovies, ...fallbackMovies];
 
   if (combined.length === 0) {
-    if (ytsError) {
+    if (ytsError && !tmdbSucceeded) {
       return NextResponse.json({ error: ytsError }, { status: 500 });
     }
-    return NextResponse.json({ error: "No movies found" }, { status: 404 });
+    return NextResponse.json([], {
+      headers: {
+        "X-Has-More": "false",
+        "X-Total-Pages": "1",
+        "Cache-Control": "public, s-maxage=60, stale-while-revalidate=120",
+      },
+    });
   }
 
   return NextResponse.json(isSuggestion ? combined.slice(0, 6) : combined, {

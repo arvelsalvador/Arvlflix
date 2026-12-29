@@ -26,10 +26,14 @@ function parseScope(raw: string | null): SuggestionScope {
 
 async function fetchMovieCandidates(query: string): Promise<RawSuggestionCandidate[]> {
   if (isTmdbConfigured()) {
-    return searchTmdbMovieSuggestions(query, 20);
+    try {
+      return await searchTmdbMovieSuggestions(query, 20);
+    } catch {
+      // Fall back to YTS + Cinemeta if TMDB fails or times out
+    }
   }
 
-  // Fallback when TMDB is not configured: YTS + Cinemeta
+  // Fallback when TMDB is not configured or unavailable: YTS + Cinemeta
   const [ytsResult, cinemetaResult] = await Promise.allSettled([
     fetchYtsMovies({
       query_term: query,
@@ -75,7 +79,11 @@ async function fetchSeriesCandidates(
   query: string
 ): Promise<RawSuggestionCandidate[]> {
   if (isTmdbConfigured()) {
-    return searchTmdbSeriesSuggestions(query, 20);
+    try {
+      return await searchTmdbSeriesSuggestions(query, 20);
+    } catch {
+      // Fall back to TVMaze if TMDB fails or times out
+    }
   }
 
   const shows = await searchSeries(query);

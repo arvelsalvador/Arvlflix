@@ -47,7 +47,7 @@ export default function SeriesPage() {
               onSearchSubmit={controller.handleSearchSubmit}
               onSearchExecute={controller.submitSearch}
               onClearSearch={controller.handleClearSearch}
-              onSelectSuggestion={controller.handleOpenSeries}
+              onSelectSuggestion={controller.handleSuggestionSelect}
             />
           </section>
 
@@ -62,7 +62,7 @@ export default function SeriesPage() {
                 onSearchSubmit={controller.handleSearchSubmit}
                 onSearchExecute={controller.submitSearch}
                 onClearSearch={controller.handleClearSearch}
-                onSelectSuggestion={controller.handleOpenSeries}
+                onSelectSuggestion={controller.handleSuggestionSelect}
               />
             }
             genreBar={

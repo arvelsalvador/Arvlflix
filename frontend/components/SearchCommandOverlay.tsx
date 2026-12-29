@@ -3,12 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import RatingBadge from "@/components/RatingBadge";
+import { consumeModalHistoryEntry } from "@/lib/historyNavigation";
 import type { SearchSuggestion } from "@/lib/searchSuggestions";
 import { SEARCH_SUGGESTIONS_CONFIG } from "@/lib/searchSuggestionsConfig";
 
 interface SearchCommandOverlayProps {
   isOpen: boolean;
   onClose: () => void;
+  historyStateKey?: string;
 }
 
 const KIND_BADGE_CLASS: Record<SearchSuggestion["kind"], string> = {
@@ -20,12 +22,24 @@ const KIND_BADGE_CLASS: Record<SearchSuggestion["kind"], string> = {
 export default function SearchCommandOverlay({
   isOpen,
   onClose,
+  historyStateKey,
 }: SearchCommandOverlayProps) {
   if (!isOpen) return null;
-  return <SearchCommandDialog onClose={onClose} />;
+  return (
+    <SearchCommandDialog
+      onClose={onClose}
+      historyStateKey={historyStateKey}
+    />
+  );
 }
 
-function SearchCommandDialog({ onClose }: { onClose: () => void }) {
+function SearchCommandDialog({
+  onClose,
+  historyStateKey,
+}: {
+  onClose: () => void;
+  historyStateKey?: string;
+}) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement | null>(null);
   const requestSeqRef = useRef(0);
@@ -129,8 +143,15 @@ function SearchCommandDialog({ onClose }: { onClose: () => void }) {
   }, [isQueryReady, trimmedQuery, retryCount]);
 
   const handleSelect = (item: SearchSuggestion) => {
+    const consumedModalEntry = historyStateKey
+      ? consumeModalHistoryEntry(historyStateKey)
+      : false;
     onClose();
-    router.push(item.href);
+    if (consumedModalEntry) {
+      router.replace(item.href);
+    } else {
+      router.push(item.href);
+    }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -297,6 +318,7 @@ function SearchCommandDialog({ onClose }: { onClose: () => void }) {
                           <img
                             src={item.poster}
                             alt={item.title}
+                            referrerPolicy="no-referrer"
                             className="h-full w-full object-cover"
                           />
                         ) : (

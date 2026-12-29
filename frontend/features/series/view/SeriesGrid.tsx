@@ -90,7 +90,8 @@ export default function SeriesGridView({
   const renderContent = () => {
     if (loading) return <CatalogGridSkeleton compactMeta />;
 
-    if (totalCount === 0 && !error) {
+    if (totalCount === 0) {
+      if (error) return null;
       return (
         <CatalogEmptyState
           message={

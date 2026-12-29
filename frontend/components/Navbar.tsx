@@ -326,6 +326,7 @@ export default function Navbar({
     <SearchCommandOverlay
       isOpen={searchOpen}
       onClose={() => setSearchOpen(false)}
+      historyStateKey="navSearchOverlay"
     />
     <SavedListOverlay
       isOpen={savedListOpen}

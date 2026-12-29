@@ -76,7 +76,6 @@ export default function SearchAutosuggest({
             items: [],
             error: "Could not load suggestions.",
           });
-          setIsOpen(true);
           return;
         }
         const data = await response.json().catch(() => null);
@@ -88,7 +87,6 @@ export default function SearchAutosuggest({
           : [];
         setState({ query: trimmedQuery, items: results, error: null });
         setActiveIndex(-1);
-        setIsOpen(true);
       } catch {
         if (!controller.signal.aborted && requestSeq === requestSeqRef.current) {
           setState({
@@ -96,7 +94,6 @@ export default function SearchAutosuggest({
             items: [],
             error: "Could not load suggestions.",
           });
-          setIsOpen(true);
         }
       }
     }, SEARCH_SUGGESTIONS_CONFIG.debounceMs);
@@ -154,6 +151,7 @@ export default function SearchAutosuggest({
         selectResult(visibleSuggestions[activeIndex]);
       } else {
         event.preventDefault();
+        requestSeqRef.current += 1;
         setIsOpen(false);
         onSubmit();
       }
@@ -180,6 +178,7 @@ export default function SearchAutosuggest({
         value={value}
         onChange={(event) => {
           onChange(event.target.value);
+          setActiveIndex(-1);
           setIsOpen(true);
         }}
         onFocus={() => {
@@ -236,6 +235,7 @@ export default function SearchAutosuggest({
                       <img
                         src={result.poster}
                         alt={result.title}
+                        referrerPolicy="no-referrer"
                         className="h-full w-full object-cover"
                       />
                     ) : null}

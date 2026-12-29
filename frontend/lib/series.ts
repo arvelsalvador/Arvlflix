@@ -11,6 +11,7 @@ import {
   parseResolutionTier,
   resolveTorrentsResolution,
 } from "@/lib/mediaQuality";
+import { fetchTmdbTvBackdropByImdb } from "@/lib/tmdb";
 
 const TVMAZE_BASE = "https://api.tvmaze.com";
 const EZTV_HOSTS = [
@@ -429,9 +430,15 @@ export async function fetchSeriesDetails(
   const show = normalizeShow(raw);
 
   const rawEpisodes = raw._embedded?.episodes ?? [];
-  const torrents = show.imdb_id
-    ? await fetchEztvTorrentsByImdb(show.imdb_id)
-    : [];
+  const [torrents, tmdbBackdrop] = await Promise.all([
+    show.imdb_id ? fetchEztvTorrentsByImdb(show.imdb_id) : Promise.resolve([]),
+    show.imdb_id
+      ? fetchTmdbTvBackdropByImdb(show.imdb_id).catch(() => null)
+      : Promise.resolve(null),
+  ]);
+  if (tmdbBackdrop) {
+    show.backdrop = tmdbBackdrop;
+  }
 
   // Group EZTV torrents by S{season}E{episode}, dropping mismatched titles
   const torrentsByEp = new Map<string, SeriesTorrent[]>();

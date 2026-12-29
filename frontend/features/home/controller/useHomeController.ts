@@ -85,8 +85,11 @@ export function useHomeController() {
   const [homeError, setHomeError] = useState<string | null>(null);
 
   const [browseMovies, setBrowseMovies] = useState<Movie[]>([]);
+  const [searchSeriesResults, setSearchSeriesResults] = useState<SeriesShow[]>([]);
+  const [searchAnimeResults, setSearchAnimeResults] = useState<AnimeShow[]>([]);
   const [browseLoading, setBrowseLoading] = useState(false);
   const [browseError, setBrowseError] = useState<string | null>(null);
+  const searchSeqRef = useRef(0);
 
   const [seriesList, setSeriesList] = useState<SeriesShow[]>([]);
   const [seriesLoading, setSeriesLoading] = useState(false);
@@ -180,35 +183,48 @@ export function useHomeController() {
   }, []);
 
   const resetToHome = useCallback(() => {
+    searchSeqRef.current += 1;
     startTransition(() => {
       setActiveTab("home");
       setSubmittedQuery(null);
       setActiveGenres([]);
       setBrowseError(null);
       setBrowseMovies([]);
+      setSearchSeriesResults([]);
+      setSearchAnimeResults([]);
+      setBrowseLoading(false);
     });
   }, []);
 
   const loadGenresMovies = useCallback(async (genres: string[]) => {
+    searchSeqRef.current += 1;
     if (genres.length === 0) {
       setActiveGenres([]);
       setBrowseError(null);
       setBrowseMovies([]);
+      setSearchSeriesResults([]);
+      setSearchAnimeResults([]);
       return;
     }
 
+    const seq = searchSeqRef.current;
     setActiveTab("home");
     setSubmittedQuery(null);
     setActiveGenres(genres);
     setBrowseLoading(true);
     setBrowseError(null);
     setBrowseMovies([]);
+    setSearchSeriesResults([]);
+    setSearchAnimeResults([]);
     try {
-      setBrowseMovies(await fetchMoviesByGenres(genres));
+      const result = await fetchMoviesByGenres(genres);
+      if (seq !== searchSeqRef.current) return;
+      setBrowseMovies(result);
     } catch {
+      if (seq !== searchSeqRef.current) return;
       setBrowseError(`Network error while loading ${genres.join(" + ")} movies.`);
     } finally {
-      setBrowseLoading(false);
+      if (seq === searchSeqRef.current) setBrowseLoading(false);
     }
   }, []);
 
@@ -295,20 +311,55 @@ export function useHomeController() {
         return;
       }
 
+      const seq = ++searchSeqRef.current;
       setActiveTab("home");
       setActiveGenres([]);
       setSubmittedQuery(trimmed);
       setBrowseLoading(true);
       setBrowseError(null);
       setBrowseMovies([]);
+      setSearchSeriesResults([]);
+      setSearchAnimeResults([]);
       try {
-        setBrowseMovies(await searchHomeMovies(trimmed));
+        const [moviesRes, seriesRes, animeRes] = await Promise.allSettled([
+          searchHomeMovies(trimmed),
+          fetchSeriesCatalog(trimmed),
+          fetchAnimeCatalog(trimmed, "all"),
+        ]);
+        if (seq !== searchSeqRef.current) return;
+
+        const nextMovies =
+          moviesRes.status === "fulfilled" ? moviesRes.value : [];
+        const nextSeries =
+          seriesRes.status === "fulfilled" ? seriesRes.value : [];
+        const nextAnime =
+          animeRes.status === "fulfilled" ? animeRes.value : [];
+
+        setBrowseMovies(nextMovies);
+        setSearchSeriesResults(nextSeries);
+        setSearchAnimeResults(nextAnime);
+
+        const allFailed =
+          moviesRes.status === "rejected" &&
+          seriesRes.status === "rejected" &&
+          animeRes.status === "rejected";
+        if (allFailed) {
+          const reason = moviesRes.reason;
+          setBrowseError(
+            reason instanceof Error
+              ? reason.message
+              : "Network error while searching. Please try again."
+          );
+        }
       } catch (error) {
+        if (seq !== searchSeqRef.current) return;
         setBrowseError(
-          error instanceof Error ? error.message : "Network error while searching for movies."
+          error instanceof Error
+            ? error.message
+            : "Network error while searching. Please try again."
         );
       } finally {
-        setBrowseLoading(false);
+        if (seq === searchSeqRef.current) setBrowseLoading(false);
       }
     },
     [query, resetToHome]
@@ -381,6 +432,8 @@ export function useHomeController() {
     homeLoading,
     homeError,
     browseMovies,
+    searchSeriesResults,
+    searchAnimeResults,
     browseLoading,
     browseError,
     seriesList,

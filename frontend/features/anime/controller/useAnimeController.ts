@@ -1,11 +1,12 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { NavTab } from "@/components/Navbar";
 import { appendGenreParam } from "@/lib/genreFilterContext";
 import { pushUrlHistory } from "@/lib/historyNavigation";
 import { useMyList } from "@/lib/myList";
+import type { SearchSuggestion } from "@/lib/searchSuggestions";
 import type { AnimeShow } from "@/types/anime";
 import {
   ANIME_DETAIL_ROUTE_PREFIX,
@@ -36,6 +37,7 @@ export function useAnimeController() {
   const [shows, setShows] = useState<AnimeShow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const requestSeqRef = useRef(0);
 
   const loadAnime = useCallback(
     async (
@@ -44,9 +46,11 @@ export function useAnimeController() {
       query: string,
       page = 1
     ) => {
+      const seq = ++requestSeqRef.current;
       setLoading(true);
       setError(null);
       const result = await fetchAnimeCatalog({ genre, filter, query, page });
+      if (seq !== requestSeqRef.current) return;
       setShows(result.items);
       setHasMore(result.hasMore);
       setTotalPages(result.totalPages);
@@ -62,15 +66,14 @@ export function useAnimeController() {
 
   useEffect(() => {
     let cancelled = false;
-    let requestSeq = 0;
 
     const loadFromLocation = async () => {
-      const seq = ++requestSeq;
+      const seq = ++requestSeqRef.current;
       const search =
         typeof window !== "undefined" ? window.location.search : "";
       const { genre, page } = parseAnimeUrlParams(search);
       await Promise.resolve();
-      if (cancelled || seq !== requestSeq) return;
+      if (cancelled || seq !== requestSeqRef.current) return;
       setActiveGenre(genre);
       setCurrentPage(page);
       setSubmittedQuery("");
@@ -84,7 +87,7 @@ export function useAnimeController() {
         query: "",
         page,
       });
-      if (cancelled || seq !== requestSeq) return;
+      if (cancelled || seq !== requestSeqRef.current) return;
       setShows(result.items);
       setHasMore(result.hasMore);
       setTotalPages(result.totalPages);
@@ -119,13 +122,13 @@ export function useAnimeController() {
   const handleSelectFilter = useCallback(
     (filter: AnimeFilter) => {
       setActiveFilter(filter);
-      setSubmittedQuery("");
-      setSearchInput("");
       setCurrentPage(1);
-      syncUrl(activeGenre, 1);
-      void loadAnime(activeGenre, filter, "", 1);
+      if (!submittedQuery) {
+        syncUrl(activeGenre, 1);
+        void loadAnime(activeGenre, filter, "", 1);
+      }
     },
-    [activeGenre, loadAnime, syncUrl]
+    [activeGenre, loadAnime, submittedQuery, syncUrl]
   );
 
   const submitSearch = useCallback(() => {
@@ -207,6 +210,13 @@ export function useAnimeController() {
     [activeGenre, router]
   );
 
+  const handleSuggestionSelect = useCallback(
+    (suggestion: SearchSuggestion) => {
+      router.push(suggestion.href);
+    },
+    [router]
+  );
+
   const handleBackHome = useCallback(() => {
     router.push(NAV_TAB_ROUTES.home);
   }, [router]);
@@ -256,6 +266,7 @@ export function useAnimeController() {
     handlePageChange,
     handleSelectTab,
     handleOpenAnime,
+    handleSuggestionSelect,
     handleBackHome,
   };
 }
