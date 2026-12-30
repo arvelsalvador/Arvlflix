@@ -4,6 +4,30 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 const EPISODE_CHUNK_SIZE = 25;
 const EPISODE_CHUNK_THRESHOLD = 30;
+const COLLAPSED_EPISODE_COUNT = 5;
+const EPISODE_REVEAL_STEP = 10;
+
+function getEpisodeCheckpoints(total: number): number[] {
+  if (total <= COLLAPSED_EPISODE_COUNT) return [total];
+
+  if (total >= 13 && total <= 19) {
+    const mid = Math.ceil((COLLAPSED_EPISODE_COUNT + total) / 2);
+    return [COLLAPSED_EPISODE_COUNT, mid, total];
+  }
+
+  const checkpoints: number[] = [COLLAPSED_EPISODE_COUNT];
+  let current = COLLAPSED_EPISODE_COUNT;
+
+  while (current + EPISODE_REVEAL_STEP < total) {
+    const next = current + EPISODE_REVEAL_STEP;
+    if (total - next <= 2) break;
+    checkpoints.push(next);
+    current = next;
+  }
+
+  checkpoints.push(total);
+  return checkpoints;
+}
 
 export interface MobileSeasonOption {
   key: string | number;
@@ -287,6 +311,7 @@ export default function MobileEpisodeSelector({
   episodes,
   seasonAriaLabel = "Select season",
 }: MobileEpisodeSelectorProps) {
+  const sectionRef = useRef<HTMLElement | null>(null);
   const activeEpisodeIndex = useMemo(
     () => Math.max(0, episodes.findIndex((ep) => ep.active)),
     [episodes]
@@ -298,6 +323,10 @@ export default function MobileEpisodeSelector({
     signature: string;
     index: number;
   }>({ signature: seasonSignature, index: defaultChunk });
+  const [stageState, setStageState] = useState<{
+    signature: string;
+    stage: number;
+  }>({ signature: `${seasonSignature}:${defaultChunk}`, stage: 0 });
 
   const useChunks = episodes.length > EPISODE_CHUNK_THRESHOLD;
   const totalChunks = useChunks
@@ -309,16 +338,66 @@ export default function MobileEpisodeSelector({
       ? Math.min(chunkSelection.index, totalChunks - 1)
       : defaultChunk;
 
+  const chunkSignature = `${seasonSignature}:${activeChunk}`;
+
   const visibleEpisodes = useMemo(() => {
     if (!useChunks) return episodes;
     const start = activeChunk * EPISODE_CHUNK_SIZE;
     return episodes.slice(start, start + EPISODE_CHUNK_SIZE);
   }, [activeChunk, episodes, useChunks]);
 
+  const checkpoints = useMemo(
+    () => getEpisodeCheckpoints(visibleEpisodes.length),
+    [visibleEpisodes.length]
+  );
+
+  const canPaginate = checkpoints.length > 1;
+  const currentStage =
+    stageState.signature === chunkSignature
+      ? Math.min(stageState.stage, checkpoints.length - 1)
+      : 0;
+  const displayLimit = checkpoints[currentStage] ?? visibleEpisodes.length;
+  const nextCheckpoint =
+    currentStage < checkpoints.length - 1
+      ? checkpoints[currentStage + 1]
+      : null;
+  const nextDelta =
+    nextCheckpoint !== null ? nextCheckpoint - displayLimit : 0;
+
+  const displayedEpisodes = useMemo(() => {
+    if (displayLimit >= visibleEpisodes.length) return visibleEpisodes;
+    const activeIdx = visibleEpisodes.findIndex((ep) => ep.active);
+    if (activeIdx < 0) {
+      return visibleEpisodes.slice(0, displayLimit);
+    }
+    const maxStart = visibleEpisodes.length - displayLimit;
+    const windowStart = Math.max(0, Math.min(activeIdx - 2, maxStart));
+    return visibleEpisodes.slice(windowStart, windowStart + displayLimit);
+  }, [displayLimit, visibleEpisodes]);
+
+  const handleShowMore = () => {
+    if (nextCheckpoint === null) return;
+    setStageState({ signature: chunkSignature, stage: currentStage + 1 });
+  };
+
+  const handleShowLess = () => {
+    setStageState({ signature: chunkSignature, stage: 0 });
+    if (sectionRef.current) {
+      const rect = sectionRef.current.getBoundingClientRect();
+      if (rect.top < 0) {
+        sectionRef.current.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+      }
+    }
+  };
+
   if (episodes.length === 0 && seasons.length === 0) return null;
 
   return (
     <section
+      ref={sectionRef}
       aria-label="Episodes and seasons"
       className="apk-card rounded-[var(--apk-radius-lg)] p-3.5 space-y-3"
     >
@@ -384,9 +463,9 @@ export default function MobileEpisodeSelector({
         </div>
       )}
 
-      {/* Mobile Episode Cards List */}
-      <div className="flex flex-col gap-2 max-h-[440px] overflow-y-auto overscroll-contain pr-0.5">
-        {visibleEpisodes.map((ep) => (
+      {/* Mobile Episode Cards List — expands in natural page flow (no nested vertical scroll trap) */}
+      <div className="flex flex-col gap-2">
+        {displayedEpisodes.map((ep) => (
           <button
             key={ep.key}
             type="button"
@@ -439,6 +518,59 @@ export default function MobileEpisodeSelector({
           </button>
         ))}
       </div>
+
+      {canPaginate && (
+        <div className="flex items-center gap-2">
+          {nextDelta > 0 && (
+            <button
+              type="button"
+              onClick={handleShowMore}
+              className="apk-neutral-btn flex-1 min-h-[42px] flex items-center justify-center gap-2 rounded-[var(--apk-radius-sm)] px-3 py-2 text-[12.5px] font-bold whitespace-nowrap cursor-pointer"
+            >
+              <span>Show {nextDelta} more</span>
+              <span className="text-[11px] font-semibold text-[#8E9FC9] tabular-nums">
+                {displayLimit}/{visibleEpisodes.length}
+              </span>
+              <svg
+                className="h-4 w-4 shrink-0 text-[#8E9FC9]"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </button>
+          )}
+
+          {currentStage > 0 && (
+            <button
+              type="button"
+              onClick={handleShowLess}
+              className={`apk-neutral-btn min-h-[42px] flex items-center justify-center gap-1.5 rounded-[var(--apk-radius-sm)] px-3.5 py-2 text-[12.5px] font-bold whitespace-nowrap cursor-pointer ${
+                nextDelta > 0 ? "shrink-0" : "w-full"
+              }`}
+            >
+              <span>Show less</span>
+              <svg
+                className="h-4 w-4 shrink-0 rotate-180 text-[#8E9FC9]"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </button>
+          )}
+        </div>
+      )}
     </section>
   );
 }
