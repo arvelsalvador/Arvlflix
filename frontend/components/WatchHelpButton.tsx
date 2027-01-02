@@ -382,8 +382,8 @@ function getHelpItems(variant: WatchHelpVariant, lang: HelpLang): HelpItem[] {
         badge: isTl ? "Phone / TV" : "Phone / TV",
         badgeTone: "emerald",
         description: isTl
-          ? "Sa Android phone, diretsong dina-download ang APK. Sa PC o laptop, nagpapakita ng QR code at link para sa TV app at phone app."
-          : "On Android phones, downloads the APK directly. On desktop or laptop, opens QR codes and links for both the TV app and phone app.",
+          ? "Binubuksan ang download modal kung saan maaari kang pumili sa pagitan ng Phone APK o TV APK kahit anong device ang gamit mo."
+          : "Opens the download modal where you can choose either the Phone APK or TV APK from any device.",
         iconTone: "emerald",
         icon: (
           <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

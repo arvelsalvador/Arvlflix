@@ -131,7 +131,7 @@ export interface UiVisibility {
 
 export function getUiVisibility(
   appContext: AppContext,
-  deviceType: DeviceType
+  deviceType: DeviceType = "unknown"
 ): UiVisibility {
   if (appContext === "tv-app") {
     return {
@@ -194,15 +194,6 @@ export interface AppRouteDecisionInput {
   deviceType: DeviceType;
 }
 
-export type AppDownloadPromptTarget = "phone" | "tv" | null;
-
-export interface AppDownloadPromptInput {
-  appContext: AppContext;
-  pathname: string;
-  deviceType: DeviceType;
-  dismissed?: boolean;
-}
-
 export function getAppRouteRedirect({
   appContext,
   pathname,
@@ -224,27 +215,6 @@ export function getAppRouteRedirect({
   }
 
   // Normal browser visitors stay on the main website (no auto-redirect)
-  return null;
-}
-
-export function getBrowserAppDownloadPrompt({
-  appContext,
-  pathname,
-  deviceType,
-  dismissed = false,
-}: AppDownloadPromptInput): AppDownloadPromptTarget {
-  if (dismissed || appContext !== "browser") return null;
-  const path = pathname || "/";
-  if (
-    isTvModePath(path) ||
-    isTvAppDownloadPath(path) ||
-    isMobileAppPath(path) ||
-    isSportplusPath(path)
-  ) {
-    return null;
-  }
-  if (deviceType === "tv") return "tv";
-  if (deviceType === "android" || deviceType === "ios") return "phone";
   return null;
 }
 

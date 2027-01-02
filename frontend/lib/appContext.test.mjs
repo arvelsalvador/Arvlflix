@@ -4,7 +4,6 @@ import {
   APP_CONTEXT_STORAGE_KEY,
   getAppContext,
   getAppRouteRedirect,
-  getBrowserAppDownloadPrompt,
   getUiVisibility,
   resolveAppContext,
   shouldShowBrowserDeviceFallback,
@@ -301,105 +300,10 @@ test("getAppRouteRedirect enforces route locking per app context", () => {
   );
 });
 
-test("getBrowserAppDownloadPrompt shows phone or TV APK prompt only in browser on matching devices", () => {
-  // Phone (Android & iPhone) in browser -> phone prompt
-  assert.equal(
-    getBrowserAppDownloadPrompt({
-      appContext: "browser",
-      pathname: "/",
-      deviceType: "android",
-    }),
-    "phone"
-  );
-  assert.equal(
-    getBrowserAppDownloadPrompt({
-      appContext: "browser",
-      pathname: "/movies",
-      deviceType: "ios",
-    }),
-    "phone"
-  );
-
-  // Smart TV in browser -> tv prompt
-  assert.equal(
-    getBrowserAppDownloadPrompt({
-      appContext: "browser",
-      pathname: "/",
-      deviceType: "tv",
-    }),
-    "tv"
-  );
-
-  // Desktop / laptop / unknown -> no prompt
-  assert.equal(
-    getBrowserAppDownloadPrompt({
-      appContext: "browser",
-      pathname: "/",
-      deviceType: "desktop",
-    }),
-    null
-  );
-  assert.equal(
-    getBrowserAppDownloadPrompt({
-      appContext: "browser",
-      pathname: "/",
-      deviceType: "unknown",
-    }),
-    null
-  );
-
-  // Never show inside installed phone-app or tv-app
-  assert.equal(
-    getBrowserAppDownloadPrompt({
-      appContext: "phone-app",
-      pathname: "/",
-      deviceType: "android",
-    }),
-    null
-  );
-  assert.equal(
-    getBrowserAppDownloadPrompt({
-      appContext: "tv-app",
-      pathname: "/",
-      deviceType: "tv",
-    }),
-    null
-  );
-
-  // Dismissed or non-main-site routes -> no prompt
-  assert.equal(
-    getBrowserAppDownloadPrompt({
-      appContext: "browser",
-      pathname: "/",
-      deviceType: "android",
-      dismissed: true,
-    }),
-    null
-  );
-  assert.equal(
-    getBrowserAppDownloadPrompt({
-      appContext: "browser",
-      pathname: "/tv-app",
-      deviceType: "tv",
-    }),
-    null
-  );
-  assert.equal(
-    getBrowserAppDownloadPrompt({
-      appContext: "browser",
-      pathname: "/tv",
-      deviceType: "tv",
-    }),
-    null
-  );
-  assert.equal(
-    getBrowserAppDownloadPrompt({
-      appContext: "browser",
-      pathname: "/mobile",
-      deviceType: "android",
-    }),
-    null
-  );
+test("getUiVisibility shows Download App in browser without requiring device detection", () => {
+  assert.equal(getUiVisibility("browser").showDownloadAppButton, true);
+  assert.equal(getUiVisibility("phone-app").showDownloadAppButton, false);
+  assert.equal(getUiVisibility("tv-app").showDownloadAppButton, false);
 });
 
 test("device chooser fallback only shows in browser context for unknown devices", () => {
