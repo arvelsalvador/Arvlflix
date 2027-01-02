@@ -852,7 +852,7 @@ export default function WatchTutorialButton({
                           <span className="text-[9.5px] font-semibold text-white/80">
                             Player
                           </span>
-                          <div className="relative inline-flex items-center gap-1 rounded-md border-2 border-[#4F8BFF] bg-[#0F1836]/95 px-2 py-0.5 text-[9px] font-semibold text-white shadow-[0_0_12px_rgba(79,139,255,0.55)]">
+                          <div className="relative inline-flex items-center gap-1 rounded-[var(--arvl-radius-xs)] border border-[#4F8BFF]/70 bg-[#14275E]/95 px-2 py-0.5 text-[9px] font-semibold text-white shadow-[0_0_12px_rgba(79,139,255,0.45)]">
                             <span className="absolute -left-2 -top-1.5 flex size-3.5 items-center justify-center rounded-full bg-white text-[8.5px] font-bold text-[#0B1228]">
                               1
                             </span>
@@ -861,9 +861,9 @@ export default function WatchTutorialButton({
                         </div>
                       </div>
 
-                      {/* Zoomed-in Switch Server pill */}
+                      {/* Zoomed-in Switch Server control */}
                       <div className="relative overflow-hidden rounded-lg border border-white/[0.08] bg-gradient-to-br from-[#061812] via-[#0b2b18] to-[#06101d] px-4 py-4 flex items-center justify-center">
-                        <div className="relative inline-flex items-center gap-2 rounded-xl border-2 border-[#4F8BFF] bg-[#0F1836]/95 px-4 py-2 text-sm sm:text-base font-bold text-white shadow-[0_0_20px_rgba(79,139,255,0.5)]">
+                        <div className="relative inline-flex items-center gap-2 rounded-[var(--arvl-radius-sm)] border border-[#4F8BFF]/65 bg-[#14275E]/95 px-4 py-2 text-sm sm:text-base font-bold text-white shadow-[0_0_20px_rgba(79,139,255,0.45),inset_0_1px_0_rgba(255,255,255,0.14)]">
                           <span className="absolute -left-2.5 -top-2.5 flex size-5 items-center justify-center rounded-full bg-white text-[10px] font-bold text-[#0B1228] shadow">
                             1
                           </span>

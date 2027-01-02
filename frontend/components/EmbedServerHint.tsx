@@ -21,6 +21,8 @@ interface EmbedServerHintProps {
   playbackConfirmed?: boolean;
   /** Shows the switch-server prompt when automatic failover couldn't confirm a stream. */
   showSwitchServerTip?: boolean;
+  /** Optional custom handler for "See all servers" (falls back to scrolling #embed-server-picker). */
+  onSeeAll?: () => void;
 }
 
 export default function EmbedServerHint({
@@ -36,6 +38,7 @@ export default function EmbedServerHint({
   isCam = false,
   playbackConfirmed = true,
   showSwitchServerTip = false,
+  onSeeAll,
 }: EmbedServerHintProps) {
   const anchorRef = useRef<HTMLSpanElement | null>(null);
   const serverBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -299,6 +302,10 @@ export default function EmbedServerHint({
 
   const handleSeeAll = () => {
     setPickerOpen(false);
+    if (onSeeAll) {
+      onSeeAll();
+      return;
+    }
     const el = document.getElementById("embed-server-picker");
     if (el) {
       el.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -322,13 +329,13 @@ export default function EmbedServerHint({
         />
       )}
 
-      {/* Upper-middle auto-hiding bar: ArvlFlix logo + Refresh + Server */}
+      {/* Upper-middle auto-hiding floating dock: ArvlFlix logo + Reload + Switch Server */}
       {!pickerOpen && (
         <div
-          className={`pointer-events-none absolute left-1/2 top-2 z-20 flex max-w-[calc(100%-1rem)] -translate-x-1/2 flex-col items-center gap-2 transition-all duration-300 ease-out sm:top-3 ${
+          className={`pointer-events-none absolute left-1/2 top-2 z-20 flex max-w-[calc(100%-0.75rem)] -translate-x-1/2 flex-col items-center gap-2 transition-[opacity,transform,visibility] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-[opacity,visibility] motion-reduce:transform-none sm:top-3 ${
             isBarVisible
-              ? "translate-y-0 opacity-100"
-              : "-translate-y-2 opacity-0"
+              ? "visible translate-y-0 scale-100 opacity-100"
+              : "invisible -translate-y-2 scale-[0.97] opacity-0"
           }`}
         >
           <div
@@ -352,10 +359,10 @@ export default function EmbedServerHint({
             }}
             className={`${
               isBarVisible ? "pointer-events-auto" : "pointer-events-none"
-            } inline-flex max-w-full items-center gap-1 rounded-[var(--arvl-radius-md)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#071029]/85 px-2 py-1 shadow-[0_10px_28px_rgba(0,0,0,0.65)] backdrop-blur-md sm:gap-1.5 sm:px-2.5 sm:py-1`}
+            } inline-flex max-w-full items-center gap-1 rounded-[var(--arvl-radius-md)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#070E24]/92 p-1 shadow-[0_14px_34px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-xl sm:gap-1.5`}
           >
-            {/* ArvlFlix logo */}
-            <div className="flex shrink-0 items-center gap-1 pr-0.5 select-none sm:gap-1.5 sm:pr-1">
+            {/* ArvlFlix brand lockup */}
+            <div className="flex shrink-0 items-center gap-1.5 pl-1.5 pr-1 select-none sm:pl-2 sm:pr-1.5">
               <Image
                 src={logoMark}
                 alt="ArvlFlix"
@@ -373,31 +380,65 @@ export default function EmbedServerHint({
 
             <span
               aria-hidden="true"
-              className="h-3.5 w-px shrink-0 bg-white/15 sm:h-4"
+              className="h-4 w-px shrink-0 bg-gradient-to-b from-transparent via-white/20 to-transparent sm:h-5"
             />
 
-            {onReload && (
+            <div className="flex items-center gap-1">
+              {onReload && (
+                <button
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => {
+                    setShowButtonCallout(false);
+                    onReload();
+                  }}
+                  title={
+                    resumeLabel
+                      ? `Reload player & resume at ${resumeLabel}`
+                      : "Reload player"
+                  }
+                  aria-label={
+                    resumeLabel
+                      ? `Reload player and resume at ${resumeLabel}`
+                      : "Reload player"
+                  }
+                  className="group inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[var(--arvl-radius-sm)] border border-white/[0.08] bg-white/[0.05] px-2 py-1 text-[10.5px] font-semibold text-slate-100 transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] [@media(hover:hover)_and_(pointer:fine)]:hover:border-emerald-400/35 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/[0.11] [@media(hover:hover)_and_(pointer:fine)]:hover:text-white active:scale-[0.97] active:bg-white/[0.14] motion-reduce:transition-colors motion-reduce:active:scale-100 disabled:opacity-50 cursor-pointer sm:gap-1.5 sm:px-2.5 sm:py-1.5 sm:text-xs"
+                >
+                  <svg
+                    className="h-3 w-3 shrink-0 text-emerald-300 transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] [@media(hover:hover)_and_(pointer:fine)]:group-hover:rotate-45 motion-reduce:transition-none motion-reduce:group-hover:rotate-0 sm:h-3.5 sm:w-3.5"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" />
+                    <path d="M21 3v5h-5" />
+                  </svg>
+                  <span>Reload</span>
+                  {resumeLabel && (
+                    <span className="hidden rounded-[var(--arvl-radius-tag)] bg-emerald-400/15 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-emerald-300 sm:inline">
+                      {resumeLabel}
+                    </span>
+                  )}
+                </button>
+              )}
+
               <button
+                ref={serverBtnRef}
                 type="button"
-                disabled={disabled}
                 onClick={() => {
                   setShowButtonCallout(false);
-                  onReload();
+                  setCamTooltipDismissed(true);
+                  setPickerOpen(true);
                 }}
-                title={
-                  resumeLabel
-                    ? `Reload player & resume at ${resumeLabel}`
-                    : "Reload player"
-                }
-                aria-label={
-                  resumeLabel
-                    ? `Reload player and resume at ${resumeLabel}`
-                    : "Reload player"
-                }
-                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[var(--arvl-radius-sm)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#0F1836]/90 px-2 py-0.5 text-[10.5px] font-semibold text-white transition hover:border-transparent hover:bg-[#3568FF] disabled:opacity-50 cursor-pointer sm:gap-1.5 sm:px-2.5 sm:py-1 sm:text-xs"
+                title="Switch server"
+                className="group inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[var(--arvl-radius-sm)] border border-[#4F8BFF]/40 bg-[#14275E]/90 px-2.5 py-1 text-[10.5px] font-semibold text-[#EAF1FF] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] [@media(hover:hover)_and_(pointer:fine)]:hover:border-transparent [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[#3568FF] [@media(hover:hover)_and_(pointer:fine)]:hover:text-white [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-[0_6px_18px_rgba(53,104,255,0.45)] active:scale-[0.97] active:bg-[#2A56DB] motion-reduce:transition-colors motion-reduce:active:scale-100 cursor-pointer sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-xs"
               >
                 <svg
-                  className="h-3 w-3 shrink-0 text-emerald-300 sm:h-3.5 sm:w-3.5"
+                  className="h-3 w-3 shrink-0 text-[#82B0FF] transition-colors duration-150 [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-white sm:h-3.5 sm:w-3.5"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
@@ -406,46 +447,26 @@ export default function EmbedServerHint({
                   strokeLinejoin="round"
                   aria-hidden="true"
                 >
-                  <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" />
+                  <path d="M3 12a9 9 0 0 1 15-6.7L21 8" />
                   <path d="M21 3v5h-5" />
+                  <path d="M21 12a9 9 0 0 1-15 6.7L3 16" />
+                  <path d="M8 16H3v5" />
                 </svg>
-                <span>Reload</span>
-                {resumeLabel && (
-                  <span className="hidden text-[10px] font-medium text-emerald-300/95 sm:inline">
-                    {resumeLabel}
-                  </span>
-                )}
+                <span>Switch Server</span>
+                <svg
+                  className="hidden h-3 w-3 shrink-0 text-[#82B0FF]/80 transition-colors duration-150 [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-white/90 sm:block"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
               </button>
-            )}
-
-            <button
-              ref={serverBtnRef}
-              type="button"
-              onClick={() => {
-                setShowButtonCallout(false);
-                setCamTooltipDismissed(true);
-                setPickerOpen(true);
-              }}
-              title="Switch server"
-              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[var(--arvl-radius-sm)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#0F1836]/90 px-2 py-0.5 text-[10.5px] font-semibold text-white transition hover:border-transparent hover:bg-[#3568FF] cursor-pointer sm:gap-1.5 sm:px-2.5 sm:py-1 sm:text-xs"
-            >
-              <svg
-                className="h-3 w-3 shrink-0 text-[#7CA8FF] sm:h-3.5 sm:w-3.5"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M3 12a9 9 0 0 1 15-6.7L21 8" />
-                <path d="M21 3v5h-5" />
-                <path d="M21 12a9 9 0 0 1-15 6.7L3 16" />
-                <path d="M8 16H3v5" />
-              </svg>
-              <span>Switch Server</span>
-            </button>
+            </div>
           </div>
 
           {showCamTooltip && (
@@ -792,7 +813,7 @@ export default function EmbedServerHint({
           aria-live="polite"
           className="pointer-events-none absolute left-3 bottom-[4.75rem] z-20 flex flex-col items-start gap-1 animate-bounce sm:left-4 sm:bottom-[5.25rem]"
         >
-          <div className="whitespace-nowrap rounded-full border-[1.5px] border-blue-400/80 bg-[#0A1226]/95 px-3.5 py-1.5 text-xs font-extrabold text-white shadow-[0_10px_26px_rgba(0,0,0,0.55),0_0_18px_rgba(59,130,246,0.45)] sm:text-[13px]">
+          <div className="whitespace-nowrap rounded-[var(--arvl-radius-sm)] border-[1.7px] border-blue-400/80 bg-[#0A1226]/95 px-3.5 py-1.5 text-xs font-extrabold text-white shadow-[0_10px_26px_rgba(0,0,0,0.55),0_0_18px_rgba(59,130,246,0.45)] sm:text-[13px]">
             Click Play to start
           </div>
           <svg

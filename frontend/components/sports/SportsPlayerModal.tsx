@@ -35,11 +35,13 @@ export function HlsVideoPlayer({
   title,
   onRetry,
   onFailure,
+  children,
 }: {
   src: string;
   title: string;
   onRetry: () => void;
   onFailure?: (reason: string) => void;
+  children?: ReactNode;
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const onFailureRef = useRef(onFailure);
@@ -218,6 +220,7 @@ export function HlsVideoPlayer({
           </button>
         </div>
       )}
+      {children}
     </div>
   );
 }
@@ -565,7 +568,23 @@ export function FixturePlayerModal({
                   title={`${displayTitle} — ${currentMirror?.label || "IPTV HLS"}`}
                   onRetry={reloadCurrent}
                   onFailure={(reason) => reportFailure(activeMirrorIndex, reason)}
-                />
+                >
+                  <EmbedServerHint
+                    servers={sortedMirrors.map(
+                      (m, idx) => m.label || `IPTV HLS — Server ${idx + 1}`
+                    )}
+                    selectedServer={activeMirrorIndex}
+                    deadServerIndices={failedIndices}
+                    onSelectServer={setActiveMirrorIndex}
+                    onReload={reloadCurrent}
+                    embedKey={`${iframeSrc}::${reloadNonce}`}
+                    onSeeAll={() => {
+                      document
+                        .getElementById("sports-feed-deck")
+                        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+                    }}
+                  />
+                </HlsVideoPlayer>
               ) : (
                 <EmbedIframePlayer
                   key={`${iframeSrc}::${reloadNonce}`}
@@ -581,6 +600,12 @@ export function FixturePlayerModal({
                     deadServerIndices={failedIndices}
                     onSelectServer={setActiveMirrorIndex}
                     onReload={reloadCurrent}
+                    embedKey={`${iframeSrc}::${reloadNonce}`}
+                    onSeeAll={() => {
+                      document
+                        .getElementById("sports-feed-deck")
+                        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+                    }}
                   />
                 </EmbedIframePlayer>
               )}
@@ -597,7 +622,10 @@ export function FixturePlayerModal({
               )}
 
               {/* Broadcast Feed Control Deck */}
-              <div className="rounded-[var(--arvl-radius-md)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#08132b]/90 p-3.5 sm:p-4">
+              <div
+                id="sports-feed-deck"
+                className="rounded-[var(--arvl-radius-md)] border-[1.7px] border-[var(--arvl-outline-color)] bg-[#08132b]/90 p-3.5 sm:p-4"
+              >
                 <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">

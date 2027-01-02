@@ -9875,7 +9875,7 @@
       var cursorDivider = el("span", "tv-cursor-player-divider");
       cursorDivider.setAttribute("aria-hidden", "true");
 
-      btnReload.classList.add("tv-cursor-server-btn");
+      btnReload.classList.add("tv-cursor-server-btn", "tv-cursor-reload-btn");
       btnReload._tvBound = true;
       btnReload.addEventListener("click", function (ev) {
         ev.preventDefault();
@@ -9884,7 +9884,7 @@
         closeMenu();
         reloadCurrentServer();
       });
-      btnServers.classList.add("tv-cursor-server-btn");
+      btnServers.classList.add("tv-cursor-server-btn", "tv-cursor-switch-btn");
       btnServers._tvBound = true;
       btnServers.addEventListener("click", function (ev) {
         ev.preventDefault();

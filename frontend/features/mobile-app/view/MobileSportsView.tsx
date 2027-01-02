@@ -6,6 +6,7 @@ import {
   EmbedIframePlayer,
   HlsVideoPlayer,
 } from "@/components/sports/SportsPlayerModal";
+import EmbedServerHint from "@/components/EmbedServerHint";
 import ResolutionBadge from "@/components/ResolutionBadge";
 import { extractYearFromDate, resolveSportsResolution } from "@/lib/mediaQuality";
 import { useSportsStreamFailover } from "@/components/sports/useSportsStreamFailover";
@@ -163,6 +164,7 @@ function SportsStreamModal({
 }) {
   const { t } = useMobileLang();
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const serverPickerRef = useRef<HTMLDivElement | null>(null);
   const [streams, setStreams] = useState<SportplusEmbedStream[]>(() =>
     sortSportsStreams(match.embed_streams)
   );
@@ -341,14 +343,60 @@ function SportsStreamModal({
               title={matchTitle}
               onRetry={reloadCurrent}
               onFailure={(reason) => reportFailure(activeIdx, reason)}
-            />
+            >
+              <EmbedServerHint
+                servers={streams.map(
+                  (s, idx) => s.label || `Stream ${idx + 1}`
+                )}
+                selectedServer={activeIdx}
+                deadServerIndices={failedIndices}
+                onSelectServer={(idx) => {
+                  setActiveIdx(idx);
+                  setIsPlaying(true);
+                }}
+                onReload={reloadCurrent}
+                embedKey={`${currentStream.url}-${reloadNonce}`}
+                onSeeAll={() => {
+                  setShowServers(true);
+                  window.requestAnimationFrame(() => {
+                    serverPickerRef.current?.scrollIntoView({
+                      behavior: "smooth",
+                      block: "nearest",
+                    });
+                  });
+                }}
+              />
+            </HlsVideoPlayer>
           ) : (
             <EmbedIframePlayer
               key={`${currentStream.url}-${reloadNonce}`}
               src={currentStream.url}
               title={matchTitle}
               onFailure={(reason) => reportFailure(activeIdx, reason)}
-            />
+            >
+              <EmbedServerHint
+                servers={streams.map(
+                  (s, idx) => s.label || `Stream ${idx + 1}`
+                )}
+                selectedServer={activeIdx}
+                deadServerIndices={failedIndices}
+                onSelectServer={(idx) => {
+                  setActiveIdx(idx);
+                  setIsPlaying(true);
+                }}
+                onReload={reloadCurrent}
+                embedKey={`${currentStream.url}-${reloadNonce}`}
+                onSeeAll={() => {
+                  setShowServers(true);
+                  window.requestAnimationFrame(() => {
+                    serverPickerRef.current?.scrollIntoView({
+                      behavior: "smooth",
+                      block: "nearest",
+                    });
+                  });
+                }}
+              />
+            </EmbedIframePlayer>
           )}
         </div>
 
@@ -364,7 +412,10 @@ function SportsStreamModal({
         )}
 
         {/* Server Selector Card */}
-        <div className="mt-4 rounded-[var(--apk-radius-lg)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#0B122B]/95 p-2.5 shadow-[0_12px_32px_rgba(2,6,22,0.5)]">
+        <div
+          ref={serverPickerRef}
+          className="mt-4 rounded-[var(--apk-radius-lg)] border-[1.7px] border-[var(--apk-outline-neutral)] bg-[#0B122B]/95 p-2.5 shadow-[0_12px_32px_rgba(2,6,22,0.5)]"
+        >
           <div className="flex items-center gap-2">
             <button
               type="button"

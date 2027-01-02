@@ -38,6 +38,7 @@ import MobileEpisodeSelector, {
   type MobileSeasonOption,
 } from "./MobileEpisodeSelector";
 import PosterCard from "./PosterCard";
+import EmbedServerHint from "@/components/EmbedServerHint";
 import ResolutionBadge from "@/components/ResolutionBadge";
 import {
   isCamResolution,
@@ -1487,16 +1488,34 @@ export default function MobileWatchView({
                   </div>
                 ) : (
                   /* LIVE STREAM EMBED */
-                  <iframe
-                    ref={embedIframeRef}
-                    key={`${embedUrl}-${reloadNonce}`}
-                    src={embedUrl}
-                    title={catalogItem?.title || "Stream Player"}
-                    allowFullScreen
-                    allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-                    referrerPolicy="no-referrer"
-                    className="h-full w-full border-0"
-                  />
+                  <>
+                    <iframe
+                      ref={embedIframeRef}
+                      key={`${embedUrl}-${reloadNonce}`}
+                      src={embedUrl}
+                      title={catalogItem?.title || "Stream Player"}
+                      allowFullScreen
+                      allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+                      referrerPolicy="no-referrer"
+                      className="h-full w-full border-0"
+                    />
+                    <EmbedServerHint
+                      servers={servers}
+                      mainServerCount={mainServerCount}
+                      selectedServer={serverIdx}
+                      disabled={streamLoading}
+                      onSelectServer={handleSelectServer}
+                      onReload={() => {
+                        beginStreamLoad();
+                        setReloadNonce((n) => n + 1);
+                      }}
+                      embedKey={`${embedUrl}-${reloadNonce}`}
+                      playbackConfirmed={!streamLoading && !streamError}
+                      isCam={false}
+                      showSwitchServerTip={false}
+                      onSeeAll={handleOpenServerPicker}
+                    />
+                  </>
                 )}
               </div>
 
